@@ -20,7 +20,7 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 /**
  * Cadena de seguridad de la API.
  *
- * <p>Decisiones que aplica, todas del plan:
+ * <p>Decisiones que aplica, todas registradas en {@code Docs/Dev/DecisionesTecnicas.md}:
  *
  * <ul>
  *   <li>La autenticación viaja en una cookie {@code HttpOnly} y se comprueba contra la fila {@code

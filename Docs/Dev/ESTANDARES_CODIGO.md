@@ -137,7 +137,7 @@ cuerpo de error; revisión de que ninguna respuesta filtra detalle interno.
 - El comentario explica **por qué**, no qué. `// suma 1 al contador` sobra;
   `// el diccionario exige que la primera versión SCD2 nazca en la misma
   transacción` aporta.
-- Se comenta lo que sorprende: una decisión del plan, una restricción del
+- Se comenta lo que sorprende: una decisión de `DecisionesTecnicas.md`, una restricción del
   diccionario, un caso límite.
 - Si un comentario es necesario para entender qué hace el código, primero se
   intenta mejorar el nombre o extraer un método.
@@ -177,13 +177,24 @@ verificación de la plantilla de PR lo exige explícitamente.
 
 - Una dependencia entra en el mismo PR que la usa y con una función concreta.
   Prohibido «dejarla instalada para más adelante».
-- Debe estar en la lista aprobada del plan (sección 12) o justificarse en el PR.
+- Debe estar en la lista de dependencias aprobadas de abajo o justificarse en
+  el PR, y entonces se añade a esa lista.
 - Debe quedar fijada por `package-lock.json` o por la versión declarada en el
   `pom.xml`, y registrarse en el `README.md`.
 - Prohibido en el MVP: Tailwind, MUI, Bootstrap, Redux, WebSockets, mapas,
   pasarelas de pago, OCR, biometría y proveedores externos de verificación.
 
-Dependencias incorporadas después del plan o fuera de su lista:
+Dependencias aprobadas:
+
+- Backend: Spring Web, Spring Data JPA, Spring Security, Bean Validation, Spring
+  Boot Actuator, el driver de PostgreSQL, Flyway, JJWT y `java-otp`.
+- Pruebas del backend: Spring Boot Test y Testcontainers con PostgreSQL.
+- Frontend: React Router, TanStack React Query y `vite-plugin-pwa`.
+- Formularios: React Hook Form con Zod y `@hookform/resolvers`.
+- Pruebas del frontend: Vitest con React Testing Library y Playwright para los
+  recorridos críticos.
+
+Dependencias con una justificación propia:
 
 | Dependencia | Para qué | Decisión |
 |---|---|---|
@@ -195,7 +206,7 @@ Dependencias incorporadas después del plan o fuera de su lista:
 | `@axe-core/playwright` (desarrollo) | Auditoría automática de accesibilidad en los recorridos E2E | Uso en `frontend/e2e/calidad.spec.ts` |
 
 **Cómo se comprueba:** `npm ci` respeta el lockfile; la revisión del PR
-contrasta cada dependencia nueva contra el plan.
+contrasta cada dependencia nueva contra esta lista.
 
 ## 13. Abstracciones a tiempo
 

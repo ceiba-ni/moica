@@ -1,5 +1,7 @@
 # Plan base de implementación del MVP de Moica
 
+> **Documento histórico.** El plan está cerrado: los incrementos P0 a P11 se entregaron y su evidencia está en `Docs/Dev/MatrizCumplimiento.md`. No se programa a partir de él. Sus reglas vigentes viven ahora en `Docs/Dev/DecisionesTecnicas.md` (precedencia, decisiones `D-*` y permisos), `Docs/Core/GIT_WORKFLOW.md` (Definition of Done) y `Docs/Dev/ESTANDARES_CODIGO.md` (dependencias).
+
 
 | Dato | Valor |
 |---|---|

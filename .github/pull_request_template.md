@@ -16,7 +16,7 @@ la sección aplique pero no haya cambios; no dejes casillas sin responder.
 
 ## Tarjeta o issue
 
-<!-- Enlace a la tarjeta de Trello o al issue. Indica también el incremento del plan (P0, P1, P2...). -->
+<!-- Enlace a la tarjeta de Trello o al issue. -->
 
 ## Cambios de base de datos
 
