@@ -481,6 +481,11 @@ estado incorrectos responden 409 `TRANSICION_NO_PERMITIDA`. Una cuenta
 restringida que intenta enviar, aceptar, rechazar o completar responde 403
 `CUENTA_RESTRINGIDA` y no escribe historial.
 
+**Bug conocido** ([#58](https://github.com/robertofabiot/moica/issues/58)):
+aceptar no vuelve a comprobar la verificacion basica del prestador. Si se la
+revocan con solicitudes en `PENDIENTE`, todavia puede aceptarlas, aunque crear
+una solicitud nueva hacia ese perfil responde 409.
+
 Aceptar no revela correos ni contactos en este cuerpo: habilita el hilo y la
 revelacion de contactos, que viven en su propia superficie autorizada.
 
@@ -964,7 +969,7 @@ en orden cronologico y con la misma forma que ven los participantes.
 **Cuelga del caso y no de la solicitud, a proposito.** Sin un expediente que lo
 justifique no hay forma de leer una conversacion privada desde el area
 administrativa, ni siquiera conociendo el identificador de la solicitud. Es la
-lectura acotada al contexto que exige la matriz de permisos del plan.
+lectura acotada al contexto que exige la matriz de permisos de `DecisionesTecnicas.md`.
 
 Solo se lee: no existe ninguna ruta para escribir en el hilo desde `/api/admin`.
 
