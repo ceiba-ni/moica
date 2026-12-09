@@ -140,7 +140,7 @@ reemplazar las variables propias de Nginx. No se sirve la plantilla al navegador
    hasta dos replicas. Confirmar en el panel el credito y el acceso de red a R2.
 2. Crear proyecto MOICA y agregar PostgreSQL desde **New → Database → PostgreSQL**.
    Mantener el volumen persistente y la red privada. No agregar pgAdmin.
-3. Crear `backend` desde `robertofabiot/moica-hackathon`, rama **`main`**,
+3. Crear `backend` desde `robertofabiot/moica`, rama **`main`**,
    **Settings → Root Directory: `/backend`**. Railway detecta `Dockerfile`. No
    poner comandos de build/start adicionales: se usa el `ENTRYPOINT` de la imagen.
    En **Settings → Source** activar **Wait for CI**. En **Settings → Deploy**,

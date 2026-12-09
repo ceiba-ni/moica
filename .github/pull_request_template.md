@@ -57,7 +57,7 @@ recurso, estado de cuenta y segundo factor cuando corresponda. Escribe
 Obligatorias cuando cambia la interfaz: teléfono, tableta y escritorio.
 Se adjuntan al PR mediante GitHub (arrastrar al cuerpo). No se guardan
 en Docs/, frontend/, una carpeta Evidencias/ ni otra parte del repositorio,
-salvo exigencia expresa de la competencia o decisión documentada del equipo.
+salvo decisión documentada del equipo.
 medidas.json (o medidas-*.json) sigue la misma regla.
 Escribe «No aplica» si el PR no toca UI.
 -->

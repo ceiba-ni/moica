@@ -5,18 +5,16 @@
 | Dato | Definición |
 |---|---|
 | Estado | Definición funcional consolidada |
-| Proyecto | Hackathon UAM 2026 — categoría Avanzado |
-| Reto | Conecta Emprende |
 | Equipo | Nova Studios |
 | Última actualización | 10 de agosto de 2026 |
 
 ---
 
-## 1. Contexto del reto
+## 1. Contexto del problema
 
-El reto Conecta Emprende parte de la desconexión entre quienes ofrecen servicios y las personas o empresas que los necesitan. En el contexto local, gran parte de esta oferta se promociona mediante redes sociales, recomendaciones personales y contactos informales. La información se encuentra dispersa y no siempre ofrece mecanismos suficientes para conocer la experiencia, disponibilidad o reputación de un prestador.
+Moica parte de la desconexión entre quienes ofrecen servicios y las personas o empresas que los necesitan. En el contexto local, gran parte de esta oferta se promociona mediante redes sociales, recomendaciones personales y contactos informales. La información se encuentra dispersa y no siempre ofrece mecanismos suficientes para conocer la experiencia, disponibilidad o reputación de un prestador.
 
-El reto también contempla la conexión con proveedores de insumos, materia prima y equipos productivos. Sin embargo, Moica concentrará su MVP en la contratación de servicios. Esta delimitación permite atender una parte clara y relevante del problema mediante un ciclo funcional completo y viable para el tiempo y los recursos de la hackathon. La incorporación de proveedores e insumos podrá evaluarse como una expansión futura.
+El problema también abarca la conexión con proveedores de insumos, materia prima y equipos productivos. Sin embargo, Moica concentrará su MVP en la contratación de servicios. Esta delimitación permite atender una parte clara y relevante del problema mediante un ciclo funcional completo y viable para el tiempo y los recursos disponibles. La incorporación de proveedores e insumos podrá evaluarse como una expansión futura.
 
 ## 2. Definición del producto
 
@@ -563,7 +561,7 @@ Las siguientes funciones no se consideran necesarias para la primera versión:
 - Formulario de apelación dentro de la aplicación.
 - Aplicación móvil nativa.
 
-Estas funciones podrán evaluarse para versiones futuras sin comprometer el alcance principal de la hackathon.
+Estas funciones podrán evaluarse para versiones futuras sin comprometer el alcance principal del MVP.
 
 ## 16. Reglas de negocio consolidadas
 
@@ -625,7 +623,7 @@ Estas funciones podrán evaluarse para versiones futuras sin comprometer el alca
 | Contenedores | Docker |
 | Área administrativa | Ruta `/admin` dentro del mismo frontend React |
 
-El MVP se desarrollará como un backend modular con una sola base de datos. Por el tamaño del equipo y el plazo de la hackathon, no se recomienda dividirlo en microservicios.
+El MVP se desarrollará como un backend modular con una sola base de datos. Por el tamaño del equipo y el plazo del MVP, no se recomienda dividirlo en microservicios.
 
 El chat almacenará los mensajes en PostgreSQL y protegerá su tránsito mediante HTTPS/TLS y controles de autorización. El administrador accederá únicamente mediante el área `/admin`, protegida por el rol administrativo y por el segundo factor.
 
