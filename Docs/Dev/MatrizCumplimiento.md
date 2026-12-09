@@ -2106,3 +2106,28 @@ Una casilla vacía significa que ahí no aplica, no que fallara.
 | Nace de `develop` | `git merge-base origin/develop HEAD` | Sí | | Devuelve `31f8119`, el HEAD de `origin/develop` |
 | Revisión en navegador a tres tamaños | `npm run dev` y navegador a 375x812, 768x1024 y 1280x800 | Sí | | Las siete secciones se recorrieron a 375x812; el hero y «Hecho en Nicaragua» también a 768x1024 y 1280x800. Sin el backend, `/api/auth/sesion` responde 502 y la página se pinta igual. Las capturas no se versionan: se adjuntan a mano al PR |
 | Medición de desbordamiento | `scrollWidth` frente a `clientWidth` | Sí | | Sin desbordamiento horizontal: 375 = 375, 753 = 753 y 1265 = 1265 (la barra de desplazamiento ocupa 15 px). Las cintas de oficios sobresalen de su sección, pero `overflow: clip` las recorta |
+
+## Aceptar exige la verificación básica vigente
+
+Corrección del bug [#58](https://github.com/robertofabiot/moica/issues/58): un
+prestador con la verificación básica revocada todavía podía aceptar las
+solicitudes que habían quedado en `PENDIENTE`. Resultado real de cada
+comprobación.
+
+- **Local**: `./mvnw verify -DskipITs` en el backend sobre
+  `fix/aceptar-tras-revocar-verificacion`: compilación, Spotless, SpotBugs y
+  **175 pruebas unitarias** en verde. Las de integración no se pudieron correr
+  en local: el equipo no tiene Docker para Testcontainers.
+- **CI**: [PR #59](https://github.com/robertofabiot/moica/pull/59) contra
+  `develop`; los cinco checks de `ci.yml` en verde sobre `1aed56e` en la
+  [ejecución 48225669466](https://github.com/robertofabiot/moica/actions/runs/48225669466).
+  El job de backend corrió **611 pruebas de integración**, 22 de ellas en
+  `SolicitudServicioIT`, sin fallos ni omisiones.
+
+| Control | Cómo se comprueba | Local | CI | Evidencia |
+|---|---|---|---|---|
+| Aceptar sin verificación básica | `SolicitudServicioIT.trasRevocarLaBasicaElPrestadorNoAceptaUnaPendientePeroCierraLasDemas` | No | Sí | Un administrador revoca la básica por la ruta real. Aceptar una pendiente responde 409 `VERIFICACION_BASICA_REQUERIDA`, la solicitud sigue `PENDIENTE` y el historial no crece |
+| Cierre de las pendientes | La misma prueba | No | Sí | Tras la revocación, el prestador todavía rechaza y el cliente todavía cancela |
+| Compromisos ya aceptados | La misma prueba | No | Sí | Una solicitud aceptada antes de la revocación se completa con normalidad (D-VER-03) |
+| Concurrencia con la revocación | Revisión de `SolicitudServicioService.aceptar` y `PerfilPrestadorService.bloquearParaAceptarSolicitud` | Sí | | La verificación se lee con el perfil bloqueado (`PESSIMISTIC_WRITE`), como al activar un servicio. Aceptar bloquea la solicitud y luego el perfil; la revocación bloquea el perfil y luego la solicitud de verificación: no hay filas compartidas en orden inverso |
+| Sin regresiones | `./mvnw verify` en CI | | Sí | Las 611 pruebas de integración y las unitarias en verde |
