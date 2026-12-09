@@ -42,6 +42,23 @@ describe('PieDePagina', () => {
     expect(screen.getByRole('link', { name: 'Eventos' })).toBeVisible();
   });
 
+  it('lleva «Sobre nosotros» a su página y deja las demás como anclas de maqueta', () => {
+    render(
+      <MemoryRouter>
+        <PieDePagina />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('link', { name: 'Sobre nosotros' })).toHaveAttribute(
+      'href',
+      '/sobre-moica'
+    );
+    expect(screen.getByRole('link', { name: 'Cómo funciona' })).toHaveAttribute(
+      'href',
+      '#como-funciona'
+    );
+  });
+
   it('expone las redes con nombre accesible y destino externo', () => {
     render(
       <MemoryRouter>

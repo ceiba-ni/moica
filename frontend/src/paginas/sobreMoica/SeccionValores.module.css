@@ -1,0 +1,231 @@
+/*
+ * «Lo que nos mueve»: propósito, visión y un mosaico de cinco valores.
+ */
+
+.rumbo {
+  display: grid;
+  gap: var(--gap-lg);
+  margin: 0;
+}
+
+.entrada {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  padding-left: var(--gap-lg);
+  border-left: 0.25rem solid var(--color-primary-500);
+}
+
+.entrada:nth-child(2) {
+  border-left-color: var(--color-secondary-500);
+}
+
+.termino {
+  color: var(--color-neutral-600);
+  font-family: var(--font-family-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.definicion {
+  margin: 0;
+  color: var(--color-neutral-900);
+  font-family: var(--font-family-primary);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+/* ==========================================================================
+   Mosaico de valores
+   ========================================================================== */
+
+.valores {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.valor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--gap-xs);
+  min-height: 11rem;
+  padding: var(--gap-lg);
+  overflow: clip;
+  border-radius: var(--radius-xl);
+}
+
+/*
+ * Una pieza grande asoma por la esquina y crece al pasar por encima. Es un
+ * tono sólido y va detrás del texto (`::before`), así el contraste del texto
+ * nunca baja de lo que da el fondo.
+ */
+.valor::before {
+  content: '';
+  position: absolute;
+  top: -2.5rem;
+  right: -2.5rem;
+  width: 8rem;
+  height: 8rem;
+  border-radius: var(--radius-full);
+  background-color: var(--pieza);
+  transition: transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.valor:hover::before {
+  transform: scale(1.35);
+}
+
+.numero {
+  position: absolute;
+  top: var(--gap-lg);
+  left: var(--gap-lg);
+  font-family: var(--font-family-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.08em;
+}
+
+.nombre {
+  position: relative;
+  font-family: var(--font-family-primary);
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.descripcion {
+  position: relative;
+  max-width: 34ch;
+  font-size: var(--font-size-base);
+}
+
+.confianza {
+  --pieza: var(--color-primary-700);
+  background-color: var(--color-primary-500);
+  color: var(--color-neutral-0);
+}
+
+.comunidad {
+  --pieza: var(--color-secondary-50);
+  background-color: var(--color-secondary-100);
+  color: var(--color-secondary-900);
+}
+
+.transparencia {
+  --pieza: var(--color-secondary-900);
+  background-color: var(--color-secondary-700);
+  color: var(--color-neutral-0);
+}
+
+.inclusion {
+  --pieza: var(--color-primary-300);
+  background-color: var(--color-warning-500);
+  color: var(--color-neutral-900);
+}
+
+.crecimiento {
+  --pieza: var(--color-primary-200);
+  background-color: var(--color-primary-100);
+  color: var(--color-primary-700);
+}
+
+/* La pieza de cada valor cambia de forma: círculo, cuarto, cápsula. */
+.transparencia::before,
+.crecimiento::before {
+  border-radius: 0 0 0 100%;
+}
+
+.inclusion::before {
+  width: 10rem;
+  height: 5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .valor::before {
+    transition: none;
+  }
+}
+
+@media (min-width: 48rem) {
+  .rumbo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap-2xl);
+  }
+
+  .definicion {
+    font-size: var(--font-size-xl);
+  }
+
+  .valores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .confianza,
+  .crecimiento {
+    grid-column: 1 / -1;
+  }
+
+  .transparencia {
+    grid-row: span 2;
+  }
+}
+
+/* Escritorio: Confianza grande, Transparencia alta y Crecimiento a lo ancho. */
+@media (min-width: 64rem) {
+  .valores {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(12rem, auto);
+  }
+
+  .confianza {
+    grid-column: 1 / 3;
+    grid-row: 1 / 3;
+  }
+
+  .confianza .nombre {
+    font-size: var(--font-size-4xl);
+  }
+
+  .confianza .descripcion {
+    font-size: var(--font-size-lg);
+  }
+
+  .confianza::before {
+    width: 16rem;
+    height: 16rem;
+    top: -4rem;
+    right: -4rem;
+  }
+
+  .comunidad {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .transparencia {
+    grid-column: 4;
+    grid-row: 1 / 3;
+  }
+
+  .inclusion {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .crecimiento {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    min-height: 8rem;
+  }
+}

@@ -55,8 +55,10 @@ import {
   RUTA_SOLICITUDES,
 } from './capacidades/solicitud';
 import { ColaDeVerificaciones, RUTA_ADMIN_VERIFICACIONES } from './capacidades/verificacion';
+import { RUTA_SOBRE_MOICA } from './comun/rutas';
 import Inicio from './paginas/Inicio';
 import RutaNoEncontrada from './paginas/RutaNoEncontrada';
+import SobreMoica from './paginas/sobreMoica/SobreMoica';
 
 /**
  * Mapa de rutas de Moica.
@@ -83,6 +85,7 @@ export default function App() {
       <AvisoDeEstadoDeCuenta />
       <Routes>
         <Route path="/" element={<Inicio />} />
+        <Route path={RUTA_SOBRE_MOICA} element={<SobreMoica />} />
         <Route path={RUTA_EXPLORAR} element={<ExplorarServicios />} />
         <Route path={RUTA_DETALLE_SERVICIO} element={<DetalleDeServicio />} />
         <Route path={RUTA_PRESTADOR_PUBLICO} element={<PrestadorPublico />} />

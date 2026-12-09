@@ -1,0 +1,114 @@
+/*
+ * Cintas cruzadas de oficios. Más anchas que la pantalla para que el giro no
+ * deje ver sus extremos; el contenedor recorta lo que sobra. Se recorta con
+ * `clip` y no con `hidden`: un contenedor de scroll dejaría la animación
+ * ligada al scroll sin línea de tiempo.
+ */
+
+.cintas {
+  position: relative;
+  display: grid;
+  padding-block: var(--gap-xl);
+  overflow: clip;
+}
+
+.cinta {
+  grid-area: 1 / 1;
+  width: calc(100% + 6rem);
+  margin-inline: -3rem;
+  padding-block: var(--gap-sm);
+  overflow: clip;
+  font-family: var(--font-family-primary);
+  font-weight: var(--font-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cintaNaranja {
+  z-index: 1;
+  background-color: var(--color-primary-500);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-neutral-0);
+  rotate: -2.5deg;
+}
+
+.cintaTeal {
+  background-color: var(--color-secondary-900);
+  color: var(--color-secondary-50);
+  rotate: 2deg;
+}
+
+.pista {
+  display: flex;
+  width: max-content;
+}
+
+.oficio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-lg);
+  padding-right: var(--gap-lg);
+  font-size: var(--font-size-md);
+  white-space: nowrap;
+}
+
+/* Entre oficio y oficio, una pieza de mosaico. */
+.oficio::after {
+  content: '';
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 0.15rem;
+  background-color: currentColor;
+  opacity: 0.7;
+  transform: rotate(45deg);
+}
+
+.cintaNaranja .oficio:nth-child(3n + 2)::after {
+  background-color: var(--color-warning-500);
+  opacity: 1;
+}
+
+.cintaTeal .oficio:nth-child(3n + 2)::after {
+  background-color: var(--color-primary-300);
+  opacity: 1;
+}
+
+/* La pista se desliza con el scroll: la naranja hacia la izquierda, la teal al revés. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .pista {
+      animation: deslizar linear both;
+      animation-timeline: view();
+    }
+
+    .cintaTeal .pista {
+      animation-direction: reverse;
+    }
+  }
+}
+
+@keyframes deslizar {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-25%);
+  }
+}
+
+@media (min-width: 48rem) {
+  .cintas {
+    padding-block: var(--gap-2xl);
+  }
+
+  .cinta {
+    padding-block: var(--gap-md);
+  }
+
+  .oficio {
+    gap: var(--gap-xl);
+    padding-right: var(--gap-xl);
+    font-size: var(--font-size-xl);
+  }
+}
