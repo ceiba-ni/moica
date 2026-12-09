@@ -5,7 +5,7 @@
 
 **La confianza se construye entre todos.**
 
-*Un proyecto de Nova Studios*
+*Un proyecto de Ceiba*
 
 [![Licencia: Inspección](https://img.shields.io/badge/licencia-inspecci%C3%B3n-lightgrey.svg)](LICENSE)
 [![Java 21](https://img.shields.io/badge/Java-21%20LTS-ED8B00?logo=openjdk&logoColor=white)](backend/pom.xml)
@@ -283,7 +283,7 @@ Detalle en [`Docs/Dev/DespliegueProduccion.md`](Docs/Dev/DespliegueProduccion.md
 
 ```bash
 # 1. Clonar e inicializar entorno
-git clone https://github.com/robertofabiot/moica.git && cd moica
+git clone https://github.com/ceiba-ni/moica.git && cd moica
 cp .env.example .env
 
 # 2. Levantar base de datos PostgreSQL

@@ -47,7 +47,7 @@ export function SeccionOrigen() {
           <figcaption className={estilos.leyenda}>
             de las personas encuestadas calificó con 3 o más, en una escala del 1 al 5, lo difícil
             que es encontrar a un prestador de confianza sin referencias previas.
-            <span className={estilos.fuente}>Investigación de mercado de Nova Studios, 2026.</span>
+            <span className={estilos.fuente}>Investigación de mercado de Ceiba, 2026.</span>
           </figcaption>
         </figure>
       </div>

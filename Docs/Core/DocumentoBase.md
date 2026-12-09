@@ -5,7 +5,6 @@
 * Erving Miranda
 * Hazell Borgen
 * Leslie Galeano
-* Reymari Tijerino
 * Roberto Tercero
 
 **Sprint 1**

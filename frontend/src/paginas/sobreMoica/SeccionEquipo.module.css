@@ -24,15 +24,6 @@
   gap: var(--gap-sm);
 }
 
-/* En dos columnas, la quinta pieza se centra en vez de quedarse sola a un lado. */
-.integrante:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
-
-.integrante:last-child:nth-child(odd) .iniciales {
-  max-width: calc(50% - var(--gap-md) / 2);
-}
-
 .iniciales {
   display: grid;
   place-items: center;
@@ -76,11 +67,6 @@
   color: var(--color-secondary-900);
 }
 
-.integrante:nth-child(5) .iniciales {
-  background-color: var(--color-primary-200);
-  color: var(--color-primary-700);
-}
-
 .nombre {
   color: var(--color-neutral-900);
   font-family: var(--font-family-primary);
@@ -95,23 +81,10 @@
   }
 }
 
-/* Desde tableta: tres arriba y dos abajo, desplazadas media pieza como un mosaico. */
+/* Desde tableta: las cuatro piezas en una fila. */
 @media (min-width: 48rem) {
   .integrantes {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .integrante,
-  .integrante:last-child:nth-child(odd) {
-    grid-column: span 2;
-  }
-
-  .integrante:nth-child(4) {
-    grid-column: 2 / 4;
-  }
-
-  .integrante:last-child:nth-child(odd) .iniciales {
-    max-width: 9rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .nombre {
@@ -119,10 +92,14 @@
   }
 }
 
-/* Escritorio: texto a un lado y las cinco piezas al otro. */
+/* Escritorio: texto a un lado y las cuatro piezas al otro, en dos filas como un mosaico. */
 @media (min-width: 64rem) {
   .disposicion {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
     gap: var(--gap-3xl);
+  }
+
+  .integrantes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
