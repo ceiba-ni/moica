@@ -14,7 +14,16 @@ test('audita accesibilidad crítica, PWA y overflow en los viewports finales', a
   page,
 }, testInfo) => {
   test.setTimeout(180_000);
-  const rutas = ['/', '/registro', '/401', '/403', '/403-2fa', '/iniciar-sesion', '/explorar'];
+  const rutas = [
+    '/',
+    '/sobre-moica',
+    '/registro',
+    '/401',
+    '/403',
+    '/403-2fa',
+    '/iniciar-sesion',
+    '/explorar',
+  ];
   for (const ruta of rutas) {
     await page.goto(ruta);
     await page.addStyleTag({

@@ -56,6 +56,13 @@
   color: var(--color-primary-700);
 }
 
+.enlaceNav[aria-current='page'] {
+  color: var(--color-primary-700);
+  text-decoration: underline;
+  text-decoration-thickness: var(--border-width-sm);
+  text-underline-offset: 0.35em;
+}
+
 .acciones {
   display: flex;
   flex-wrap: wrap;

@@ -1,0 +1,128 @@
+/*
+ * «Hecho en Nicaragua»: el equipo como piezas con sus iniciales.
+ */
+
+.disposicion {
+  display: grid;
+  align-items: center;
+  gap: var(--gap-2xl);
+}
+
+.integrantes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-lg) var(--gap-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.integrante {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap-sm);
+}
+
+/* En dos columnas, la quinta pieza se centra en vez de quedarse sola a un lado. */
+.integrante:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.integrante:last-child:nth-child(odd) .iniciales {
+  max-width: calc(50% - var(--gap-md) / 2);
+}
+
+.iniciales {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 9rem;
+  aspect-ratio: 1;
+  border-radius: var(--radius-xl);
+  background-color: var(--color-primary-500);
+  box-shadow: var(--shadow-md);
+  color: var(--color-neutral-0);
+  font-family: var(--font-family-primary);
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.02em;
+  rotate: -3deg;
+  transition:
+    rotate 300ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    translate 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.integrante:nth-child(even) .iniciales {
+  rotate: 3deg;
+}
+
+.integrante:hover .iniciales {
+  rotate: 0deg;
+  translate: 0 -0.375rem;
+}
+
+.integrante:nth-child(2) .iniciales {
+  background-color: var(--color-secondary-700);
+}
+
+.integrante:nth-child(3) .iniciales {
+  background-color: var(--color-warning-500);
+  color: var(--color-neutral-900);
+}
+
+.integrante:nth-child(4) .iniciales {
+  background-color: var(--color-secondary-100);
+  color: var(--color-secondary-900);
+}
+
+.integrante:nth-child(5) .iniciales {
+  background-color: var(--color-primary-200);
+  color: var(--color-primary-700);
+}
+
+.nombre {
+  color: var(--color-neutral-900);
+  font-family: var(--font-family-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iniciales {
+    transition: none;
+  }
+}
+
+/* Desde tableta: tres arriba y dos abajo, desplazadas media pieza como un mosaico. */
+@media (min-width: 48rem) {
+  .integrantes {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .integrante,
+  .integrante:last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+
+  .integrante:nth-child(4) {
+    grid-column: 2 / 4;
+  }
+
+  .integrante:last-child:nth-child(odd) .iniciales {
+    max-width: 9rem;
+  }
+
+  .nombre {
+    font-size: var(--font-size-base);
+  }
+}
+
+/* Escritorio: texto a un lado y las cinco piezas al otro. */
+@media (min-width: 64rem) {
+  .disposicion {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: var(--gap-3xl);
+  }
+}

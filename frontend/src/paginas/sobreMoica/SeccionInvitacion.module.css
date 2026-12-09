@@ -1,0 +1,172 @@
+/*
+ * Cierre de «Sobre Moica»: panel oscuro con piezas asomando por los bordes.
+ * Las piezas van detrás del texto y lejos de él; en teléfono solo quedan las
+ * de las esquinas para que ninguna pase por debajo de una línea.
+ */
+
+.panel {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap-lg);
+  padding: var(--gap-3xl) var(--gap-lg);
+  overflow: clip;
+  border-radius: calc(var(--radius-xl) * 1.5);
+  background-color: var(--color-secondary-900);
+  background-image: radial-gradient(
+    circle at 50% 120%,
+    color-mix(in srgb, var(--color-secondary-500) 45%, transparent),
+    transparent 60%
+  );
+  color: var(--color-neutral-0);
+  text-align: center;
+}
+
+.panel :focus-visible {
+  outline-color: var(--color-primary-200);
+}
+
+.decoracion {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+}
+
+.pieza {
+  position: absolute;
+  display: block;
+}
+
+.piezaCirculo {
+  top: -2.5rem;
+  left: -2.5rem;
+  width: 7rem;
+  height: 7rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary-500);
+}
+
+.piezaCapsula {
+  bottom: -2.25rem;
+  left: 10%;
+  width: 9rem;
+  height: 4rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-warning-500);
+}
+
+.piezaColumna {
+  top: 12%;
+  right: -2.5rem;
+  display: none;
+  width: 5.5rem;
+  height: 10rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-secondary-500);
+}
+
+.piezaCuarto {
+  right: -1rem;
+  bottom: -1rem;
+  width: 6rem;
+  height: 6rem;
+  border-radius: 100% var(--radius-md) var(--radius-md) var(--radius-md);
+  background-color: var(--color-primary-200);
+}
+
+.piezaRombo {
+  top: 22%;
+  left: 12%;
+  display: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.25rem;
+  background-color: var(--color-primary-300);
+  rotate: 45deg;
+}
+
+.piezaPunto {
+  right: 16%;
+  bottom: 30%;
+  display: none;
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-secondary-100);
+}
+
+.titulo {
+  max-width: 14ch;
+  font-family: var(--font-family-primary);
+  font-size: clamp(2.25rem, 5vw + 1rem, 4rem);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+
+.resalte {
+  color: var(--color-warning-500);
+  text-decoration: underline wavy var(--color-primary-300);
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.2em;
+}
+
+.texto {
+  max-width: 40ch;
+  color: color-mix(in srgb, var(--color-neutral-0) 88%, var(--color-secondary-900));
+  font-size: var(--font-size-md);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap-sm);
+  margin-top: var(--gap-xs);
+}
+
+.accion {
+  padding-block: var(--gap-md);
+  padding-inline: var(--gap-xl);
+  font-weight: var(--font-weight-bold);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pieza {
+    transition: transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .panel:hover .piezaCirculo {
+    transform: translate(0.75rem, 0.75rem);
+  }
+
+  .panel:hover .piezaCapsula {
+    transform: translateY(-0.75rem);
+  }
+
+  .panel:hover .piezaColumna {
+    transform: translateX(-0.75rem);
+  }
+
+  .panel:hover .piezaCuarto {
+    transform: translate(-0.5rem, -0.5rem);
+  }
+}
+
+@media (min-width: 48rem) {
+  .panel {
+    padding: calc(var(--gap-3xl) + var(--gap-lg)) var(--gap-3xl);
+  }
+
+  .piezaColumna,
+  .piezaRombo,
+  .piezaPunto {
+    display: block;
+  }
+
+  .texto {
+    font-size: var(--font-size-lg);
+  }
+}
