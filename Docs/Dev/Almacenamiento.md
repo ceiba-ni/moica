@@ -45,14 +45,14 @@ En ninguna de las dos se guarda el binario.
 ## Arquitectura
 
 ```
-prestador / portafolio -> AlmacenamientoDeImagenesPublicas   -> AlmacenamientoR2        -> bucket público
-     (services)                   (interfaz)                        (SDK de AWS)
+prestador / portafolio / servicio -> AlmacenamientoDeImagenesPublicas   -> AlmacenamientoR2        -> bucket público
+          (services)                         (interfaz)                        (SDK de AWS)
 
-verificacion           -> AlmacenamientoDeDocumentosPrivados -> AlmacenamientoPrivadoR2 -> bucket privado
-     (services)                   (interfaz)                        (SDK de AWS)
+verificacion                      -> AlmacenamientoDeDocumentosPrivados -> AlmacenamientoPrivadoR2 -> bucket privado
+          (services)                         (interfaz)                        (SDK de AWS)
 ```
 
-- Los servicios de perfil, portafolio y verificación **no conocen el SDK**:
+- Los servicios de perfil, portafolio, servicios publicados y verificación **no conocen el SDK**:
   hablan con su interfaz. La pública ofrece `guardar`, `eliminar` y `claveDe`;
   la privada ofrece `guardar`, `eliminar` y `accesoTemporalDeLectura`.
 - Son **dos interfaces y no una parametrizada** porque sus operaciones no

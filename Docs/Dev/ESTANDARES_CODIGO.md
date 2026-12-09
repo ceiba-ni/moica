@@ -63,8 +63,13 @@ es una guía, no una métrica que se persiga por sí misma.
   revés: un `service` no llama a un `controller`, y una `entity` no conoce DTO.
 - Entre capacidades (`usuario`, `prestador`, `solicitud`...), la comunicación
   pasa por el `service` de la otra capacidad, nunca por su `repository`.
-- El código compartido vive en la capacidad `comun` (errores, seguridad,
-  utilidades). `comun` no depende de ninguna capacidad concreta.
+- El código compartido vive en la capacidad `comun` (errores, almacenamiento de
+  archivos, configuración transversal, utilidades). La seguridad (cadena de
+  filtros, CSRF, cookie y propiedades de sesión) vive en `auth/seguridad`.
+  `comun` no depende de ninguna capacidad concreta, con una excepción conocida:
+  `comun/configuracion/ConfiguracionDeProduccion` importa
+  `auth.seguridad.PropiedadesDeSeguridad` para impedir que el perfil `prod`
+  arranque con cookies sin `Secure`.
 - En el frontend, una capacidad no importa archivos internos de otra: expone lo
   que comparte desde su punto de entrada.
 
@@ -132,7 +137,7 @@ cuerpo de error; revisión de que ninguna respuesta filtra detalle interno.
 - El comentario explica **por qué**, no qué. `// suma 1 al contador` sobra;
   `// el diccionario exige que la primera versión SCD2 nazca en la misma
   transacción` aporta.
-- Se comenta lo que sorprende: una decisión del plan, una restricción del
+- Se comenta lo que sorprende: una decisión de `DecisionesTecnicas.md`, una restricción del
   diccionario, un caso límite.
 - Si un comentario es necesario para entender qué hace el código, primero se
   intenta mejorar el nombre o extraer un método.
@@ -172,20 +177,36 @@ verificación de la plantilla de PR lo exige explícitamente.
 
 - Una dependencia entra en el mismo PR que la usa y con una función concreta.
   Prohibido «dejarla instalada para más adelante».
-- Debe estar en la lista aprobada del plan (sección 12) o justificarse en el PR.
+- Debe estar en la lista de dependencias aprobadas de abajo o justificarse en
+  el PR, y entonces se añade a esa lista.
 - Debe quedar fijada por `package-lock.json` o por la versión declarada en el
   `pom.xml`, y registrarse en el `README.md`.
 - Prohibido en el MVP: Tailwind, MUI, Bootstrap, Redux, WebSockets, mapas,
   pasarelas de pago, OCR, biometría y proveedores externos de verificación.
 
-Dependencias de infraestructura aprobadas después del plan:
+Dependencias aprobadas:
+
+- Backend: Spring Web, Spring Data JPA, Spring Security, Bean Validation, Spring
+  Boot Actuator, el driver de PostgreSQL, Flyway, JJWT y `java-otp`.
+- Pruebas del backend: Spring Boot Test y Testcontainers con PostgreSQL.
+- Frontend: React Router, TanStack React Query y `vite-plugin-pwa`.
+- Formularios: React Hook Form con Zod y `@hookform/resolvers`.
+- Pruebas del frontend: Vitest con React Testing Library y Playwright para los
+  recorridos críticos.
+
+Dependencias con una justificación propia:
 
 | Dependencia | Para qué | Decisión |
 |---|---|---|
 | `software.amazon.awssdk:s3` | Almacenamiento de objetos en Cloudflare R2 por su compatibilidad con S3 | [Almacenamiento.md](Almacenamiento.md) |
+| `software.amazon.awssdk:apache5-client` | Cliente HTTP síncrono del SDK, declarado para fijar el tiempo máximo de conexión con R2 | [Almacenamiento.md](Almacenamiento.md) y comentario en `backend/pom.xml` |
+| `commons-codec:commons-codec` | Base32 del secreto TOTP, alfabeto que esperan las aplicaciones autenticadoras y que el JDK no trae | Comentario en `backend/pom.xml` |
+| `qrcode.react` | Código QR de activación del segundo factor | Uso en `frontend/src/capacidades/auth/componentes/ActivacionDeSegundoFactor.tsx` |
+| `otpauth` (desarrollo) | Generar códigos TOTP en los recorridos E2E | Uso en `frontend/e2e/support.ts` |
+| `@axe-core/playwright` (desarrollo) | Auditoría automática de accesibilidad en los recorridos E2E | Uso en `frontend/e2e/calidad.spec.ts` |
 
 **Cómo se comprueba:** `npm ci` respeta el lockfile; la revisión del PR
-contrasta cada dependencia nueva contra el plan.
+contrasta cada dependencia nueva contra esta lista.
 
 ## 13. Abstracciones a tiempo
 

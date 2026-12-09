@@ -46,6 +46,8 @@ Copy-Item .env.example .env
 | `MOICA_R2_BUCKET_PRIVADO` | Nombre del bucket privado de expedientes ya aprovisionado | Backend |
 | `MOICA_DOCUMENTO_TAMANO_MAXIMO` | Maximo por documento del expediente (por omision `5MB`; no admite mas) | Backend |
 | `MOICA_DOCUMENTO_URL_TEMPORAL_DURACION` | Duracion del enlace temporal con el que se abre un documento (por omision `PT5M`; no admite mas de una hora) | Backend |
+| `MOICA_SEED_DEMO_ENABLED` | Activa la carga explicita de datos ficticios de demostracion (por omision `false`); ver [Backend](#backend) | Backend |
+| `MOICA_SEED_DEMO_IMAGENES_*` | Nueve variables opcionales (`PLOMERIA`, `ELECTRICIDAD`, `CARPINTERIA`, `MAQUILLAJE`, `BARBERIA`, `UNAS`, `COMPUTADORAS`, `DISENO`, `SOPORTE`) con hasta tres object keys publicos existentes, separados por comas; vacias por omision | Backend |
 
 Los valores de `.env.example` son de desarrollo local. En produccion cada variable se define en el entorno del servidor; ningun secreto se versiona.
 

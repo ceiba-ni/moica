@@ -16,7 +16,7 @@
 [![Cloudflare R2](https://img.shields.io/badge/Cloudflare-R2%20(S3--API)-F38020?logo=cloudflare&logoColor=white)](Docs/Dev/Almacenamiento.md)
 [![Docker](https://img.shields.io/badge/Docker-Multi--stage-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
 [![PWA Ready](https://img.shields.io/badge/PWA-Mobile--First-purple.svg)](frontend/vite.config.ts)
-[![Despliegue Railway](https://img.shields.io/badge/Deploy-Railway%20Production-0B0D0E?logo=railway&logoColor=white)](https://frontend-production-90df.up.railway.app)
+[![Despliegue Railway](https://img.shields.io/badge/Deploy-Railway%20inactivo-lightgrey?logo=railway&logoColor=white)](Docs/Dev/DespliegueProduccion.md)
 [![Code Style](https://img.shields.io/badge/Code%20Style-Google%20Java%20Format-blue.svg)](backend/pom.xml)
 
 </div>
@@ -151,17 +151,17 @@ flowchart LR
 | Área | Tecnologías clave | Propósito técnico |
 |---|---|---|
 | **Backend** | Java 21 LTS · Spring Boot 4.0.7 | Núcleo de la API REST, inyección de dependencias y servidor embebido Tomcat. |
-| | Jakarta Validation · Spring Data JPA · Flyway 10+ | Validación declarativa de DTOs, persistencia relacional ORM y migraciones versionadas. |
+| | Jakarta Validation · Spring Data JPA · Flyway 11 | Validación declarativa de DTOs, persistencia relacional ORM y migraciones versionadas. |
 | | Spring Security · JJWT 0.13.0 · BCrypt | Cadena de filtros de seguridad, tokens HMAC-SHA256 y hashing de contraseñas. |
 | | java-otp 0.4.0 · commons-codec | Implementación nativa de RFC 6238 (TOTP) sobre `javax.crypto` y codificación Base32. |
 | | AWS SDK for Java v2 2.46.7 (`s3`, `apache5-client`) | Integración con Cloudflare R2 y generación de URLs firmadas (`S3Presigner`). |
 | **Frontend** | React 19.2 · TypeScript 6.0 · Vite 8.2 | SPA reactiva con tipado estático riguroso y empaquetado de alto rendimiento. |
 | | vite-plugin-pwa 1.3 (Workbox) | Soporte de Progressive Web App instalable y precarga de activos estáticos. |
 | | React Router 8.3 · TanStack Query 5.101 | Enrutamiento del cliente y sincronización asíncrona de estado del servidor. |
-| | React Hook Form 7.85 · Zod 4.4 · qrcode.react | Manejo accesible de formularios, validación de esquemas y generación de QR para 2FA. |
-| **Pruebas** | Testcontainers 1.21 · PostgreSQL Container · MockMvc | Pruebas de integración reales (`*IT`) del backend contra PostgreSQL en Docker. |
+| | React Hook Form 7.85 · @hookform/resolvers 5.9 · Zod 4.4 · qrcode.react | Manejo accesible de formularios, validación de esquemas y generación de QR para 2FA. |
+| **Pruebas** | Testcontainers 1.21 · PostgreSQL Container · `java.net.http.HttpClient` | Pruebas de integración reales (`*IT`) del backend: `@SpringBootTest` levanta el servidor en un puerto aleatorio (`@LocalServerPort`) contra PostgreSQL en Docker. |
 | | Vitest 4.1 · Testing Library 16.3 · JSDOM 30 | Pruebas unitarias y de componentes frontend orientadas a accesibilidad. |
-| | Playwright 1.63 · @axe-core/playwright 4.13 | Recorridos extremo a extremo y auditoría de accesibilidad contra la aplicación real. |
+| | Playwright 1.63 · @axe-core/playwright 4.13 · otpauth 9.5 | Recorridos extremo a extremo, auditoría de accesibilidad y códigos TOTP de prueba contra la aplicación real. |
 | **Calidad** | SpotBugs 4.10 · Spotless 3.9 · ESLint 10 · Prettier | Análisis estático de defectos, Google Java Format y estandarización de estilo. |
 | **Infra** | Docker · Docker Compose · Nginx 1.28 Alpine | Contenedores de desarrollo y producción; reverse proxy de mismo origen. |
 
@@ -183,12 +183,12 @@ moica/
 │   ├── pom.xml                    # Configuración de dependencias Maven y plugins de calidad
 │   └── src/
 │       ├── main/java/com/moica/   # Monolito modular agrupado por capacidades de dominio
-│       │   ├── admin/             # Métricas, panel administrativo y bootstrapping
-│       │   ├── auth/              # JWT, cookies HttpOnly, sesiones y segundo factor TOTP
+│       │   ├── admin/             # Resumen del área administrativa y listado de administradores
+│       │   ├── auth/              # JWT, cookies HttpOnly, sesiones, segundo factor TOTP y seguridad (CSRF, filtro de sesión)
 │       │   ├── calificacion/      # Evaluaciones bidireccionales y cálculo de reputación
 │       │   ├── catalogo/          # Taxonomía de oficios y división territorial (Managua)
 │       │   ├── chat/              # Mensajería interna e historial por solicitud
-│       │   ├── comun/             # Filtros CSRF, seguridad y manejo uniforme de errores
+│       │   ├── comun/             # Almacenamiento R2, configuración transversal (perfil prod, reloj, tareas) y errores uniformes
 │       │   ├── demo/              # Seeder explícito de datos ficticios (MOICA_SEED_DEMO_ENABLED)
 │       │   ├── moderacion/        # Casos de disputa, medidas disciplinarias e historial SCD2
 │       │   ├── portafolio/        # Galería de trabajos anteriores del prestador
@@ -202,12 +202,16 @@ moica/
 │   ├── Dockerfile                 # Multi-stage build con Nginx Alpine de producción
 │   ├── package.json               # Dependencias npm y scripts de compilación
 │   ├── vite.config.ts             # Configuración de Vite, proxy inverso y Service Worker
+│   ├── nginx/                     # Plantilla de Nginx, cabeceras y configuración en tiempo de arranque
+│   ├── e2e/                       # Recorridos Playwright extremo a extremo
 │   └── src/
 │       ├── capacidades/           # Módulos cliente espejados con el backend
 │       ├── comun/                 # Componentes UI compartidos, layout y diseño
 │       └── paginas/               # Vistas principales de enrutamiento
+├── .github/                       # CI (workflows/ci.yml, convenciones.yml) y plantilla de PR
 ├── scripts/                       # Runner de pruebas E2E y smoke reproducible de producción
 ├── docker-compose.yml             # Servicios locales (PostgreSQL 15 + pgAdmin 4)
+├── compose.smoke.yml              # Imágenes de producción + PostgreSQL 18 desechable (smoke y E2E)
 ├── .env.example                   # Plantilla de variables de entorno seguras
 └── README.md                      # Este documento
 ```
@@ -226,15 +230,16 @@ La configuración sigue el estándar de *12-Factor App*. Copie la plantilla base
 | `MOICA_DB_NOMBRE` | Nombre de la base de datos PostgreSQL | Sí | `moica_db` |
 | `MOICA_DB_USUARIO` | Usuario de PostgreSQL | Sí | `moica_dev` |
 | `MOICA_DB_CLAVE` | Contraseña de PostgreSQL | Sí | `clave_local_de_desarrollo` |
-| `MOICA_DB_HOST` | Host de conexión para el backend | Sí | `localhost` |
-| `MOICA_DB_PORT` | Puerto de PostgreSQL (cambiar a `5433` si `5432` está en uso) | Sí | `5432` |
+| `MOICA_DB_HOST` | Host de conexión para el backend (por omisión `localhost`) | No (Sí en prod) | `localhost` |
+| `MOICA_DB_PORT` | Puerto de PostgreSQL (cambiar a `5433` si `5432` está en uso; por omisión `5432`) | No (Sí en prod) | `5432` |
 | `MOICA_PGADMIN_EMAIL` | Correo de acceso a pgAdmin (lo exige `docker compose`; pgAdmin rechaza dominios reservados como `.local`) | Sí | `dev@moica.example.com` |
 | `MOICA_PGADMIN_CLAVE` | Contraseña de acceso a pgAdmin (lo exige `docker compose`) | Sí | `clave_local_de_pgadmin` |
 | `MOICA_PGADMIN_PORT` | Puerto local de pgAdmin | No | `5050` |
-| `MOICA_BACKEND_PORT` | Puerto HTTP del servidor Spring Boot | No | `8080` |
+| `MOICA_BACKEND_PORT` | Puerto HTTP del servidor Spring Boot; tiene prioridad sobre `PORT` | No | `8080` |
+| `PORT` | Puerto alternativo del backend si falta `MOICA_BACKEND_PORT` (por omisión `8080`); en Nginx, puerto de escucha | No | `8080` |
 | `MOICA_JWT_SECRETO` | Clave criptográfica para firma HMAC-SHA256 (mínimo 32 bytes) | Sí | `secreto_local_de_desarrollo_cambialo_en_produccion` |
 | `MOICA_SESION_DURACION`| Duración de la sesión en formato ISO-8601 | No | `P7D` |
-| `MOICA_COOKIE_SEGURA` | Atributo `Secure` en cookies (`false` local, `true` prod HTTPS) | Sí | `false` |
+| `MOICA_COOKIE_SEGURA` | Atributo `Secure` en cookies (`false` local y por omisión; `true` en prod HTTPS, donde `false` impide arrancar) | No (Sí en prod) | `false` |
 | `MOICA_TOTP_CLAVE_CIFRADO`| Clave AES-GCM para cifrar secretos TOTP en reposo (Base64) | Sí | `Y2xhdmUtcHVibGljYS1kZS1kZXNhcnJvbGxvLW1vaWM=` |
 | `MOICA_R2_ID_CUENTA` | Account ID de Cloudflare para bucket público | Cond.* | `id_cuenta_ejemplo` |
 | `MOICA_R2_ACCESS_KEY_ID` | Access Key ID para bucket público | Cond.* | `access_key_publica` |
@@ -250,9 +255,22 @@ La configuración sigue el estándar de *12-Factor App*. Copie la plantilla base
 | `MOICA_DOCUMENTO_URL_TEMPORAL_DURACION` | Expiración de enlaces prefirmados (máx 1 hora) | No | `PT5M` |
 | `MOICA_ADMIN_CORREO` | Correo de la cuenta a promover como administrador al arrancar | No | `admin@moica.ni` |
 | `MOICA_EXPIRACION_MEDIDAS_PERIODO` | Chequeo de vencimiento de sanciones temporales | No | `PT1M` |
-| `MOICA_SOPORTE_CANAL` | Contacto externo para recepción de apelaciones | No | `soporte@moica.ni` |
+| `MOICA_SOPORTE_CANAL` | Contacto externo para recepción de apelaciones; en prod el marcador `soporte@moica.ni` impide arrancar | No (Sí en prod) | `soporte@moica.ni` |
+| `MOICA_SEED_DEMO_ENABLED` | Activa la carga de datos ficticios de demostración (ver [Producción](#producción)) | No | `false` |
+| `MOICA_SEED_DEMO_IMAGENES_*` | Nueve variables (`PLOMERIA`, `ELECTRICIDAD`, `CARPINTERIA`, `MAQUILLAJE`, `BARBERIA`, `UNAS`, `COMPUTADORAS`, `DISENO`, `SOPORTE`) con hasta tres object keys públicos por servicio | No | *(vacías)* |
 
 *\* Condicional: Si no se configuran las variables de R2, el sistema arranca con normalidad; solo las acciones multimedia responderán `503 ALMACENAMIENTO_NO_DISPONIBLE`.*
+
+Variables que solo aplican al despliegue de producción (se configuran en el proveedor, no en `.env`):
+
+| Variable | Servicio | Propósito | Valor |
+|---|---|---|---|
+| `SPRING_PROFILES_ACTIVE` | Backend | Activa el perfil `prod`, que exige `MOICA_COOKIE_SEGURA=true` y un `MOICA_SOPORTE_CANAL` atendido | `prod` |
+| `MOICA_BACKEND_UPSTREAM` | Frontend (Nginx) | Destino privado `host:puerto` del backend (obligatoria) | `backend:8080` |
+| `MOICA_PUBLIC_SCHEME` | Frontend (Nginx) | Protocolo del origen externo | `https` (por omisión) |
+| `MOICA_PUBLIC_PORT` | Frontend (Nginx) | Puerto del origen externo | `443` (por omisión) |
+
+Detalle en [`Docs/Dev/DespliegueProduccion.md`](Docs/Dev/DespliegueProduccion.md).
 
 ---
 
@@ -510,7 +528,7 @@ demo y las garantías.
 * **Arquitectura Docker:** Contenedor Nginx Alpine (sirviendo la PWA y actuando como *Reverse Proxy* de mismo origen) + Contenedor Spring Boot 4 (Java 21 JRE).
 * **PostgreSQL remoto:** Instancia administrada PostgreSQL 18 en red privada interna sin puertos expuestos públicamente.
 * **Cloudflare R2:** Buckets `moica-publico-dev` (imágenes públicas) y `moica-privado-dev` (expedientes protegidos con firma temporal).
-* **URL pública de la aplicación:** 🌐 **[https://frontend-production-90df.up.railway.app](https://frontend-production-90df.up.railway.app)**
+* **URL pública de la aplicación:** `https://frontend-production-90df.up.railway.app`. **Inactiva desde octubre de 2026:** los despliegues de Railway figuran como inactivos desde el 6 de octubre de 2026 y la URL responde `404 Application not found`. Volver a publicarla exige reactivar los servicios en Railway.
 * **Guía técnica de despliegue:** 👉 [**Docs/Dev/DespliegueProduccion.md**](Docs/Dev/DespliegueProduccion.md)
 
 ---
@@ -520,9 +538,13 @@ demo y las garantías.
 * [`Docs/Core/DefinicionProducto.md`](Docs/Core/DefinicionProducto.md) — Definición funcional consolidada y reglas de negocio del MVP.
 * [`Docs/Core/GIT_WORKFLOW.md`](Docs/Core/GIT_WORKFLOW.md) — Flujo de trabajo en Git (GitFlow simplificado) y Conventional Commits.
 * [`Docs/Dev/ContratoDeApi.md`](Docs/Dev/ContratoDeApi.md) — Contrato de API exhaustivo, endpoints, payloads y errores.
+* [`Docs/Dev/DecisionesTecnicas.md`](Docs/Dev/DecisionesTecnicas.md) — Precedencia de fuentes, decisiones técnicas vigentes y matriz de permisos.
 * [`Docs/Dev/Almacenamiento.md`](Docs/Dev/Almacenamiento.md) — Especificación de Cloudflare R2 y compatibilidad S3.
 * [`Docs/Dev/GuiaEntornoLocal.md`](Docs/Dev/GuiaEntornoLocal.md) — Variables de entorno en detalle, entorno local y recorridos E2E.
 * [`Docs/Dev/DespliegueProduccion.md`](Docs/Dev/DespliegueProduccion.md) — Evidencias de infraestructura y verificación en Railway.
+* [`Docs/Dev/DatosDemostracion.md`](Docs/Dev/DatosDemostracion.md) — Carga explícita de datos ficticios de demostración.
+* [`Docs/Dev/ESTANDARES_CODIGO.md`](Docs/Dev/ESTANDARES_CODIGO.md) — Estándares de código y controles automáticos.
+* [`Docs/Dev/MapaDocumentacionAgentes.md`](Docs/Dev/MapaDocumentacionAgentes.md) — Mapa de qué documento manda en cada materia.
 * [`Docs/Dev/MatrizCumplimiento.md`](Docs/Dev/MatrizCumplimiento.md) — Trazabilidad de criterios de aceptación del MVP.
 
 ---

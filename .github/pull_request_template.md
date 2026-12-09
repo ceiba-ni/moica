@@ -2,7 +2,8 @@
 Plantilla de Pull Request de Moica.
 
 El título del PR sigue Conventional Commits, igual que los commits
-(`Docs/Core/GIT_WORKFLOW.md`, sección 3). El scope es opcional.
+(`Docs/Core/GIT_WORKFLOW.md`: la regla del título está en la sección 5 y el
+formato con sus tipos, en la sección 3). El scope es opcional.
 Ejemplos: `feat(auth): implementar inicio de sesión` o `docs: corregir enlaces`.
 
 Borra las secciones que realmente no apliquen y escribe «No aplica» cuando
@@ -15,7 +16,7 @@ la sección aplique pero no haya cambios; no dejes casillas sin responder.
 
 ## Tarjeta o issue
 
-<!-- Enlace a la tarjeta de Trello o al issue. Indica también el incremento del plan (P0, P1, P2...). -->
+<!-- Enlace a la tarjeta de Trello o al issue. -->
 
 ## Cambios de base de datos
 
