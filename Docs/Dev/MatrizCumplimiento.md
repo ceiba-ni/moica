@@ -2065,3 +2065,43 @@ ni variables nuevas: las ocho variables del mapeo ya existían.
 No se modificó Railway ni se activó el seeder en producción: las ocho variables se
 configuran después con los valores de la tabla de
 [DatosDemostracion.md](DatosDemostracion.md#imágenes-propias-de-la-demostración).
+
+## Página «Sobre Moica»
+
+Controles de la página institucional `/sobre-moica`, que sustituye el ancla de
+maqueta `#sobre-moica` del encabezado de la portada y del pie, con el resultado
+real de cada comprobación.
+
+- **Local**: Prettier y ESLint sobre `src` y `e2e`, `tsc -b --noEmit`,
+  `npx vitest run` y `vite build` en el frontend sobre `feature/ui-sobre-moica`:
+  **431 pruebas en 47 archivos** en verde. `sobreMoica/SobreMoica.test.tsx`
+  cubre 6 casos y `PieDePagina.test.tsx` suma 1. `tsc -p tsconfig.e2e.json` no
+  se pudo correr: el `node_modules` local no tiene `@playwright/test`.
+  `./mvnw verify` no se ejecutó: el cambio no toca el backend.
+- **Estructura**: la página vive en `src/paginas/sobreMoica/`, una sección por
+  archivo con su CSS Module y las piezas comunes en `SobreMoica.module.css`.
+- **CI**: el PR se abre contra `develop`. Los enlaces de CI se anotan cuando
+  existan; no se describen de memoria.
+- **Rama**: `feature/ui-sobre-moica` se rehízo sobre `origin/develop` en
+  `31f8119`, tras eliminar las referencias al hackathon del repositorio.
+- **Equipo**: la sección «Hecho en Nicaragua» ya no muestra las etiquetas del
+  hackathon, el reto, la categoría ni la universidad; la entradilla dice que
+  Moica nace en Nicaragua de la mano de Nova Studios.
+
+Una casilla vacía significa que ahí no aplica, no que fallara.
+
+| Control | Cómo se comprueba | Local | CI | Evidencia |
+|---|---|---|---|---|
+| Contenido | `SobreMoica.test.tsx` | Sí | | `h1` «La confianza se construye entre todos» y seis `h2`: origen, nombre, compromisos, propósito y valores, equipo e invitación. Textos de `IdentidadYConceptoDeMarca.md` y `DocumentoBase.md`; los cuatro compromisos solo describen lo que el MVP ya hace (verificación manual, calificación al completar, chat y contactos tras aceptar, moderación) |
+| Navegación | `SobreMoica.test.tsx` y `PieDePagina.test.tsx` | Sí | | «Sobre Moica» del encabezado y «Sobre nosotros» del pie llevan a `RUTA_SOBRE_MOICA` (`src/comun/rutas.ts`). El encabezado usa `NavLink` y marca la página abierta con `aria-current="page"`. Las demás anclas del pie siguen siendo de maqueta |
+| Desplazamiento | `SobreMoica.test.tsx` | Sí | | Al montarse llama a `window.scrollTo(0, 0)`: desde el pie, la página abriría por el final |
+| Invitación | `SobreMoica.test.tsx` | Sí | | «Explorar servicios» a `/explorar` y «Ofrecer mis servicios» a `/registro`, ambos con `Boton to` |
+| Ilustraciones | Revisión de `SeccionPresentacion.tsx`, `SeccionCompromisos.tsx` y `CintaDeOficios.tsx` | Sí | | Mosaico 4x4 alrededor del isotipo, fichas de la interfaz (`InsigniaVerificado`, estrellas, solicitud aceptada) y cintas de oficios, todo con `aria-hidden="true"`. Lo que dibujan está también en texto: los oficios se anuncian en un párrafo solo para lectores de pantalla |
+| «Mosaico» → «Moica» | `SobreMoica.test.tsx` y revisión de `SeccionNombre.tsx` | Sí | | Al asomar en pantalla (`IntersectionObserver`), las fichas de «MOSAICO» se reordenan en «MOICA». Sin `IntersectionObserver` se da por vista. Texto alternativo «De «mosaico» nace «Moica».» y botón «Ver de nuevo» con nombre accesible propio |
+| Movimiento | Revisión de los CSS Modules | Sí | | Todo movimiento va dentro de `prefers-reduced-motion: no-preference`. La aparición al desplazarse, el anillo del 100 % y las cintas usan `animation-timeline: view()` dentro de `@supports`: sin soporte, el contenido está en su estado final. Las cintas solo se mueven con el scroll, así que no hay movimiento automático de más de 5 s que pausar (WCAG 2.2.2). Los recortes usan `overflow: clip` para no crear contenedores de scroll que dejen sin línea de tiempo a la animación |
+| Contraste | Revisión de los CSS Modules | Sí | | Texto blanco solo sobre `--color-primary-500`, `--color-secondary-700` o `--color-secondary-900`; texto oscuro sobre amarillo y claros. Las piezas decorativas de los valores son tonos sólidos detrás del texto. Sobre el teal oscuro, el foco pasa a `--color-primary-200` |
+| Accesibilidad automática | `e2e/calidad.spec.ts` | **No** | | `/sobre-moica` se suma a las rutas que audita axe; no se ejecutó en local |
+| Pruebas del frontend | `npx vitest run` | Sí | | 431 en verde, 47 archivos, incluidas las 7 nuevas de esta página |
+| Nace de `develop` | `git merge-base origin/develop HEAD` | Sí | | Devuelve `31f8119`, el HEAD de `origin/develop` |
+| Revisión en navegador a tres tamaños | `npm run dev` y navegador a 375x812, 768x1024 y 1280x800 | Sí | | Las siete secciones se recorrieron a 375x812; el hero y «Hecho en Nicaragua» también a 768x1024 y 1280x800. Sin el backend, `/api/auth/sesion` responde 502 y la página se pinta igual. Las capturas no se versionan: se adjuntan a mano al PR |
+| Medición de desbordamiento | `scrollWidth` frente a `clientWidth` | Sí | | Sin desbordamiento horizontal: 375 = 375, 753 = 753 y 1265 = 1265 (la barra de desplazamiento ocupa 15 px). Las cintas de oficios sobresalen de su sección, pero `overflow: clip` las recorta |
