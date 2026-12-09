@@ -1,11 +1,11 @@
 # Moica — Definición base del producto
 
-> Documento de incorporación y referencia funcional para Nova Studios. Establece el problema que resuelve Moica, su propuesta de valor, el alcance del MVP y las reglas que orientarán la arquitectura, los diagramas y el modelo de datos.
+> Documento de incorporación y referencia funcional para Ceiba. Establece el problema que resuelve Moica, su propuesta de valor, el alcance del MVP y las reglas que orientarán la arquitectura, los diagramas y el modelo de datos.
 
 | Dato | Definición |
 |---|---|
 | Estado | Definición funcional consolidada |
-| Equipo | Nova Studios |
+| Equipo | Ceiba |
 | Última actualización | 10 de agosto de 2026 |
 
 ---

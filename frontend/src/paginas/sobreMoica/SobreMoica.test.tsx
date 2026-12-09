@@ -46,10 +46,8 @@ describe('página Sobre Moica', () => {
     const valores = screen.getByRole('region', { name: 'Lo que nos mueve' });
     expect(within(valores).getAllByRole('heading', { level: 3 })).toHaveLength(5);
     expect(
-      within(screen.getByRole('list', { name: 'Integrantes de Nova Studios' })).getAllByRole(
-        'listitem'
-      )
-    ).toHaveLength(5);
+      within(screen.getByRole('list', { name: 'Integrantes de Ceiba' })).getAllByRole('listitem')
+    ).toHaveLength(4);
     expect(screen.getByRole('contentinfo')).toBeVisible();
   });
 
