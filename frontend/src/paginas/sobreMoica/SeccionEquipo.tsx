@@ -5,7 +5,6 @@ const INTEGRANTES = [
   'Erving Miranda',
   'Hazell Borgen',
   'Leslie Galeano',
-  'Reymari Tijerino',
   'Roberto Tercero',
 ] as const;
 
@@ -19,7 +18,7 @@ export function SeccionEquipo() {
             Hecho en Nicaragua
           </h2>
           <p className={base.entradilla}>
-            Moica nace en Nicaragua de la mano de Ceiba: cinco personas, cinco piezas de un mismo
+            Moica nace en Nicaragua de la mano de Ceiba: cuatro personas, cuatro piezas de un mismo
             mosaico.
           </p>
         </div>
