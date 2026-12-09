@@ -206,6 +206,23 @@ public class PerfilPrestadorService {
   }
 
   /**
+   * Toma el perfil en exclusiva durante la transacción de quien acepta una solicitud.
+   *
+   * <p>Aceptar exige la verificación básica vigente, y la administración puede revocarla en
+   * cualquier momento. Sin este bloqueo, una aceptación podría leer el nivel justo antes de que una
+   * revocación lo cambie y dejar aceptada una solicitud de un perfil ya sin verificar. Con el
+   * perfil bloqueado, o la aceptación ve el nivel que dejó la revocación o la revocación espera a
+   * que la aceptación termine. Debe invocarse dentro de una transacción ya abierta.
+   *
+   * @throws ErrorDeAplicacion si el perfil no existe
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public CondicionDePublicacion bloquearParaAceptarSolicitud(Long idPrestador) {
+    PerfilPrestador perfil = bloquear(idPrestador);
+    return new CondicionDePublicacion(perfil.getDisponibilidad(), perfil.getNivelVerificacion());
+  }
+
+  /**
    * Toma el perfil en exclusiva durante toda la transacción de quien llama.
    *
    * <p>Existe para que la capacidad {@code verificacion} pueda serializar sus decisiones sin
