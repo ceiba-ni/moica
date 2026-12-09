@@ -27,7 +27,9 @@ contratación con las calificaciones en `V42`. P9 abre el de moderación con
 - Los dominios controlados se modelan como `VARCHAR` con restricción `CHECK`.
   Prohibido crear tipos enum nativos de PostgreSQL.
 - Identificadores en `BIGINT` para las entidades transaccionales y fechas en
-  `TIMESTAMPTZ`, según `Docs/Core/prompt.md`. Los catálogos usan el tipo que fija
+  `TIMESTAMPTZ`, según `Docs/Core/prompt.md`, salvo las fechas de calendario sin
+  hora, que van en `DATE`: `trabajo_portafolio.fecha_realizacion` y
+  `solicitud_servicio.fecha_preferida`. Los catálogos usan el tipo que fija
   el diccionario de datos, que tiene mayor precedencia: `SMALLINT` en
   `departamento`, `categoria_servicio` y `medida_administrativa`, e `INTEGER` en
   `municipio` y `subcategoria_servicio`.
@@ -40,7 +42,7 @@ Los rangos evitan que dos ramas elijan el mismo número de versión.
 
 | Rango | Contenido |
 |---|---|
-| `V1`–`V9` | Extensiones, dominios y base común |
+| `V1`–`V9` | Extensiones, dominios y base común (sin uso: la única extensión, `btree_gist`, la crea `V51`, que es la migración que la necesita) |
 | `V10`–`V19` | Identidad, autenticación y sesiones |
 | `V20`–`V29` | Territorio, perfiles y portafolio |
 | `V30`–`V39` | Verificación de prestadores, archivos privados, servicios y catálogos |

@@ -1,4 +1,16 @@
 erDiagram
+    %% EstadoCuenta:
+    %% ACTIVA, RESTRINGIDA_TEMPORAL, SUSPENDIDA_TEMPORAL, SUSPENDIDA_PERMANENTE.
+    %% TipoPrestador:
+    %% INDEPENDIENTE, EMPRENDIMIENTO, PYME.
+    %% EstadoDisponibilidad:
+    %% DISPONIBLE, NO_DISPONIBLE.
+    %% EstadoServicio:
+    %% ACTIVO, INACTIVO.
+    %% EstadoSolicitud:
+    %% PENDIENTE, ACEPTADA, RECHAZADA, CANCELADA, COMPLETADA.
+    %% RolCalificado:
+    %% CLIENTE, PRESTADOR.
     %% EstadoSegundoFactor:
     %% PENDIENTE_ACTIVACION, ACTIVO, DESACTIVADO.
     %% MotivoRevocacionSesion:
@@ -22,6 +34,17 @@ erDiagram
     %% RESOLUCION_REGISTRADA, MEDIDA_APLICADA, MEDIDA_REVOCADA,
     %% MEDIDA_EXPIRADA, ESTADO_CUENTA_CAMBIADO, APELACION_PRESENTADA,
     %% APELACION_ACEPTADA, APELACION_RECHAZADA, CASO_REABIERTO.
+    %% Unicidades compuestas (no se marcan con UK en las entidades):
+    %% Municipio(idDepartamento, nombre).
+    %% SubcategoriaServicio(idCategoriaServicio, nombre).
+    %% CalificacionUsuario(idSolicitudServicio, idCalificador) y (idSolicitudServicio, idCalificado).
+    %% CasoModeracion(idSolicitudServicio, idReportante).
+    %% HistorialCaso(idCasoModeracion, numeroVersion).
+    %% Indices unicos parciales:
+    %% SolicitudVerificacionPrestador: una sola solicitud abierta (PENDIENTE o EN_REVISION) por prestador y nivel.
+    %% HistorialCaso: una sola version actual por caso.
+    %% CasoModeracion(idReportado) con idMedidaAdministrativaActual no nula:
+    %% una sola medida vigente por cuenta.
 
     Usuario {
         bigint idUsuario PK
@@ -111,7 +134,7 @@ erDiagram
     }
 
     MedioContactoPrestador {
-        bigint idMedioContacto PK
+        bigint idMedioContactoPrestador PK
         bigint idPrestador FK
         varchar contenido
         smallint ordenVisualizacion
