@@ -13,9 +13,9 @@ import java.lang.annotation.Target;
 /**
  * Política de contraseña de Moica, en un solo lugar.
  *
- * <p>Es la decisión D-SEC-02 del plan: de 8 a 72 caracteres, con al menos una mayúscula, una
- * minúscula, un número y un símbolo. «Alternar tipos» no obliga a que cada carácter cambie de
- * clase.
+ * <p>Es la decisión D-SEC-02 de {@code Docs/Dev/DecisionesTecnicas.md}: de 8 a 72 caracteres, con
+ * al menos una mayúscula, una minúscula, un número y un símbolo. «Alternar tipos» no obliga a que
+ * cada carácter cambie de clase.
  *
  * <p>Las clases del patrón son Unicode a propósito: «Ñ» cuenta como mayúscula y «á» como minúscula,
  * no como símbolo. Símbolo es cualquier carácter que no sea letra ni número.

@@ -7,8 +7,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * Parámetros de la autenticación, todos configurables por entorno.
  *
- * <p>Corresponde con la decisión D-SEC-01 del plan: la sesión dura siete días por omisión, no se
- * renueva sola y la cookie viaja segura en producción.
+ * <p>Corresponde con la decisión D-SEC-01 de {@code Docs/Dev/DecisionesTecnicas.md}: la sesión dura
+ * siete días por omisión, no se renueva sola y la cookie viaja segura en producción.
  *
  * @param secretoJwt clave con la que se firma el JWT de sesión. Nunca se versiona: llega por la
  *     variable de entorno {@code MOICA_JWT_SECRETO}

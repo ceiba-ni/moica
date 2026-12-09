@@ -124,8 +124,11 @@ la base pública del entorno. Un mapeo inválido aborta sin escrituras y con men
 saneado. El seeder no hace solicitudes de red ni comprueba existencia en cada
 arranque: el operador debe comprobar previamente la lectura anónima del objeto.
 
-Las ocho variables de los servicios sin imagen recuperada ya tienen valor para la
-base comprobada: son los objetos de la sección siguiente.
+Las ocho variables de los servicios sin imagen recuperada tienen claves conocidas
+para la base comprobada: son los objetos de la sección siguiente. El código no las
+trae por omisión (`application.properties` y `.env.example` las dejan vacías), así
+que hay que definirlas explícitamente en el entorno del backend; vacías, esos ocho
+servicios quedan sin imagen.
 `MOICA_SEED_DEMO_IMAGENES_COMPUTADORAS` puede quedar vacía, porque reutiliza las
 dos claves recuperadas; una lista propia las sobrescribe y vaciarla después las
 restaura. En otro bucket esas ocho claves no existen: allí las entradas siguen sin

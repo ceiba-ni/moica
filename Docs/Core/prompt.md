@@ -8,23 +8,44 @@ Este documento contiene las reglas estrictas de arquitectura y desarrollo para l
 - **Frontend:** React + TypeScript (PWA, Mobile-First).
 - **Base de Datos:** PostgreSQL.
 
+### Bibliotecas aprobadas en uso
+Además de las que nombran las secciones siguientes, estas bibliotecas forman parte del MVP y se consideran aprobadas:
+
+- Backend `io.jsonwebtoken:jjwt` (api, impl, jackson): firma y lectura del JWT de sesión.
+- Backend `com.eatthepath:java-otp`: algoritmo TOTP del segundo factor.
+- Backend `commons-codec`: codificación Base32 del secreto TOTP.
+- Backend `software.amazon.awssdk:s3` y `apache5-client`: almacenamiento de objetos en Cloudflare R2 mediante su compatibilidad S3.
+- Backend Flyway (`spring-boot-starter-flyway` y `flyway-database-postgresql`): migraciones versionadas del esquema.
+- Frontend `react-router`: enrutado de la PWA.
+- Frontend `react-hook-form`: estado y envío de formularios.
+- Frontend `zod`: esquemas de validación de formularios y respuestas.
+- Frontend `@hookform/resolvers`: integración de `zod` con `react-hook-form`.
+- Frontend `qrcode.react`: código QR de la activación del segundo factor.
+- Frontend `vite-plugin-pwa`: manifiesto y service worker de la PWA (desarrollo).
+- Frontend `otpauth`: generación de códigos TOTP en las pruebas automatizadas (desarrollo).
+
 ## 2. Convenciones de Backend (Spring Boot)
 - **Patrón Arquitectónico:** Arquitectura por Capas Clásica (Controller, Service, Repository, Entity). No usar Arquitectura Hexagonal en el MVP.
 - **Autenticación:** JWT (JSON Web Tokens) asociados a una sesión registrada en la base de datos. El token transporta el identificador de su sesión, de modo que esta pueda expirar y revocarse; la autenticación no es puramente stateless.
 - **Contraseña (D-SEC-02):** de 8 a 72 caracteres, con al menos una mayúscula, una minúscula, un número y un símbolo. Además, BCrypt impone un tope de implementación de 72 bytes UTF-8: los 8–72 siguen midiendo caracteres; el límite en bytes es adicional y evita que caracteres multibyte (acentos, eñes, emojis) hagan fallar a BCrypt.
 - **Tipos de Datos Críticos:** 
-  - IDs siempre en `BIGINT` (en Java, usar `Long`).
-  - Fechas siempre en `TIMESTAMPTZ` (en Java, usar `OffsetDateTime` o `Instant` para manejar UTC).
-  - Todas las entidades principales deben incluir campos de auditoría (`fechaCreacion`, `fechaActualizacion`).
+  - IDs en `BIGINT` (en Java, `Long`) en las entidades transaccionales. Los catálogos pequeños usan tipos menores: `departamento`, `categoria_servicio` y `medida_administrativa` usan `SMALLINT` (`Short`); `municipio` y `subcategoria_servicio` usan `INTEGER` (`Integer`).
+  - Instantes en `TIMESTAMPTZ` (en Java, `OffsetDateTime` o `Instant` para manejar UTC). Las fechas de calendario sin hora usan `DATE` (en Java, `LocalDate`): `fecha_preferida` de la solicitud de servicio y `fecha_realizacion` del trabajo de portafolio.
+  - Campos de auditoría según las migraciones:
+    - `fecha_creacion` y `fecha_actualizacion`: `perfil_prestador`, `trabajo_portafolio`, `servicio_publicado`, `solicitud_servicio` y `segundo_factor_usuario`.
+    - Fecha de alta con otro nombre más `fecha_actualizacion`: `usuario` (`fecha_registro`), `solicitud_verificacion_prestador` (`fecha_solicitud`) y `caso_moderacion` (`fecha_apertura`).
+    - Solo fecha de alta, por ser registros que no se editan o que se versionan: `sesion` (`fecha_inicio`), `cambio_estado_solicitud` (`fecha_cambio`), `mensaje_solicitud` (`fecha_envio`), `calificacion_usuario` (`fecha_creacion`), `historial_caso` (`fecha_registro`), `documento_verificacion_prestador` (`fecha_carga`), `administrador` (`fecha_asignacion`), `imagen_trabajo_portafolio` e `imagen_servicio_publicado` (`fecha_creacion`).
+    - `medio_contacto_prestador` tiene `fecha_creacion` y no tiene `fecha_actualizacion`, aunque se edita.
+    - Sin campos de auditoría: los catálogos `departamento`, `municipio`, `categoria_servicio`, `subcategoria_servicio` y `medida_administrativa` (este último se edita desde el área administrativa).
 
 ## 3. Convenciones de Frontend (React)
-- **Gestión de Estado Global:** `Zustand`. Prohibido usar Redux o Context API abusivamente.
+- **Gestión de Estado Global:** el estado del servidor y la sesión viven en la caché de `React Query`; no se usa un almacén global adicional (Zustand no está instalado). Prohibido usar Redux o Context API abusivamente.
 - **Data Fetching y Caché:** `React Query` (@tanstack/react-query). Usarlo para todas las peticiones a la API REST.
 - **Estilos y CSS:** **Vanilla CSS (CSS Modules)**. Prohibido usar TailwindCSS, MUI, Bootstrap o similares. El equipo de diseño requiere control total (pixel-perfect) para el *Urban & Trust Design*.
 - **Implementación de Chat (MVP):** Se debe implementar mediante **Short Polling** utilizando el `refetchInterval` de React Query apuntando a un endpoint REST normal. **Prohibido configurar WebSockets en la fase MVP**.
 
 ## 4. Reglas de Negocio Clave
-- **Sin geolocalización:** El municipio principal y descripciones son texto libre. Nada de mapas interactivos o coordenadas.
+- **Sin geolocalización:** El municipio principal se elige del catálogo `Departamento → Municipio` (solo de departamentos habilitados); la descripción de cobertura es texto libre. Nada de mapas interactivos o coordenadas.
 - **Sin pasarela de pagos:** Todo precio es referencial o "A convenir".
 - **Privacidad de Contactos:** Los medios de contacto y el chat solo se habilitan cuando la solicitud pasa a estado `ACEPTADA`.
 
@@ -38,7 +59,7 @@ Este documento contiene las reglas estrictas de arquitectura y desarrollo para l
 - **Superficie pública:** Lo único público es la insignia o nivel vigente del perfil. Documentos, números de identificación, claves de almacenamiento y observaciones administrativas nunca se devuelven en un endpoint público.
 
 ## 6. Seguridad de la Cuenta y Autorización
-- **401 y 403 no son intercambiables:** `401` significa que ya no hay sesión (ausente, expirada o revocada) y `403` que la hay pero no alcanza. Una contraseña o un código de segundo factor equivocados devuelven `403`, nunca `401`: la sesión sigue viva y un `401` haría que la interfaz creyera que acaba de morir.
+- **401 y 403 no son intercambiables:** `401` significa que ya no hay sesión (ausente, expirada o revocada) y `403` que la hay pero no alcanza. Cuando ya existe una sesión (cambio de contraseña, desactivación del segundo factor o verificación del código en una sesión provisional), una contraseña o un código de segundo factor equivocados devuelven `403`, nunca `401`: la sesión sigue viva y un `401` haría que la interfaz creyera que acaba de morir. En el inicio de sesión, donde todavía no hay sesión, unas credenciales equivocadas devuelven `401`.
 - **Autorización cerrada por omisión:** en la cadena de seguridad, lo que no se declara exige una sesión plena. Agregar un endpoint sin pensar en sus permisos debe dejarlo protegido, no abierto.
 - **Cambio de credenciales:** cambiar la contraseña o desactivar el segundo factor revoca **todas** las sesiones de la cuenta —incluida aquella desde la que se hizo el cambio— en la misma transacción, con motivo `CAMBIO_CREDENCIALES`.
 - **Segundo factor TOTP:** se usa una biblioteca mantenida; **prohibido** implementar el algoritmo a mano. Los dígitos, el periodo y la tolerancia se declaran en un solo lugar (`moica.segundo-factor.*`) y son los mismos que anuncia la URI `otpauth://`.

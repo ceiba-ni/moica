@@ -99,13 +99,26 @@ Cuando un desarrollador inicie una nueva tarea, debe seguir este proceso exacto:
 
 ## 5. Reglas de Pull Requests (Code Review)
 
-*   **Bloqueo de Ramas:** Está estrictamente **prohibido** hacer *merge* directo a `develop` o a `main`. Todo código debe pasar obligatoriamente por un Pull Request (PR).
+*   **Bloqueo de Ramas:** Está estrictamente **prohibido** hacer *merge* directo a `develop` o a `main`. Todo código debe pasar obligatoriamente por un Pull Request (PR). En `main` lo impone GitHub: su conjunto de reglas exige PR con una aprobación y los checks de CI y de convenciones, e impide el *force-push* y el borrado de la rama. En `develop` es una norma del equipo: su conjunto de reglas solo impide borrarla, así que GitHub no bloquea un *merge* o *push* directo y la regla depende de que el equipo la respete.
 *   **Aprobación Cruzada (Code Review):** Cuando un desarrollador abre un PR, **otro miembro del equipo debe revisarlo y aprobarlo**. Esto asegura conocimiento compartido de la base de código y ayuda a prevenir bugs evidentes.
 *   **Título del PR:** Debe utilizar la misma convención de commits, con el scope igualmente opcional (Ej: `feat: módulo de autenticación` o `feat(auth): implementar módulo de autenticación`).
 *   **Borrar ramas:** Una vez que el PR es aprobado y se integra a `develop` exitosamente, la rama `feature/` correspondiente debe ser eliminada del repositorio remoto para mantener el orden.
 *   **Evidencia visual:** Las capturas de validación de interfaz y los archivos auxiliares de medición (`medidas.json`, `medidas-*.json` o equivalentes) se adjuntan al Pull Request mediante GitHub y no se versionan dentro del repositorio. Solo podrán incorporarse al árbol cuando lo respalde una decisión documentada del equipo.
 *   **Tamaños cuando cambia la UI:** hay que comprobar teléfono, tableta y escritorio.
 *   **Evidencia real:** lo declarado en el PR o en la matriz debe existir. Prohibido inventar URLs, capturas, resultados o mediciones.
+
+**Definition of Done.** Un PR funcional solo está listo cuando:
+
+*   Parte de `develop` actualizado y no incluye cambios ajenos.
+*   Implementa la base de datos, la API y la interfaz necesarias, o justifica expresamente la excepción.
+*   Valida las entradas en el frontend y en el backend.
+*   Aplica en el backend autenticación, estado de cuenta, propiedad y rol (`Docs/Dev/DecisionesTecnicas.md` §3).
+*   Incluye pruebas positivas y negativas relevantes.
+*   No expone entidades, secretos, claves TOTP, hashes, documentos de identidad, claves privadas de almacenamiento ni trazas sensibles.
+*   Actualiza las variables, comandos, endpoints o decisiones documentales afectados.
+*   Registra su evidencia en `Docs/Dev/MatrizCumplimiento.md`.
+*   Si cambia la UI, se comprobó en teléfono, tableta y escritorio y las capturas se adjuntaron al PR.
+*   El CI está en verde, otra persona del equipo lo aprobó y todas las conversaciones están resueltas.
 
 ---
 

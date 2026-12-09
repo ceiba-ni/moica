@@ -10,33 +10,33 @@ Si el mapa y una fuente discrepan, **manda la fuente** y se corrige el mapa.
 ## 1. Dónde se define la precedencia
 
 El orden que decide qué documento manda cuando dos parecen contradecirse está
-escrito en el apartado 2 de `PlanImplementacionMvp.md`, no aquí:
+escrito en el apartado 1 de `DecisionesTecnicas.md`, no aquí:
 
 ```
-grep -n '^## 2\.' Docs/Dev/PlanImplementacionMvp.md
+grep -n '^## 1\.' Docs/Dev/DecisionesTecnicas.md
 ```
 
 Es un apartado corto: se lee entero cuando hay una contradicción real y no se
-abre por rutina. `Docs/Core/DocumentoBase.md` es histórico y no se programa a
-partir de él.
+abre por rutina. `Docs/Core/DocumentoBase.md` y `Docs/Dev/PlanImplementacionMvp.md`
+son históricos y no se programa a partir de ellos.
 
 ## 2. Materia → fuente
 
 | Materia | Fuente | Se abre cuando | No hace falta si |
 |---|---|---|---|
-| Alcance funcional, actores, estados, reglas de negocio | `Docs/Core/DefinicionProducto.md` | falta una regla que el apartado del incremento no fija | el apartado del incremento ya la fija |
-| Orden del MVP, rama, commits esperados y criterio de salida | `Docs/Dev/PlanImplementacionMvp.md` §7 | al empezar o retomar un incremento | la tarea no pertenece a un incremento del plan |
-| Permisos por acción y efectos del estado de cuenta | `Docs/Dev/PlanImplementacionMvp.md` §8 | se añade o cambia un endpoint, un rol o una guardia | no se toca autorización |
-| Definition of Done común | `Docs/Dev/PlanImplementacionMvp.md` §13 | antes de cerrar y abrir el PR | — |
+| Alcance funcional, actores, estados, reglas de negocio | `Docs/Core/DefinicionProducto.md` | falta una regla funcional para decidir | el código vecino y su contrato ya la fijan |
+| Decisiones técnicas con identificador (`D-SEC-01`, `D-MOD-03`, …) | `Docs/Dev/DecisionesTecnicas.md` §2 | el código cita una decisión o se valora cambiarla | — |
+| Permisos por acción y efectos del estado de cuenta | `Docs/Dev/DecisionesTecnicas.md` §3 | se añade o cambia un endpoint, un rol o una guardia | no se toca autorización |
+| Definition of Done común | `Docs/Core/GIT_WORKFLOW.md` §5 | antes de cerrar y abrir el PR | — |
 | Endpoints, DTO, códigos de error | `Docs/Dev/ContratoDeApi.md` | se crea o cambia una ruta, un DTO o un código | el cambio no cruza la frontera HTTP |
 | Esquema: tipos, nulabilidad, dominios, claves | `Docs/Dev/Moica - Diccionario de Datos.xlsx`, `DiagramaLogico.mmd` y las migraciones de `backend/src/main/resources/db/migration` | se toca persistencia o se crea una migración | el cambio no toca el modelo de datos |
-| Convenciones de código | `Docs/Dev/ESTANDARES_CODIGO.md` y el `CLAUDE.md` de `backend/` o `frontend/` | hay duda sobre estructura, nombres o capas | el código vecino ya resuelve la duda |
+| Convenciones de código | `Docs/Dev/ESTANDARES_CODIGO.md` | hay duda sobre estructura, nombres o capas | el código vecino ya resuelve la duda |
 | Ramas, commits, PR y promoción a `main` | `Docs/Core/GIT_WORKFLOW.md` | hay duda sobre nomenclatura, destino de un PR o evidencia visual | — |
-| Restricciones técnicas del MVP (stack, prohibiciones) | `Docs/Core/prompt.md` | se valora una dependencia, un patrón o una tecnología | el `CLAUDE.md` aplicable ya lo prohíbe o lo permite |
+| Restricciones técnicas del MVP (stack, prohibiciones) | `Docs/Core/prompt.md` | se valora una dependencia, un patrón o una tecnología | `ESTANDARES_CODIGO.md` §12 ya lo prohíbe o lo permite |
 | Exclusiones expresas | `Docs/Core/post-mvp.md` | se duda de si algo pertenece al MVP | — |
 | Qué está hecho de verdad y con qué evidencia | `Docs/Dev/MatrizCumplimiento.md` y los PR fusionados | al registrar evidencia o comprobar si algo ya existe | basta consultar el PR en GitHub |
 | Levantar y usar el entorno local | `Docs/Dev/GuiaEntornoLocal.md` | cambian comandos, puertos o variables | — |
-| Almacenamiento privado de archivos | `Docs/Dev/Almacenamiento.md` | se toca subida, entrega temporal o claves opacas | — |
+| Almacenamiento de archivos (bucket público de imágenes y bucket privado de expedientes) | `Docs/Dev/Almacenamiento.md` | se toca subida, entrega temporal o claves opacas | — |
 | Despliegue productivo, Docker y smoke | `Docs/Dev/DespliegueProduccion.md` | se toca imagen, Nginx, perfil `prod` o smoke | — |
 | Identidad visual, tokens, voz y accesibilidad | `Docs/Design/` y `Docs/Marketing/` | se crea pantalla o componente nuevo | se reutilizan componentes y tokens ya existentes |
 
@@ -50,7 +50,6 @@ proyecto; lo que no cambia es la forma de entrar: **localizar y leer el rango**.
 | `Docs/Dev/MatrizCumplimiento.md` | el mayor del repositorio, ~2 000 líneas | `grep -n '^## ' <ruta>` y leer solo la sección del incremento |
 | `Docs/Dev/ContratoDeApi.md` | ~1 500 líneas | `grep -n '^#\{2,3\} ' <ruta>` y leer solo el recurso afectado |
 | `Docs/Core/DefinicionProducto.md` | ~650 líneas | `grep -n '^## ' <ruta>` y leer solo la regla buscada |
-| `Docs/Dev/PlanImplementacionMvp.md` | ~690 líneas | `grep -n '^#\{2,3\} ' <ruta>` y leer solo el apartado o el incremento |
 
 ## 4. Qué no se lee automáticamente
 
@@ -62,8 +61,9 @@ contexto»:
 - El UML completo (`DiagramaCasosDeUso.tex`, `DiagramaActividades.tex`,
   `DiagramaClasesDominio.mmd`).
 - `Docs/Marketing/` y `Docs/Design/` cuando no se crea interfaz nueva.
-- `Docs/Core/DocumentoBase.md`: documentación histórica.
-- `Docs/Dev/capturas/`: evidencia adjunta, no fuente.
+- `Docs/Core/DocumentoBase.md` y `Docs/Dev/PlanImplementacionMvp.md`:
+  documentación histórica. El plan está cerrado; sus reglas vigentes viven en
+  `DecisionesTecnicas.md`, `GIT_WORKFLOW.md` y `ESTANDARES_CODIGO.md`.
 - El histórico de la matriz de cumplimiento: interesa la sección del incremento
   en curso, no la historia entera.
 

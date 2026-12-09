@@ -37,7 +37,7 @@
 % ====================
 % LÍMITE DEL SISTEMA
 % ====================
-\draw[system] (1.5, -24.5) rectangle (24.5, 28.5);
+\draw[system] (1.5, -31) rectangle (24.5, 28.5);
 \node[below right, font=\Large\bfseries\sffamily, text=black!70] at (2.5, 28) {MOICA - MVP};
 
 % ====================
@@ -45,12 +45,15 @@
 % ====================
 \node[actor] (V) at (-2, 22.5) {Visitante};
 \node[actor] (C) at (-2, 11) {Cliente};
-\node[actor] (P) at (-2, -6) {Prestador};
-\node[actor] (A) at (28, 3.5) {Administrador};
+\node[actor] (P) at (-2, -14) {Prestador};
+\node[actor] (A) at (29, -1.5) {Administrador};
 
 % Herencia de actores
 \draw[inherit] (C) -- (V);
 \draw[inherit] (P) -- (C);
+% El administrador es una cuenta ordinaria con rol administrativo: hereda del
+% Cliente. Se ruta por fuera del sistema, por arriba, para no cruzar casos de uso.
+\draw[inherit, rounded corners=15pt] (A.east) -- (32, -1.5) -- (32, 30) -- (-4.5, 30) |- (C.west);
 
 % ====================
 % CASOS DE USO
@@ -58,45 +61,52 @@
 
 % --- Columna Central (Visitante, Cliente, Prestador) ---
 \node[usecase] (UC_VerIns) at (7, 26.5) {Ver insignia de\\verificación del perfil};
-\node[usecase] (UC_Exp) at (7, 24) {Explorar perfiles\\y servicios};
+\node[usecase] (UC_Exp) at (7, 24) {Explorar servicios y\\perfil del prestador};
 \node[usecase] (UC_Con) at (7, 21.5) {Consultar portafolio\\y reputación};
+\node[usecase] (UC_Log) at (7, 18.5) {Registrarse /\\Iniciar Sesión};
 
 % --- Columna de la cuenta (acceso y credenciales) ---
 \node[usecase] (UC_CamCla) at (13, 24) {Cambiar contraseña};
 \node[usecase] (UC_Cerrar) at (13, 21.5) {Cerrar sesión};
 
-\node[usecase] (UC_Cha) at (7, 18.5) {Conversar por chat};
-\node[usecase] (UC_ConEx) at (7, 16) {Acceder a\\contactos externos};
-\node[usecase] (UC_Log) at (7, 13.5) {Registrarse /\\Iniciar Sesión};
+\node[usecase] (UC_ConEx) at (7, 16) {Acceder a contactos\\externos del prestador\\(solicitud aceptada)};
+\node[usecase] (UC_Cha) at (7, 13.5) {Conversar por chat\\(solicitud aceptada)};
 \node[usecase] (UC_Conf2FA) at (7, 11) {Configurar segundo\\factor (TOTP)};
 \node[usecase] (UC_Env) at (7, 8.5) {Enviar solicitud\\de servicio};
 \node[usecase] (UC_Can) at (7, 6) {Cancelar solicitud};
-\node[usecase] (UC_CalP) at (7, 3.5) {Calificar al\\prestador};
+\node[usecase] (UC_CalP) at (7, 3.5) {Calificar al prestador\\(solicitud completada)};
 \node[usecase] (UC_Rep) at (7, 1) {Reportar a la contraparte\\(abre caso de moderación)};
+\node[usecase] (UC_EstRep) at (7, -1.5) {Consultar estado\\de su reporte};
 
 \node[usecase] (UC_GP) at (7, -4) {Gestionar perfil\\profesional};
-\node[usecase] (UC_GS) at (7, -6.5) {Administrar servicios\\(Activar/Desactivar)};
-\node[usecase] (UC_GPo) at (7, -9) {Gestionar portafolio};
-\node[usecase] (UC_Disp) at (7, -11.5) {Cambiar disponibilidad\\(Disponible / No Disp.)};
-\node[usecase] (UC_AR) at (7, -14) {Gestionar solicitudes\\(Aceptar/Rechazar)};
-\node[usecase] (UC_Comp) at (7, -16.5) {Marcar solicitud\\como completada};
-\node[usecase] (UC_SolV) at (7, -19) {Solicitar verificación\\(Básica / Profesional)};
-\node[usecase] (UC_EstV) at (7, -21.5) {Consultar estado de\\su verificación};
+\node[usecase] (UC_Cont) at (7, -6.5) {Gestionar medios\\de contacto};
+\node[usecase] (UC_GS) at (7, -9) {Administrar servicios\\(Activar/Desactivar)};
+\node[usecase] (UC_GPo) at (7, -11.5) {Gestionar portafolio};
+\node[usecase] (UC_Disp) at (7, -14) {Cambiar disponibilidad\\(Disponible / No Disp.)};
+\node[usecase] (UC_AR) at (7, -16.5) {Gestionar solicitudes\\(Aceptar/Rechazar)};
+\node[usecase] (UC_RepCli) at (7, -19) {Consultar reputación\\del cliente};
+\node[usecase] (UC_Comp) at (7, -21.5) {Marcar solicitud\\como completada};
+\node[usecase] (UC_CalC) at (7, -24) {Calificar al cliente\\(solicitud completada)};
+\node[usecase] (UC_SolV) at (7, -26.5) {Solicitar verificación\\(Básica / Profesional)};
+\node[usecase] (UC_EstV) at (7, -29) {Consultar estado de\\su verificación};
 
-% --- Columna Derecha (Calificar al cliente y Administrador) ---
-\node[usecase] (UC_CalC) at (19, -16.5) {Calificar al\\cliente};
-
+% --- Columna Derecha (Administrador) ---
 \node[usecase] (UC_Adm) at (19, 21.5) {Acceder al área\\administrativa /admin};
 \node[usecase] (UC_2FA) at (19, 18.5) {Verificar segundo\\factor (TOTP)};
 
-\node[usecase] (UC_CRep) at (19, 11) {Consultar casos\\de moderación};
-\node[usecase] (UC_Asig) at (19, 8.5) {Asignar o reasignar\\caso a administrador};
-\node[usecase] (UC_RevE) at (19, 6) {Revisar evidencias\\del caso};
-\node[usecase] (UC_ResR) at (19, 3.5) {Resolver caso\\(Procedente / Desestimado)};
-\node[usecase] (UC_EmiM) at (19, 1) {Aplicar o revocar\\medida administrativa};
-\node[usecase] (UC_Apel) at (19, -1.5) {Atender apelación\\y reabrir caso};
-\node[usecase] (UC_RevV) at (19, -4) {Revisar solicitudes\\de verificación};
-\node[usecase] (UC_ResV) at (19, -6.5) {Aprobar, rechazar o\\revocar verificación};
+\node[usecase] (UC_CRep) at (19, 14.5) {Consultar casos\\de moderación};
+\node[usecase] (UC_Asig) at (19, 12) {Asignar o reasignar\\caso a administrador};
+\node[usecase] (UC_RevE) at (19, 9.5) {Revisar evidencias\\del caso};
+\node[usecase] (UC_ResR) at (19, 7) {Iniciar revisión y\\cerrar caso\\(Procedente / Desestimado)};
+\node[usecase] (UC_EmiM) at (19, 3.5) {Aplicar o sustituir\\medida (caso cerrado\\como procedente)};
+\node[usecase] (UC_RevM) at (19, 1) {Revocar medida\\administrativa};
+\node[usecase] (UC_RegA) at (19, -1.5) {Registrar apelación\\recibida (caso cerrado)};
+\node[usecase] (UC_ResA) at (19, -4) {Resolver apelación\\(Aceptar / Rechazar)};
+\node[usecase] (UC_Reab) at (19, -6.5) {Reabrir caso\\(apelación aceptada)};
+\node[usecase] (UC_CatM) at (19, -9) {Gestionar catálogo de\\medidas administrativas};
+\node[usecase] (UC_RevV) at (19, -11.5) {Consultar y tomar\\solicitudes de\\verificación};
+\node[usecase] (UC_ResV) at (19, -14) {Aprobar o rechazar\\verificación (requiere\\haberla tomado)};
+\node[usecase] (UC_RevocV) at (19, -16.5) {Revocar verificación\\concedida};
 
 
 % ====================
@@ -107,17 +117,18 @@
 \draw[assoc] (V) -- (UC_VerIns);
 \draw[assoc] (V) -- (UC_Exp);
 \draw[assoc] (V) -- (UC_Con);
+\draw[assoc] (V) -- (UC_Log);
 
 % Cliente
-\draw[assoc] (C) -- (UC_Cha);
 \draw[assoc] (C) -- (UC_ConEx);
-\draw[assoc] (C) -- (UC_Log);
+\draw[assoc] (C) -- (UC_Cha);
 \draw[assoc] (C) -- (UC_Conf2FA);
 \draw[assoc] (C) -- (UC_Env);
 \draw[assoc] (C) -- (UC_Can);
 \draw[assoc] (C) -- (UC_CalP);
 \draw[assoc] (C) -- (UC_Rep);
-% Cuenta: ruta ortogonal por el hueco que queda entre «Explorar perfiles» y
+\draw[assoc] (C) -- (UC_EstRep);
+% Cuenta: ruta ortogonal por el hueco que queda entre «Explorar servicios» y
 % «Consultar portafolio», para no atravesar ningún caso de uso.
 \coordinate (Cuenta1) at (3.2, 22.75);
 \coordinate (Cuenta2) at (10, 22.75);
@@ -126,27 +137,25 @@
 
 % Prestador
 \draw[assoc] (P) -- (UC_GP);
+\draw[assoc] (P) -- (UC_Cont);
 \draw[assoc] (P) -- (UC_GS);
 \draw[assoc] (P) -- (UC_GPo);
 \draw[assoc] (P) -- (UC_Disp);
 \draw[assoc] (P) -- (UC_AR);
+\draw[assoc] (P) -- (UC_RepCli);
 \draw[assoc] (P) -- (UC_Comp);
+\draw[assoc] (P) -- (UC_CalC);
 % Verificación del prestador: se baja por el lateral para no cruzar los casos de uso
 \draw[assoc, rounded corners=15pt] (P) |- (UC_SolV.west);
 \draw[assoc, rounded corners=15pt] (P) |- (UC_EstV.west);
-% Rutada ortogonalmente por debajo para no cruzar los casos de uso
-\draw[assoc, rounded corners=15pt] (P) -- (-2, -23.2) -| (UC_CalC.south);
 
-% Administrador
-\draw[assoc] (A) to[out=90, in=0] (UC_Adm.east);
-\draw[assoc] (A) -- (UC_CRep);
-\draw[assoc] (A) -- (UC_Asig);
-\draw[assoc] (A) -- (UC_RevE);
-\draw[assoc] (A) -- (UC_ResR);
-\draw[assoc] (A) -- (UC_EmiM);
-\draw[assoc] (A) -- (UC_Apel);
-\draw[assoc] (A) -- (UC_RevV);
-\draw[assoc] (A) -- (UC_ResV);
+% Administrador: bus vertical fuera del límite del sistema (x = 26), con una
+% derivación horizontal hacia cada caso de uso, para que ninguna línea cruce
+% otro caso de uso de la columna.
+\foreach \uc in {UC_Adm, UC_CRep, UC_Asig, UC_RevE, UC_ResR, UC_EmiM, UC_RevM,
+                 UC_RegA, UC_ResA, UC_Reab, UC_CatM, UC_RevV, UC_ResV, UC_RevocV} {
+    \draw[assoc, rounded corners=8pt] (A.west) -- (26, -1.5) |- (\uc.east);
+}
 
 
 % ====================
@@ -156,45 +165,22 @@
 % UC_Adm includes UC_2FA (Línea recta vertical)
 \draw[include] (UC_Adm.south) -- node[pos=0.5, fill=gray!3, font=\scriptsize\sffamily, text=blue!70!black, inner sep=2pt] {$\ll$\textsf{includes}$\gg$} (UC_2FA.north);
 
-% UC_ResR extends UC_EmiM (Línea recta vertical)
-\draw[extend] (UC_ResR.south) -- node[pos=0.5, fill=gray!3, font=\scriptsize\sffamily, text=purple!70!black, inner sep=2pt] {$\ll$\textsf{extends}$\gg$} (UC_EmiM.north);
+% UC_2FA extends UC_Log (Línea recta horizontal: ambos a la misma altura)
+\draw[extend] (UC_2FA.west) -- node[pos=0.5, fill=gray!3, font=\scriptsize\sffamily, text=purple!70!black, inner sep=2pt] {$\ll$\textsf{extends}$\gg$} (UC_Log.east);
 
-% UC_RevV extends UC_ResV (Línea recta vertical)
-\draw[extend] (UC_RevV.south) -- node[pos=0.5, fill=gray!3, font=\scriptsize\sffamily, text=purple!70!black, inner sep=2pt] {$\ll$\textsf{extends}$\gg$} (UC_ResV.north);
+% UC_EmiM extends UC_ResR: aplicar una medida es opcional y solo tras cerrar
+% el caso como procedente (Línea recta vertical)
+\draw[extend] (UC_EmiM.north) -- node[pos=0.5, fill=gray!3, font=\scriptsize\sffamily, text=purple!70!black, inner sep=2pt] {$\ll$\textsf{extends}$\gg$} (UC_ResR.south);
 
-% UC_Comp extends UC_CalC (Línea recta horizontal)
-\draw[extend] (UC_Comp.east) -- node[pos=0.5, fill=gray!3, font=\scriptsize\sffamily, text=purple!70!black, inner sep=2pt] {$\ll$\textsf{extends}$\gg$} (UC_CalC.west);
+% UC_Reab extends UC_ResA: reabrir solo procede si la apelación fue aceptada
+% (Línea recta vertical)
+\draw[extend] (UC_Reab.north) -- node[pos=0.5, fill=gray!3, font=\scriptsize\sffamily, text=purple!70!black, inner sep=2pt] {$\ll$\textsf{extends}$\gg$} (UC_ResA.south);
 
-
-% --- RUTAS ORTOGONALES EVITANDO SUPERPOSICIÓN (Bus Vertical) ---
-
-% Carril 1: UC_Comp extends UC_CalP
-\coordinate (V1) at ($(UC_Comp.east) + (1.1, 0)$);
-\coordinate (V2) at (V1 |- UC_CalP.east);
-\draw[extend, rounded corners] (UC_Comp.east) -- (V1) -- node[pos=0.8, fill=gray!3, font=\scriptsize\sffamily, text=purple!70!black, inner sep=2pt] {$\ll$\textsf{extends}$\gg$} (V2) -- (UC_CalP.east);
-
-% Carril 3: UC_AR includes UC_ConEx
-\coordinate (V5) at ($(UC_AR.east) + (3.5, 0)$);
-\coordinate (V6) at (V5 |- UC_ConEx.east);
-\draw[include, rounded corners] (UC_AR.east) -- (V5) -- node[pos=0.8, fill=gray!3, font=\scriptsize\sffamily, text=blue!70!black, inner sep=2pt] {$\ll$\textsf{includes}$\gg$} (V6) -- (UC_ConEx.east);
-
-% Carril 4: UC_AR includes UC_Cha
-\coordinate (V7) at ($(UC_AR.east) + (4.7, 0)$);
-\coordinate (V8) at (V7 |- UC_Cha.east);
-\draw[include, rounded corners] (UC_AR.east) -- (V7) -- node[pos=0.6, fill=gray!3, font=\scriptsize\sffamily, text=blue!70!black, inner sep=2pt] {$\ll$\textsf{includes}$\gg$} (V8) -- (UC_Cha.east);
-
-% Carril 5: UC_2FA extends UC_Log
-\coordinate (V9) at ($(UC_2FA.west) + (-1.3, 0)$);
-\coordinate (V10) at (V9 |- UC_Log.east);
-\draw[extend, rounded corners] (UC_2FA.west) -- (V9) -- node[pos=0.5, fill=gray!3, font=\scriptsize\sffamily, text=purple!70!black, inner sep=2pt] {$\ll$\textsf{extends}$\gg$} (V10) -- (UC_Log.east);
-
-
-% --- RUTAS EXTERNAS ---
-
-% UC_Apel extends UC_ResR (rodeando por la derecha para no cruzar UC_EmiM)
-\coordinate (V11) at ($(UC_Apel.east) + (1.2, 0)$);
-\coordinate (V12) at (V11 |- UC_ResR.east);
-\draw[extend, rounded corners] (UC_Apel.east) -- (V11) -- node[pos=0.5, fill=gray!3, font=\scriptsize\sffamily, text=purple!70!black, inner sep=2pt] {$\ll$\textsf{extends}$\gg$} (V12) -- (UC_ResR.east);
+% Calificar (al cliente y al prestador), conversar y acceder a contactos no
+% extienden ni incluyen otro caso de uso: son casos independientes cuya
+% precondición (solicitud aceptada o completada) se indica en su texto. Lo mismo
+% ocurre con «Aprobar o rechazar verificación», que exige haber tomado antes la
+% solicitud, y con «Revocar verificación», que no lo exige.
 
 \end{tikzpicture}
 \end{document}

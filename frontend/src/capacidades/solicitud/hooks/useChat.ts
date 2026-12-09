@@ -6,7 +6,7 @@ import { enviarMensaje, listarMensajes, obtenerContactosRevelados } from '../api
  * Cada cuánto se vuelve a pedir el hilo mientras la pantalla está abierta.
  *
  * Cinco segundos: suficiente para que una conversación se sienta viva y lo bastante espaciado para
- * no castigar una red móvil. El MVP no usa WebSockets a propósito (decisión del plan), así que esta
+ * no castigar una red móvil. El MVP no usa WebSockets a propósito (`Docs/Core/post-mvp.md`), así que esta
  * es la única forma de que llegue lo que escribe la contraparte.
  */
 export const INTERVALO_DE_MENSAJES_MS = 5_000;
