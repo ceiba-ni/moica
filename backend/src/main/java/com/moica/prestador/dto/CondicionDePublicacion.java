@@ -6,9 +6,10 @@ import com.moica.prestador.entity.NivelVerificacionPrestador;
 /**
  * Disponibilidad y verificación leídas con el perfil bloqueado.
  *
- * <p>Lo usa la capacidad {@code servicio} al activar una publicación: necesita decidir sobre el
- * estado actual del perfil sin competir con un cambio de disponibilidad o una revocación, y sin
- * importar el repositorio del perfil.
+ * <p>Lo usan la capacidad {@code servicio} al activar una publicación y la capacidad {@code
+ * solicitud} al aceptar una solicitud: las dos necesitan decidir sobre el estado actual del perfil
+ * sin competir con un cambio de disponibilidad o una revocación, y sin importar el repositorio del
+ * perfil.
  */
 public record CondicionDePublicacion(
     EstadoDisponibilidad disponibilidad, NivelVerificacionPrestador nivelVerificacion) {

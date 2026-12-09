@@ -25,7 +25,7 @@ classDiagram
         +cerrarSesion(Sesion)
         +cambiarClave(String actual, String nueva)
         +crearPerfilPrestador() PerfilPrestador
-        +solicitarServicio(ServicioPublicado, Detalles) SolicitudServicio
+        +solicitarServicio(ServicioPublicado) SolicitudServicio
     }
 
     class Administrador {
@@ -34,7 +34,7 @@ classDiagram
         +resolverVerificacion(SolicitudVerificacionPrestador, boolean, String)
         +revocarVerificacion(SolicitudVerificacionPrestador, String)
         +asignarCaso(CasoModeracion)
-        +resolverCaso(CasoModeracion, Resultado)
+        +resolverCaso(CasoModeracion, ResultadoCasoModeracion)
         +aplicarMedida(CasoModeracion, MedidaAdministrativa)
         +revocarMedida(CasoModeracion)
         +atenderApelacion(CasoModeracion)
@@ -42,13 +42,15 @@ classDiagram
 
     class SegundoFactorUsuario {
         +String secretoTotp
-        +EstadoSegundoFactor estado
+        +EstadoSegundoFactor estadoSegundoFactor
         +OffsetDateTime fechaActivacion
         +OffsetDateTime fechaUltimaVerificacion
-        +iniciarActivacion() ClaveDeConfiguracion
-        +activar(String codigo)
-        +desactivar(String clave, String codigo)
-        +verificar(String codigo) boolean
+        +reiniciarActivacion(String secretoCifrado)
+        +activar()
+        +desactivar()
+        +registrarVerificacion()
+        +estaActivo() boolean
+        +estaPendienteDeActivacion() boolean
     }
 
     class Sesion {
@@ -59,7 +61,6 @@ classDiagram
         +MotivoRevocacionSesion motivoRevocacion
         +revocar(MotivoRevocacionSesion)
         +estaVigente() boolean
-        +estaPendienteDeSegundoFactor() boolean
         +verificarSegundoFactor()
     }
 
@@ -83,15 +84,14 @@ classDiagram
         +String nombrePublico
         +String urlImagenPerfil
         +String descripcion
-        +TipoPrestador tipo
+        +TipoPrestador tipoPrestador
         +String descripcionCobertura
         +EstadoDisponibilidad disponibilidad
         +NivelVerificacionPrestador nivelVerificacion
-        +actualizarPerfil()
+        +actualizar()
         +cambiarDisponibilidad(EstadoDisponibilidad)
-        +solicitarVerificacion(NivelVerificacionSolicitado) SolicitudVerificacionPrestador
-        +esVisiblePublicamente() boolean
-        +publicarServicio(Detalles) ServicioPublicado
+        +cambiarUrlImagenPerfil(String)
+        +proyectarNivelVerificacion(NivelVerificacionPrestador)
     }
 
     class MedioContactoPrestador {
@@ -104,7 +104,7 @@ classDiagram
         +Long id
         +String titulo
         +String descripcion
-        +Date fechaRealizacion
+        +LocalDate fechaRealizacion
         +int ordenVisualizacion
     }
 
@@ -126,8 +126,7 @@ classDiagram
         +OffsetDateTime fechaSolicitud
         +OffsetDateTime fechaInicioRevision
         +OffsetDateTime fechaResolucion
-        +adjuntarDocumento(TipoDocumentoVerificacion, Archivo) DocumentoVerificacionPrestador
-        +iniciarRevision(Administrador)
+        +tomar(Administrador)
         +aprobar(Administrador)
         +rechazar(Administrador, String motivo)
         +revocar(Administrador, String motivo)
@@ -163,8 +162,8 @@ classDiagram
         +String descripcion
         +BigDecimal precioReferencia
         +EstadoServicio estado
-        +activar()
-        +desactivar()
+        +actualizar()
+        +cambiarEstado(EstadoServicio)
     }
 
     class ImagenServicioPublicado {
@@ -181,13 +180,9 @@ classDiagram
         +Long id
         +String descripcionNecesidad
         +String indicacionUbicacion
-        +Date fechaPreferida
+        +LocalDate fechaPreferida
         +EstadoSolicitud estadoActual
-        +aceptar()
-        +rechazar()
-        +cancelar(String motivo, Usuario actor)
-        +completar()
-        +enviarMensaje(String contenido, Usuario remitente)
+        +cambiarEstado(EstadoSolicitud)
     }
 
     class CambioEstadoSolicitud {
@@ -228,19 +223,23 @@ classDiagram
         +ResultadoCasoModeracion resultadoActual
         +String resolucionActual
         +OffsetDateTime fechaFinMedidaActual
+        +asignarResponsable(Administrador)
         +iniciarRevision()
-        +registrarResolucion(Resultado, String)
+        +cerrar(ResultadoCasoModeracion, String resolucion)
         +aplicarMedida(MedidaAdministrativa)
-        +revocarMedida()
-        +reabrirCaso()
+        +retirarMedida()
+        +reabrir()
     }
 
     class MedidaAdministrativa {
         +String codigo
         +String nombre
+        +String descripcion
         +int nivelSeveridad
         +EstadoCuenta estadoCuentaResultante
         +boolean requiereFechaFin
+        +boolean habilitada
+        +cambiarHabilitacion(boolean)
     }
 
     class HistorialCaso {
@@ -249,15 +248,146 @@ classDiagram
         +TipoActorHistorial tipoActor
         +TipoEventoHistorial tipoEvento
         +EstadoCasoModeracion estadoCaso
+        +ResultadoCasoModeracion resultadoCaso
         +EstadoCuenta estadoCuenta
+        +String resolucion
+        +OffsetDateTime fechaFinMedida
         +String detalleCambio
+        +OffsetDateTime fechaInicioVigencia
+        +OffsetDateTime fechaFinVigencia
         +boolean esVersionActual
     }
 
     %% ==========================================
+    %% Enumeraciones (valores de los CHECK y de los enums Java)
+    %% ==========================================
+    class EstadoCuenta {
+        <<enumeration>>
+        ACTIVA
+        RESTRINGIDA_TEMPORAL
+        SUSPENDIDA_TEMPORAL
+        SUSPENDIDA_PERMANENTE
+    }
+
+    class EstadoSegundoFactor {
+        <<enumeration>>
+        PENDIENTE_ACTIVACION
+        ACTIVO
+        DESACTIVADO
+    }
+
+    class MotivoRevocacionSesion {
+        <<enumeration>>
+        CIERRE_VOLUNTARIO
+        CAMBIO_CREDENCIALES
+        MEDIDA_ADMINISTRATIVA
+    }
+
+    class TipoPrestador {
+        <<enumeration>>
+        INDEPENDIENTE
+        EMPRENDIMIENTO
+        PYME
+    }
+
+    class EstadoDisponibilidad {
+        <<enumeration>>
+        DISPONIBLE
+        NO_DISPONIBLE
+    }
+
+    class NivelVerificacionPrestador {
+        <<enumeration>>
+        SIN_VERIFICAR
+        VERIFICADO_BASICO
+        PROFESIONAL_VERIFICADO
+    }
+
+    class NivelVerificacionSolicitado {
+        <<enumeration>>
+        BASICA
+        PROFESIONAL
+    }
+
+    class EstadoSolicitudVerificacion {
+        <<enumeration>>
+        PENDIENTE
+        EN_REVISION
+        APROBADA
+        RECHAZADA
+        REVOCADA
+    }
+
+    class TipoDocumentoVerificacion {
+        <<enumeration>>
+        IDENTIDAD
+        CERTIFICACION
+        CONSTANCIA
+        REGISTRO_NEGOCIO
+        OTRO_RESPALDO
+    }
+
+    class EstadoServicio {
+        <<enumeration>>
+        ACTIVO
+        INACTIVO
+    }
+
+    class EstadoSolicitud {
+        <<enumeration>>
+        PENDIENTE
+        ACEPTADA
+        RECHAZADA
+        CANCELADA
+        COMPLETADA
+    }
+
+    class RolCalificado {
+        <<enumeration>>
+        CLIENTE
+        PRESTADOR
+    }
+
+    class EstadoCasoModeracion {
+        <<enumeration>>
+        ABIERTO
+        EN_REVISION
+        CERRADO
+        REABIERTO
+    }
+
+    class ResultadoCasoModeracion {
+        <<enumeration>>
+        PROCEDENTE
+        DESESTIMADO
+    }
+
+    class TipoActorHistorial {
+        <<enumeration>>
+        USUARIO
+        ADMINISTRADOR
+        SISTEMA
+    }
+
+    class TipoEventoHistorial {
+        <<enumeration>>
+        CASO_ABIERTO
+        RESPONSABLE_ASIGNADO
+        ESTADO_CASO_CAMBIADO
+        RESOLUCION_REGISTRADA
+        MEDIDA_APLICADA
+        MEDIDA_REVOCADA
+        MEDIDA_EXPIRADA
+        ESTADO_CUENTA_CAMBIADO
+        APELACION_PRESENTADA
+        APELACION_ACEPTADA
+        APELACION_RECHAZADA
+        CASO_REABIERTO
+    }
+    %% ==========================================
     %% Relaciones — Identidad y Acceso
     %% ==========================================
-    Usuario <|-- Administrador : es un
+    Usuario "1" *-- "0..1" Administrador : es administrador
     Usuario "1" *-- "0..1" SegundoFactorUsuario : configura
     Usuario "1" *-- "0..*" Sesion : inicia
 
@@ -279,15 +409,15 @@ classDiagram
     %% ==========================================
     %% Relaciones — Territorio
     %% ==========================================
-    Departamento "1" *-- "1..*" Municipio : contiene
+    Departamento "1" o-- "0..*" Municipio : contiene
     Municipio "1" o-- "0..*" PerfilPrestador : ubica
     Municipio "1" o-- "0..*" SolicitudServicio : localiza
 
     %% ==========================================
     %% Relaciones — Catálogo y Servicios
     %% ==========================================
-    PerfilPrestador "1" *-- "0..*" ServicioPublicado : ofrece
-    CategoriaServicio "1" *-- "1..*" SubcategoriaServicio : agrupa
+    PerfilPrestador "1" o-- "0..*" ServicioPublicado : ofrece
+    CategoriaServicio "1" o-- "0..*" SubcategoriaServicio : agrupa
     SubcategoriaServicio "1" o-- "0..*" ServicioPublicado : clasifica
     ServicioPublicado "1" *-- "0..*" ImagenServicioPublicado : ilustra
 
@@ -315,12 +445,13 @@ classDiagram
     %% ==========================================
     %% Relaciones — Moderación
     %% ==========================================
-    SolicitudServicio "1" <-- "0..*" CasoModeracion : originado por
+    SolicitudServicio "1" <-- "0..2" CasoModeracion : originado por
     Usuario "1" --> "0..*" CasoModeracion : reporta
     Usuario "1" --> "0..*" CasoModeracion : es reportado en
     Administrador "0..1" --> "0..*" CasoModeracion : asignado a
     CasoModeracion "0..*" --> "0..1" MedidaAdministrativa : aplica
     CasoModeracion "1" *-- "1..*" HistorialCaso : versiona
     Usuario "1" --> "0..*" HistorialCaso : afectado en
+    Usuario "0..1" --> "0..*" HistorialCaso : actor de
     Administrador "0..1" --> "0..*" HistorialCaso : responsable de
     MedidaAdministrativa "0..1" --> "0..*" HistorialCaso : registrada en

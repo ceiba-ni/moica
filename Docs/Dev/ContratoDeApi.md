@@ -203,6 +203,7 @@ describen en sus secciones propias mas abajo.
 
 | Situacion | Estado | Codigo |
 |---|---|---|
+| Correo o contrasena incorrectos al iniciar sesion | 401 | `CREDENCIALES_INVALIDAS` |
 | No llega cookie, o su token es invalido | 401 | `NO_AUTENTICADO` |
 | La sesion expiro o fue revocada | 401 | `NO_AUTENTICADO` |
 | Falta el token CSRF en una operacion mutable | 403 | `ACCESO_DENEGADO` |
@@ -211,11 +212,12 @@ describen en sus secciones propias mas abajo.
 | Contrasena actual incorrecta al cambiarla o al desactivar el segundo factor | 403 | `CREDENCIALES_INVALIDAS` |
 | Codigo del segundo factor incorrecto, vencido o fuera de tolerancia | 403 | `CODIGO_INVALIDO` |
 | La cuenta esta suspendida al iniciar sesion | 403 | `CUENTA_SUSPENDIDA` |
-| La cuenta esta restringida y pide modificar su perfil, su portafolio o su expediente | 403 | `CUENTA_RESTRINGIDA` |
+| La cuenta esta restringida y pide una operacion que exige cuenta `ACTIVA` (ver cada seccion) | 403 | `CUENTA_RESTRINGIDA` |
 | Un administrador quiere resolver una revision que tomo otro | 403 | `REVISION_DE_OTRO_ADMINISTRADOR` |
 
-La regla es una sola: **401 significa que ya no hay sesion y 403 que la hay pero no alcanza**. Por
-eso una contrasena o un codigo equivocados no devuelven 401 aunque sean credenciales: la sesion
+La regla es una sola: **401 significa que ya no hay sesion y 403 que la hay pero no alcanza**. Al
+iniciar sesion todavia no hay ninguna, y por eso unas credenciales incorrectas responden 401. Con la
+sesion ya abierta, una contrasena o un codigo equivocados no devuelven 401 aunque sean credenciales: la sesion
 sigue viva y responder 401 haria creer a la interfaz que acaba de morir. Tampoco son 400: lo que
 falla no es la forma de la solicitud sino una credencial que se presento con ella, y la RFC 9110
 reserva el 403 justamente para «se recibieron credenciales y el servidor las considera
@@ -225,8 +227,9 @@ Dentro del 403 hay dos situaciones que piden cosas distintas, y **el codigo es l
 
 | El 403 dice | Codigo | Que tiene que hacer quien lo recibe |
 |---|---|---|
-| A esta sesion le falta algo para operar aqui | `ACCESO_DENEGADO`, `SEGUNDO_FACTOR_OBLIGATORIO` | Resolver lo que falta: verificar el segundo factor, recargar para obtener el token CSRF o desistir |
+| A esta sesion le falta algo para operar aqui | `ACCESO_DENEGADO` | Resolver lo que falta: verificar el segundo factor, recargar para obtener el token CSRF o desistir |
 | La sesion alcanza, pero el dato presentado no es correcto | `CREDENCIALES_INVALIDAS`, `CODIGO_INVALIDO` | Volver a escribirlo; la sesion sigue vigente |
+| Un administrador intenta desactivar su segundo factor | `SEGUNDO_FACTOR_OBLIGATORIO` | Nada: el rol administrativo exige conservarlo activo |
 
 Ningun cliente debe deducir de un 403 que la sesion termino: eso solo lo dice el 401.
 
@@ -245,7 +248,11 @@ es una peticion que se pueda formular.
 | Cuenta `ACTIVA` | Si | Si |
 | Cuenta `RESTRINGIDA_TEMPORAL` | Si | 403 `CUENTA_RESTRINGIDA` |
 | Cuenta `SUSPENDIDA_TEMPORAL` o `SUSPENDIDA_PERMANENTE` | 403 `ACCESO_DENEGADO` | 403 `ACCESO_DENEGADO` |
+| Cuenta sin perfil de prestador | 404 `PERFIL_NO_ENCONTRADO` | 404 `PERFIL_NO_ENCONTRADO` |
 | Recurso de **otro** prestador | 404 `RECURSO_NO_ENCONTRADO` | 404 `RECURSO_NO_ENCONTRADO` |
+
+La fila «sin perfil» vale tambien para contactos, portafolio, servicios propios y
+verificacion: todos cuelgan del perfil.
 
 Un recurso ajeno responde **404 y no 403** a proposito: distinguirlos permitiria
 enumerar identificadores para averiguar que contactos o trabajos existen.
@@ -290,7 +297,8 @@ Reordenar envia la **lista completa** de identificadores, no un movimiento:
 ```
 
 Debe traer exactamente los elementos existentes, sin repetir ninguno; si sobra,
-falta o se repite alguno, la respuesta es 400 `ORDEN_INVALIDO`. Asi la operacion
+falta o se repite alguno, la respuesta es 400 `ORDEN_INVALIDO`. Una lista vacia
+responde 400 `VALIDACION`. Asi la operacion
 es idempotente, no depende de en que orden lleguen dos cambios y no puede dejar
 posiciones huerfanas.
 
@@ -299,8 +307,9 @@ posiciones huerfanas.
 Se suben con `multipart/form-data`. El navegador **no** sube directamente al
 almacenamiento: siempre pasa por la API.
 
-- Parte `archivo`: el binario. En la subida de una imagen de portafolio, el
-  campo `textoAlternativo` viaja en el mismo formulario.
+- Parte `archivo`: el binario. En la subida de una imagen de portafolio o de
+  servicio, el campo opcional `textoAlternativo` (maximo 200 caracteres) viaja
+  en el mismo formulario.
 - Formatos admitidos: **JPEG, PNG y WebP**. SVG y PDF no se admiten en esta
   superficie publica.
 - Maximo configurable por imagen, 5 MB por omision
@@ -367,7 +376,7 @@ Solo aparecen servicios `ACTIVO` de cuentas `ACTIVA`, prestadores `DISPONIBLE` y
 perfiles `VERIFICADO_BASICO` o `PROFESIONAL_VERIFICADO`. Un identificador que no
 cumpla eso responde 404, igual que uno inexistente.
 
-`GET /api/prestadores/{id}` es distinto: si la cuenta esta operativa y el
+`GET /api/prestadores/{id}` es distinto: si la cuenta esta `ACTIVA` y el
 perfil tiene al menos verificacion basica, el perfil y su portafolio siguen
 visibles aunque el prestador este `NO_DISPONIBLE`. En ese caso `servicios` sale
 vacio y `admiteContratacion` es falso. Sus servicios tampoco aparecen en el
@@ -386,7 +395,7 @@ muestran la misma cifra. Es el mismo objeto que se describe en «Calificaciones 
 reputacion»: promedio, cantidad y desglose por estrellas, sin comentarios ni
 identidades de quienes calificaron. `promedio` es `null` mientras no haya
 ninguna calificacion; **no se envia `0.0`**. El listado resuelve los agregados
-de todos los prestadores de la pagina con una sola consulta agrupada.
+de todos sus prestadores con una sola consulta agrupada.
 
 `admiteContratacion` avisa si hoy se podria solicitar. Es falso cuando el
 prestador no esta disponible. Solicitar vive en `/api/solicitudes`; este campo
@@ -453,7 +462,7 @@ No se impide enviar varias solicitudes historicas al mismo servicio.
 
 | Estado actual | Accion | Actor | Resultado | Motivo |
 |---|---|---|---|---|
-| `PENDIENTE` | Aceptar | Prestador destinatario con cuenta `ACTIVA` | `ACEPTADA` | No |
+| `PENDIENTE` | Aceptar | Prestador destinatario con cuenta `ACTIVA` y verificación básica vigente | `ACEPTADA` | No |
 | `PENDIENTE` | Rechazar | Prestador destinatario con cuenta `ACTIVA` | `RECHAZADA` | No |
 | `PENDIENTE` | Cancelar | Cliente solicitante | `CANCELADA` | No |
 | `ACEPTADA` | Cancelar | Cualquiera de los dos | `CANCELADA` | Obligatorio |
@@ -471,6 +480,11 @@ Cancelar una `ACEPTADA` sin motivo o con motivo en blanco responde 400
 estado incorrectos responden 409 `TRANSICION_NO_PERMITIDA`. Una cuenta
 restringida que intenta enviar, aceptar, rechazar o completar responde 403
 `CUENTA_RESTRINGIDA` y no escribe historial.
+
+Aceptar vuelve a comprobar la verificacion basica del prestador, leida con el
+perfil bloqueado. Si se la revocaron con solicitudes en `PENDIENTE`, aceptarlas
+responde 409 `VERIFICACION_BASICA_REQUERIDA` y no escribe historial; rechazarlas
+o cancelarlas sigue permitido para cerrarlas.
 
 Aceptar no revela correos ni contactos en este cuerpo: habilita el hilo y la
 revelacion de contactos, que viven en su propia superficie autorizada.
@@ -552,8 +566,8 @@ queda vacio y responde 400 `VALIDACION`. La base lo respalda con
 persona no es una peticion que se pueda formular.
 
 La respuesta es 201 con el mensaje creado: identificador, solicitud, remitente,
-su `nombreCompleto` —el mismo que ya viaja en el historial—, contenido e
-instante. Nunca correo, estado de cuenta ni datos administrativos.
+`nombreRemitente` —el `nombreCompleto` de la cuenta, el mismo que ya viaja como
+`nombreActor` en el historial—, contenido e instante. Nunca correo, estado de cuenta ni datos administrativos.
 
 El envio **bloquea la fila de la solicitud** antes de comprobar su estado y no
 la suelta hasta confirmar. Por eso solo hay dos desenlaces posibles cuando
@@ -916,7 +930,7 @@ decision: `ABIERTO`, `EN_REVISION` y `REABIERTO`. Con `estado` se piden otros
 los del responsable que consulta.
 
 Cada fila lleva `idCasoModeracion`, `idSolicitudServicio`, quien reporto y a
-quien con sus nombres, `motivo`, `estadoActual`, `resultadoActual`, el
+quien con el `nombreCompleto` de su cuenta, `motivo`, `estadoActual`, `resultadoActual`, el
 responsable con su nombre y las fechas de apertura y de ultima actualizacion. La
 descripcion del reporte y el historial no viajan aqui: son del expediente.
 
@@ -943,8 +957,9 @@ trato; **no existe ninguna forma de adjuntar algo nuevo a un caso**. Se devuelve
 aunque el servicio ya no este activo, porque el expediente describe lo que hubo.
 
 No viajan correos, contactos ni documentos de verificacion, que tienen su propia
-superficie autorizada. Los nombres son los mismos que ya publica el detalle de
-la solicitud.
+superficie autorizada. En `caso`, reportante y reportado van con el
+`nombreCompleto` de su cuenta. En `solicitud`, el prestador aparece con el
+`nombrePublico` de su perfil, igual que en el detalle que ven los participantes.
 
 ### Los mensajes del caso
 
@@ -954,7 +969,7 @@ en orden cronologico y con la misma forma que ven los participantes.
 **Cuelga del caso y no de la solicitud, a proposito.** Sin un expediente que lo
 justifique no hay forma de leer una conversacion privada desde el area
 administrativa, ni siquiera conociendo el identificador de la solicitud. Es la
-lectura acotada al contexto que exige la matriz de permisos del plan.
+lectura acotada al contexto que exige la matriz de permisos de `DecisionesTecnicas.md`.
 
 Solo se lee: no existe ninguna ruta para escribir en el hilo desde `/api/admin`.
 
@@ -1082,6 +1097,7 @@ reactivacion que nunca llegaria.
 | `estadoCuentaResultante` | `requiereFechaFin` obligatorio |
 |---|---|
 | `null` (advertencia) | `false` |
+| `ACTIVA` (advertencia) | `false` |
 | `RESTRINGIDA_TEMPORAL` | `true` |
 | `SUSPENDIDA_TEMPORAL` | `true` |
 | `SUSPENDIDA_PERMANENTE` | `false` |
@@ -1202,8 +1218,9 @@ pide levantarla. Si el caso ya no sostiene ninguna, la respuesta es **409
 
 Un barrido periodico levanta las medidas temporales cuyo plazo ya se cumplio. El
 periodo se configura con `MOICA_EXPIRACION_MEDIDAS_PERIODO` (por omision un
-minuto), que es por tanto el retraso maximo entre que una medida vence y la
-cuenta vuelve a estar activa.
+minuto). Cada barrido empieza ese periodo despues de terminar el anterior, asi
+que el retraso maximo entre que una medida vence y la cuenta vuelve a estar
+activa es el periodo mas lo que dure un barrido.
 
 **No es una sancion automatica.** No elige medida, no escala severidad, no mira
 reincidencia y no sanciona a nadie: ejecuta el plazo que una persona fijo al
@@ -1285,7 +1302,8 @@ eso es informacion del expediente y no sale de `/api/admin`.
 El canal se configura con `MOICA_SOPORTE_CANAL`. No es un secreto: se publica a
 quien esta sancionado.
 
-`GET /api/auth/sesion` gana un campo:
+Las tres respuestas de sesion —`POST /api/auth/sesion`, `GET /api/auth/sesion`
+y `POST /api/auth/sesion/segundo-factor`— ganan un campo:
 
 ```json
 {
@@ -1303,7 +1321,7 @@ quien esta sancionado.
 
 `avisoDeCuenta` es `null` cuando la cuenta esta `ACTIVA`, que es el caso normal y
 no necesita ningun aviso. `fechaFinEstadoCuenta` se anade tambien a
-`DatosDeUsuario`, cuyas unicas dos salidas son el registro y la consulta de la
+`DatosDeUsuario`, cuyas unicas salidas son el registro y esas tres respuestas de
 sesion: solo viaja al propio titular.
 
 **Una cuenta suspendida no llega a esa respuesta.** Aplicar la suspension le
@@ -1394,6 +1412,7 @@ real**, que debe corresponder con lo declarado.
 | Supera el maximo por documento | 413 | `DOCUMENTO_DEMASIADO_GRANDE` |
 | Formato no admitido, archivo vacio o firma que no corresponde | 400 | `DOCUMENTO_NO_ADMITIDO` |
 | Expediente sin documentos o sin el respaldo que exige el nivel | 400 | `EXPEDIENTE_INCOMPLETO` |
+| Archivos y tipos en distinto numero, o un nivel o tipo desconocido | 400 | `SOLICITUD_INVALIDA` |
 | Ya hay una solicitud abierta de ese nivel | 409 | `SOLICITUD_ABIERTA_DUPLICADA` |
 | El perfil ya tiene ese nivel vigente | 409 | `NIVEL_YA_VIGENTE` |
 | Se pide la profesional sin una basica vigente | 409 | `VERIFICACION_BASICA_REQUERIDA` |
@@ -1411,7 +1430,8 @@ real**, que debe corresponder con lo declarado.
 | Abrir el archivo | **No** | Si, con acceso temporal |
 | Clave de almacenamiento o URL del archivo | **Nunca** | **Nunca** |
 
-Consultar una solicitud de otro prestador responde **404 y no 403**, igual que
+Consultar una solicitud de otro prestador responde **404 `SOLICITUD_NO_ENCONTRADA`
+y no 403**, igual que
 el resto de recursos propios: distinguirlos permitiria enumerar quien presento
 expediente.
 
@@ -1499,7 +1519,7 @@ La recuperacion de contraseña queda fuera del MVP.
 
 ## Forma de los errores
 
-Todos los errores comparten cuerpo. El detalle por campo solo aparece cuando el fallo es de validacion:
+Todos los errores comparten cuerpo. El detalle por campo solo aparece en los fallos de validacion del cuerpo JSON; un `VALIDACION` lanzado al validar un campo de un formulario `multipart/form-data`, como `textoAlternativo`, llega sin `errores`:
 
 ```json
 {
@@ -1512,4 +1532,4 @@ Todos los errores comparten cuerpo. El detalle por campo solo aparece cuando el 
 }
 ```
 
-Codigos que devuelve hoy la API: `VALIDACION`, `SOLICITUD_INVALIDA`, `CORREO_YA_REGISTRADO`, `CREDENCIALES_INVALIDAS`, `CUENTA_SUSPENDIDA`, `CUENTA_RESTRINGIDA`, `NO_AUTENTICADO`, `ACCESO_DENEGADO`, `CODIGO_INVALIDO`, `SEGUNDO_FACTOR_NO_ACTIVO`, `SEGUNDO_FACTOR_YA_ACTIVO`, `SEGUNDO_FACTOR_SIN_ACTIVACION_PENDIENTE`, `SEGUNDO_FACTOR_OBLIGATORIO`, `PERFIL_YA_EXISTE`, `PERFIL_NO_ENCONTRADO`, `MUNICIPIO_NO_DISPONIBLE`, `SUBCATEGORIA_NO_DISPONIBLE`, `ORDEN_INVALIDO`, `IMAGEN_NO_ADMITIDA`, `IMAGEN_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ADMITIDO`, `DOCUMENTO_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ENCONTRADO`, `EXPEDIENTE_INCOMPLETO`, `SOLICITUD_ABIERTA_DUPLICADA`, `SOLICITUD_NO_ENCONTRADA`, `SOLICITUD_YA_TOMADA`, `NIVEL_YA_VIGENTE`, `VERIFICACION_BASICA_REQUERIDA`, `TRANSICION_NO_PERMITIDA`, `REVISION_DE_OTRO_ADMINISTRADOR`, `SERVICIO_PROPIO`, `SERVICIO_INACTIVO`, `PRESTADOR_NO_DISPONIBLE`, `MOTIVO_OBLIGATORIO`, `CHAT_NO_HABILITADO`, `CHAT_SOLO_LECTURA`, `CONTACTOS_NO_REVELADOS`, `SOLICITUD_NO_COMPLETADA`, `CALIFICACION_DUPLICADA`, `SOLICITUD_NO_REPORTABLE`, `REPORTE_DUPLICADO`, `CASO_NO_ENCONTRADO`, `CASO_SIN_RESPONSABLE`, `CASO_DE_OTRO_ADMINISTRADOR`, `ADMINISTRADOR_NO_VALIDO`, `MEDIDA_NO_ENCONTRADA`, `MEDIDA_DUPLICADA`, `MEDIDA_INCOHERENTE`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE`, `SIN_MEDIDA_VIGENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA`, `FECHA_FIN_INVALIDA`, `APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE`, `APELACION_NO_ACEPTADA`, `ALMACENAMIENTO_NO_DISPONIBLE`, `RECURSO_NO_ENCONTRADO`, `METODO_NO_PERMITIDO`, `CONTENIDO_DEMASIADO_GRANDE`, `TIPO_DE_CONTENIDO_NO_ADMITIDO` y `ERROR_INTERNO`. `SUBCATEGORIA_NO_DISPONIBLE` responde 400; `SOLICITUD_NO_COMPLETADA` y `CALIFICACION_DUPLICADA` responden 409, como ya fijan «Descubrimiento publico» y «Registrar una calificacion». Los de la revision administrativa: `CASO_NO_ENCONTRADO` 404, `ADMINISTRADOR_NO_VALIDO` 400, `CASO_SIN_RESPONSABLE` 409 y `CASO_DE_OTRO_ADMINISTRADOR` 403. Los de las medidas: `MEDIDA_NO_ENCONTRADA` 404; `MEDIDA_INCOHERENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA` y `FECHA_FIN_INVALIDA` 400; y `MEDIDA_DUPLICADA`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE` y `SIN_MEDIDA_VIGENTE` 409. Los de las apelaciones —`APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE` y `APELACION_NO_ACEPTADA`— responden 409. Ninguna respuesta de error lleva trazas, SQL, secretos TOTP, hashes, claves de almacenamiento, URL prefirmadas ni valores internos.
+Codigos que devuelve hoy la API: `VALIDACION`, `SOLICITUD_INVALIDA`, `CORREO_YA_REGISTRADO`, `CREDENCIALES_INVALIDAS`, `CUENTA_SUSPENDIDA`, `CUENTA_RESTRINGIDA`, `NO_AUTENTICADO`, `ACCESO_DENEGADO`, `CODIGO_INVALIDO`, `SEGUNDO_FACTOR_NO_ACTIVO`, `SEGUNDO_FACTOR_YA_ACTIVO`, `SEGUNDO_FACTOR_SIN_ACTIVACION_PENDIENTE`, `SEGUNDO_FACTOR_OBLIGATORIO`, `PERFIL_YA_EXISTE`, `PERFIL_NO_ENCONTRADO`, `MUNICIPIO_NO_DISPONIBLE`, `SUBCATEGORIA_NO_DISPONIBLE`, `ORDEN_INVALIDO`, `IMAGEN_NO_ADMITIDA`, `IMAGEN_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ADMITIDO`, `DOCUMENTO_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ENCONTRADO`, `EXPEDIENTE_INCOMPLETO`, `SOLICITUD_ABIERTA_DUPLICADA`, `SOLICITUD_NO_ENCONTRADA`, `SOLICITUD_YA_TOMADA`, `NIVEL_YA_VIGENTE`, `VERIFICACION_BASICA_REQUERIDA`, `TRANSICION_NO_PERMITIDA`, `REVISION_DE_OTRO_ADMINISTRADOR`, `SERVICIO_PROPIO`, `SERVICIO_INACTIVO`, `PRESTADOR_NO_DISPONIBLE`, `MOTIVO_OBLIGATORIO`, `CHAT_NO_HABILITADO`, `CHAT_SOLO_LECTURA`, `CONTACTOS_NO_REVELADOS`, `SOLICITUD_NO_COMPLETADA`, `CALIFICACION_DUPLICADA`, `SOLICITUD_NO_REPORTABLE`, `REPORTE_DUPLICADO`, `CASO_NO_ENCONTRADO`, `CASO_SIN_RESPONSABLE`, `CASO_DE_OTRO_ADMINISTRADOR`, `ADMINISTRADOR_NO_VALIDO`, `MEDIDA_NO_ENCONTRADA`, `MEDIDA_DUPLICADA`, `MEDIDA_INCOHERENTE`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE`, `SIN_MEDIDA_VIGENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA`, `FECHA_FIN_INVALIDA`, `APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE`, `APELACION_NO_ACEPTADA`, `ALMACENAMIENTO_NO_DISPONIBLE`, `RECURSO_NO_ENCONTRADO`, `METODO_NO_PERMITIDO`, `CONTENIDO_DEMASIADO_GRANDE`, `TIPO_DE_CONTENIDO_NO_ADMITIDO` y `ERROR_INTERNO`. `SUBCATEGORIA_NO_DISPONIBLE` responde 400; `SOLICITUD_NO_COMPLETADA` y `CALIFICACION_DUPLICADA` responden 409, como ya fijan «Ciclo de un servicio propio» y «Registrar una calificacion». `CORREO_YA_REGISTRADO`, `SEGUNDO_FACTOR_NO_ACTIVO`, `SEGUNDO_FACTOR_YA_ACTIVO` y `SEGUNDO_FACTOR_SIN_ACTIVACION_PENDIENTE` responden 409; `SEGUNDO_FACTOR_OBLIGATORIO` 403; `PERFIL_NO_ENCONTRADO` y `SOLICITUD_NO_ENCONTRADA` 404; y `CREDENCIALES_INVALIDAS` 401 al iniciar sesion y 403 al cambiar la contrasena o desactivar el segundo factor. Los de la revision administrativa: `CASO_NO_ENCONTRADO` 404, `ADMINISTRADOR_NO_VALIDO` 400, `CASO_SIN_RESPONSABLE` 409 y `CASO_DE_OTRO_ADMINISTRADOR` 403. Los de las medidas: `MEDIDA_NO_ENCONTRADA` 404; `MEDIDA_INCOHERENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA` y `FECHA_FIN_INVALIDA` 400; y `MEDIDA_DUPLICADA`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE` y `SIN_MEDIDA_VIGENTE` 409. Los de las apelaciones —`APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE` y `APELACION_NO_ACEPTADA`— responden 409. Ninguna respuesta de error lleva trazas, SQL, secretos TOTP, hashes, claves de almacenamiento, URL prefirmadas ni valores internos.

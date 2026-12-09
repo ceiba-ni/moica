@@ -1,0 +1,348 @@
+/*
+ * Presentación de «Sobre Moica»: titular, datos y mosaico que se arma.
+ */
+
+.presentacion {
+  display: grid;
+  align-items: center;
+  gap: var(--gap-2xl);
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: var(--gap-xl) var(--gap-lg) 0;
+}
+
+.texto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-lg);
+}
+
+.titulo {
+  color: var(--color-neutral-900);
+  font-family: var(--font-family-primary);
+  font-size: clamp(2.75rem, 6vw + 1rem, 5.25rem);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+/* «entre todos» es una pieza más: un bloque naranja con canto, algo girado. */
+.resalte {
+  display: inline-block;
+  margin-top: 0.1em;
+  padding: 0 0.16em 0.05em;
+  border-radius: 0.2em;
+  background: linear-gradient(var(--color-primary-500), var(--color-primary-500)) no-repeat 0 0 /
+    100% 100%;
+  box-shadow: 0 0.1em 0 var(--color-primary-700);
+  color: var(--color-neutral-0);
+  rotate: -2deg;
+}
+
+.entradilla {
+  max-width: 46ch;
+  color: var(--color-neutral-800);
+  font-size: var(--font-size-md);
+}
+
+.datos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap-md);
+  margin: var(--gap-xs) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dato {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-top: var(--gap-sm);
+  border-top: 0.1875rem solid var(--color-primary-500);
+}
+
+.dato:nth-child(2) {
+  border-top-color: var(--color-secondary-500);
+}
+
+.dato:nth-child(3) {
+  border-top-color: var(--color-warning-500);
+}
+
+.cifra {
+  color: var(--color-neutral-900);
+  font-family: var(--font-family-primary);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.etiqueta {
+  color: var(--color-neutral-800);
+  font-size: var(--font-size-xs);
+  line-height: 1.35;
+}
+
+/* ==========================================================================
+   Escena: mosaico 4x4 cuadrado, así un radio completo da círculos y cápsulas.
+   ========================================================================== */
+
+.escena {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 21rem);
+  aspect-ratio: 1;
+}
+
+.mosaico {
+  position: absolute;
+  inset: 6%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.5rem, 2vw, 0.875rem);
+}
+
+.pieza {
+  display: block;
+  border-radius: var(--radius-xl);
+}
+
+.piezaCapsula {
+  --orden: 0;
+  grid-column: 1 / 3;
+  grid-row: 1;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary-500);
+}
+
+.piezaCirculo {
+  --orden: 1;
+  grid-column: 3;
+  grid-row: 1;
+  border-radius: var(--radius-full);
+  background-color: var(--color-warning-500);
+}
+
+.piezaColumna {
+  --orden: 2;
+  grid-column: 4;
+  grid-row: 1 / 3;
+  border-radius: var(--radius-full);
+  background-color: var(--color-secondary-500);
+}
+
+.piezaBloque {
+  --orden: 3;
+  grid-column: 1;
+  grid-row: 2 / 4;
+  background-color: var(--color-primary-200);
+}
+
+.piezaCentral {
+  --orden: 4;
+  display: flex;
+  grid-column: 2 / 4;
+  grid-row: 2 / 4;
+  align-items: center;
+  justify-content: center;
+  padding: 14%;
+  background-color: var(--color-neutral-0);
+  box-shadow: var(--shadow-lg);
+}
+
+.isotipo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.piezaCuarto {
+  --orden: 5;
+  grid-column: 4;
+  grid-row: 3;
+  border-radius: 100% var(--radius-md) var(--radius-md) var(--radius-md);
+  background-color: var(--color-secondary-100);
+}
+
+.piezaBase {
+  --orden: 6;
+  grid-column: 1 / 3;
+  grid-row: 4;
+  background-color: var(--color-secondary-700);
+}
+
+.piezaPunto {
+  --orden: 7;
+  grid-column: 3;
+  grid-row: 4;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary-100);
+}
+
+.piezaEsquina {
+  --orden: 8;
+  grid-column: 4;
+  grid-row: 4;
+  border-radius: var(--radius-md) var(--radius-md) 100% var(--radius-md);
+  background-color: var(--color-primary-300);
+}
+
+/* Fichas de la interfaz: el giro va en `rotate` para que la entrada no lo pise. */
+.ficha {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-xs);
+  padding: 0.375rem var(--gap-sm) 0.375rem 0.375rem;
+  border: var(--border-width-xs) solid var(--color-neutral-200);
+  border-radius: var(--radius-full);
+  background-color: var(--color-neutral-0);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-neutral-900);
+  font-family: var(--font-family-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+.fichaVerificada {
+  top: 2%;
+  left: -3%;
+  rotate: -6deg;
+}
+
+.fichaResena {
+  right: -3%;
+  bottom: 2%;
+  padding-left: var(--gap-sm);
+  rotate: 4deg;
+}
+
+.fichaChat {
+  top: 46%;
+  right: -6%;
+  rotate: -3deg;
+}
+
+.estrellas {
+  display: inline-flex;
+  gap: 0.0625rem;
+  color: var(--color-warning-500);
+}
+
+.estrellas svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.burbuja {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-secondary-700);
+  color: var(--color-neutral-0);
+}
+
+.burbuja svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* ==========================================================================
+   Movimiento: solo si la persona no pidió reducirlo.
+   ========================================================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+  .resalte {
+    animation: pintar 700ms 450ms cubic-bezier(0.65, 0, 0.35, 1) both;
+  }
+
+  .pieza {
+    animation: encajar 650ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    animation-delay: calc(var(--orden) * 70ms + 150ms);
+  }
+
+  .ficha {
+    animation: asomar 600ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  .fichaVerificada {
+    animation-delay: 950ms;
+  }
+
+  .fichaChat {
+    animation-delay: 1100ms;
+  }
+
+  .fichaResena {
+    animation-delay: 1250ms;
+  }
+}
+
+@keyframes pintar {
+  from {
+    background-size: 0% 100%;
+    box-shadow: 0 0 0 transparent;
+    color: var(--color-neutral-900);
+    rotate: 0deg;
+  }
+}
+
+@keyframes encajar {
+  from {
+    opacity: 0;
+    transform: scale(0.2) rotate(-30deg);
+  }
+}
+
+@keyframes asomar {
+  from {
+    opacity: 0;
+    transform: translateY(1rem) scale(0.9);
+  }
+}
+
+@media (min-width: 48rem) {
+  .presentacion {
+    padding: var(--gap-2xl) var(--gap-xl) 0;
+  }
+
+  .entradilla {
+    font-size: var(--font-size-lg);
+  }
+
+  .cifra {
+    font-size: var(--font-size-2xl);
+  }
+
+  .etiqueta {
+    font-size: var(--font-size-sm);
+  }
+
+  .escena {
+    width: min(100%, 26rem);
+  }
+
+  .ficha {
+    font-size: var(--font-size-sm);
+  }
+}
+
+@media (min-width: 64rem) {
+  .presentacion {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: var(--gap-3xl);
+    padding-top: var(--gap-3xl);
+  }
+
+  .escena {
+    width: min(100%, 30rem);
+  }
+}

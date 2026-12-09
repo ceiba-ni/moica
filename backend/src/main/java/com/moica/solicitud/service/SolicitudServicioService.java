@@ -168,13 +168,26 @@ public class SolicitudServicioService {
     return detalleDe(solicitudVisible(sujeto, idSolicitudServicio));
   }
 
-  /** El prestador destinatario acepta una solicitud {@code PENDIENTE}. */
+  /**
+   * El prestador destinatario acepta una solicitud {@code PENDIENTE}.
+   *
+   * <p>Exige cuenta {@code ACTIVA} y la verificación básica vigente, leída con el perfil bloqueado.
+   * Una solicitud enviada antes de que se revocara la verificación ya no puede aceptarse: aceptar
+   * es la contratación, y un perfil sin verificar no admite contrataciones nuevas. Rechazarla y
+   * cancelarla siguen permitidos para cerrarla.
+   */
   @Transactional
   public DatosDeSolicitudServicio aceptar(UsuarioAutenticado sujeto, Long idSolicitudServicio) {
     exigirCuentaActiva(
         sujeto, "Tu cuenta está restringida y por ahora no puede aceptar solicitudes.");
     SolicitudServicio solicitud = solicitudBloqueada(sujeto, idSolicitudServicio);
     exigirPrestador(sujeto, solicitud);
+    if (!perfiles.bloquearParaAceptarSolicitud(sujeto.idUsuario()).tieneVerificacionBasica()) {
+      throw new ErrorDeAplicacion(
+          HttpStatus.CONFLICT,
+          "VERIFICACION_BASICA_REQUERIDA",
+          "Necesitas la verificación básica vigente para aceptar solicitudes.");
+    }
     return transicionar(
         solicitud, sujeto, EstadoSolicitud.PENDIENTE, EstadoSolicitud.ACEPTADA, null);
   }

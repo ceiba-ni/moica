@@ -159,7 +159,7 @@ public class RevisionDeCasosService {
    * atada al caso a propósito: <b>la ruta pide un caso, no una solicitud</b>. Sin un caso abierto
    * sobre esa solicitud no hay forma de leer su hilo desde aquí, ni siquiera conociendo el
    * identificador de la solicitud. Así el acceso queda limitado al contexto que lo justifica, como
-   * exige la matriz de permisos del plan.
+   * exige la matriz de permisos de {@code Docs/Dev/DecisionesTecnicas.md}.
    *
    * <p>Solo lee. El área administrativa no participa en la conversación y no existe ninguna ruta
    * para enviar un mensaje desde aquí.

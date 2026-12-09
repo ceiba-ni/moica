@@ -5,6 +5,12 @@ una infraestructura comercial definitiva. P11 quedo integrado en `develop` (PR #
 y promovido a `main` (PR #45). Railway despliega **`main`**: el flujo completo esta
 en [Entrega continua](#entrega-continua).
 
+**Estado actual.** Los despliegues de Railway figuran como inactivos desde el 6 de
+octubre de 2026 y <https://frontend-production-90df.up.railway.app> responde
+`404 Application not found`. Las evidencias de esta guia describen el entorno cuando
+estaba activo; volver a publicarlo exige reactivar los servicios en Railway y repetir
+el [procedimiento de verificacion publica](#procedimiento-de-verificacion-publica).
+
 ## Arquitectura
 
 ```text
@@ -140,7 +146,7 @@ reemplazar las variables propias de Nginx. No se sirve la plantilla al navegador
    hasta dos replicas. Confirmar en el panel el credito y el acceso de red a R2.
 2. Crear proyecto MOICA y agregar PostgreSQL desde **New → Database → PostgreSQL**.
    Mantener el volumen persistente y la red privada. No agregar pgAdmin.
-3. Crear `backend` desde `robertofabiot/moica-hackathon`, rama **`main`**,
+3. Crear `backend` desde `robertofabiot/moica`, rama **`main`**,
    **Settings → Root Directory: `/backend`**. Railway detecta `Dockerfile`. No
    poner comandos de build/start adicionales: se usa el `ENTRYPOINT` de la imagen.
    En **Settings → Source** activar **Wait for CI**. En **Settings → Deploy**,
@@ -316,13 +322,18 @@ preparo esta guia:
    (<https://github.com/settings/installations>). Se comprueba en el panel o en la
    configuracion del servicio (`checkSuites: true`); hasta entonces Railway
    despliega cada push a `main` sin esperar al CI.
-2. **Regla de `main` en GitHub.** El conjunto de reglas actual solo impide borrar la
-   rama y el force-push. Falta exigir PR con una aprobacion y los checks de `ci.yml`
-   (`Backend (Java 21)`, `Frontend (Node 22)`, `E2E (MVP, seguridad, PWA y
-   accesibilidad)`, `Produccion (Docker y smoke)` y `Entorno local (docker compose)`)
-   antes de fusionar. Lo configura un administrador del repositorio en **Settings →
-   Rules → Rulesets → Protec main**. Conviene lo mismo en `develop`, que hoy solo
-   impide su borrado.
+2. **Regla de `develop` en GitHub.** Su conjunto de reglas (**Protect develop**)
+   solo impide borrar la rama. Conviene exigir lo mismo que en `main` (PR con una
+   aprobacion y los checks). Lo configura un administrador del repositorio en
+   **Settings → Rules → Rulesets**.
+
+**Regla de `main` en GitHub (ya aplicada).** El conjunto de reglas **Protec main**
+impide borrar la rama y el force-push, exige PR con una aprobacion (descarta las
+aprobaciones obsoletas al subir cambios) y exige, con la rama al dia respecto de
+`main`, los seis checks: los cinco de `ci.yml` (`Backend (Java 21)`, `Frontend
+(Node 22)`, `E2E (MVP, seguridad, PWA y accesibilidad)`, `Produccion (Docker y
+smoke)` y `Entorno local (docker compose)`) y `Título y commits convencionales` de
+`convenciones.yml`.
 
 ## Redeploy, rollback y limites
 
