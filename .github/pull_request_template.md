@@ -2,7 +2,8 @@
 Plantilla de Pull Request de Moica.
 
 El título del PR sigue Conventional Commits, igual que los commits
-(`Docs/Core/GIT_WORKFLOW.md`, sección 3). El scope es opcional.
+(`Docs/Core/GIT_WORKFLOW.md`: la regla del título está en la sección 5 y el
+formato con sus tipos, en la sección 3). El scope es opcional.
 Ejemplos: `feat(auth): implementar inicio de sesión` o `docs: corregir enlaces`.
 
 Borra las secciones que realmente no apliquen y escribe «No aplica» cuando

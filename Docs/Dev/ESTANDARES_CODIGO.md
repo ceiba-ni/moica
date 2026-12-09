@@ -63,8 +63,13 @@ es una guía, no una métrica que se persiga por sí misma.
   revés: un `service` no llama a un `controller`, y una `entity` no conoce DTO.
 - Entre capacidades (`usuario`, `prestador`, `solicitud`...), la comunicación
   pasa por el `service` de la otra capacidad, nunca por su `repository`.
-- El código compartido vive en la capacidad `comun` (errores, seguridad,
-  utilidades). `comun` no depende de ninguna capacidad concreta.
+- El código compartido vive en la capacidad `comun` (errores, almacenamiento de
+  archivos, configuración transversal, utilidades). La seguridad (cadena de
+  filtros, CSRF, cookie y propiedades de sesión) vive en `auth/seguridad`.
+  `comun` no depende de ninguna capacidad concreta, con una excepción conocida:
+  `comun/configuracion/ConfiguracionDeProduccion` importa
+  `auth.seguridad.PropiedadesDeSeguridad` para impedir que el perfil `prod`
+  arranque con cookies sin `Secure`.
 - En el frontend, una capacidad no importa archivos internos de otra: expone lo
   que comparte desde su punto de entrada.
 
@@ -178,11 +183,16 @@ verificación de la plantilla de PR lo exige explícitamente.
 - Prohibido en el MVP: Tailwind, MUI, Bootstrap, Redux, WebSockets, mapas,
   pasarelas de pago, OCR, biometría y proveedores externos de verificación.
 
-Dependencias de infraestructura aprobadas después del plan:
+Dependencias incorporadas después del plan o fuera de su lista:
 
 | Dependencia | Para qué | Decisión |
 |---|---|---|
 | `software.amazon.awssdk:s3` | Almacenamiento de objetos en Cloudflare R2 por su compatibilidad con S3 | [Almacenamiento.md](Almacenamiento.md) |
+| `software.amazon.awssdk:apache5-client` | Cliente HTTP síncrono del SDK, declarado para fijar el tiempo máximo de conexión con R2 | [Almacenamiento.md](Almacenamiento.md) y comentario en `backend/pom.xml` |
+| `commons-codec:commons-codec` | Base32 del secreto TOTP, alfabeto que esperan las aplicaciones autenticadoras y que el JDK no trae | Comentario en `backend/pom.xml` |
+| `qrcode.react` | Código QR de activación del segundo factor | Uso en `frontend/src/capacidades/auth/componentes/ActivacionDeSegundoFactor.tsx` |
+| `otpauth` (desarrollo) | Generar códigos TOTP en los recorridos E2E | Uso en `frontend/e2e/support.ts` |
+| `@axe-core/playwright` (desarrollo) | Auditoría automática de accesibilidad en los recorridos E2E | Uso en `frontend/e2e/calidad.spec.ts` |
 
 **Cómo se comprueba:** `npm ci` respeta el lockfile; la revisión del PR
 contrasta cada dependencia nueva contra el plan.

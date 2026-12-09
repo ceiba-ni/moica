@@ -30,13 +30,13 @@ partir de él.
 | Definition of Done común | `Docs/Dev/PlanImplementacionMvp.md` §13 | antes de cerrar y abrir el PR | — |
 | Endpoints, DTO, códigos de error | `Docs/Dev/ContratoDeApi.md` | se crea o cambia una ruta, un DTO o un código | el cambio no cruza la frontera HTTP |
 | Esquema: tipos, nulabilidad, dominios, claves | `Docs/Dev/Moica - Diccionario de Datos.xlsx`, `DiagramaLogico.mmd` y las migraciones de `backend/src/main/resources/db/migration` | se toca persistencia o se crea una migración | el cambio no toca el modelo de datos |
-| Convenciones de código | `Docs/Dev/ESTANDARES_CODIGO.md` y el `CLAUDE.md` de `backend/` o `frontend/` | hay duda sobre estructura, nombres o capas | el código vecino ya resuelve la duda |
+| Convenciones de código | `Docs/Dev/ESTANDARES_CODIGO.md` | hay duda sobre estructura, nombres o capas | el código vecino ya resuelve la duda |
 | Ramas, commits, PR y promoción a `main` | `Docs/Core/GIT_WORKFLOW.md` | hay duda sobre nomenclatura, destino de un PR o evidencia visual | — |
-| Restricciones técnicas del MVP (stack, prohibiciones) | `Docs/Core/prompt.md` | se valora una dependencia, un patrón o una tecnología | el `CLAUDE.md` aplicable ya lo prohíbe o lo permite |
+| Restricciones técnicas del MVP (stack, prohibiciones) | `Docs/Core/prompt.md` | se valora una dependencia, un patrón o una tecnología | `ESTANDARES_CODIGO.md` §12 ya lo prohíbe o lo permite |
 | Exclusiones expresas | `Docs/Core/post-mvp.md` | se duda de si algo pertenece al MVP | — |
 | Qué está hecho de verdad y con qué evidencia | `Docs/Dev/MatrizCumplimiento.md` y los PR fusionados | al registrar evidencia o comprobar si algo ya existe | basta consultar el PR en GitHub |
 | Levantar y usar el entorno local | `Docs/Dev/GuiaEntornoLocal.md` | cambian comandos, puertos o variables | — |
-| Almacenamiento privado de archivos | `Docs/Dev/Almacenamiento.md` | se toca subida, entrega temporal o claves opacas | — |
+| Almacenamiento de archivos (bucket público de imágenes y bucket privado de expedientes) | `Docs/Dev/Almacenamiento.md` | se toca subida, entrega temporal o claves opacas | — |
 | Despliegue productivo, Docker y smoke | `Docs/Dev/DespliegueProduccion.md` | se toca imagen, Nginx, perfil `prod` o smoke | — |
 | Identidad visual, tokens, voz y accesibilidad | `Docs/Design/` y `Docs/Marketing/` | se crea pantalla o componente nuevo | se reutilizan componentes y tokens ya existentes |
 
