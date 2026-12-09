@@ -18,7 +18,7 @@ El problema también abarca la conexión con proveedores de insumos, materia pri
 
 ## 2. Definición del producto
 
-Moica es una aplicación web progresiva (PWA) mobile-first que conecta clientes con trabajadores independientes, emprendimientos y pequeñas empresas que ofrecen servicios. Permitirá descubrir prestadores mediante perfiles que integran presentación profesional, servicios publicados, trabajos de portafolio, disponibilidad, cobertura, nivel de verificación y reputación.
+Moica es una aplicación web progresiva (PWA) mobile-first que conecta clientes con trabajadores independientes, emprendimientos y pequeñas empresas que ofrecen servicios. Permitirá descubrir servicios publicados y, desde cada uno, el perfil del prestador, que integra presentación profesional, servicios publicados, trabajos de portafolio, disponibilidad, cobertura, nivel de verificación y reputación.
 
 El acceso será inmediato y la validación posterior: cualquier cuenta podrá crear y preparar su perfil de prestador desde el primer momento, pero para aparecer públicamente deberá superar una verificación documental revisada por una persona administradora.
 
@@ -53,7 +53,7 @@ Toda cuenta ordinaria comenzará con la capacidad de actuar como cliente. No ser
 
 Como cliente, una cuenta podrá:
 
-- Explorar perfiles y servicios.
+- Explorar servicios y consultar el perfil público de cada prestador.
 - Consultar el portafolio, la cobertura, la disponibilidad y la reputación de un prestador.
 - Enviar solicitudes de servicio.
 - Cancelar una solicitud pendiente o aceptada según las reglas establecidas.
@@ -77,6 +77,7 @@ Como prestador, una cuenta podrá:
 - Definir su municipio principal y describir de forma libre su cobertura.
 - Configurar varias entradas libres de contacto externo.
 - Recibir, aceptar o rechazar solicitudes.
+- Consultar la reputación como cliente de quien le envía una solicitud.
 - Conversar con los clientes cuyas solicitudes haya aceptado.
 - Cancelar una solicitud aceptada cuando no pueda continuar, indicando el motivo.
 - Marcar una solicitud aceptada como completada.
@@ -97,12 +98,12 @@ El administrador podrá:
 - Abrir los documentos del expediente, aprobar o rechazar la solicitud y revocar una verificación ya concedida.
 - Consultar los casos de moderación recibidos.
 - Revisar la solicitud, los participantes, el historial de estados y los mensajes relacionados.
-- Asignarse un caso o reasignarlo a otro administrador.
-- Cambiar el estado del caso entre `ABIERTO`, `EN_REVISION`, `CERRADO` y `REABIERTO`.
+- Asignarse un caso o reasignarlo a otro administrador mientras no esté cerrado.
+- Como responsable asignado, iniciar la revisión de un caso `ABIERTO` o `REABIERTO`, que pasa a `EN_REVISION`, y cerrarlo, que pasa a `CERRADO`.
 - Registrar la resolución indicando si el caso resultó `PROCEDENTE` o `DESESTIMADO`.
-- Gestionar el catálogo de medidas administrativas: crearlas, editarlas y deshabilitarlas.
-- Aplicar manualmente una medida administrativa del catálogo, sustituirla o revocarla cuando corresponda.
-- Registrar las apelaciones recibidas por el canal externo, resolverlas y reabrir un caso ya cerrado cuando proceda.
+- Gestionar el catálogo de medidas administrativas: crearlas, editarlas y deshabilitarlas o volver a habilitarlas.
+- Como responsable asignado, aplicar manualmente una medida administrativa del catálogo, sustituirla o revocarla cuando corresponda.
+- Como responsable asignado, registrar las apelaciones recibidas por el canal externo, resolverlas y reabrir un caso cerrado cuya apelación haya aceptado.
 
 ### 4.5 Autenticación, sesiones y segundo factor
 
@@ -111,7 +112,7 @@ El inicio de sesión se realizará con correo y contraseña. La contraseña se g
 Cada inicio de sesión creará una sesión registrada por Moica. El token entregado al navegador llevará el identificador de esa sesión, de modo que la plataforma pueda comprobar en cada petición si sigue siendo válida. Esto permite dos cosas que un token autónomo no permitiría:
 
 - **Expiración.** Toda sesión nace con una fecha de expiración; al alcanzarla deja de ser válida aunque el token no haya cambiado.
-- **Revocación.** Una sesión puede invalidarse antes de expirar cuando la persona cierra sesión, cuando cambia sus credenciales o cuando una medida administrativa afecta a la cuenta. La sesión conservará el instante y el motivo de la revocación.
+- **Revocación.** Una sesión puede invalidarse antes de expirar cuando la persona cierra sesión, cuando cambia sus credenciales o cuando una medida administrativa suspende la cuenta, de forma temporal o permanente. Una advertencia o una restricción temporal de funciones no revocan las sesiones. La sesión conservará el instante y el motivo de la revocación.
 
 El segundo factor será de tipo TOTP: la persona registrará un secreto en una aplicación autenticadora que genera códigos temporales.
 
@@ -202,7 +203,7 @@ El principio operativo es **acceso inmediato y validación posterior**: una cuen
 
 | Nivel | Significado | Efecto |
 |---|---|---|
-| `SIN_VERIFICAR` | Estado inicial de todo perfil recién creado. | El perfil es privado: no aparece en el descubrimiento público, no puede tener servicios activos y no recibe solicitudes. |
+| `SIN_VERIFICAR` | Estado inicial de todo perfil recién creado. | El perfil es privado: no aparece en el descubrimiento público, no puede activar servicios y no recibe solicitudes nuevas. Si llega a este nivel por una revocación, los servicios que ya estuvieran activos conservan el estado `ACTIVO`, pero dejan de mostrarse y de admitir solicitudes hasta recuperar la verificación básica. |
 | `VERIFICADO_BASICO` | Una persona administradora revisó y aprobó la documentación oficial de identidad de la persona responsable del perfil. | El perfil puede hacerse público, activar servicios y recibir solicitudes. Muestra la insignia **Verificado Básico**. |
 | `PROFESIONAL_VERIFICADO` | Después de la verificación básica, una persona administradora revisó y aprobó documentación profesional, técnica o comercial que respalda la actividad declarada. | Conserva todo lo anterior y muestra la insignia superior **Profesional Verificado**. |
 
@@ -210,7 +211,7 @@ La verificación profesional es opcional y progresiva: exige una verificación b
 
 #### Solicitudes de verificación
 
-Cada intento de obtener o renovar un nivel se registra como una solicitud de verificación con su propio expediente documental. Una solicitud recorre estos estados:
+Cada intento de obtener un nivel se registra como una solicitud de verificación con su propio expediente documental. Una solicitud recorre estos estados:
 
 ```mermaid
 stateDiagram-v2
@@ -244,7 +245,7 @@ Reglas del flujo:
 
 #### Efectos de una revocación
 
-Si se revoca la verificación básica, el perfil vuelve a `SIN_VERIFICAR`: deja de aparecer públicamente, sus servicios dejan de admitir nuevas solicitudes y cualquier nivel profesional deja de surtir efecto. Las solicitudes ya aceptadas conservan su flujo normal —chat, cancelación, finalización y calificación— para no dejar compromisos abiertos sin cierre.
+Si se revoca la verificación básica, el perfil vuelve a `SIN_VERIFICAR`: deja de aparecer públicamente, sus servicios dejan de mostrarse y de admitir nuevas solicitudes y cualquier nivel profesional deja de surtir efecto. La revocación no cambia el estado de los servicios: los que estaban `ACTIVO` lo conservan, ocultos, hasta que el perfil recupere la verificación básica. Las solicitudes ya aceptadas conservan su flujo normal —chat, cancelación, finalización y calificación— para no dejar compromisos abiertos sin cierre. Las solicitudes pendientes anteriores a la revocación aún pueden aceptarse o rechazarse.
 
 «Dejar de surtir efecto» significa exactamente esto: la solicitud profesional aprobada queda también `REVOCADA`, **en la misma operación** y con el mismo motivo, la misma persona administradora y el mismo instante que la básica. No es una consecuencia diferida ni un estado intermedio: una profesional que sobreviviera diría que Moica respalda la trayectoria de alguien cuya identidad ya no respalda.
 
@@ -288,14 +289,14 @@ El estado de un servicio tendrá únicamente dos valores:
 - `ACTIVO`.
 - `INACTIVO`.
 
-Solo un servicio activo perteneciente a un prestador disponible y con verificación básica vigente podrá mostrarse públicamente y recibir nuevas solicitudes. Los servicios asociados con solicitudes anteriores no se eliminarán físicamente; se desactivarán para preservar el historial.
+Todo servicio nacerá `INACTIVO`, aunque el perfil ya esté verificado: activarlo será una decisión posterior del prestador. Solo un servicio activo perteneciente a un prestador disponible, con cuenta activa y con verificación básica vigente podrá mostrarse públicamente y recibir nuevas solicitudes. Los servicios no se eliminarán físicamente: solo se desactivarán, lo que preserva el historial.
 
 | Estado actual | Acción del prestador | Estado resultante | Efecto |
 |---|---|---|---|
-| `ACTIVO` | Desactivar publicación | `INACTIVO` | Deja de aparecer como opción habilitada y no admite nuevas solicitudes. |
-| `INACTIVO` | Activar publicación | `ACTIVO` | Puede volver a mostrarse y recibir solicitudes si el prestador está disponible. |
+| `ACTIVO` | Desactivar publicación | `INACTIVO` | Deja de aparecer como opción habilitada y no admite nuevas solicitudes. Desactivar no exige verificación ni disponibilidad. |
+| `INACTIVO` | Activar publicación | `ACTIVO` | Solo se permite con cuenta activa, prestador disponible y verificación básica vigente; en otro caso, la activación se rechaza. Una vez activo, puede mostrarse y recibir solicitudes. |
 
-La exploración podrá combinar, como mínimo, texto, categoría o subcategoría y municipio. El texto libre de cobertura complementará el filtro territorial cuando un prestador no atienda todo el municipio. El descubrimiento público solo incluirá perfiles con verificación básica vigente, y cada resultado mostrará la insignia correspondiente al nivel del prestador.
+La exploración se hará por servicios y podrá combinar texto, categoría o subcategoría y municipio. El texto se buscará en el nombre y la descripción del servicio, y el municipio se comparará con el municipio principal del prestador. El perfil público de un prestador se abrirá desde cada servicio; un prestador sin servicios visibles no aparecerá en los resultados de búsqueda. El texto libre de cobertura se mostrará junto al perfil para complementar el filtro territorial cuando un prestador no atienda todo el municipio, pero no interviene en la búsqueda. El descubrimiento público solo incluirá perfiles con verificación básica vigente y cuenta activa, y cada resultado mostrará la insignia correspondiente al nivel del prestador. El perfil de un prestador verificado que esté no disponible seguirá visible con su portafolio, pero sin servicios listados ni opción de contratación.
 
 ## 7. Solicitud de servicio
 
@@ -310,7 +311,7 @@ La solicitud registrará el interés de un cliente en un servicio publicado. Con
 - Estado actual.
 - Fecha de creación y última actualización.
 
-Para crearla, el usuario deberá estar autenticado, el servicio deberá estar activo, el prestador deberá estar disponible y con verificación básica vigente, y la cuenta solicitante no podrá ser la propietaria del servicio.
+Para crearla, el usuario deberá estar autenticado y con la cuenta en estado `ACTIVA`, el servicio deberá estar activo, el prestador deberá estar disponible, con verificación básica vigente y con la cuenta en estado `ACTIVA`, el municipio deberá pertenecer a un departamento habilitado y la cuenta solicitante no podrá ser la propietaria del servicio.
 
 ## 8. Estados e historial de una solicitud
 
@@ -341,7 +342,7 @@ stateDiagram-v2
 
 | Estado actual | Acción | Actor autorizado | Estado resultante | Regla o efecto |
 |---|---|---|---|---|
-| Sin solicitud | Enviar solicitud | Cliente | `PENDIENTE` | Requiere servicio activo, prestador disponible y verificado, y servicio ajeno. |
+| Sin solicitud | Enviar solicitud | Cliente | `PENDIENTE` | Requiere cuenta activa de ambas partes, servicio activo, prestador disponible y verificado, municipio habilitado y servicio ajeno. |
 | `PENDIENTE` | Aceptar | Prestador destinatario | `ACEPTADA` | Habilita el envío de mensajes y revela los contactos externos. |
 | `PENDIENTE` | Rechazar | Prestador destinatario | `RECHAZADA` | No exige motivo. Es un estado definitivo. |
 | `PENDIENTE` | Cancelar | Cliente solicitante | `CANCELADA` | No exige motivo. Es un estado definitivo. |
@@ -349,6 +350,8 @@ stateDiagram-v2
 | `ACEPTADA` | Marcar como completada | Prestador participante | `COMPLETADA` | Habilita las calificaciones y deja el chat en modo de solo lectura. |
 
 `RECHAZADA`, `CANCELADA` y `COMPLETADA` serán estados definitivos. Si las partes desean iniciar otro intento de contratación, deberán crear una nueva solicitud.
+
+Enviar, aceptar, rechazar y completar exigirán que la cuenta de quien actúa esté en estado `ACTIVA`. Cancelar seguirá permitido a una cuenta con restricción temporal, para que pueda cerrar los compromisos existentes.
 
 Las solicitudes pendientes permanecerán indefinidamente durante el MVP. La expiración automática podrá incorporarse en una versión posterior.
 
@@ -373,8 +376,10 @@ El comportamiento dependerá del estado de la solicitud:
 | `PENDIENTE` | No aplica | No | Ocultos |
 | `ACEPTADA` | Sí | Sí | Visibles para el cliente |
 | `RECHAZADA` | No aplica | No | Ocultos |
-| `CANCELADA` | Sí, si llegó a estar aceptada | No | Sin nueva habilitación |
-| `COMPLETADA` | Sí | No | Sin nueva habilitación |
+| `CANCELADA` | Sí, si llegó a estar aceptada | No | Siguen visibles para el cliente si llegó a estar aceptada; ocultos si se canceló desde `PENDIENTE` |
+| `COMPLETADA` | Sí | No | Siguen visibles para el cliente |
+
+Los contactos se revelarán únicamente al cliente y siempre en su versión vigente: si el prestador los edita después, el cliente verá la versión editada. El prestador no accederá a contactos externos del cliente.
 
 Los mensajes se asociarán directamente con la solicitud. Como el MVP admite un único hilo entre sus dos participantes y el estado del chat se deriva de la solicitud, no es obligatorio crear una entidad contenedora `Conversacion` en el modelo de datos.
 
@@ -401,6 +406,9 @@ Reglas principales:
 - Una persona no podrá calificarse a sí misma.
 - El cliente calificará al otro participante como prestador y el prestador calificará al otro participante como cliente.
 - La reputación como cliente se calculará por separado de la reputación como prestador.
+- Calificar exigirá que la cuenta de quien califica esté en estado `ACTIVA`.
+- La reputación pública como prestador mostrará el promedio, la cantidad y el desglose por estrellas; los comentarios no se publicarán.
+- La reputación como cliente no será pública: solo la consultará el prestador destinatario de una solicitud, en cualquier estado de esta, para decidir si la acepta.
 
 No se requiere una entidad `Reputacion`: los promedios y cantidades podrán calcularse a partir de las calificaciones correspondientes a cada rol.
 
@@ -426,19 +434,22 @@ Cada reporte abrirá un caso de moderación, que funcionará como el expediente 
 ```mermaid
 stateDiagram-v2
     [*] --> Abierto: Participante reporta
-    Abierto --> En_revision: Administrador toma el caso
+    Abierto --> En_revision: Responsable asignado inicia la revisión
     En_revision --> Cerrado: Registra resultado y resolución
-    Cerrado --> Reabierto: Apelación aceptada
-    Reabierto --> En_revision: Administrador retoma el caso
+    Cerrado --> Reabierto: Responsable reabre (requiere apelación aceptada)
+    Reabierto --> En_revision: Responsable asignado retoma la revisión
     Cerrado --> [*]
 ```
 
 | Estado actual | Acción administrativa | Estado resultante | Significado |
 |---|---|---|---|
-| `ABIERTO` | Asignar responsable e iniciar la revisión | `EN_REVISION` | Un administrador analiza los hechos y antecedentes del caso. |
-| `EN_REVISION` | Registrar el resultado y la resolución | `CERRADO` | El caso posee un resultado, una resolución y una fecha de cierre vigentes. |
-| `CERRADO` | Aceptar una apelación | `REABIERTO` | La decisión previa deja de ser definitiva. |
-| `REABIERTO` | Retomar la revisión | `EN_REVISION` | El caso vuelve al análisis dentro del mismo expediente. |
+| `ABIERTO`, `EN_REVISION` o `REABIERTO` | Asignar o reasignar responsable | Sin cambio | Indica qué administrador responde por el caso. No se admite sobre un caso `CERRADO`. |
+| `ABIERTO` | Iniciar la revisión (solo el responsable asignado) | `EN_REVISION` | Un administrador analiza los hechos y antecedentes del caso. |
+| `EN_REVISION` | Registrar el resultado y la resolución (solo el responsable asignado) | `CERRADO` | El caso posee un resultado, una resolución y una fecha de cierre vigentes. |
+| `CERRADO` | Reabrir el caso, tras aceptar una apelación (solo el responsable asignado) | `REABIERTO` | La decisión previa deja de ser definitiva. |
+| `REABIERTO` | Retomar la revisión (solo el responsable asignado) | `EN_REVISION` | El caso vuelve al análisis dentro del mismo expediente. |
+
+Aceptar o rechazar una apelación no cambiará el estado del caso ni levantará la medida vigente: reabrir y revocar serán decisiones posteriores y separadas.
 
 ### 11.2 Resultado de la investigación
 
@@ -458,7 +469,19 @@ Las medidas formarán un catálogo con código estable, nivel de severidad, esta
 - Suspensión temporal de la cuenta.
 - Suspensión permanente ante conductas graves.
 
+El catálogo nacerá vacío en una instalación nueva: ninguna migración ni carga de demostración crea medidas, de modo que una persona administradora deberá crearlas antes de poder aplicar la primera.
+
 El caso conservará la medida vigente y la fecha en que termina, cuando sea temporal. Una revisión o una apelación podrá revocarla o sustituirla.
+
+**Cuándo se aplica y cuándo se revoca.** Una medida solo podrá aplicarse desde un caso `CERRADO` con resultado `PROCEDENTE`. Revocarla, en cambio, no exigirá ningún estado del caso. Ambas acciones las ejecuta el administrador responsable del caso. Una medida temporal exige una fecha de finalización futura y una medida sin fin no admite fecha.
+
+**Efecto sobre la cuenta.** Una medida sin estado de cuenta resultante, como una advertencia, deja la cuenta `ACTIVA`. Las suspensiones (`SUSPENDIDA_TEMPORAL` y `SUSPENDIDA_PERMANENTE`) bloquean el acceso, impiden iniciar sesión y revocan todas las sesiones abiertas. Una cuenta `RESTRINGIDA_TEMPORAL` conserva sus sesiones, pero:
+
+- No podrá enviar, aceptar, rechazar ni completar solicitudes.
+- No podrá enviar mensajes ni calificar.
+- No podrá crear ni editar su perfil de prestador, sus servicios, su portafolio ni sus contactos, ni presentar solicitudes de verificación.
+- Su perfil público y sus servicios dejarán de aparecer en el descubrimiento y no recibirá solicitudes nuevas.
+- Conservará la consulta de su historial, la cancelación de solicitudes existentes y la posibilidad de reportar a una contraparte.
 
 **Decisión manual.** En el MVP, una persona administradora revisa cada caso y decide manualmente si aplica, sustituye o revoca una medida. Moica no recomendará ni elegirá sanciones a partir de la reincidencia, del nivel de severidad ni de la cantidad de casos acumulados. El nivel de severidad del catálogo es un dato descriptivo que orienta a quien decide; no activa ninguna regla automática.
 
@@ -466,13 +489,17 @@ El caso conservará la medida vigente y la fecha en que termina, cuando sea temp
 
 **Expiración de medidas temporales.** El sistema sí podrá finalizar automáticamente una medida temporal que una persona ya eligió, cuando se alcance su fecha de finalización. Esto no equivale a seleccionar automáticamente una sanción: únicamente ejecuta el plazo de una decisión humana previa.
 
-**Gestión del catálogo.** Las medidas podrán crearse, editarse y deshabilitarse desde el área administrativa. Una medida referenciada por casos o por el historial no se eliminará físicamente: se deshabilitará para que deje de ofrecerse sin perder la trazabilidad de las decisiones anteriores.
+**Gestión del catálogo.** Las medidas podrán crearse, editarse, deshabilitarse y volver a habilitarse desde el área administrativa. Ninguna medida se eliminará físicamente: se deshabilitará para que deje de ofrecerse sin perder la trazabilidad de las decisiones anteriores.
 
 ### 11.4 Historial del caso
 
 Cada caso conservará un historial de versiones. Cada evento administrativo cerrará la versión anterior y creará una nueva con la fotografía completa del caso y del estado de la cuenta afectada, de modo que las decisiones anteriores no se pierdan.
 
-Los eventos registrados serán `CASO_ABIERTO`, `RESPONSABLE_ASIGNADO`, `ESTADO_CASO_CAMBIADO`, `RESOLUCION_REGISTRADA`, `MEDIDA_APLICADA`, `MEDIDA_REVOCADA`, `MEDIDA_EXPIRADA`, `ESTADO_CUENTA_CAMBIADO`, `APELACION_PRESENTADA`, `APELACION_ACEPTADA`, `APELACION_RECHAZADA` y `CASO_REABIERTO`. Cada versión indicará si el evento lo originó un usuario, un administrador o el sistema.
+Los eventos registrados serán `CASO_ABIERTO`, `RESPONSABLE_ASIGNADO`, `ESTADO_CASO_CAMBIADO`, `RESOLUCION_REGISTRADA`, `MEDIDA_APLICADA`, `MEDIDA_REVOCADA`, `MEDIDA_EXPIRADA`, `APELACION_PRESENTADA`, `APELACION_ACEPTADA`, `APELACION_RECHAZADA` y `CASO_REABIERTO`.
+
+El dominio conserva además el valor `ESTADO_CUENTA_CAMBIADO`, pero queda reservado y ninguna operación lo registra: el estado de la cuenta afectada viaja en todas las versiones del historial, de modo que las versiones `MEDIDA_APLICADA`, `MEDIDA_REVOCADA` y `MEDIDA_EXPIRADA` ya reflejan en qué estado quedó la cuenta.
+
+Cada versión indicará si el evento lo originó un usuario, un administrador o el sistema.
 
 La existencia de un caso no cambiará el estado de la solicitud. Tampoco ocasionará una sanción automática.
 
@@ -480,7 +507,7 @@ La existencia de un caso no cambiará el estado de la solicitud. Tampoco ocasion
 
 Las apelaciones se presentarán mediante un canal externo indicado dentro de la aplicación, por ejemplo un correo de soporte mostrado junto al aviso de la medida. El MVP no incluirá un formulario de apelación para el usuario.
 
-Un administrador registrará en el caso la apelación recibida por ese canal, la aceptará o la rechazará y, cuando proceda, reabrirá el mismo expediente. Los eventos `APELACION_PRESENTADA`, `APELACION_ACEPTADA`, `APELACION_RECHAZADA` y `CASO_REABIERTO` quedarán registrados en el historial del caso aunque la comunicación con la persona haya ocurrido fuera de Moica.
+El administrador responsable registrará en el caso la apelación recibida por ese canal, solo sobre un caso `CERRADO` y sin otra apelación pendiente; la aceptará o la rechazará y, cuando proceda, reabrirá el mismo expediente, lo que exige que la apelación haya sido aceptada. Los eventos `APELACION_PRESENTADA`, `APELACION_ACEPTADA`, `APELACION_RECHAZADA` y `CASO_REABIERTO` quedarán registrados en el historial del caso aunque la comunicación con la persona haya ocurrido fuera de Moica.
 
 ## 12. Estructura funcional del dominio
 
@@ -524,7 +551,7 @@ El MVP deberá permitir demostrar el siguiente ciclo:
 
 1. Una persona crea una cuenta, que inicia con vista de cliente.
 2. La cuenta crea un perfil de prestador, prepara su portafolio y sus servicios, y envía su expediente de verificación básica.
-3. Un administrador con segundo factor verificado revisa el expediente y aprueba la verificación básica; el perfil y sus servicios activos se vuelven públicos con la insignia correspondiente.
+3. Un administrador con segundo factor verificado revisa el expediente y aprueba la verificación básica; el perfil se vuelve público con la insignia correspondiente y el prestador puede activar sus servicios, que entonces se vuelven públicos.
 4. Opcionalmente, el prestador presenta documentación profesional y obtiene la insignia superior.
 5. Otro usuario descubre un servicio mediante la navegación pública.
 6. Después de iniciar sesión, envía una solicitud.
@@ -576,18 +603,18 @@ Estas funciones podrán evaluarse para versiones futuras sin comprometer el alca
 9. Los medios de contacto son entradas libres, sin clasificación por plataforma, y se revelan después de aceptar la solicitud.
 10. El portafolio forma parte del perfil y contiene múltiples trabajos; cada trabajo puede tener varias imágenes.
 11. La verificación se aplica al perfil de prestador; las cuentas que solo actúan como clientes no presentan documentación.
-12. Todo perfil nace `SIN_VERIFICAR` y puede completarse y prepararse sin restricción, pero no aparece públicamente ni admite servicios activos ni solicitudes hasta obtener la verificación básica.
+12. Todo perfil nace `SIN_VERIFICAR` y puede completarse y prepararse sin restricción, pero no aparece públicamente, no puede activar servicios ni recibe solicitudes hasta obtener la verificación básica. Todo servicio nace `INACTIVO`.
 13. La verificación básica la concede una persona administradora tras revisar la documentación oficial de identidad de la persona responsable del perfil.
 14. La verificación profesional es opcional, exige una verificación básica vigente y solo añade una insignia superior.
 15. Solo puede existir una solicitud de verificación abierta del mismo nivel por perfil; una solicitud rechazada puede volver a presentarse con documentos corregidos y el perfil conserva el nivel que ya tenía.
 16. Toda resolución de verificación es manual y exige rol administrativo con segundo factor verificado; un rechazo o una revocación exige registrar una observación.
-17. Al revocarse la verificación básica, el perfil deja de ser público, sus servicios dejan de admitir nuevas solicitudes y el nivel profesional deja de surtir efecto; las solicitudes ya aceptadas conservan su flujo normal.
+17. Al revocarse la verificación básica, el perfil deja de ser público, sus servicios dejan de mostrarse y de admitir nuevas solicitudes aunque conserven el estado `ACTIVO`, y el nivel profesional deja de surtir efecto; las solicitudes ya aceptadas conservan su flujo normal y las pendientes anteriores a la revocación aún pueden aceptarse o rechazarse.
 18. Los documentos del expediente son privados: solo su propietario consulta los metadatos y solo un administrador con segundo factor verificado abre los archivos; la insignia es lo único público.
 19. Un prestador puede publicar múltiples servicios.
 20. Cada servicio pertenece a una subcategoría principal y puede incluir varias imágenes.
 21. El precio de referencia es opcional; su ausencia se presenta como “A convenir”.
-22. Un servicio solo puede estar activo o inactivo.
-23. Solo un servicio activo de un prestador disponible y con verificación básica vigente puede mostrarse públicamente y recibir nuevas solicitudes.
+22. Un servicio solo puede estar activo o inactivo, y nunca se elimina físicamente.
+23. Solo un servicio activo de un prestador disponible, con cuenta activa y con verificación básica vigente puede mostrarse públicamente y recibir nuevas solicitudes; activarlo exige esas mismas condiciones.
 24. Solo el prestador destinatario puede aceptar o rechazar una solicitud pendiente.
 25. El cliente puede cancelar una solicitud pendiente sin indicar motivo.
 26. Cualquiera de los participantes puede cancelar una solicitud aceptada, pero debe indicar el motivo.
@@ -595,22 +622,22 @@ Estas funciones podrán evaluarse para versiones futuras sin comprometer el alca
 28. Las solicitudes rechazadas, canceladas y completadas no se reabren.
 29. Las solicitudes pendientes no expiran automáticamente en el MVP.
 30. Cada cambio de estado de la solicitud queda registrado en su historial.
-31. El chat y los contactos se habilitan únicamente después de la aceptación.
-32. Al cancelar o completar una solicitud, el historial del chat queda visible pero no admite mensajes nuevos.
+31. El chat y los contactos se habilitan únicamente después de la aceptación; los contactos se revelan solo al cliente.
+32. Al cancelar o completar una solicitud que llegó a estar aceptada, el historial del chat queda visible pero no admite mensajes nuevos, y los contactos siguen visibles para el cliente.
 33. Cada parte puede emitir como máximo una calificación por solicitud completada.
-34. Las calificaciones son opcionales y la reputación se calcula por separado como cliente y como prestador.
+34. Las calificaciones son opcionales y la reputación se calcula por separado como cliente y como prestador; la reputación como cliente solo la consulta el prestador destinatario de una solicitud.
 35. Solo se puede reportar a la contraparte desde que la solicitud haya sido aceptada.
 36. Cada participante puede abrir como máximo un caso de moderación por solicitud.
 37. Los casos de moderación no generan sanciones automáticas ni alteran el estado de la solicitud.
 38. El caso conserva su resultado, su resolución y su medida vigentes, y cada cambio queda registrado como una nueva versión de su historial.
 39. Toda medida administrativa la elige manualmente una persona administradora; Moica no recomienda, selecciona ni escala sanciones por reincidencia, severidad o cantidad de casos.
-40. Cada cuenta puede tener como máximo una medida vigente; aplicar otra exige advertir cuál está vigente y confirmar explícitamente su sustitución.
+40. Cada cuenta puede tener como máximo una medida vigente; aplicar otra exige advertir cuál está vigente y confirmar explícitamente su sustitución. Una medida solo se aplica desde un caso `CERRADO` como `PROCEDENTE`, y su revocación no depende del estado del caso.
 41. Al expirar o revocarse la única medida vigente, la cuenta vuelve al estado `ACTIVA`.
 42. El sistema puede finalizar automáticamente una medida temporal ya elegida por una persona, pero nunca decide una medida nueva.
-43. El catálogo de medidas se gestiona desde el área administrativa; una medida con referencias históricas se deshabilita en lugar de eliminarse.
-44. Las apelaciones se presentan por un canal externo indicado en la aplicación; el administrador registra lo recibido, lo resuelve y puede reabrir el caso.
+43. El catálogo de medidas se gestiona desde el área administrativa; ninguna medida se elimina, solo se deshabilita.
+44. Las apelaciones se presentan por un canal externo indicado en la aplicación; el administrador responsable registra lo recibido, lo resuelve y, si la aceptó, puede reabrir el caso. Aceptar una apelación no reabre el caso ni levanta la medida por sí solo.
 45. Cada inicio de sesión crea una sesión registrada, con fecha de expiración propia.
-46. Una sesión puede revocarse antes de expirar al cerrar sesión, al cambiar las credenciales o al aplicarse una medida administrativa a la cuenta.
+46. Una sesión puede revocarse antes de expirar al cerrar sesión, al cambiar las credenciales o al aplicarse a la cuenta una medida de suspensión temporal o permanente.
 47. El segundo factor TOTP es obligatorio para las cuentas con rol administrativo y opcional para el resto; `/admin` solo admite sesiones que lo hayan verificado.
 
 ## 17. Dirección técnica preliminar
