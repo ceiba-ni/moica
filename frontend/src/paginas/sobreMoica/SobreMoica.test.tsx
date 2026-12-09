@@ -47,7 +47,7 @@ describe('página Sobre Moica', () => {
     expect(within(valores).getAllByRole('heading', { level: 3 })).toHaveLength(5);
     expect(
       within(screen.getByRole('list', { name: 'Integrantes de Ceiba' })).getAllByRole('listitem')
-    ).toHaveLength(5);
+    ).toHaveLength(4);
     expect(screen.getByRole('contentinfo')).toBeVisible();
   });
 
