@@ -2080,8 +2080,9 @@ real de cada comprobación.
   `./mvnw verify` no se ejecutó: el cambio no toca el backend.
 - **Estructura**: la página vive en `src/paginas/sobreMoica/`, una sección por
   archivo con su CSS Module y las piezas comunes en `SobreMoica.module.css`.
-- **CI**: el PR se abre contra `develop`. Los enlaces de CI se anotan cuando
-  existan; no se describen de memoria.
+- **CI**: [PR #56](https://github.com/robertofabiot/moica/pull/56) contra
+  `develop`; los seis checks en verde sobre `a0a6577` en la
+  [ejecución 48209348141](https://github.com/robertofabiot/moica/actions/runs/48209348141), incluido el E2E con axe.
 - **Rama**: `feature/ui-sobre-moica` se rehízo sobre `origin/develop` en
   `31f8119`, tras eliminar las referencias al hackathon del repositorio.
 - **Equipo**: la sección «Hecho en Nicaragua» ya no muestra las etiquetas del
@@ -2100,7 +2101,7 @@ Una casilla vacía significa que ahí no aplica, no que fallara.
 | «Mosaico» → «Moica» | `SobreMoica.test.tsx` y revisión de `SeccionNombre.tsx` | Sí | | Al asomar en pantalla (`IntersectionObserver`), las fichas de «MOSAICO» se reordenan en «MOICA». Sin `IntersectionObserver` se da por vista. Texto alternativo «De «mosaico» nace «Moica».» y botón «Ver de nuevo» con nombre accesible propio |
 | Movimiento | Revisión de los CSS Modules | Sí | | Todo movimiento va dentro de `prefers-reduced-motion: no-preference`. La aparición al desplazarse, el anillo del 100 % y las cintas usan `animation-timeline: view()` dentro de `@supports`: sin soporte, el contenido está en su estado final. Las cintas solo se mueven con el scroll, así que no hay movimiento automático de más de 5 s que pausar (WCAG 2.2.2). Los recortes usan `overflow: clip` para no crear contenedores de scroll que dejen sin línea de tiempo a la animación |
 | Contraste | Revisión de los CSS Modules | Sí | | Texto blanco solo sobre `--color-primary-500`, `--color-secondary-700` o `--color-secondary-900`; texto oscuro sobre amarillo y claros. Las piezas decorativas de los valores son tonos sólidos detrás del texto. Sobre el teal oscuro, el foco pasa a `--color-primary-200` |
-| Accesibilidad automática | `e2e/calidad.spec.ts` | **No** | | `/sobre-moica` se suma a las rutas que audita axe; no se ejecutó en local |
+| Accesibilidad automática | `e2e/calidad.spec.ts` | No | Sí | `/sobre-moica` se suma a las rutas que audita axe. En local no corre (falta `@playwright/test`); en CI pasa en la [ejecución 48209348141](https://github.com/robertofabiot/moica/actions/runs/48209348141) |
 | Pruebas del frontend | `npx vitest run` | Sí | | 431 en verde, 47 archivos, incluidas las 7 nuevas de esta página |
 | Nace de `develop` | `git merge-base origin/develop HEAD` | Sí | | Devuelve `31f8119`, el HEAD de `origin/develop` |
 | Revisión en navegador a tres tamaños | `npm run dev` y navegador a 375x812, 768x1024 y 1280x800 | Sí | | Las siete secciones se recorrieron a 375x812; el hero y «Hecho en Nicaragua» también a 768x1024 y 1280x800. Sin el backend, `/api/auth/sesion` responde 502 y la página se pinta igual. Las capturas no se versionan: se adjuntan a mano al PR |
