@@ -8,8 +8,6 @@
 * Reymari Tijerino
 * Roberto Tercero
 
-**Universidad Americana (UAM)**
-**Hackathon Nicaragua 2026 - Categoría Avanzado**
 **Sprint 1**
 **Documento Base del Proyecto**
 **Julio de 2026**

@@ -5,7 +5,7 @@
 
 **La confianza se construye entre todos.**
 
-*Hackathon Nicaragua 2026 — Categoría Avanzado · Reto Conecta Emprende · Universidad Americana (UAM) · Equipo Nova Studios*
+*Un proyecto de Nova Studios*
 
 [![Licencia: Inspección](https://img.shields.io/badge/licencia-inspecci%C3%B3n-lightgrey.svg)](LICENSE)
 [![Java 21](https://img.shields.io/badge/Java-21%20LTS-ED8B00?logo=openjdk&logoColor=white)](backend/pom.xml)
@@ -172,7 +172,7 @@ flowchart LR
 ### Árbol del repositorio
 
 ```text
-moica-hackathon/
+moica/
 ├── Docs/                          # Documentación técnica, producto, diseño y negocio
 │   ├── Core/                      # Definición de producto, reglas de negocio y GitFlow
 │   ├── Design/                    # Identidad de marca, logos vectoriales y UX
@@ -265,7 +265,7 @@ La configuración sigue el estándar de *12-Factor App*. Copie la plantilla base
 
 ```bash
 # 1. Clonar e inicializar entorno
-git clone https://github.com/robertofabiot/moica-hackathon.git && cd moica-hackathon
+git clone https://github.com/robertofabiot/moica.git && cd moica
 cp .env.example .env
 
 # 2. Levantar base de datos PostgreSQL
@@ -523,10 +523,10 @@ demo y las garantías.
 * [`Docs/Dev/Almacenamiento.md`](Docs/Dev/Almacenamiento.md) — Especificación de Cloudflare R2 y compatibilidad S3.
 * [`Docs/Dev/GuiaEntornoLocal.md`](Docs/Dev/GuiaEntornoLocal.md) — Variables de entorno en detalle, entorno local y recorridos E2E.
 * [`Docs/Dev/DespliegueProduccion.md`](Docs/Dev/DespliegueProduccion.md) — Evidencias de infraestructura y verificación en Railway.
-* [`Docs/Dev/MatrizCumplimiento.md`](Docs/Dev/MatrizCumplimiento.md) — Trazabilidad de criterios de aceptación del Hackathon.
+* [`Docs/Dev/MatrizCumplimiento.md`](Docs/Dev/MatrizCumplimiento.md) — Trazabilidad de criterios de aceptación del MVP.
 
 ---
 
 ## Licencia
 
-MOICA se publica bajo licencia **Source-Available** exclusivamente para inspección y evaluación del jurado del **Hackathon Nicaragua 2026**. No autoriza uso comercial ni distribución sin autorización expresa. Consulte [`LICENSE`](LICENSE).
+MOICA se publica bajo licencia **Source-Available** exclusivamente para inspección y evaluación. No autoriza uso comercial ni distribución sin autorización expresa. Consulte [`LICENSE`](LICENSE).

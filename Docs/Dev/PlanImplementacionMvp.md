@@ -6,7 +6,7 @@
 | Estado | Plan validado para ejecución; verificación manual de prestadores incorporada |
 | Fecha de corte | 11 de agosto de 2026 |
 | Calendario | Fechas, responsables operativos y plazos se controlan en Trello |
-| Repositorio | https://github.com/robertofabiot/moica-hackathon |
+| Repositorio | https://github.com/robertofabiot/moica |
 | Rama de integración | `develop` |
 | Arquitectura | Monolito modular: Spring Boot + React/TypeScript PWA + PostgreSQL |
 
