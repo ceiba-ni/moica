@@ -1,0 +1,154 @@
+/*
+ * Piezas comunes de la página «Sobre Moica». Solo tokens de
+ * `src/estilos/global.css`; los tamaños de titular usan `clamp` como el 404.
+ *
+ * Mobile-first: la hoja base describe el teléfono y las media queries
+ * amplían a tableta (48rem) y escritorio (64rem).
+ */
+
+/* El halo de color vive detrás del encabezado y de la presentación. */
+.pagina {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background-color: var(--color-neutral-50);
+}
+
+.pagina::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 56rem;
+  background:
+    radial-gradient(
+      34rem 26rem at 88% 12%,
+      color-mix(in srgb, var(--color-secondary-100) 70%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      30rem 24rem at 6% 38%,
+      color-mix(in srgb, var(--color-primary-100) 80%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+        color-mix(in srgb, var(--color-neutral-400) 45%, transparent) 1px,
+        transparent 1.5px
+      )
+      0 0 / 1.375rem 1.375rem;
+  mask-image: linear-gradient(to bottom, black 55%, transparent);
+  pointer-events: none;
+}
+
+.principal {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--gap-3xl);
+  padding-bottom: var(--gap-3xl);
+}
+
+.seccion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-xl);
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0 var(--gap-lg);
+}
+
+.cabecera {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  max-width: 44rem;
+}
+
+.antetitulo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-xs);
+  color: var(--color-primary-700);
+  font-family: var(--font-family-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* La pieza que acompaña cada antetítulo: un cuadrado de mosaico girado. */
+.antetitulo::before {
+  content: '';
+  width: 0.625rem;
+  height: 0.625rem;
+  flex-shrink: 0;
+  border-radius: 0.15rem;
+  background-color: currentColor;
+  transform: rotate(45deg);
+}
+
+.titulo {
+  color: var(--color-neutral-900);
+  font-family: var(--font-family-primary);
+  font-size: clamp(2rem, 4vw + 1rem, 3.25rem);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.entradilla {
+  max-width: 60ch;
+  color: var(--color-neutral-800);
+  font-size: var(--font-size-md);
+}
+
+.soloLectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * Aparición al desplazarse. Solo con animaciones ligadas al scroll y sin
+ * movimiento reducido; si no, el bloque ya está en su sitio. Usa `translate`
+ * y no `transform` para no pisar los giros ni los `hover` de cada tarjeta.
+ */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .revelar {
+      animation: revelar linear both;
+      animation-timeline: view();
+      animation-range: entry 5% entry 75%;
+    }
+  }
+}
+
+@keyframes revelar {
+  from {
+    opacity: 0;
+    translate: 0 2.5rem;
+  }
+}
+
+@media (min-width: 48rem) {
+  .seccion {
+    padding-inline: var(--gap-xl);
+  }
+
+  .entradilla {
+    font-size: var(--font-size-lg);
+  }
+}
+
+@media (min-width: 64rem) {
+  .principal {
+    gap: calc(var(--gap-3xl) + var(--gap-xl));
+  }
+}

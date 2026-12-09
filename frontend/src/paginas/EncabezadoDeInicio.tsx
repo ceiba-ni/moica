@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, NavLink, useNavigate } from 'react-router';
 
 import logoHorizontal from '../assets/logos/moica-horizontal.png';
 import { RUTA_ADMIN } from '../capacidades/admin';
@@ -18,20 +18,22 @@ import { RUTA_PRESTADOR } from '../capacidades/prestador';
 import { RUTA_SERVICIOS } from '../capacidades/servicio';
 import { RUTA_SOLICITUDES } from '../capacidades/solicitud';
 import { Boton } from '../comun/componentes/ui';
+import { RUTA_SOBRE_MOICA } from '../comun/rutas';
 import estilos from './EncabezadoDeInicio.module.css';
 
 const ENLACES_DE_NAVEGACION = [
   { etiqueta: 'Explorar', destino: RUTA_EXPLORAR },
   { etiqueta: 'Cómo funciona', destino: '#como-funciona' },
   { etiqueta: 'Para empresas', destino: '#para-empresas' },
-  { etiqueta: 'Sobre Moica', destino: '#sobre-moica' },
+  { etiqueta: 'Sobre Moica', destino: RUTA_SOBRE_MOICA },
 ] as const;
 
 /**
- * Navegación superior de la aterrizaje.
+ * Navegación superior de la aterrizaje y de las páginas institucionales.
  *
  * Sin sesión muestra entrar y registrarse. Con sesión, el encabezado solo
- * saluda por el primer nombre; el resto de la cuenta queda en un menú.
+ * saluda por el primer nombre; el resto de la cuenta queda en un menú. El
+ * enlace de la página abierta se marca con `aria-current`.
  */
 export function EncabezadoDeInicio() {
   const sesion = useSesionActual();
@@ -55,9 +57,9 @@ export function EncabezadoDeInicio() {
                     {enlace.etiqueta}
                   </a>
                 ) : (
-                  <Link className={estilos.enlaceNav} to={enlace.destino}>
+                  <NavLink className={estilos.enlaceNav} to={enlace.destino}>
                     {enlace.etiqueta}
-                  </Link>
+                  </NavLink>
                 )}
               </li>
             ))}

@@ -2,13 +2,14 @@ import { useState, type ReactNode, type SVGProps } from 'react';
 import { Link } from 'react-router';
 
 import logoHorizontalBlanco from '../../../assets/logos/moica-horizontal-blanco.png';
+import { RUTA_SOBRE_MOICA } from '../../rutas';
 import estilos from './PieDePagina.module.css';
 
 const COLUMNAS_DE_ENLACES = [
   {
     titulo: 'Moica',
     enlaces: [
-      { etiqueta: 'Sobre nosotros', destino: '#sobre-moica' },
+      { etiqueta: 'Sobre nosotros', destino: RUTA_SOBRE_MOICA },
       { etiqueta: 'Cómo funciona', destino: '#como-funciona' },
       { etiqueta: 'Trabaja con nosotros', destino: '#trabaja-con-nosotros' },
       { etiqueta: 'Blog', destino: '#blog' },
@@ -43,6 +44,9 @@ const REDES = [
 /**
  * Pie de página institucional de Moica.
  *
+ * Los enlaces con ruta navegan dentro de la aplicación; los que empiezan por
+ * `#` siguen siendo anclas de maqueta hasta que exista su página.
+ *
  * En teléfono las columnas de enlaces se apilan en un acordeón nativo
  * (`details`/`summary`). Desde 48rem se despliegan en una cuadrícula horizontal
  * junto al lockup de marca.
@@ -67,9 +71,15 @@ export function PieDePagina() {
                 <ul className={estilos.lista}>
                   {columna.enlaces.map((enlace) => (
                     <li key={enlace.etiqueta}>
-                      <a className={estilos.enlace} href={enlace.destino}>
-                        {enlace.etiqueta}
-                      </a>
+                      {enlace.destino.startsWith('#') ? (
+                        <a className={estilos.enlace} href={enlace.destino}>
+                          {enlace.etiqueta}
+                        </a>
+                      ) : (
+                        <Link className={estilos.enlace} to={enlace.destino}>
+                          {enlace.etiqueta}
+                        </Link>
+                      )}
                     </li>
                   ))}
                 </ul>
