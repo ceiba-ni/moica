@@ -5,7 +5,7 @@
 
 **La confianza se construye entre todos.**
 
-*Un proyecto de Nova Studios*
+*Un proyecto de Ceiba*
 
 [![Licencia: Inspección](https://img.shields.io/badge/licencia-inspecci%C3%B3n-lightgrey.svg)](LICENSE)
 [![Java 21](https://img.shields.io/badge/Java-21%20LTS-ED8B00?logo=openjdk&logoColor=white)](backend/pom.xml)
