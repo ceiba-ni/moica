@@ -462,7 +462,7 @@ No se impide enviar varias solicitudes historicas al mismo servicio.
 
 | Estado actual | Accion | Actor | Resultado | Motivo |
 |---|---|---|---|---|
-| `PENDIENTE` | Aceptar | Prestador destinatario con cuenta `ACTIVA` | `ACEPTADA` | No |
+| `PENDIENTE` | Aceptar | Prestador destinatario con cuenta `ACTIVA` y verificación básica vigente | `ACEPTADA` | No |
 | `PENDIENTE` | Rechazar | Prestador destinatario con cuenta `ACTIVA` | `RECHAZADA` | No |
 | `PENDIENTE` | Cancelar | Cliente solicitante | `CANCELADA` | No |
 | `ACEPTADA` | Cancelar | Cualquiera de los dos | `CANCELADA` | Obligatorio |
@@ -481,10 +481,10 @@ estado incorrectos responden 409 `TRANSICION_NO_PERMITIDA`. Una cuenta
 restringida que intenta enviar, aceptar, rechazar o completar responde 403
 `CUENTA_RESTRINGIDA` y no escribe historial.
 
-**Bug conocido** ([#58](https://github.com/robertofabiot/moica/issues/58)):
-aceptar no vuelve a comprobar la verificacion basica del prestador. Si se la
-revocan con solicitudes en `PENDIENTE`, todavia puede aceptarlas, aunque crear
-una solicitud nueva hacia ese perfil responde 409.
+Aceptar vuelve a comprobar la verificacion basica del prestador, leida con el
+perfil bloqueado. Si se la revocaron con solicitudes en `PENDIENTE`, aceptarlas
+responde 409 `VERIFICACION_BASICA_REQUERIDA` y no escribe historial; rechazarlas
+o cancelarlas sigue permitido para cerrarlas.
 
 Aceptar no revela correos ni contactos en este cuerpo: habilita el hilo y la
 revelacion de contactos, que viven en su propia superficie autorizada.
