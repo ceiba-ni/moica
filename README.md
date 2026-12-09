@@ -283,7 +283,7 @@ Detalle en [`Docs/Dev/DespliegueProduccion.md`](Docs/Dev/DespliegueProduccion.md
 
 ```bash
 # 1. Clonar e inicializar entorno
-git clone https://github.com/robertofabiot/moica.git && cd moica
+git clone https://github.com/ceiba-ni/moica.git && cd moica
 cp .env.example .env
 
 # 2. Levantar base de datos PostgreSQL
