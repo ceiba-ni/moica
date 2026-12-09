@@ -19,12 +19,12 @@ export function SeccionEquipo() {
             Hecho en Nicaragua
           </h2>
           <p className={base.entradilla}>
-            Moica nace en Nicaragua de la mano de Nova Studios: cinco personas, cinco piezas de un
-            mismo mosaico.
+            Moica nace en Nicaragua de la mano de Ceiba: cinco personas, cinco piezas de un mismo
+            mosaico.
           </p>
         </div>
 
-        <ul className={estilos.integrantes} aria-label="Integrantes de Nova Studios">
+        <ul className={estilos.integrantes} aria-label="Integrantes de Ceiba">
           {INTEGRANTES.map((integrante) => (
             <li key={integrante} className={`${estilos.integrante} ${base.revelar}`}>
               <span className={estilos.iniciales} aria-hidden="true">
