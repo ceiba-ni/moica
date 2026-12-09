@@ -99,7 +99,7 @@ Cuando un desarrollador inicie una nueva tarea, debe seguir este proceso exacto:
 
 ## 5. Reglas de Pull Requests (Code Review)
 
-*   **Bloqueo de Ramas:** Está estrictamente **prohibido** hacer *merge* directo a `develop` o a `main`. Todo código debe pasar obligatoriamente por un Pull Request (PR).
+*   **Bloqueo de Ramas:** Está estrictamente **prohibido** hacer *merge* directo a `develop` o a `main`. Todo código debe pasar obligatoriamente por un Pull Request (PR). En `main` lo impone GitHub: su conjunto de reglas exige PR con una aprobación y los checks de CI y de convenciones, e impide el *force-push* y el borrado de la rama. En `develop` es una norma del equipo: su conjunto de reglas solo impide borrarla, así que GitHub no bloquea un *merge* o *push* directo y la regla depende de que el equipo la respete.
 *   **Aprobación Cruzada (Code Review):** Cuando un desarrollador abre un PR, **otro miembro del equipo debe revisarlo y aprobarlo**. Esto asegura conocimiento compartido de la base de código y ayuda a prevenir bugs evidentes.
 *   **Título del PR:** Debe utilizar la misma convención de commits, con el scope igualmente opcional (Ej: `feat: módulo de autenticación` o `feat(auth): implementar módulo de autenticación`).
 *   **Borrar ramas:** Una vez que el PR es aprobado y se integra a `develop` exitosamente, la rama `feature/` correspondiente debe ser eliminada del repositorio remoto para mantener el orden.
