@@ -173,6 +173,30 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
   }
 
   @Test
+  void trasRevocarLaBasicaElPrestadorNoAceptaUnaPendientePeroCierraLasDemas() {
+    long aceptadaAntes = idDeSolicitud(enviarSolicitud(cliente, idServicio));
+    assertThat(aceptar(navegador, aceptadaAntes).statusCode()).isEqualTo(HttpStatus.OK.value());
+    long paraAceptar = idDeSolicitud(enviarSolicitud(cliente, idServicio));
+    long paraRechazar = idDeSolicitud(enviarSolicitud(cliente, idServicio));
+
+    revocarLaBasicaDelPrestador();
+
+    HttpResponse<String> respuesta = aceptar(navegador, paraAceptar);
+    assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
+    assertThat(codigoDeError(respuesta)).isEqualTo("VERIFICACION_BASICA_REQUERIDA");
+    assertThat(estadoActualEnBase(paraAceptar)).isEqualTo("PENDIENTE");
+    assertThat(cambiosRegistrados(paraAceptar)).isEqualTo(1);
+
+    assertThat(rechazar(navegador, paraRechazar).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(estadoActualEnBase(paraRechazar)).isEqualTo("RECHAZADA");
+    assertThat(cancelar(cliente, paraAceptar).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(estadoActualEnBase(paraAceptar)).isEqualTo("CANCELADA");
+
+    assertThat(completar(navegador, aceptadaAntes).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(estadoActualEnBase(aceptadaAntes)).isEqualTo("COMPLETADA");
+  }
+
+  @Test
   void elClienteCancelaUnaPendienteSinMotivo() {
     long id = idDeSolicitud(enviarSolicitud(cliente, idServicio));
 
@@ -353,5 +377,27 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
 
   private NavegadorDePrueba clienteAutenticadoCon(String correo) {
     return cuentaAutenticada(correo);
+  }
+
+  /** Revoca, por la ruta administrativa real, la verificación básica que aprobó el escenario. */
+  private void revocarLaBasicaDelPrestador() {
+    Long basica =
+        jdbc.queryForObject(
+            """
+            SELECT id_solicitud_verificacion
+            FROM solicitud_verificacion_prestador
+            WHERE id_prestador = ? AND nivel_solicitado = 'BASICA' AND estado_solicitud = 'APROBADA'
+            """,
+            Long.class,
+            idDe(CORREO));
+    NavegadorDePrueba revisor = administradora("revisor.de.revocacion@moica.test");
+    assertThat(
+            revisor
+                .post(
+                    RUTA_REVISION + "/" + basica + "/revocacion",
+                    Map.of("observacion", "El documento de identidad no era válido."))
+                .statusCode())
+        .isEqualTo(HttpStatus.OK.value());
+    assertThat(nivelDelPerfil()).isEqualTo("SIN_VERIFICAR");
   }
 }
