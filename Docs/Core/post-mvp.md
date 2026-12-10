@@ -1,231 +1,191 @@
 # Hoja de ruta posterior al MVP de Moica
 
-Este documento reúne lo que queda fuera del MVP y el trabajo que el equipo de
-Ceiba prevé para las siguientes fases. Es la única lista de trabajo futuro del
-proyecto: lo que ya está implementado no figura aquí, y lo que se implemente
-debe retirarse de esta lista en el mismo PR.
+Este documento fija **qué entra en cada versión, qué se decidió y por qué**.
+El trabajo concreto se sigue en los issues de GitHub y en el tablero
+[Hoja de ruta de Moica](https://github.com/orgs/ceiba-ni/projects/1). Para no
+duplicar tareas, aquí solo se enlazan.
 
-Cada punto lleva un estado:
+Foco del producto: **prestadores de servicios y personas que buscan quién les
+haga un trabajo**. La conexión con proveedores de materia prima o equipos queda
+descartada por ahora (sección 5).
 
-- **Decidido:** el equipo aprobó el comportamiento y queda pendiente de
-  implementar.
-- **Propuesto:** idea registrada que todavía debe evaluarse por su costo, su
-  fiabilidad y, cuando corresponda, sus implicaciones legales antes de
-  aprobarse.
+Cuando el plan cambie, este documento se actualiza en el mismo PR que la
+decisión. Si una fecha compromete la calidad, gana la calidad.
 
 Última revisión: 9 de diciembre de 2026.
 
-## 1. Experiencia y producto
+## 1. Plan hasta febrero de 2027
 
-### 1.1 Completar las páginas pendientes — Propuesto
+| Versión | Fecha objetivo | Milestone |
+|---|---|---|
+| v1.0 — Versión consolidada | 31 de enero, en producción | [v1.0](https://github.com/ceiba-ni/moica/milestone/1) |
+| v1.1 — Mapa de cobertura | 26 de febrero | [v1.1](https://github.com/ceiba-ni/moica/milestone/2) |
+| v1.2 — Pagos en modo de pruebas | 26 de febrero, flexible | [v1.2](https://github.com/ceiba-ni/moica/milestone/3) |
 
-Once enlaces del encabezado y del pie todavía apuntan a anclas de maqueta sin
-página detrás: «Cómo funciona», «Para empresas», «Trabaja con nosotros»,
-«Blog», «Centro de ayuda», «Seguridad», «Términos y condiciones», «Privacidad»,
-«Conviértete en proveedor», «Recomendaciones» y «Eventos». Términos y
-condiciones y Privacidad son los prioritarios, porque una plataforma con
-cuentas y datos personales debe publicarlos. Al construirlas, se revisa que
-todas las pantallas compartan componentes y estilos y que funcionen en
-teléfono, tableta y escritorio.
+Las tres entregas son escalonadas: si algo de febrero se atrasa, la versión
+consolidada ya está publicada y no queda bloqueada.
 
-### 1.2 Recuperación de contraseña — Propuesto
+**Reparto habitual:** Erving Miranda lleva el backend y Roberto Tercero el
+frontend. Roberto lleva además el tema de pagos (proveedor y flujo); el
+backend de pagos lo hace Erving.
 
-Hoy el enlace «¿Olvidaste tu contraseña?» está deshabilitado a propósito. El
-flujo enviaría por correo un enlace de un solo uso y de corta duración, y al
-cambiar la contraseña revocaría todas las sesiones, igual que el cambio de
-clave actual (D-SEC-02 en `Docs/Dev/DecisionesTecnicas.md`). La casilla
-«Recordarme» tampoco tiene efecto, porque la sesión siempre dura siete días:
-hay que darle un comportamiento real o retirarla.
+**Calendario:**
 
-### 1.3 Temas visuales e ilustraciones vectoriales — Propuesto
+| Período | Trabajo |
+|---|---|
+| 9–15 de diciembre | Revisar la app contra marketing y diseño, lo que congela el alcance de la v1.0. Investigar proveedores de pago y de correo |
+| 16 de diciembre – 10 de enero | Tareas chicas e independientes. Pruebas técnicas de PostGIS y de la biblioteca de mapas. Cuenta de pruebas del proveedor de pagos |
+| 11–24 de enero | El grueso de la v1.0 |
+| 25–31 de enero | Solo pruebas, correcciones y publicación de la v1.0 |
+| 1–19 de febrero | Mapa y pagos en paralelo |
+| 20–26 de febrero | Pruebas finales y publicación de las versiones 1.1 y 1.2 |
 
-Definir con el área de diseño la vectorización de las ilustraciones e
-interfaces y la personalización por temas, incluido un modo oscuro. Los colores
-ya viven en variables CSS, así que un tema nuevo consiste sobre todo en definir
-otra paleta y comprobar su contraste.
+## 2. v1.0 — Versión consolidada
 
-### 1.4 Idiomas — Propuesto
+Cumplir todo lo que la app ya promete, sin agregar funciones nuevas. La
+revisión de marketing y diseño
+([#64](https://github.com/ceiba-ni/moica/issues/64)) congela el alcance: lo que
+aparezca después pasa a la versión siguiente.
 
-Ofrecer una versión nativa en inglés y, si resulta viable, en chino. Supone:
+- **Páginas del encabezado y del pie**
+  ([#66](https://github.com/ceiba-ni/moica/issues/66)). Se construyen las once:
+  «Cómo funciona», «Para empresas», «Trabaja con nosotros», «Blog», «Centro de
+  ayuda», «Seguridad», «Términos y condiciones», «Privacidad», «Conviértete en
+  proveedor», «Recomendaciones» y «Eventos». Blog, Eventos y Recomendaciones
+  toman su contenido de archivos de texto dentro del repositorio, sin sistema de
+  gestión de contenidos. Falta definir quién escribe las primeras entradas.
+- **Textos legales** ([#65](https://github.com/ceiba-ni/moica/issues/65)).
+  Borrador propio de Términos y Privacidad, revisado por alguien con
+  conocimiento legal. Es prioritario aunque no se maneje dinero real: desde la
+  v1.0 Moica trata documentos de identidad y otros datos personales. En
+  Nicaragua aplica la Ley 787 de protección de datos personales.
+- **Recuperación de contraseña y verificación del correo**
+  ([#74](https://github.com/ceiba-ni/moica/issues/74)). Ambas comparten el
+  envío de correos. El primer candidato como proveedor es Resend. Falta decidir
+  qué puede hacer una cuenta con el correo sin verificar.
+- **«Recordarme»** ([#80](https://github.com/ceiba-ni/moica/issues/80)).
+  - Marcado: la sesión dura siete días, como hoy.
+  - Sin marcar: la cookie se borra al cerrar el navegador y el servidor vence
+    la sesión a las 12 horas.
+- **Cancelar las solicitudes pendientes al revocar la verificación básica**
+  ([#81](https://github.com/ceiba-ni/moica/issues/81)). Decidido: pasan a
+  `CANCELADA` en la misma operación que la revocación, con un motivo en el
+  historial. Las solicitudes ya aceptadas no cambian.
+- **Responsividad y consistencia** de todas las pantallas
+  ([#82](https://github.com/ceiba-ni/moica/issues/82)).
+- **PWA instalada** en Android y Linux, no solo usada en el navegador
+  ([#83](https://github.com/ceiba-ni/moica/issues/83)).
+- **Alojamiento y producción**
+  ([#84](https://github.com/ceiba-ni/moica/issues/84)). La primera opción es
+  seguir en Railway, si sus costos y su soporte de PostGIS convienen.
+  Producción se reactiva con un espacio de trabajo compartido, dominio propio y
+  un correo de soporte de Ceiba.
+- **Comando para cargar los datos de demostración en local**
+  ([#85](https://github.com/ceiba-ni/moica/issues/85)).
+- **Protección de ramas** ([#86](https://github.com/ceiba-ni/moica/issues/86)):
+  `develop` protegida también contra *force-push*, y borrado automático de las
+  ramas al mergear.
+- **Pruebas y publicación** del 25 al 31 de enero
+  ([#87](https://github.com/ceiba-ni/moica/issues/87)).
 
-- extraer todos los textos de la interfaz a archivos de traducción;
-- traducir los mensajes de error, apoyándose en que la API ya devuelve códigos
-  estables;
-- adaptar los formatos de fecha y de moneda (córdobas);
-- aceptar que el contenido que escriben las personas usuarias, como servicios,
-  mensajes o reseñas, no se traduce.
+## 3. v1.1 — Mapa de cobertura
 
-### 1.5 Aplicación móvil nativa — Propuesto
+Issue principal: [#88](https://github.com/ceiba-ni/moica/issues/88).
 
-Llevar la experiencia de la PWA a una aplicación publicada en las tiendas de
-aplicaciones, cuando la PWA instalada se quede corta.
-
-## 2. Contratación y pagos
-
-### 2.1 Cancelar las solicitudes pendientes al revocar la verificación — Decidido
-
-Cuando una persona administradora revoca la verificación básica de un
-prestador, sus solicitudes en `PENDIENTE` pasan automáticamente a `CANCELADA`
-en la misma operación. Cada cancelación queda en el historial con un motivo que
-explica la revocación. Hoy esas solicitudes quedan pendientes: el prestador ya
-no puede aceptarlas, pero sí rechazarlas, y el cliente puede cancelarlas. Las
-solicitudes ya aceptadas no cambian.
-
-### 2.2 Expiración de solicitudes ignoradas — Propuesto
-
-Una tarea programada cancelaría las solicitudes pendientes que el prestador no
-responde en un plazo razonable. No debe confundirse con la expiración de
-sesiones, que ya forma parte del MVP.
-
-### 2.3 Pagos dentro de Moica — Propuesto
-
-Permitir pagar el servicio en la aplicación, con la posibilidad de retenciones o
-comisiones. Antes de diseñarlo hay que elegir un proveedor de pagos que opere
-en Nicaragua y definir reembolsos, disputas y obligaciones fiscales.
-
-### 2.4 Proveedores de insumos — Propuesto
-
-Ampliar Moica más allá de la contratación de servicios, para conectar también
-con proveedores de materia prima y equipos.
-
-## 3. Mapa y área de cobertura — Propuesto
-
-Reemplazar la descripción de cobertura en texto libre por un área en el mapa:
+Reemplaza la descripción de cobertura en texto libre por un área en el mapa:
 
 1. El prestador marca en el mapa un punto base y elige un radio en kilómetros.
-2. El área es el círculo que forman ese punto y ese radio, recortado
-   automáticamente al departamento y al país, salvo que el prestador indique
-   que también atiende fuera de ellos. Un círculo respeta mejor las distancias
-   reales que una extensión igual hacia los cuatro puntos cardinales.
-3. Para zonas irregulares, como una costa o una zona industrial, el prestador
-   puede elegir municipios completos o dibujar el contorno a mano.
-4. El cliente ve los prestadores cuya área incluye su ubicación, ordenados por
+2. El área es el círculo que forman ese punto y ese radio, recortado al
+   territorio permitido, salvo que el prestador indique que atiende fuera de
+   él. Un círculo respeta mejor las distancias reales que una extensión igual
+   hacia los cuatro puntos cardinales.
+3. El cliente ve los servicios cuyo área incluye su ubicación, ordenados por
    distancia.
 
-Por privacidad, el perfil público muestra el área aproximada, nunca el punto
-base exacto. En el plano técnico, PostGIS (la extensión geográfica de
-PostgreSQL) resuelve los recortes y las búsquedas por distancia, y los límites
-administrativos pueden tomarse de fuentes abiertas como OpenStreetMap. Hay que
-elegir entre una biblioteca de mapas abierta (Leaflet o MapLibre con
-OpenStreetMap) y un servicio comercial (Google Maps o Mapbox), comparando el
+El perfil público nunca revela el punto base exacto. PostGIS, la extensión
+geográfica de PostgreSQL, resuelve los recortes y las búsquedas. La biblioteca
+de mapas se elige entre Leaflet y MapLibre, con teselas de OpenStreetMap y sin
 costo por uso. La descripción en texto se conserva como complemento.
 
-## 4. Comunicación
+**Antes de programar hay que decidir**
+([#89](https://github.com/ceiba-ni/moica/issues/89)):
 
-### 4.1 Chat en tiempo real — Propuesto
+- si se sigue limitado a Managua o se habilitan más departamentos;
+- el radio máximo;
+- cómo mostrar la cobertura sin que se pueda deducir la ubicación del
+  prestador.
 
-Hoy el chat consulta la API cada pocos segundos. Se reemplazaría por WebSockets
-bidireccionales (Spring WebSockets y STOMP), con manejo de desconexiones y
-presencia en línea.
+**Fuera de la v1.1:** elegir municipios completos o dibujar el contorno a mano,
+para zonas irregulares.
 
-### 4.2 Archivos en el chat — Propuesto
+## 4. v1.2 — Pagos en modo de pruebas
 
-Admitir imágenes, audios y documentos en la conversación, con las mismas
-validaciones de tipo y tamaño que ya se aplican a las imágenes públicas.
+Issue principal: [#97](https://github.com/ceiba-ni/moica/issues/97).
 
-### 4.3 Cifrado de extremo a extremo — Propuesto
+Ceiba no estará constituida legalmente en febrero, así que los pagos llegan
+funcionando **solo en el modo de pruebas del proveedor**, sin dinero real. Cobrar
+de verdad exige una cuenta de comercio, que normalmente requiere una empresa
+constituida y una cuenta bancaria. Febrero es el objetivo, pero no se fuerza si
+compromete la calidad del mapa.
 
-Cifrar los mensajes del chat de extremo a extremo. Debe resolverse antes cómo
-seguiría la moderación accediendo a los mensajes de un caso reportado.
+**Antes de implementar hay que definir**
+([#98](https://github.com/ceiba-ni/moica/issues/98)):
 
-## 5. Moderación y cumplimiento normativo — Propuesto
+- cómo se acuerda el precio y en qué momento se paga;
+- si Moica cobra comisión, cuánta y a quién;
+- qué pasa con el pago si la solicitud se cancela;
+- cómo funcionan los reembolsos y las disputas.
 
-En el MVP, una persona administradora revisa cada caso y decide cada medida.
-Las capacidades siguientes quedan fuera y **sus reglas todavía no están
-definidas**: deben diseñarse y aprobarse antes de implementarlas.
+El proveedor tiene que operar con comercios de Nicaragua
+([#99](https://github.com/ceiba-ni/moica/issues/99)). Varios proveedores
+internacionales no lo hacen.
 
-- **Automatización del cumplimiento normativo:** comprobaciones y reportes
-  automáticos sobre las cuentas y los casos.
-- **Detección y reglas de reincidencia:** identificar conductas repetidas y las
-  consecuencias que se deriven de ellas.
-- **Umbrales de severidad:** criterios que asocien un nivel de severidad con
-  una consecuencia. Hoy el nivel de severidad del catálogo es solo descriptivo.
-- **Recomendación, selección o escalamiento automático de medidas:** que Moica
-  proponga, elija o agrave una medida sin la decisión de una persona. No debe
-  confundirse con la expiración automática de una medida temporal ya elegida
-  por una persona, que sí forma parte del MVP.
+## 5. Después de febrero
 
-## 6. Verificación automatizada de prestadores — Propuesto
+### 5.1 Prioridades siguientes
 
-La verificación manual en dos niveles ya forma parte del MVP; lo que se pospone
-es automatizarla. Ninguna de estas mejoras está aprobada:
+- **Chat en tiempo real** ([#104](https://github.com/ceiba-ni/moica/issues/104)):
+  WebSockets en lugar de consultar la API cada pocos segundos.
+- **Notificaciones** ([#105](https://github.com/ceiba-ni/moica/issues/105)):
+  avisar de solicitudes, mensajes, verificaciones y medidas. Falta decidir los
+  canales: dentro de la app, por correo o como notificación push de la PWA.
 
-- **OCR y extracción de datos:** leer los campos del documento para prellenar
-  la revisión.
-- **Prueba de vida y biometría:** comparar el rostro del documento con el de la
-  persona o detectar su presencia real durante la carga.
-- **Consultas externas:** contrastar la documentación con bases de datos
-  gubernamentales, gremiales o de terceros.
-- **Proveedor externo de identidad:** delegar total o parcialmente la
-  verificación en un servicio especializado.
-- **Renovación y caducidad automática de niveles:** revalidar periódicamente
-  una verificación vigente sin intervención humana.
+### 5.2 Ideas propuestas, sin fecha ni issue
 
-## 7. Infraestructura, operación y repositorio
+Se crea un issue para cada una cuando se decida tomarla:
 
-### 7.1 Alojamiento de producción — Propuesto
+- **Pagos con dinero real**, cuando Ceiba esté constituida.
+- **Mapa:** elegir municipios completos o dibujar el contorno de la cobertura.
+- **Expiración de solicitudes ignoradas:** cancelar las pendientes que el
+  prestador no responde en un plazo razonable. No debe confundirse con la
+  expiración de sesiones, que ya forma parte del MVP.
+- **Archivos en el chat:** imágenes, audios y documentos.
+- **Cifrado de extremo a extremo** del chat. Antes hay que resolver cómo
+  accedería la moderación a los mensajes de un caso reportado.
+- **Temas visuales e ilustraciones vectoriales**, incluido un modo oscuro, a
+  definir con el área de diseño.
+- **Idiomas:** inglés y, si es viable, chino.
+- **Aplicación móvil nativa**, cuando la PWA instalada se quede corta.
+- **README breve y wiki**, si el repositorio sigue siendo público. El contrato
+  de API, las decisiones técnicas y el modelo de datos seguirían versionados
+  junto al código.
+- **Moderación automatizada.** Sus reglas todavía no están definidas:
+  - comprobaciones y reportes automáticos de cumplimiento;
+  - detección de reincidencia;
+  - umbrales de severidad. Hoy el nivel de severidad es solo descriptivo;
+  - recomendación o escalamiento automático de medidas. No debe confundirse
+    con la expiración de una medida temporal ya elegida por una persona, que sí
+    forma parte del MVP.
+- **Verificación automatizada de prestadores.** La verificación manual en dos
+  niveles ya forma parte del MVP; las candidatas a automatizar son:
+  - OCR y extracción de datos;
+  - prueba de vida y biometría;
+  - consultas a bases de datos externas;
+  - un proveedor externo de identidad;
+  - renovación y caducidad automática de niveles.
 
-El despliegue en Railway está inactivo desde octubre de 2026. Antes de
-reactivarlo conviene comparar alternativas, con estos criterios: costo, región
-cercana a Nicaragua, copias de seguridad de PostgreSQL y acceso de
-administración para ambos owners. Hay tres caminos:
+### 5.3 Descartado por ahora
 
-- **Seguir en Railway** con un espacio de trabajo compartido.
-- **Separar las piezas:** frontend en un servicio de sitios estáticos, como
-  Vercel, más backend en contenedor y una base de datos gestionada. Vercel
-  sirve para el frontend, pero no ejecuta el backend Java ni aloja
-  PostgreSQL. Para conservar el mismo origen que exige D-DEP-01, el frontend
-  debe reenviar `/api` al backend.
-- **Un servidor propio (VPS) con Docker Compose:** más control y menos costo,
-  a cambio de más mantenimiento.
-
-Al reactivar producción hay que configurar un correo de soporte de Ceiba en
-`MOICA_SOPORTE_CANAL`, en lugar del actual de la etapa anterior.
-
-### 7.2 Acceso compartido a la configuración — Propuesto
-
-Las dos personas owners deben poder administrar todo sin depender una de la
-otra. En GitHub queda resuelto cuando ambas sean owners de la organización
-`ceiba-ni`. En el proveedor de despliegue requiere un espacio de trabajo
-compartido, no un proyecto en una cuenta personal.
-
-### 7.3 Datos de demostración en local con un comando — Propuesto
-
-Hoy los datos de demostración se cargan al arrancar el backend con
-`MOICA_SEED_DEMO_ENABLED=true`. Se añadiría un comando único, por ejemplo
-`npm run seed` o `node scripts/seed.mjs`, que levante la base local y cargue
-los datos sin tocar variables a mano. La carga ya es idempotente, así que
-puede repetirse sin duplicar nada.
-
-### 7.4 Higiene de ramas — Propuesto
-
-- Activar en el repositorio el borrado automático de las ramas al mergear sus
-  PR. Es una opción del repositorio, no un ruleset.
-- Proteger `develop` también contra *force-push*. Hoy solo está protegida
-  contra el borrado; `main` ya está protegida contra ambas cosas.
-
-## 8. Documentación y calidad
-
-### 8.1 README breve y wiki — Propuesto
-
-Si el repositorio sigue siendo público, acortar el README y hacerlo más visual
-(colores, imágenes y animaciones), tomando como referencia el de PyGebra, y
-llevar las guías extensas a la wiki. La wiki no pasa por PR ni por CI, así que
-el contrato de API, las decisiones técnicas y el modelo de datos deberían seguir
-versionados junto al código.
-
-### 8.2 Alinear marketing y diseño con lo implementado — Propuesto
-
-Revisar `Docs/Marketing/` y `Docs/Design/` contra la aplicación actual. Esos
-documentos no entraron en la auditoría de diciembre de 2026. Lo que no coincida
-se corrige en el documento o se registra como tarea en esta lista.
-
-### 8.3 Probar la PWA instalada — Propuesto
-
-Instalar la PWA en un teléfono Android y en un escritorio Linux, no solo usarla
-en el navegador, y comprobar:
-
-- el icono y el nombre al instalarla;
-- que abra en su propia ventana;
-- el comportamiento sin conexión;
-- que reciba las actualizaciones de versión.
+- **Proveedores de insumos.** Conectar con proveedores de materia prima o
+  equipos queda fuera: Moica se concentra en prestadores de servicios y en
+  quienes los contratan.
