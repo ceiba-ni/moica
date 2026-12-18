@@ -24,10 +24,19 @@ sus IDs. La aplicación los muestra al iniciar normalmente y abrir `/explorar`.
 
 Este comando carga el catálogo de texto y precios. Los mapeos de imágenes de
 R2 siguen disponibles en la activación explícita del backend descrita abajo.
-El catálogo sirve para explorar filtros, comparar un precio fijo con
-«A convenir» y abrir perfiles con varios servicios. Para #107 se pueden usar
-Julio (plomería y electricidad, verificación profesional), Camila (maquillaje
-y uñas, verificación básica) y Lucía (diseño gráfico, «A convenir»).
+El catálogo sirve para explorar filtros, comparar un precio de referencia con
+«A convenir» y abrir perfiles con varios servicios. Para el
+[#107](https://github.com/ceiba-ni/moica/issues/107), el comando local crea
+solicitudes ficticias completadas entre cuentas reservadas. Tras la carga,
+Julio (plomería y electricidad) muestra tres calificaciones de 5, 4 y 5,
+Camila (maquillaje y uñas) muestra una de 4, y Lucía (diseño gráfico) permite
+comprobar el estado sin calificaciones. Se usa el agregado real de la API.
+La carga conserva las calificaciones existentes y omite comentarios e
+identidades públicas conforme al contrato vigente.
+
+Las categorías y municipios vienen de las migraciones. Garantías y avisos
+quedan pendientes de soporte. Para probar la revelación de contactos hay que
+declarar un contacto propio en el recorrido autenticado.
 
 Las cuentas reservadas son perfiles públicos de demostración. Para practicar
 solicitudes, chat y calificaciones hacen falta dos cuentas de prueba separadas,

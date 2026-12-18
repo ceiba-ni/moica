@@ -3,6 +3,7 @@ package com.moica.demo;
 import com.moica.comun.almacenamiento.PropiedadesDeAlmacenamiento;
 import com.moica.demo.repository.DemoRepository;
 import com.moica.demo.service.DemoService;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.Banner;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -26,7 +27,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
   FlywayAutoConfiguration.class
 })
 @EnableConfigurationProperties({PropiedadesDeDemo.class, PropiedadesDeAlmacenamiento.class})
-@Import({BootstrapDeDemo.class, DemoService.class, DemoRepository.class})
+@Import({DemoService.class, DemoRepository.class})
 public class CargaLocalDeDemo {
   public static void ejecutar() {
     var entorno = System.getenv();
@@ -47,8 +48,13 @@ public class CargaLocalDeDemo {
             "--spring.datasource.url=" + jdbc,
             "--spring.datasource.hikari.jdbc-url=" + jdbc,
             "--moica.seed.demo.enabled=true")) {
-      // El ApplicationRunner ya confirmó la transacción antes de devolver el contexto.
+      cargarCatalogo(contexto.getBean(DemoService.class));
     }
+  }
+
+  static void cargarCatalogo(DemoService demo) {
+    var resumen = demo.sincronizarConCalificaciones();
+    LoggerFactory.getLogger(CargaLocalDeDemo.class).info("Demo sincronizada: {}", resumen);
   }
 
   @Bean

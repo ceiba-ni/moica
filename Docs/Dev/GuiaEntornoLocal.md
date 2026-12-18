@@ -212,7 +212,8 @@ El destino debe ser el PostgreSQL de este Compose y `MOICA_DB_HOST` debe ser
 selecciona un contexto local con `docker context use`.
 
 Espera a PostgreSQL, aplica las migraciones pendientes y muestra
-`Demo sincronizada`. En una base nueva crea seis prestadores y nueve servicios.
+`Demo sincronizada`. En una base nueva crea seis prestadores, nueve servicios
+y cuatro calificaciones ficticias para comparar perfiles.
 Al repetirlo conserva la base y reutiliza los identificadores. Deja PostgreSQL
 listo para el arranque normal del backend y frontend. Para ese arranque en un
 clon limpio, copia `.env.example` a `.env` como indica esta guía.
