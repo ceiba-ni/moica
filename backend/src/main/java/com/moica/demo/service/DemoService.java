@@ -49,6 +49,15 @@ public class DemoService {
 
   @Transactional
   public Resumen sincronizar() {
+    return sincronizar(false);
+  }
+
+  @Transactional
+  public Resumen sincronizarConCalificaciones() {
+    return sincronizar(true);
+  }
+
+  private Resumen sincronizar(boolean conCalificaciones) {
     if (!propiedades.enabled()) {
       return new Resumen(0, 0, 0, 0, 0, 0, 0, 0, 0);
     }
@@ -79,11 +88,14 @@ public class DemoService {
       repositorio.sincronizarPerfil(id, p, repositorio.municipio(p.municipio()));
       usuarios.put(p.clave(), id);
     }
-    return sincronizarServicios(usuarios, nuevosUsuarios, nuevosPerfiles);
+    return sincronizarServicios(usuarios, nuevosUsuarios, nuevosPerfiles, conCalificaciones);
   }
 
   private Resumen sincronizarServicios(
-      Map<String, Long> usuarios, int nuevosUsuarios, int nuevosPerfiles) {
+      Map<String, Long> usuarios,
+      int nuevosUsuarios,
+      int nuevosPerfiles,
+      boolean conCalificaciones) {
     int nuevosServicios = 0;
     int nuevasImagenes = 0;
     int totalImagenes = 0;
@@ -99,6 +111,13 @@ public class DemoService {
       } else {
         id = unico(encontrados);
         repositorio.sincronizarServicio(id, s);
+      }
+      if (conCalificaciones) {
+        for (var calificacion :
+            DatosDeDemostracion.CALIFICACIONES.getOrDefault(s.clave(), List.of())) {
+          repositorio.crearCalificacionLocal(
+              id, prestador, usuarios.get(calificacion.cliente()), calificacion.puntuacion());
+        }
       }
       List<String> claves = propiedades.clavesDe(s.clave());
       if (claves.isEmpty()) {

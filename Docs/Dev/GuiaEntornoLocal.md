@@ -195,17 +195,43 @@ Para detener los servicios:
 docker compose down
 ```
 
+## Cargar el catálogo de demostración
+
+Desde la raíz del clon, con Node 22 y un motor Docker local en ejecución con
+Compose v2.20 o posterior:
+
+```sh
+node scripts/seed-demo.mjs
+```
+
+Funciona en PowerShell y en las terminales de Linux y macOS. Docker construye el
+cargador con Java 21. En el primer uso necesita acceso a las imágenes base y las
+dependencias de Maven. Usa `.env` si existe y `.env.example` en un clon limpio.
+El destino debe ser el PostgreSQL de este Compose y `MOICA_DB_HOST` debe ser
+`localhost` o `127.0.0.1`. Si usas `DOCKER_HOST`, quítalo de la sesión y
+selecciona un contexto local con `docker context use`.
+
+Espera a PostgreSQL, aplica las migraciones pendientes y muestra
+`Demo sincronizada`. En una base nueva crea seis prestadores, nueve servicios
+y cuatro calificaciones ficticias para comparar perfiles.
+Al repetirlo conserva la base y reutiliza los identificadores. Deja PostgreSQL
+listo para el arranque normal del backend y frontend. Para ese arranque en un
+clon limpio, copia `.env.example` a `.env` como indica esta guía.
+
+Si el nombre del contenedor o el puerto ya pertenece a otro entorno, coordina
+su uso antes de continuar. Para una base de ensayo separada se puede definir
+un `COMPOSE_PROJECT_NAME`, un `MOICA_DB_CONTENEDOR` y un `MOICA_DB_PORT`
+propios. Si la base ya se inicializó con otras credenciales, recupera su
+configuración local antes de repetir el comando.
+Si queda un volumen tras ejecutar `docker compose down`, comprueba que
+pertenece al clon, recupera la base con `docker compose up -d postgres` y
+repite la carga.
+
+El arranque normal conserva la opción de demo desactivada por defecto. Los
+perfiles disponibles, los datos que se conservan y el alcance público están en
+[DatosDemostracion.md](DatosDemostracion.md).
+
 ## Backend
-
-Para poblar la exploración con contenido ficticio, definir temporalmente
-`MOICA_SEED_DEMO_ENABLED=true` en el entorno del backend o en `.env` y reiniciarlo.
-La propiedad es `false` por omisión. Al terminar, volver a `false`: los datos
-permanecen. Es independiente de los fixtures de `frontend/e2e/support.ts`.
-El catálogo, los mapeos opcionales `MOICA_SEED_DEMO_IMAGENES_*` y los límites se
-describen en [DatosDemostracion.md](DatosDemostracion.md). No hace falta R2 para
-crear perfiles y servicios; los objetos públicos conocidos se reutilizan solo
-cuando la base pública coincide con la comprobada.
-
 
 ```bash
 cd backend

@@ -13,7 +13,7 @@ services:
   # Base de datos principal de Moica
   postgres:
     image: postgres:15-alpine
-    container_name: moica_db
+    container_name: ${MOICA_DB_CONTENEDOR:-moica_db}
     environment:
       POSTGRES_USER: ${MOICA_DB_USUARIO:?define MOICA_DB_USUARIO en .env}
       POSTGRES_PASSWORD: ${MOICA_DB_CLAVE:?define MOICA_DB_CLAVE en .env}
@@ -25,7 +25,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       # Permite que otros servicios esperen a que la base acepte conexiones.
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -50,6 +50,18 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+
+  demo:
+    profiles: ["demo"]
+    build: ./backend
+    # El loopback de este proceso pertenece al contenedor postgres de este proyecto.
+    network_mode: service:postgres
+    environment:
+      MOICA_DB_HOST: ${MOICA_DB_HOST:-localhost}
+      MOICA_DB_NOMBRE: ${MOICA_DB_NOMBRE:?define MOICA_DB_NOMBRE en .env}
+      MOICA_DB_USUARIO: ${MOICA_DB_USUARIO:?define MOICA_DB_USUARIO en .env}
+      MOICA_DB_CLAVE: ${MOICA_DB_CLAVE:?define MOICA_DB_CLAVE en .env}
+    command: ["--cargar-demo-local"]
 
 volumes:
   postgres_data:
