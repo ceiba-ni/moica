@@ -62,6 +62,10 @@ jobs:
         env:
           COMPOSE_PROJECT_NAME: moica-demo-ci
         run: |
+          if remota=$(MOICA_DB_HOST=postgres.example.invalid node scripts/seed-demo.mjs 2>&1); then
+            exit 1
+          fi
+          grep -F 'La carga se canceló antes de iniciar PostgreSQL' <<< "$remota"
           primera=$(node scripts/seed-demo.mjs)
           printf '%s\n' "$primera"
           grep -F 'usuariosCreados=6, perfilesCreados=6, serviciosCreados=9' <<< "$primera"

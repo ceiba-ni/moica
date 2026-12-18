@@ -36,7 +36,7 @@ public class CargaLocalDeDemo {
         || !base.matches("[a-zA-Z_][a-zA-Z0-9_]{0,62}")) {
       throw new IllegalArgumentException("La carga de demo requiere un destino PostgreSQL local.");
     }
-    // Configuración de mayor prioridad que .env y SPRING_*; el puerto es interno al contenedor.
+    // Flyway y el seeder comparten el DataSource del puerto interno de PostgreSQL.
     String jdbc = "jdbc:postgresql://127.0.0.1:5432/" + base;
     var aplicacion =
         new SpringApplicationBuilder(CargaLocalDeDemo.class)
@@ -46,8 +46,6 @@ public class CargaLocalDeDemo {
         aplicacion.run(
             "--spring.datasource.url=" + jdbc,
             "--spring.datasource.hikari.jdbc-url=" + jdbc,
-            "--spring.datasource.jndi-name=",
-            "--spring.flyway.url=" + jdbc,
             "--moica.seed.demo.enabled=true")) {
       // El ApplicationRunner ya confirmó la transacción antes de devolver el contexto.
     }

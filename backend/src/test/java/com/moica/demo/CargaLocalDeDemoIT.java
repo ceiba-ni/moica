@@ -3,10 +3,12 @@ package com.moica.demo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 
@@ -61,13 +63,20 @@ class CargaLocalDeDemoIT {
   private static ConfigurableApplicationContext arrancar(PostgreSQLContainer<?> postgres) {
     return new SpringApplicationBuilder(CargaLocalDeDemo.class)
         .web(WebApplicationType.NONE)
+        .initializers(
+            contexto ->
+                contexto
+                    .getEnvironment()
+                    .getPropertySources()
+                    .addFirst(
+                        new MapPropertySource(
+                            "credencialesDePrueba",
+                            Map.of(
+                                "MOICA_DB_USUARIO", postgres.getUsername(),
+                                "MOICA_DB_CLAVE", postgres.getPassword()))))
         .run(
             "--spring.datasource.url=" + postgres.getJdbcUrl(),
             "--spring.datasource.hikari.jdbc-url=" + postgres.getJdbcUrl(),
-            "--spring.datasource.jndi-name=",
-            "--spring.datasource.username=" + postgres.getUsername(),
-            "--spring.datasource.password=" + postgres.getPassword(),
-            "--spring.flyway.url=" + postgres.getJdbcUrl(),
             "--moica.seed.demo.enabled=true");
   }
 
