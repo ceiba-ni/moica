@@ -7,9 +7,9 @@ import {
   mutar,
 } from './support';
 
-test.describe('Recordarme', () => {
-  test.use({ trace: 'off', video: 'off' });
+test.use({ trace: 'off', video: 'off' });
 
+test.describe('Recordarme', () => {
   for (const conFactor of [false, true]) {
     for (const recordar of [false, true]) {
       const modo = recordar ? 'persistente' : 'de sesión';
