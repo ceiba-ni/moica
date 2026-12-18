@@ -8,6 +8,7 @@ import com.moica.PruebaDeIntegracionConPostgres;
 import com.moica.demo.service.DemoService;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -97,7 +98,8 @@ class CargaLocalDeDemoIT {
                     + PruebaDeIntegracionConPostgres.CLAVE_DE_CIFRADO_TOTP)) {
       var jdbc = api.getBean(JdbcTemplate.class);
       var mapeador = api.getBean(ObjectMapper.class);
-      int puerto = ((WebServerApplicationContext) api).getWebServer().getPort();
+      var servidor = Objects.requireNonNull(((WebServerApplicationContext) api).getWebServer());
+      int puerto = servidor.getPort();
       var visitante = new NavegadorDePrueba(puerto, mapeador);
       for (var ejemplo : Map.of("julio", 3, "camila", 1, "lucia", 0).entrySet()) {
         Long id =
