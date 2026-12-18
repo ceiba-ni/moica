@@ -1,5 +1,6 @@
 package com.moica;
 
+import com.moica.demo.CargaLocalDeDemo;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
@@ -19,6 +20,10 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 public class MoicaApplication {
 
   public static void main(String[] args) {
+    if (args.length == 1 && "--cargar-demo-local".equals(args[0])) {
+      CargaLocalDeDemo.ejecutar();
+      return;
+    }
     SpringApplication.run(MoicaApplication.class, args);
   }
 }

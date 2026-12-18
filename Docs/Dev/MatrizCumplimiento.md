@@ -1990,6 +1990,7 @@ ni modificar V21, V31 o V90. Procedimiento e inventario en
 | Imágenes R2 | Listado autorizado de seis objetos públicos e inspección visual; dos fotos reutilizadas en computadoras solo para la base comprobada; ocho subcategorías pendientes de material pertinente. No hubo subidas ni borrados |
 | Frontend sin cambios | Validación local: format:check, lint, typecheck, 405 pruebas en 45 archivos y build en verde; aviso existente de bundle mayor de 500 kB |
 | Entorno y despliegue | `docker compose --env-file .env.example config -q` en verde. Docker local estaba detenido; la validación integral PostgreSQL, E2E y smoke queda en los jobs del CI del PR, cuyo resultado es la evidencia definitiva |
+| Comando local ([#85](https://github.com/ceiba-ni/moica/issues/85)) | `node scripts/seed-demo.mjs` valida el destino Docker y PostgreSQL, espera a la base del Compose local y ejecuta Flyway y el bootstrap transaccional. `CargaLocalDeDemoIT` comprueba la base vacía, los IDs y una solicitud posterior. El job Docker ejecuta el comando dos veces desde un clon limpio |
 
 No se ejecutó el seeder en Railway durante esta implementación. La activación
 productiva posterior conserva la red privada y se documenta como

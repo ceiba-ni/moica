@@ -7,6 +7,33 @@ esquema. V90 permanece exclusivamente como taxonomía; no existe V91 para estos 
 
 ## Activación y alcance
 
+Desde la raíz del clon, con Node 22 y Docker local en ejecución con Compose
+v2.20 o posterior:
+
+```sh
+node scripts/seed-demo.mjs
+```
+
+El comando usa `.env` si existe y la plantilla si todavía no lo has creado. El
+primer uso puede descargar imágenes y dependencias. Espera a PostgreSQL sin
+recrear el contenedor existente y ejecuta Flyway y el seeder en un proceso
+temporal, conectado al puerto interno del PostgreSQL de ese proyecto. La
+primera ejecución informa seis usuarios, seis perfiles y nueve servicios
+creados. Al repetirla, esos registros se informan como existentes y mantienen
+sus IDs. La aplicación los muestra al iniciar normalmente y abrir `/explorar`.
+
+Este comando carga el catálogo de texto y precios. Los mapeos de imágenes de
+R2 siguen disponibles en la activación explícita del backend descrita abajo.
+El catálogo sirve para explorar filtros, comparar un precio fijo con
+«A convenir» y abrir perfiles con varios servicios. Para #107 se pueden usar
+Julio (plomería y electricidad, verificación profesional), Camila (maquillaje
+y uñas, verificación básica) y Lucía (diseño gráfico, «A convenir»).
+
+Las cuentas reservadas son perfiles públicos de demostración. Para practicar
+solicitudes, chat y calificaciones hacen falta dos cuentas de prueba separadas,
+con un prestador que cumpla la verificación básica y un cliente que solicite
+su servicio. Los recorridos E2E usan sus propios datos y cubren ese escenario.
+
 `MOICA_SEED_DEMO_ENABLED=false` es el valor por omisión. Sin activación no se
 llama a la persistencia desde el arranque y el propio servicio también comprueba
 la propiedad antes de escribir. Con `true`, un `ApplicationRunner` invoca un

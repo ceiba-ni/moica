@@ -58,6 +58,17 @@ jobs:
           node-version-file: frontend/.nvmrc
       - name: Construir imagenes y comprobar PostgreSQL nuevo, Nginx y seguridad
         run: node scripts/smoke-produccion.mjs
+      - name: Cargar dos veces el catálogo local desde un clon limpio
+        env:
+          COMPOSE_PROJECT_NAME: moica-demo-ci
+        run: |
+          primera=$(node scripts/seed-demo.mjs)
+          printf '%s\n' "$primera"
+          grep -F 'usuariosCreados=6, perfilesCreados=6, serviciosCreados=9' <<< "$primera"
+          segunda=$(node scripts/seed-demo.mjs)
+          printf '%s\n' "$segunda"
+          grep -F 'usuariosCreados=0, perfilesCreados=0, serviciosCreados=0' <<< "$segunda"
+          grep -F 'usuariosExistentes=6, perfilesExistentes=6, serviciosExistentes=9' <<< "$segunda"
 
   backend:
     name: Backend (Java 21)
