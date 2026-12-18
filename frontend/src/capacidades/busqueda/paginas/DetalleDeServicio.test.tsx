@@ -90,7 +90,9 @@ describe('Detalle de servicio', () => {
     expect(await screen.findByRole('heading', { name: 'Reparación de fugas' })).toBeVisible();
     expect(screen.getByText('Reparo tuberías y fugas en el hogar.')).toBeVisible();
     expect(screen.getByText('A convenir')).toBeVisible();
-    expect(screen.getByText('Instalaciones y reparaciones garantizadas')).toBeVisible();
+    // Nadie declara garantías todavía: la ficha no las inventa.
+    expect(screen.queryByText(/garantizadas/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/materiales incluidos/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Iniciar sesión para solicitar' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeVisible();
     expect(screen.getByRole('contentinfo')).toBeVisible();

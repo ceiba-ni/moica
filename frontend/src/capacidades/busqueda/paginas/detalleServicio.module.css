@@ -307,31 +307,6 @@
   font-size: var(--font-size-sm);
 }
 
-.garantias {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-sm);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.garantias li {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--gap-sm);
-  color: var(--color-neutral-800);
-  font-size: var(--font-size-sm);
-}
-
-.iconoCheck {
-  display: block;
-  width: 1.25rem;
-  height: 1.25rem;
-  flex-shrink: 0;
-  color: var(--color-primary-500);
-}
-
 .acciones {
   display: flex;
   flex-direction: column;

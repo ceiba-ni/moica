@@ -43,7 +43,7 @@ describe('Explorar servicios', () => {
     api.colgar('GET /api/servicios');
     renderizarConProveedores(<App />, '/explorar');
 
-    expect(screen.getByRole('status')).toHaveTextContent('Buscando servicios…');
+    expect(screen.getByText('Buscando servicios…')).toBeVisible();
   });
 
   it('muestra el error y permite reintentar', async () => {
@@ -128,12 +128,35 @@ describe('Explorar servicios', () => {
     await screen.findByText(/No hay servicios que coincidan/);
 
     await persona.type(screen.getByLabelText('Buscar servicios'), 'fuga');
-    await persona.click(screen.getByRole('button', { name: 'Hogar' }));
+    await persona.click(screen.getByRole('button', { name: 'Hogar y mantenimiento' }));
     await persona.selectOptions(screen.getByLabelText('Ubicación'), '3');
     await persona.click(screen.getByRole('button', { name: 'Buscar' }));
 
     expect(await screen.findByRole('heading', { name: 'Reparación de fugas' })).toBeVisible();
     expect(api.ultima('GET /api/servicios?texto=fuga&idCategoria=1&idMunicipio=3')).toBeDefined();
+  });
+
+  it('lista solo las categorías del catálogo, sin lista de respaldo', async () => {
+    api.responder('GET /api/servicios', { estado: 200, cuerpo: [] });
+
+    renderizarConProveedores(<App />, '/explorar');
+
+    expect(await screen.findByRole('button', { name: 'Belleza y cuidado personal' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Construcción' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Más categorías' })).not.toBeInTheDocument();
+  });
+
+  it('avisa si el catálogo de categorías falla y no inventa ninguna', async () => {
+    api.responder('GET /api/catalogos/categorias', {
+      estado: 500,
+      cuerpo: cuerpoDeError(500, 'ERROR_INTERNO', 'Algo falló en Moica.'),
+    });
+    api.responder('GET /api/servicios', { estado: 200, cuerpo: [] });
+
+    renderizarConProveedores(<App />, '/explorar');
+
+    expect(await screen.findByText(/No pudimos cargar las categorías/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Hogar' })).not.toBeInTheDocument();
   });
 
   it('abre el detalle con la advertencia de la insignia', async () => {

@@ -59,23 +59,6 @@ export default function SeguridadCuenta() {
 
               <hr className={estilos.divisor} />
 
-              <div className={estilos.filaDeConfiguracion}>
-                <div className={estilos.datosDeFila}>
-                  <p className={estilos.etiquetaDeFila}>Número de teléfono</p>
-                  <p className={estilos.valorDeFila}>+505 0000 0000</p>
-                </div>
-                <button
-                  type="button"
-                  className={estilos.accionInactiva}
-                  disabled
-                  title="El teléfono se configura en el perfil de prestador"
-                >
-                  No se puede cambiar
-                </button>
-              </div>
-
-              <hr className={estilos.divisor} />
-
               <div className={estilos.bloqueDeSelect}>
                 <label className={estilos.etiquetaDeFila} htmlFor="idioma">
                   Idioma
