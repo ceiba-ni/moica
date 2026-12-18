@@ -92,7 +92,7 @@ No copiar las claves publicas de desarrollo a este entorno.
 | `MOICA_SOPORTE_CANAL` | Obligatoria, publica: `novastudio26moica@gmail.com` |
 | `PORT` | Configurar `8080` para vincular healthcheck y proxy al mismo puerto |
 | `MOICA_BACKEND_PORT` | Opcional; tiene prioridad sobre `PORT`, omitir en Railway para evitar divergencias |
-| `MOICA_SESION_DURACION` | Opcional: `P7D`; no hay refresh token |
+| `MOICA_SESION_DURACION` | Opcional, `P7D` con Recordarme. Sin marcar rige el menor plazo entre este valor y doce horas. No hay refresh token |
 | `MOICA_EXPIRACION_MEDIDAS_PERIODO` | Opcional: `PT1M` |
 | `MOICA_ADMIN_CORREO` | Opcional, dato personal; cuenta previamente registrada para bootstrap |
 

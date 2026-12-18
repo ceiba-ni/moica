@@ -35,7 +35,7 @@ PR, no una fuente de reglas.
 
 | ID | Decisión |
 |---|---|
-| D-SEC-01 | La sesión dura siete días por omisión (`MOICA_SESION_DURACION`), sin renovación automática. Viaja en una cookie `HttpOnly` y `SameSite=Lax`, `Secure` obligatoria en producción, servida desde el mismo origen. Cada petición revalida la fila de la sesión en la base. |
+| D-SEC-01 | «Recordarme» usa una cookie persistente durante siete días por defecto (`MOICA_SESION_DURACION`). Se conserva ese comportamiento para clientes anteriores que omiten la elección o envían `null`. Sin marcar, la cookie es de sesión y el servidor limita el acceso a doce horas o al plazo configurado si es menor. La fila y el JWT vencen desde el inicio con contraseña, sin renovación automática ni extensión al verificar el segundo factor. La cookie es `HttpOnly`, `SameSite=Lax` y del mismo origen, con `Secure` obligatorio en producción. Cada petición revalida la fila aunque el navegador restaure la cookie. |
 | D-SEC-02 | La contraseña tiene de 8 a 72 caracteres, con al menos una mayúscula, una minúscula, un número y un símbolo, y no supera 72 bytes en UTF-8 (límite de BCrypt). Cambiarla exige la contraseña actual y revoca todas las sesiones. No hay recuperación de contraseña en el MVP. |
 | D-MOD-01 | Toda medida la elige una persona administradora. Reincidencia, umbrales, recomendación y escalamiento automáticos quedan fuera del MVP. |
 | D-MOD-02 | Los administradores gestionan el catálogo de medidas. Una medida nunca se borra: se deshabilita. Los efectos de cada `EstadoCuenta` son una política fija, no un motor dinámico de permisos por medida. |
