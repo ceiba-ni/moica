@@ -7,12 +7,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * Parámetros de la autenticación, todos configurables por entorno.
  *
- * <p>Corresponde con la decisión D-SEC-01 de {@code Docs/Dev/DecisionesTecnicas.md}: la sesión dura
- * siete días por omisión, no se renueva sola y la cookie viaja segura en producción.
+ * <p>D-SEC-01: sin «Recordarme» el servidor limita la sesión a doce horas aunque el navegador
+ * restaure la cookie al abrirse de nuevo.
  *
  * @param secretoJwt clave con la que se firma el JWT de sesión. Nunca se versiona: llega por la
  *     variable de entorno {@code MOICA_JWT_SECRETO}
- * @param duracionDeSesion cuánto vale una sesión desde que se abre
+ * @param duracionDeSesion duración máxima desde el inicio, siete días por omisión
  * @param cookieSegura si la cookie exige HTTPS. En producción siempre {@code true}; en desarrollo
  *     debe ser {@code false} porque el proxy de Vite trabaja sobre HTTP
  */
@@ -22,6 +22,8 @@ public record PropiedadesDeSeguridad(
 
   /** HMAC-SHA256 exige una clave de al menos 256 bits. */
   private static final int BYTES_MINIMOS_DEL_SECRETO = 32;
+
+  private static final Duration LIMITE_SIN_RECORDAR = Duration.ofHours(12);
 
   public PropiedadesDeSeguridad {
     if (secretoJwt == null
@@ -36,6 +38,12 @@ public record PropiedadesDeSeguridad(
     if (duracionDeSesion == null || duracionDeSesion.isZero() || duracionDeSesion.isNegative()) {
       throw new IllegalStateException("moica.seguridad.duracion-de-sesion debe ser positiva.");
     }
+  }
+
+  public Duration duracionPara(boolean recordarme) {
+    return recordarme || duracionDeSesion.compareTo(LIMITE_SIN_RECORDAR) <= 0
+        ? duracionDeSesion
+        : LIMITE_SIN_RECORDAR;
   }
 
   /**

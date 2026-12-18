@@ -59,7 +59,7 @@ class InicioDeSesionIT extends PruebaDeIntegracionConPostgres {
   }
 
   @Test
-  void abreUnaSesionDeSieteDiasYEntregaSuJwtEnLaCookie() throws Exception {
+  void omitirRecordarmeConservaLaSesionPersistenteDeSieteDias() throws Exception {
     HttpResponse<String> respuesta = iniciarSesion(CORREO, CLAVE);
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CREATED.value());
@@ -72,6 +72,11 @@ class InicioDeSesionIT extends PruebaDeIntegracionConPostgres {
     OffsetDateTime expiracion = fechaDeLaSesion("fecha_expiracion");
 
     assertThat(Duration.between(inicio, expiracion)).isEqualTo(Duration.ofDays(7));
+    assertThat(
+            respuesta.headers().allValues("Set-Cookie").stream()
+                .anyMatch(
+                    valor -> valor.startsWith("moica_sesion=") && valor.contains("Max-Age=604800")))
+        .isTrue();
     assertThat(fechaDeLaSesion("fecha_revocacion")).isNull();
     assertThat(jdbc.queryForObject("SELECT motivo_revocacion FROM sesion", String.class)).isNull();
     assertThat(jdbc.queryForObject("SELECT segundo_factor_verificado FROM sesion", Boolean.class))

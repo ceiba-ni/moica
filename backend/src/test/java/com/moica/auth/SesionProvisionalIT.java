@@ -4,11 +4,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.moica.NavegadorDePrueba;
 import com.moica.auth.entity.MotivoRevocacionSesion;
+import com.moica.auth.entity.Sesion;
 import com.moica.auth.repository.SesionRepository;
 import com.moica.auth.service.SesionService;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -28,6 +37,67 @@ class SesionProvisionalIT extends EscenarioDeSeguridad {
   @Autowired private SesionService sesiones;
   @Autowired private SesionRepository repositorioDeSesiones;
   @Autowired private PlatformTransactionManager transacciones;
+
+  @ParameterizedTest
+  @CsvSource({"false, false", "false, true", "true, false", "true, true"})
+  void recordarmeFijaLaVigenciaDesdeElPrimerPaso(boolean recordarme, boolean conSegundoFactor) {
+    String secreto = conSegundoFactor ? conSegundoFactorActivo() : null;
+    HttpResponse<String> inicio =
+        navegador.post(
+            RUTA_SESION,
+            Map.of("correoElectronico", CORREO, "clave", CLAVE, "recordarme", recordarme));
+    assertThat(inicio.statusCode()).isEqualTo(HttpStatus.CREATED.value());
+    JsonNode datos = json(inicio).path("sesion");
+    assertThat(datos.get("pendienteDeSegundoFactor").asBoolean()).isEqualTo(conSegundoFactor);
+
+    comprobarCookie(inicio, recordarme);
+
+    Claims jwt =
+        Jwts.parser()
+            .verifyWith(Keys.hmacShaKeyFor(SECRETO_JWT.getBytes(StandardCharsets.UTF_8)))
+            .build()
+            .parseSignedClaims(navegador.cookie(COOKIE_SESION).orElseThrow())
+            .getPayload();
+    Duration duracion = recordarme ? Duration.ofDays(7) : Duration.ofHours(12);
+    assertThat(Duration.between(jwt.getIssuedAt().toInstant(), jwt.getExpiration().toInstant()))
+        .isEqualTo(duracion);
+
+    if (conSegundoFactor) {
+      HttpResponse<String> paso =
+          navegador.post(RUTA_VERIFICACION, Map.of("codigo", codigoValido(secreto)));
+      assertThat(paso.statusCode()).isEqualTo(HttpStatus.OK.value());
+      assertThat(
+              paso.headers().allValues("Set-Cookie").stream()
+                  .noneMatch(valor -> valor.startsWith(COOKIE_SESION + "=")))
+          .isTrue();
+    }
+
+    Sesion fila = repositorioDeSesiones.findByIdentificadorToken(jwt.getId()).orElseThrow();
+    OffsetDateTime fin = fila.getFechaInicio().plus(duracion);
+    assertThat(fila.getFechaExpiracion()).isEqualTo(fin);
+    assertThat(fila.estaVigente(fin.minusNanos(1))).isTrue();
+    assertThat(fila.estaVigente(fin)).isFalse();
+    assertThat(jwt.getExpiration().toInstant()).isEqualTo(fin.toInstant());
+    JsonNode actual = json(navegador.get(RUTA_SESION)).path("sesion");
+    assertThat(actual.get("pendienteDeSegundoFactor").asBoolean()).isFalse();
+    assertThat(OffsetDateTime.parse(datos.get("fechaExpiracion").asText())).isEqualTo(fin);
+    assertThat(OffsetDateTime.parse(actual.get("fechaExpiracion").asText())).isEqualTo(fin);
+  }
+
+  private static void comprobarCookie(HttpResponse<String> inicio, boolean recordarme) {
+    String cabecera =
+        inicio.headers().allValues("Set-Cookie").stream()
+            .filter(valor -> valor.startsWith(COOKIE_SESION + "="))
+            .findFirst()
+            .orElseThrow();
+    String atributos = cabecera.substring(cabecera.indexOf(';'));
+    assertThat(atributos).contains("HttpOnly", "SameSite=Lax", "Path=/");
+    if (recordarme) {
+      assertThat(atributos).contains("Max-Age=604800", "Expires=");
+    } else {
+      assertThat(atributos).doesNotContain("Max-Age", "Expires");
+    }
+  }
 
   /**
    * La verificación leyó la sesión antes de que otra transacción la revocara (un cambio de

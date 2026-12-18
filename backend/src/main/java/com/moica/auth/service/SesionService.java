@@ -7,6 +7,7 @@ import com.moica.auth.seguridad.PropiedadesDeSeguridad;
 import com.moica.comun.error.ErrorDeAplicacion;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
@@ -38,17 +39,18 @@ public class SesionService {
     this.propiedades = propiedades;
   }
 
-  /** Abre una sesión que expira al cabo de la duración configurada. */
+  /** El segundo factor completa esta misma sesión sin reiniciar su plazo. */
   @Transactional
-  public Sesion abrir(Long idUsuario) {
-    OffsetDateTime inicio = OffsetDateTime.now();
+  public Sesion abrir(Long idUsuario, boolean recordarme) {
+    // El JWT expresa la emisión y la expiración en segundos enteros.
+    OffsetDateTime inicio = OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS);
 
     Sesion sesion =
         new Sesion(
             idUsuario,
             generarIdentificadorDeToken(),
             inicio,
-            inicio.plus(propiedades.duracionDeSesion()));
+            inicio.plus(propiedades.duracionPara(recordarme)));
 
     return repositorio.save(sesion);
   }
