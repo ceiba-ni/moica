@@ -135,7 +135,11 @@ describe('llamadas a la API de acceso', () => {
     });
 
     await expect(
-      iniciarSesion({ correoElectronico: 'erving@moica.test', clave: 'incorrecta' })
+      iniciarSesion({
+        correoElectronico: 'erving@moica.test',
+        clave: 'incorrecta',
+        recordarme: false,
+      })
     ).rejects.toMatchObject({ codigo: 'CREDENCIALES_INVALIDAS' });
   });
 

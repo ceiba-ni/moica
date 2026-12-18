@@ -59,6 +59,7 @@ export const esquemaDeRegistro = z
 export const esquemaDeInicioSesion = z.object({
   correoElectronico: esquemaDeCorreo,
   clave: z.string().min(1, 'Escribe tu contraseña.'),
+  recordarme: z.boolean(),
 });
 
 /**

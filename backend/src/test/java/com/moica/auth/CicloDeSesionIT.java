@@ -63,7 +63,8 @@ class CicloDeSesionIT extends PruebaDeIntegracionConPostgres {
         "/api/usuarios",
         Map.of(
             "nombreCompleto", "Persona Con Sesión", "correoElectronico", CORREO, "clave", CLAVE));
-    navegador.post(RUTA_SESION, Map.of("correoElectronico", CORREO, "clave", CLAVE));
+    navegador.post(
+        RUTA_SESION, Map.of("correoElectronico", CORREO, "clave", CLAVE, "recordarme", false));
   }
 
   @Test
@@ -132,8 +133,8 @@ class CicloDeSesionIT extends PruebaDeIntegracionConPostgres {
     jdbc.update(
         """
         UPDATE sesion
-        SET fecha_inicio = now() - interval '8 days',
-            fecha_expiracion = now() - interval '1 day'
+        SET fecha_inicio = now() - interval '12 hours',
+            fecha_expiracion = now()
         """);
 
     assertThat(navegador.get(RUTA_SESION).statusCode()).isEqualTo(HttpStatus.UNAUTHORIZED.value());

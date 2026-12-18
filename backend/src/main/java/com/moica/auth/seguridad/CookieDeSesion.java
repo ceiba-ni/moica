@@ -27,8 +27,12 @@ public class CookieDeSesion {
   }
 
   /** Cookie con el token de una sesión recién abierta. */
-  public ResponseCookie conToken(String token) {
-    return base(token).maxAge(propiedades.duracionDeSesion()).build();
+  public ResponseCookie conToken(String token, boolean recordarme) {
+    var cookie = base(token);
+    if (recordarme) {
+      cookie.maxAge(propiedades.duracionDeSesion());
+    }
+    return cookie.build();
   }
 
   /**

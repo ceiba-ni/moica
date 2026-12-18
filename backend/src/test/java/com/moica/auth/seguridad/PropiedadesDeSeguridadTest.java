@@ -1,5 +1,6 @@
 package com.moica.auth.seguridad;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -16,6 +17,14 @@ class PropiedadesDeSeguridadTest {
 
   private static final String SECRETO_SUFICIENTE =
       "secreto-de-al-menos-treinta-y-dos-bytes-para-hmac";
+
+  @Test
+  void sinRecordarmeRespetaUnLimiteConfiguradoMasCorto() {
+    Duration limite = Duration.ofHours(2);
+    var propiedades = new PropiedadesDeSeguridad(SECRETO_SUFICIENTE, limite, true);
+    assertThat(propiedades.duracionPara(false)).isEqualTo(limite);
+    assertThat(propiedades.duracionPara(true)).isEqualTo(limite);
+  }
 
   @Test
   void aceptaUnSecretoDeAlMenosTreintaYDosBytes() {

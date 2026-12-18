@@ -12,11 +12,14 @@ import java.util.Locale;
  * <p>El correo se normaliza igual que al registrarse, para que escribirlo con otras mayúsculas o
  * con espacios exteriores siga llevando a la misma cuenta.
  */
-public record SolicitudDeInicioSesion(@NotBlank String correoElectronico, @NotBlank String clave) {
+public record SolicitudDeInicioSesion(
+    @NotBlank String correoElectronico, @NotBlank String clave, Boolean recordarme) {
 
   public SolicitudDeInicioSesion {
     correoElectronico =
         (correoElectronico == null) ? null : correoElectronico.strip().toLowerCase(Locale.ROOT);
+    // Los clientes anteriores omitían la preferencia y recibían una cookie persistente.
+    recordarme = recordarme == null || recordarme;
   }
 
   /**

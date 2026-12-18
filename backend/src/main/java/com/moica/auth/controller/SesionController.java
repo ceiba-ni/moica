@@ -45,7 +45,9 @@ public class SesionController {
     AutenticacionService.SesionIniciada iniciada = servicio.iniciarSesion(solicitud);
 
     return ResponseEntity.status(HttpStatus.CREATED)
-        .header(HttpHeaders.SET_COOKIE, cookie.conToken(iniciada.token()).toString())
+        .header(
+            HttpHeaders.SET_COOKIE,
+            cookie.conToken(iniciada.token(), solicitud.recordarme()).toString())
         .body(iniciada.respuesta());
   }
 

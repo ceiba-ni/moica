@@ -105,7 +105,19 @@ administrativo y segundo factor verificado en esa sesion.
 
 ## Como se autentica una peticion
 
-1. Al iniciar sesion, Moica crea una fila en `sesion` con un identificador aleatorio y una fecha de expiracion (siete dias por omision, configurable con `MOICA_SESION_DURACION`).
+El cuerpo JSON de `POST /api/auth/sesion` incluye `correoElectronico`, `clave` y el booleano
+opcional `recordarme`. El formulario siempre envia la eleccion y empieza sin marcar.
+
+| `recordarme` | Cookie `moica_sesion` | Vigencia del JWT y de la fila |
+|---|---|---|
+| `true` | Persistente, con `Max-Age` y `Expires` | Siete dias por defecto (`MOICA_SESION_DURACION=P7D`) |
+| `false` | De sesion, sin `Max-Age` ni `Expires` | Doce horas como maximo, o el limite configurado si es menor |
+| Omitido o `null` | Persistente por compatibilidad con clientes anteriores | Igual que `true` |
+
+El navegador normalmente descarta la cookie de sesion al cerrarse. Si la restaura, el
+servidor sigue exigiendo el mismo vencimiento. Cerrar el navegador no revoca la fila.
+
+1. Al iniciar sesion, Moica crea una fila en `sesion` con un identificador aleatorio y una fecha de expiracion fija. El JWT copia el inicio y el vencimiento de esa fila.
 2. Ese identificador viaja como `jti` dentro de un JWT firmado, y el JWT viaja en la cookie `moica_sesion`, que es `HttpOnly`, `SameSite=Lax` y `Secure` en produccion. **El token no se guarda en `localStorage` ni en `sessionStorage`.**
 3. En cada peticion autenticada, el backend lee el `jti` y comprueba la fila: debe existir, no haber expirado y no haber sido revocada. Si falla cualquiera de las tres, la respuesta es 401.
 
@@ -137,6 +149,8 @@ Mientras `pendienteDeSegundoFactor` sea `true`, esa sesion solo sirve para tres 
 Las dos condiciones son necesarias: `segundoFactorVerificado: false` en una cuenta **sin** segundo
 factor activo describe una sesion normal y completa, no una provisional.
 
+El segundo paso recibe solo `codigo`. Conserva la cookie y las fechas del primer paso,
+sin reiniciar el plazo ni pedir de nuevo `recordarme`.
 Verificar el codigo completa **solo esa sesion**. Las que la misma cuenta tenga abiertas en otros
 dispositivos siguen pendientes hasta que cada una presente el suyo.
 
