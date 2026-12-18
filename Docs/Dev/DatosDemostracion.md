@@ -44,6 +44,16 @@ Son seis prestadores y exactamente nueve publicaciones, una por cada subcategor�
 de V90. Los tres precios «A convenir» se guardan como `precio_referencia = NULL`.
 Coberturas y descripciones detallan sectores de Managua, citas y materiales.
 
+## Qué ya no vive en el cliente
+
+Desde #107 la app no incrusta ejemplos: reseñas, categorías, municipios y
+contactos llegan por la API. El seeder no crea calificaciones ni contactos, así
+que en una base recién sembrada todos los perfiles dicen «Todavía no recibió
+calificaciones». Para ver reseñas hay que generarlas por el flujo normal
+(solicitud, aceptación, completado y calificación); ampliar el seeder para ello
+queda para #85. El contrato solo publica promedio, cantidad y desglose, nunca
+comentarios.
+
 ## Idempotencia y datos parciales
 
 - Usuario: correo reservado `moica-demo-v1-<clave>@demo.moica.invalid`, con claves
