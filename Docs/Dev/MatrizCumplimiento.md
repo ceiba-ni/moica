@@ -2112,12 +2112,14 @@ Una casilla vacía significa que ahí no aplica, no que fallara.
 Controles de las rutas públicas `/como-funciona` y `/centro-de-ayuda`
 ([#69](https://github.com/ceiba-ni/moica/issues/69), parte del
 [#66](https://github.com/ceiba-ni/moica/issues/66)). Sustituyen las anclas de
-maqueta `#como-funciona` (encabezado y pie) y `#centro-de-ayuda` (pie). **El
-trabajo es parcial**: falta el canal público de correo (ver «Contacto»), así que
-#69 y #66 siguen abiertos.
+maqueta `#como-funciona` (encabezado y pie) y `#centro-de-ayuda` (pie). El
+alcance del #69 queda completo en código y documentación: el contacto se activa
+con una variable de build (ver «Contacto»), que ningún entorno tiene definida.
+**El #69 puede cerrarse al fusionar; #66 sigue abierto** (quedan otras páginas
+del encabezado y del pie).
 
 - **Local**: `npm run format:check`, `npm run lint`, `npm run typecheck`,
-  `npx vitest run` (**444 pruebas en 49 archivos**) y `npm run build` en verde
+  `npx vitest run` (**449 pruebas en 49 archivos**) y `npm run build` en verde
   sobre `feature/funcionamiento-ayuda`, que parte de `origin/develop` en `2111f2f`
   sin commits de #112 (Para empresas y Conviértete en prestador), #108, #109,
   #110 ni #111.
@@ -2145,18 +2147,24 @@ Una casilla vacía significa que ahí no aplica, no que fallara.
 | Accesibilidad y desbordamiento | `e2e/calidad.spec.ts` | Sí | | axe sin violaciones críticas en ambas rutas y sin desbordamiento horizontal a 375x812, 768x1024 y 1280x800 |
 | Capturas | `frontend/test-results/evidencia-*.png` | Sí | | Seis capturas (dos páginas por tres tamaños), fuera del árbol; se adjuntan al PR |
 
-### Contacto: qué falta
+### Contacto
 
-- No hay un buzón atendido y autorizado para difusión pública. `MOICA_SOPORTE_CANAL`
-  (`PropiedadesDeSoporte`, D-MOD-04) es el canal de **apelación**: solo llega a la
-  persona sancionada, dentro de la respuesta de sesión o del rechazo de acceso. No
-  es una fuente pública y no se usa como soporte general. El ejemplo `soporte@moica.ni`
-  tampoco se publica.
-- Queda preparada la lectura de `VITE_MOICA_CORREO_DE_AYUDA` en el build del
-  frontend (`correoDeAyuda.ts`). Para activarla cuando exista el buzón falta
-  decidir la dirección ([#84](https://github.com/ceiba-ni/moica/issues/84)) y
-  pasar esa variable al build de la imagen (`frontend/Dockerfile`), que hoy no la
-  recibe. La variable consta, comentada, en `.env.example`. Con eso el contacto aparece sin más cambios.
+- **Fuente pública**: `VITE_MOICA_CORREO_DE_AYUDA`, variable del build del
+  frontend (`correoDeAyuda.ts`). No se reutiliza `MOICA_SOPORTE_CANAL`: ese canal es
+  del backend y solo sirve para apelar una medida; sigue sin cambios.
+- **Buzón**: `novastudio26moica@gmail.com`, confirmado como atendido y autorizado
+  para mostrarse como contacto general. Se documenta como valor a activar; **no está
+  definido en ningún entorno**, de modo que producción sigue sin mostrar contacto
+  hasta que se active (Railway sigue inactivo, #84).
+- **Cableado**: `frontend/Dockerfile` recibe un `ARG` vacío por omisión y
+  `compose.smoke.yml` lo pasa vacío por omisión. Activar y desactivar: ver «Contacto
+  público del Centro de ayuda» en `Docs/Dev/DespliegueProduccion.md`.
+
+| Control | Cómo se comprueba | Local | CI | Evidencia |
+|---|---|---|---|---|
+| Configuración habilitada y deshabilitada | `CentroDeAyuda.test.tsx` | Sí | | Con la variable, el módulo expone el correo; sin definir, vacía, con el marcador `soporte@moica.ni` o con un valor que no es un correo, expone `null` |
+| Build real con la variable | `docker build --build-arg` y `docker run` en los puertos 18298 y 18299, con Playwright | Sí | | Imagen con la variable: un enlace `mailto:` al buzón, la sección visible y «Copiar dirección» deja el correo en el portapapeles. Imagen sin ella: ningún `mailto:` ni sección. No se envió ningún mensaje |
+| Valor por omisión | Imagen construida sin argumento | Sí | | El buzón no aparece en ningún archivo servido por Nginx |
 
 ## Aceptar exige la verificación básica vigente
 

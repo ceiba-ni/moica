@@ -37,7 +37,11 @@ services:
         condition: service_healthy
   frontend:
     image: moica-frontend:p11
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        # Vacio por omision: sin correo publico, igual que en produccion.
+        VITE_MOICA_CORREO_DE_AYUDA: "${VITE_MOICA_CORREO_DE_AYUDA:-}"
     environment:
       PORT: 8080
       MOICA_BACKEND_UPSTREAM: backend:8080

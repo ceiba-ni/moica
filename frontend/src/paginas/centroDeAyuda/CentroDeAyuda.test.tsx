@@ -124,3 +124,34 @@ describe('correoPublicoDeAyuda', () => {
     expect(correoPublicoDeAyuda('Soporte@Moica.NI')).toBeNull();
   });
 });
+
+describe('configuración pública del correo de ayuda', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  async function leerConfiguracion() {
+    vi.resetModules();
+    return (await import('./correoDeAyuda')).CORREO_DE_AYUDA;
+  }
+
+  it('habilitada: toma el correo de VITE_MOICA_CORREO_DE_AYUDA', async () => {
+    vi.stubEnv('VITE_MOICA_CORREO_DE_AYUDA', 'ayuda@ejemplo.test');
+    expect(await leerConfiguracion()).toBe('ayuda@ejemplo.test');
+  });
+
+  it.each([
+    ['sin definir', undefined],
+    ['vacía', ''],
+    ['con el marcador del proyecto', 'soporte@moica.ni'],
+    ['con un valor que no es un correo', 'ayuda'],
+  ])('deshabilitada: %s no muestra contacto', async (_caso, valor) => {
+    if (valor === undefined) {
+      vi.stubEnv('VITE_MOICA_CORREO_DE_AYUDA', undefined as unknown as string);
+    } else {
+      vi.stubEnv('VITE_MOICA_CORREO_DE_AYUDA', valor);
+    }
+    expect(await leerConfiguracion()).toBeNull();
+  });
+});

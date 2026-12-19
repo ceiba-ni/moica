@@ -1,10 +1,11 @@
 /**
  * Correo público de ayuda, leído al construir el frontend (`VITE_MOICA_CORREO_DE_AYUDA`).
  *
- * Hoy no existe una fuente pública confirmada: el canal de `MOICA_SOPORTE_CANAL` es para
- * apelaciones y solo llega a quien está sancionado. Por eso el valor es opcional: sin él la
- * página no muestra contacto en vez de inventar uno. Cuando haya un buzón atendido, basta con
- * definir la variable al construir.
+ * Es la fuente pública del contacto general. No se reutiliza `MOICA_SOPORTE_CANAL`: ese canal es
+ * del backend, es para apelaciones y solo llega a quien está sancionado. El valor es opcional:
+ * sin él (o con uno que no sea un correo) la página no muestra contacto en vez de inventar uno.
+ * Se incrusta al construir, así que activarlo o quitarlo exige reconstruir el frontend; los pasos
+ * están en `Docs/Dev/DespliegueProduccion.md`.
  */
 
 /** El marcador del proyecto: no es un buzón atendido y nunca debe publicarse. */
