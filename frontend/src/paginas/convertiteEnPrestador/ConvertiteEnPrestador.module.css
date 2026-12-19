@@ -1,0 +1,93 @@
+/*
+ * «Convertite en prestador»: pasos y niveles como tarjetas con una lista de
+ * definiciones. Mobile-first; las piezas comunes salen de
+ * `sobreMoica/SobreMoica.module.css`.
+ */
+
+.accionPrincipal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+}
+
+.lista {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: paso;
+}
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+  padding: var(--gap-lg);
+  border: var(--border-width-xs) solid var(--color-neutral-200);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-neutral-0);
+}
+
+/* Solo los pasos van numerados: los niveles no son una secuencia obligatoria. */
+ol.lista > .tarjeta {
+  counter-increment: paso;
+}
+
+ol.lista > .tarjeta > .titulo::before {
+  content: counter(paso) / '';
+  display: inline-grid;
+  width: 2rem;
+  height: 2rem;
+  margin-right: var(--gap-sm);
+  place-items: center;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary-500);
+  color: var(--color-neutral-0);
+  font-size: var(--font-size-base);
+}
+
+.titulo {
+  color: var(--color-neutral-900);
+  font-family: var(--font-family-primary);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+}
+
+.detalle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  margin: 0;
+}
+
+.fila {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.termino {
+  color: var(--color-primary-700);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.texto {
+  margin: 0;
+  color: var(--color-neutral-800);
+}
+
+@media (min-width: 64rem) {
+  .lista {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .tarjeta {
+    padding: var(--gap-xl);
+  }
+}
