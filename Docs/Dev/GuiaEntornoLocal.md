@@ -34,6 +34,7 @@ Copy-Item .env.example .env
 | `MOICA_ADMIN_CORREO` | Correo de una cuenta ya registrada que recibe el rol administrativo al arrancar; vacia por omision | Backend |
 | `MOICA_EXPIRACION_MEDIDAS_PERIODO` | Cada cuanto se comprueba si una medida temporal ya vencio, en formato ISO-8601 (por omision `PT1M`) | Backend |
 | `MOICA_SOPORTE_CANAL` | Canal externo al que escribe quien quiere apelar una medida; se muestra junto al aviso de la cuenta sancionada | Backend |
+| `VITE_MOICA_CORREO_DE_AYUDA` | Correo público opcional del Centro de ayuda (`/centro-de-ayuda`). Es del build del frontend (con `npm run dev` se lee al arrancar) y no tiene que ver con el canal de apelación. Sin ella no se muestra contacto | Frontend (build) |
 | `MOICA_R2_ID_CUENTA` | Identificador de la cuenta de Cloudflare; forma parte del endpoint S3 de R2 | Backend |
 | `MOICA_R2_ACCESS_KEY_ID` | Identificador del token de API de R2 | Backend |
 | `MOICA_R2_SECRET_ACCESS_KEY` | Secreto del token de API de R2; nunca se versiona | Backend |

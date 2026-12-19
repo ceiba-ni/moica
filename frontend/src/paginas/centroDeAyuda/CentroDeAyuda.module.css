@@ -1,0 +1,149 @@
+/*
+ * «Centro de ayuda». Reutiliza las piezas comunes de «Sobre Moica» y añade el listado de
+ * preguntas (`details` nativos) y el contacto. Mobile-first.
+ */
+
+.temas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+}
+
+.tema {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: var(--gap-xs) var(--gap-lg);
+  border: var(--border-width-sm) solid var(--color-primary-500);
+  border-radius: var(--radius-full);
+  color: var(--color-primary-700);
+  font-weight: var(--font-weight-bold);
+  text-decoration: none;
+}
+
+.tema:hover {
+  background-color: var(--color-primary-50);
+}
+
+.grupo {
+  scroll-margin-top: var(--gap-xl);
+}
+
+.tituloDeGrupo {
+  color: var(--color-neutral-900);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+}
+
+.preguntas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+}
+
+.pregunta {
+  border: var(--border-width-xs) solid var(--color-neutral-200);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-neutral-0);
+}
+
+.resumen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-md);
+  min-height: 3rem;
+  padding: var(--gap-md) var(--gap-lg);
+  border-radius: var(--radius-lg);
+  color: var(--color-neutral-900);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  list-style: none;
+}
+
+.resumen::-webkit-details-marker {
+  display: none;
+}
+
+/* El indicador es decorativo: el estado lo anuncia el propio `details`. */
+.resumen::after {
+  content: '+';
+  flex-shrink: 0;
+  color: var(--color-primary-700);
+  font-size: var(--font-size-xl);
+  line-height: 1;
+}
+
+.pregunta[open] > .resumen::after {
+  content: '−';
+}
+
+.resumen:focus-visible,
+.respuesta a:focus-visible,
+.tema:focus-visible {
+  outline: var(--border-width-sm) solid var(--moica-foco);
+  outline-offset: 2px;
+}
+
+.respuesta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  max-width: 70ch;
+  padding: 0 var(--gap-lg) var(--gap-lg);
+  color: var(--color-neutral-800);
+}
+
+.puntos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-xs);
+  padding-left: var(--gap-lg);
+}
+
+.siguiente {
+  padding: var(--gap-sm) var(--gap-md);
+  border-left: 0.25rem solid var(--color-secondary-500);
+  border-radius: var(--radius-md);
+  background-color: var(--color-secondary-50);
+  color: var(--color-secondary-900);
+}
+
+.enlaces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-xs) var(--gap-lg);
+  padding: 0;
+  list-style: none;
+}
+
+.respuesta a {
+  color: var(--color-primary-700);
+  font-weight: var(--font-weight-bold);
+}
+
+.contacto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  padding: var(--gap-lg);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-secondary-50);
+  color: var(--color-secondary-900);
+}
+
+.correo {
+  overflow-wrap: anywhere;
+}
+
+.accionesDeContacto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+}
+
+.avisoDeCopia {
+  min-height: 1.5rem;
+  font-size: var(--font-size-sm);
+}
