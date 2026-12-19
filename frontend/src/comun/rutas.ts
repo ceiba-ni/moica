@@ -6,3 +6,5 @@
  */
 
 export const RUTA_SOBRE_MOICA = '/sobre-moica';
+export const RUTA_COMO_FUNCIONA = '/como-funciona';
+export const RUTA_CENTRO_DE_AYUDA = '/centro-de-ayuda';

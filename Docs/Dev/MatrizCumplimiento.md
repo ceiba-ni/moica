@@ -2107,6 +2107,57 @@ Una casilla vacía significa que ahí no aplica, no que fallara.
 | Revisión en navegador a tres tamaños | `npm run dev` y navegador a 375x812, 768x1024 y 1280x800 | Sí | | Las siete secciones se recorrieron a 375x812; el hero y «Hecho en Nicaragua» también a 768x1024 y 1280x800. Sin el backend, `/api/auth/sesion` responde 502 y la página se pinta igual. Las capturas no se versionan: se adjuntan a mano al PR |
 | Medición de desbordamiento | `scrollWidth` frente a `clientWidth` | Sí | | Sin desbordamiento horizontal: 375 = 375, 753 = 753 y 1265 = 1265 (la barra de desplazamiento ocupa 15 px). Las cintas de oficios sobresalen de su sección, pero `overflow: clip` las recorta |
 
+## Páginas «Cómo funciona» y «Centro de ayuda»
+
+Controles de las rutas públicas `/como-funciona` y `/centro-de-ayuda`
+([#69](https://github.com/ceiba-ni/moica/issues/69), parte del
+[#66](https://github.com/ceiba-ni/moica/issues/66)). Sustituyen las anclas de
+maqueta `#como-funciona` (encabezado y pie) y `#centro-de-ayuda` (pie). **El
+trabajo es parcial**: falta el canal público de correo (ver «Contacto»), así que
+#69 y #66 siguen abiertos.
+
+- **Local**: `npm run format:check`, `npm run lint`, `npm run typecheck`,
+  `npx vitest run` (**444 pruebas en 49 archivos**) y `npm run build` en verde
+  sobre `feature/funcionamiento-ayuda`, que parte de `origin/develop` en `2111f2f`
+  sin commits de #112 (Para empresas y Conviértete en prestador), #108, #109,
+  #110 ni #111.
+- **E2E**: `npm run test:e2e` con `MOICA_E2E_PORT=18297` (proyecto Docker
+  desechable del wrapper): **10 de 10** en verde, incluidos `e2e/ayuda.spec.ts` y
+  `e2e/calidad.spec.ts`, que ahora audita ambas rutas con axe y comprueba el
+  desbordamiento a 375x812, 768x1024 y 1280x800.
+- **Estructura**: `src/paginas/comoFunciona/` y `src/paginas/centroDeAyuda/`,
+  con las piezas comunes de `sobreMoica/SobreMoica.module.css` y
+  `SeccionInvitacion` reutilizadas sin modificarlas.
+- **Fuera de alcance**: no hay buscador, formulario, bandeja ni endpoint nuevos.
+  El backend no cambia.
+
+Una casilla vacía significa que ahí no aplica, no que fallara.
+
+| Control | Cómo se comprueba | Local | CI | Evidencia |
+|---|---|---|---|---|
+| Recorridos | `ComoFunciona.test.tsx` y `recorridos.ts` | Sí | | Dos recorridos siempre completos (cliente, 7 pasos; prestador, 5), cada paso con quién puede darlo. Los enlaces de arriba solo saltan al recorrido: no hay tutorial obligatorio. Enviar no es contratar; chat, contactos y calificación se explican según `DefinicionProducto.md` §5.4, §8, §9 y §10 |
+| Enlaces a acciones | `ComoFunciona.test.tsx` | Sí | | `/explorar`, `/registro`, `/solicitudes`, `/mensajes`, `/prestador` y `/prestador/servicios`; las protegidas llevan a iniciar sesión sin sesión |
+| Preguntas | `CentroDeAyuda.test.tsx` y `preguntas.ts` | Sí | | Cuatro grupos por tarea. «Las más consultadas»: servicio que no aparece, cuándo escribir, cancelar y calificar. Cada respuesta termina en «Siguiente paso» con enlace; reglas de `DecisionesTecnicas.md` §3.1 |
+| Desplegables | `CentroDeAyuda.test.tsx` y `e2e/ayuda.spec.ts` | Sí | | `details`/`summary` nativos: foco visible, Enter y Espacio abren y cierran, el estado lo anuncia el propio elemento |
+| Navegación | `PieDePagina.test.tsx`, ambas páginas y `e2e/ayuda.spec.ts` | Sí | | Encabezado (`NavLink`, con `aria-current`) y pie llevan a `RUTA_COMO_FUNCIONA` y `RUTA_CENTRO_DE_AYUDA` (`src/comun/rutas.ts`). Recarga directa, regreso y avance con el servidor real. Las demás anclas del pie siguen siendo de maqueta |
+| Contacto sin configuración | `CentroDeAyuda.test.tsx` y `e2e/ayuda.spec.ts` | Sí | | Sin correo público no hay sección, enlace `mailto:` ni dirección en la página |
+| Contacto con configuración | `CentroDeAyuda.test.tsx` | Sí | | Con una dirección: enlace `mailto:`, botón «Copiar dirección» y aviso de copia (o de fallo). Se descartan valores que no son un correo y el marcador `soporte@moica.ni` |
+| Accesibilidad y desbordamiento | `e2e/calidad.spec.ts` | Sí | | axe sin violaciones críticas en ambas rutas y sin desbordamiento horizontal a 375x812, 768x1024 y 1280x800 |
+| Capturas | `frontend/test-results/evidencia-*.png` | Sí | | Seis capturas (dos páginas por tres tamaños), fuera del árbol; se adjuntan al PR |
+
+### Contacto: qué falta
+
+- No hay un buzón atendido y autorizado para difusión pública. `MOICA_SOPORTE_CANAL`
+  (`PropiedadesDeSoporte`, D-MOD-04) es el canal de **apelación**: solo llega a la
+  persona sancionada, dentro de la respuesta de sesión o del rechazo de acceso. No
+  es una fuente pública y no se usa como soporte general. El ejemplo `soporte@moica.ni`
+  tampoco se publica.
+- Queda preparada la lectura de `VITE_MOICA_CORREO_DE_AYUDA` en el build del
+  frontend (`correoDeAyuda.ts`). Para activarla cuando exista el buzón falta
+  decidir la dirección ([#84](https://github.com/ceiba-ni/moica/issues/84)) y
+  pasar esa variable al build de la imagen (`frontend/Dockerfile`), que hoy no la
+  recibe. Con eso el contacto aparece sin más cambios.
+
 ## Aceptar exige la verificación básica vigente
 
 Corrección del bug [#58](https://github.com/robertofabiot/moica/issues/58): un

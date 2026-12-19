@@ -1,0 +1,137 @@
+/*
+ * «Cómo funciona». Reutiliza las piezas comunes de «Sobre Moica» (`SobreMoica.module.css`) y solo
+ * añade lo propio: selector de recorrido, pasos numerados y reglas. Mobile-first.
+ */
+
+.selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+}
+
+.opcion {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: var(--gap-xs) var(--gap-lg);
+  border: var(--border-width-sm) solid var(--color-primary-500);
+  border-radius: var(--radius-full);
+  color: var(--color-primary-700);
+  font-weight: var(--font-weight-bold);
+  text-decoration: none;
+}
+
+.opcion:hover {
+  background-color: var(--color-primary-50);
+}
+
+.opcion:focus-visible,
+.enlace:focus-visible,
+.pie a:focus-visible {
+  outline: var(--border-width-sm) solid var(--moica-foco);
+  outline-offset: 2px;
+}
+
+.aviso {
+  max-width: 60ch;
+  padding: var(--gap-md);
+  border-left: 0.25rem solid var(--color-primary-500);
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary-50);
+  color: var(--color-neutral-900);
+}
+
+.recorrido {
+  scroll-margin-top: var(--gap-xl);
+}
+
+.pasos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--gap-md);
+  padding: 0;
+  list-style: none;
+  counter-reset: paso;
+}
+
+.paso {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-xs);
+  padding: var(--gap-lg);
+  border: var(--border-width-xs) solid var(--color-neutral-200);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-neutral-0);
+  counter-increment: paso;
+}
+
+.paso::before {
+  content: counter(paso);
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary-500);
+  color: var(--color-neutral-0);
+  font-weight: var(--font-weight-bold);
+}
+
+.tituloDePaso {
+  color: var(--color-neutral-900);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.quien {
+  align-self: flex-start;
+  padding: 0.125rem var(--gap-sm);
+  border-radius: var(--radius-full);
+  background-color: var(--color-secondary-50);
+  color: var(--color-secondary-900);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.texto {
+  color: var(--color-neutral-800);
+}
+
+.enlace {
+  margin-top: auto;
+  padding-top: var(--gap-xs);
+  color: var(--color-primary-700);
+  font-weight: var(--font-weight-bold);
+}
+
+.reglas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--gap-md);
+}
+
+.regla {
+  padding: var(--gap-lg);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-secondary-50);
+}
+
+.termino {
+  color: var(--color-secondary-900);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.definicion {
+  margin-top: var(--gap-xs);
+  color: var(--color-neutral-900);
+}
+
+.pie {
+  color: var(--color-neutral-800);
+}
+
+.pie a {
+  color: var(--color-primary-700);
+  font-weight: var(--font-weight-bold);
+}
