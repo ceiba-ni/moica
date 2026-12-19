@@ -2156,7 +2156,7 @@ Una casilla vacía significa que ahí no aplica, no que fallara.
   frontend (`correoDeAyuda.ts`). Para activarla cuando exista el buzón falta
   decidir la dirección ([#84](https://github.com/ceiba-ni/moica/issues/84)) y
   pasar esa variable al build de la imagen (`frontend/Dockerfile`), que hoy no la
-  recibe. Con eso el contacto aparece sin más cambios.
+  recibe. La variable consta, comentada, en `.env.example`. Con eso el contacto aparece sin más cambios.
 
 ## Aceptar exige la verificación básica vigente
 
