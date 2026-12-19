@@ -9,6 +9,7 @@ public record DatosDeCambioEstadoSolicitud(
     Long idCambioEstadoSolicitud,
     EstadoSolicitud estadoAnterior,
     EstadoSolicitud estadoNuevo,
+    boolean porRevocacionBasica,
     Long idActor,
     String nombreActor,
     String motivo,
@@ -19,8 +20,9 @@ public record DatosDeCambioEstadoSolicitud(
         cambio.getIdCambioEstadoSolicitud(),
         cambio.getEstadoAnterior(),
         cambio.getEstadoNuevo(),
-        cambio.getIdActor(),
-        nombreActor,
+        cambio.esPorRevocacionBasica(),
+        cambio.esPorRevocacionBasica() ? null : cambio.getIdActor(),
+        cambio.esPorRevocacionBasica() ? null : nombreActor,
         cambio.getMotivo(),
         cambio.getFechaCambio());
   }

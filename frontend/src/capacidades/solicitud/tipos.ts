@@ -4,8 +4,9 @@ export interface CambioEstadoSolicitud {
   idCambioEstadoSolicitud: number;
   estadoAnterior: EstadoSolicitud | null;
   estadoNuevo: EstadoSolicitud;
-  idActor: number;
-  nombreActor: string;
+  porRevocacionBasica: boolean;
+  idActor: number | null;
+  nombreActor: string | null;
   motivo: string | null;
   fechaCambio: string;
 }

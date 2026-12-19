@@ -225,7 +225,8 @@ function advertenciaDeRevocacion(expediente: Expediente): string {
     return (
       'Revocar la verificación básica devuelve el perfil a «Sin verificar»: deja de poder aparecer' +
       ' públicamente y, si tenía la profesional, esa también queda sin efecto en la misma' +
-      ' operación. Recuperarlas exigirá solicitudes nuevas.'
+      ' operación. Moica cancelará las solicitudes de servicio pendientes que recibió este' +
+      ' prestador. Las aceptadas siguen su curso. Recuperar la verificación no reabre las canceladas.'
     );
   }
   return (

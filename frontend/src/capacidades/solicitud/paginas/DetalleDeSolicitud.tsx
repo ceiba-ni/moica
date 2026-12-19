@@ -163,12 +163,15 @@ export default function DetalleDeSolicitud() {
                     aria-hidden="true"
                   />
                   <p className={propios.tituloDeCambio}>
-                    {cambio.estadoAnterior === null
-                      ? nombreDelEstado(cambio.estadoNuevo)
-                      : `${nombreDelEstado(cambio.estadoAnterior)} → ${nombreDelEstado(cambio.estadoNuevo)}`}
+                    {cambio.porRevocacionBasica
+                      ? 'Solicitud cancelada por Moica'
+                      : cambio.estadoAnterior === null
+                        ? nombreDelEstado(cambio.estadoNuevo)
+                        : `${nombreDelEstado(cambio.estadoAnterior)} → ${nombreDelEstado(cambio.estadoNuevo)}`}
                   </p>
                   <p className={propios.metaDeCambio}>
-                    {cambio.nombreActor} · {fechaVisible(cambio.fechaCambio)}
+                    {cambio.nombreActor !== null && `${cambio.nombreActor} · `}
+                    {fechaVisible(cambio.fechaCambio)}
                   </p>
                   {cambio.motivo !== null && cambio.motivo !== '' ? (
                     <p className={propios.motivoDeCambio}>{cambio.motivo}</p>

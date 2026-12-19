@@ -6,6 +6,7 @@ import com.moica.comun.error.ErrorDeAplicacion;
 import com.moica.prestador.dto.ResumenDePerfilPrestador;
 import com.moica.prestador.entity.NivelVerificacionPrestador;
 import com.moica.prestador.service.PerfilPrestadorService;
+import com.moica.solicitud.service.SolicitudServicioService;
 import com.moica.usuario.dto.DatosDeUsuario;
 import com.moica.usuario.service.UsuarioService;
 import com.moica.verificacion.dto.DatosDeDocumentoVerificacion;
@@ -67,6 +68,7 @@ public class RevisionDeVerificacionService {
   private final PerfilPrestadorService perfiles;
   private final UsuarioService usuarios;
   private final AlmacenamientoDeDocumentosPrivados almacenamiento;
+  private final SolicitudServicioService contrataciones;
   private final Clock reloj;
 
   public RevisionDeVerificacionService(
@@ -75,12 +77,14 @@ public class RevisionDeVerificacionService {
       PerfilPrestadorService perfiles,
       UsuarioService usuarios,
       AlmacenamientoDeDocumentosPrivados almacenamiento,
+      SolicitudServicioService contrataciones,
       Clock reloj) {
     this.solicitudes = solicitudes;
     this.documentos = documentos;
     this.perfiles = perfiles;
     this.usuarios = usuarios;
     this.almacenamiento = almacenamiento;
+    this.contrataciones = contrataciones;
     this.reloj = reloj;
   }
 
@@ -218,6 +222,7 @@ public class RevisionDeVerificacionService {
 
     if (solicitud.getNivelSolicitado() == NivelVerificacionSolicitado.BASICA) {
       revocarProfesionalesVigentes(idPrestador, sujeto.idUsuario(), observacion, ahora);
+      contrataciones.cancelarPendientesPorRevocacionBasica(idPrestador, sujeto, ahora);
       perfiles.proyectarNivelDeVerificacion(idPrestador, NivelVerificacionPrestador.SIN_VERIFICAR);
     } else if (nivelDe(idPrestador) == NivelVerificacionPrestador.PROFESIONAL_VERIFICADO) {
       // Solo degrada si la profesional era la vigente. Si la básica ya se había

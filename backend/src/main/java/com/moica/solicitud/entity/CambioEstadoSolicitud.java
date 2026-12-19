@@ -40,6 +40,9 @@ public class CambioEstadoSolicitud {
   @Column(name = "id_actor", nullable = false, updatable = false)
   private Long idActor;
 
+  @Column(name = "por_revocacion_basica", nullable = false, updatable = false)
+  private boolean porRevocacionBasica;
+
   @Column(name = "motivo", updatable = false)
   private String motivo;
 
@@ -54,12 +57,14 @@ public class CambioEstadoSolicitud {
       EstadoSolicitud estadoAnterior,
       EstadoSolicitud estadoNuevo,
       Long idActor,
+      boolean porRevocacionBasica,
       String motivo,
       OffsetDateTime fechaCambio) {
     this.idSolicitudServicio = idSolicitudServicio;
     this.estadoAnterior = estadoAnterior;
     this.estadoNuevo = estadoNuevo;
     this.idActor = idActor;
+    this.porRevocacionBasica = porRevocacionBasica;
     this.motivo = motivo;
     this.fechaCambio = fechaCambio;
   }
@@ -68,7 +73,7 @@ public class CambioEstadoSolicitud {
   public static CambioEstadoSolicitud inicial(
       Long idSolicitudServicio, Long idActor, OffsetDateTime instante) {
     return new CambioEstadoSolicitud(
-        idSolicitudServicio, null, EstadoSolicitud.PENDIENTE, idActor, null, instante);
+        idSolicitudServicio, null, EstadoSolicitud.PENDIENTE, idActor, false, null, instante);
   }
 
   public Long getIdCambioEstadoSolicitud() {
@@ -89,6 +94,10 @@ public class CambioEstadoSolicitud {
 
   public Long getIdActor() {
     return idActor;
+  }
+
+  public boolean esPorRevocacionBasica() {
+    return porRevocacionBasica;
   }
 
   public String getMotivo() {

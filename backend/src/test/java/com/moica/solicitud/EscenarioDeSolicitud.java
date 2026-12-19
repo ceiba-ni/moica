@@ -22,8 +22,16 @@ public abstract class EscenarioDeSolicitud extends EscenarioDeServicio {
   protected static final String CORREO_CLIENTE = "cliente@moica.test";
   protected static final String CORREO_TERCERO = "tercero@moica.test";
 
+  protected long basica;
+
+  protected HttpResponse<String> revocarBasica(NavegadorDePrueba desde) {
+    return desde.post(
+        RUTA_REVISION + "/" + basica + "/revocacion",
+        Map.of("observacion", "Nota privada del expediente"));
+  }
+
   protected long publicarServicioActivo() {
-    aprobarBasica(administradora(CORREO_ADMIN));
+    basica = aprobarBasica(administradora(CORREO_ADMIN));
     long id = idDe(crearServicio("Reparación de fugas"));
     assertThat(activar(id).statusCode()).isEqualTo(HttpStatus.OK.value());
     return id;
