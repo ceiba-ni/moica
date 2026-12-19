@@ -46,13 +46,17 @@ Coberturas y descripciones detallan sectores de Managua, citas y materiales.
 
 ## Qué ya no vive en el cliente
 
-Desde #107 la app no incrusta ejemplos: reseñas, categorías, municipios y
-contactos llegan por la API. El seeder no crea calificaciones ni contactos, así
-que en una base recién sembrada todos los perfiles dicen «Todavía no recibió
-calificaciones». Para ver reseñas hay que generarlas por el flujo normal
-(solicitud, aceptación, completado y calificación); ampliar el seeder para ello
-queda para #85. El contrato solo publica promedio, cantidad y desglose, nunca
-comentarios.
+El seeder inicial carga el catálogo de demostración sin calificaciones. La
+ampliación de [#108](https://github.com/ceiba-ni/moica/pull/108) carga cuatro
+calificaciones ficticias en la demo local (tres para Julio, una para Camila y
+ninguna para Lucía). Ambas versiones dejan los contactos fuera de la carga. Cada
+prestador puede declarar los suyos en el flujo autenticado.
+
+Desde [#107](https://github.com/ceiba-ni/moica/issues/107), la app lee de la API
+las categorías, los municipios y el agregado de reputación (`reputacionPrestador`).
+El perfil público muestra el promedio y la cantidad, o «Todavía no recibió
+calificaciones» cuando la cantidad es cero. Los comentarios y las identidades
+de quienes califican quedan fuera de la respuesta pública.
 
 ## Idempotencia y datos parciales
 
