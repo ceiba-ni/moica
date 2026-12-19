@@ -19,11 +19,22 @@ public interface SolicitudServicioRepository extends JpaRepository<SolicitudServ
       findByIdServicioPublicadoInOrderByFechaCreacionDescIdSolicitudServicioDesc(
           Collection<Long> idsServicioPublicado);
 
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      """
+      SELECT s FROM SolicitudServicio s
+      WHERE s.idServicioPublicado IN :servicios
+        AND s.estadoActual = com.moica.solicitud.entity.EstadoSolicitud.PENDIENTE
+      ORDER BY s.idSolicitudServicio
+      """)
+  List<SolicitudServicio> bloquearPendientes(@Param("servicios") Collection<Long> servicios);
+
   /**
    * La solicitud con su fila bloqueada hasta el final de la transacción.
    *
-   * <p>Toda transición pasa por aquí. Dos acciones simultáneas sobre la misma fila se ponen en
-   * cola: la segunda lee el estado que dejó la primera y no puede aplicar un cambio incompatible.
+   * <p>Las transiciones manuales pasan por aquí. Dos acciones simultáneas sobre la misma fila se
+   * ponen en cola: la segunda lee el estado que dejó la primera y no puede aplicar un cambio
+   * incompatible.
    */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query(

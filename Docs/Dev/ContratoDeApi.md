@@ -465,6 +465,7 @@ No se impide enviar varias solicitudes historicas al mismo servicio.
 | `PENDIENTE` | Aceptar | Prestador destinatario con cuenta `ACTIVA` y verificación básica vigente | `ACEPTADA` | No |
 | `PENDIENTE` | Rechazar | Prestador destinatario con cuenta `ACTIVA` | `RECHAZADA` | No |
 | `PENDIENTE` | Cancelar | Cliente solicitante | `CANCELADA` | No |
+| `PENDIENTE` | Revocar la básica del prestador | Moica, dentro de la revocación | `CANCELADA` | Pérdida de la verificación básica |
 | `ACEPTADA` | Cancelar | Cualquiera de los dos | `CANCELADA` | Obligatorio |
 | `ACEPTADA` | Completar | Prestador destinatario con cuenta `ACTIVA` | `COMPLETADA` | No |
 
@@ -481,10 +482,13 @@ estado incorrectos responden 409 `TRANSICION_NO_PERMITIDA`. Una cuenta
 restringida que intenta enviar, aceptar, rechazar o completar responde 403
 `CUENTA_RESTRINGIDA` y no escribe historial.
 
-Aceptar vuelve a comprobar la verificacion basica del prestador, leida con el
-perfil bloqueado. Si se la revocaron con solicitudes en `PENDIENTE`, aceptarlas
-responde 409 `VERIFICACION_BASICA_REQUERIDA` y no escribe historial; rechazarlas
-o cancelarlas sigue permitido para cerrarlas.
+Crear, aceptar y revocar bloquean primero el perfil. Si la aceptación gana,
+la solicitud sigue aceptada. Si la creación gana, la revocación incluye la
+nueva pendiente. Si gana la revocación, crear responde 409
+`VERIFICACION_BASICA_REQUERIDA`. Tras la cancelación automática, los intentos
+de aceptar, rechazar o cancelar por las partes autorizadas responden 409
+`TRANSICION_NO_PERMITIDA` y no añaden historial. Aceptar una solicitud que
+aún esté pendiente sin básica vigente sigue dando 409 `VERIFICACION_BASICA_REQUERIDA`.
 
 Aceptar no revela correos ni contactos en este cuerpo: habilita el hilo y la
 revelacion de contactos, que viven en su propia superficie autorizada.
@@ -493,7 +497,25 @@ revelacion de contactos, que viven en su propia superficie autorizada.
 
 `GET /api/solicitudes/enviadas` y `GET /api/solicitudes/recibidas` ordenan de
 la mas reciente a la mas antigua. El detalle incluye el historial
-cronologico. Ningun cuerpo lleva `correoElectronico`, contactos externos,
+cronologico. En los cambios manuales `porRevocacionBasica` es `false` y se
+conservan `idActor` y `nombreActor`. En la cancelación automática ambas partes
+ven «Solicitud cancelada por Moica». Ejemplo de la entrada que reciben en
+`GET /api/solicitudes/{id}` y en el mismo detalle usado por moderación
+
+```json
+{
+  "idCambioEstadoSolicitud": 42,
+  "estadoAnterior": "PENDIENTE",
+  "estadoNuevo": "CANCELADA",
+  "porRevocacionBasica": true,
+  "idActor": null,
+  "nombreActor": null,
+  "motivo": "El prestador dejó de tener la verificación básica.",
+  "fechaCambio": "2026-12-18T18:00:00Z"
+}
+```
+
+Ningun cuerpo lleva `correoElectronico`, contactos externos,
 documentos, hashes, secretos TOTP ni claves de almacenamiento.
 
 Aceptar habilita el hilo de mensajes y la revelacion de contactos, pero ninguno
@@ -1467,10 +1489,16 @@ expediente.
 
 ### Efectos de una revocacion
 
-- Revocar una **profesional** degrada el perfil a `VERIFICADO_BASICO`.
+- Revocar solo la **profesional** degrada el perfil a `VERIFICADO_BASICO` y conserva todas las solicitudes de servicio.
 - Revocar una **basica** devuelve el perfil a `SIN_VERIFICAR` y, **en la misma
   transaccion**, deja `REVOCADA` cualquier profesional aprobada de ese perfil,
   con el **mismo motivo, el mismo administrador y el mismo instante**.
+- En esa misma transacción, cada solicitud de servicio pendiente recibida por
+  ese prestador pasa a `CANCELADA` una sola vez. El historial interno conserva
+  administrador e instante de la revocación con el motivo público específico.
+  La observación del expediente no se copia a la solicitud. Las aceptadas,
+  las enviadas como cliente y las de otros prestadores no cambian. Recuperar
+  la básica no reabre solicitudes.
 - Una profesional revocada asi **no se reactiva sola** si el perfil vuelve a
   obtener la basica: recuperar la insignia exige una solicitud nueva.
 

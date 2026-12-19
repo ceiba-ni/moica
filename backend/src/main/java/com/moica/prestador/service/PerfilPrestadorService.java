@@ -147,22 +147,6 @@ public class PerfilPrestadorService {
   }
 
   /**
-   * Disponibilidad y verificación vigentes de un perfil, sin bloquearlo.
-   *
-   * <p>Lo usa la capacidad {@code solicitud} al decidir si un servicio puede recibir una
-   * contratación nueva. Devuelve vacío si el perfil no existe.
-   */
-  @Transactional(readOnly = true)
-  public Optional<CondicionDePublicacion> condicionDe(Long idPrestador) {
-    return repositorio
-        .findById(idPrestador)
-        .map(
-            perfil ->
-                new CondicionDePublicacion(
-                    perfil.getDisponibilidad(), perfil.getNivelVerificacion()));
-  }
-
-  /**
    * Describe un perfil para otra capacidad, sin entregarle la entidad ni su repositorio.
    *
    * <p>Lo usa la revisión de expedientes, que necesita saber a qué perfil pertenece una solicitud y
@@ -205,21 +189,15 @@ public class PerfilPrestadorService {
     return new CondicionDePublicacion(perfil.getDisponibilidad(), perfil.getNivelVerificacion());
   }
 
-  /**
-   * Toma el perfil en exclusiva durante la transacción de quien acepta una solicitud.
-   *
-   * <p>Aceptar exige la verificación básica vigente, y la administración puede revocarla en
-   * cualquier momento. Sin este bloqueo, una aceptación podría leer el nivel justo antes de que una
-   * revocación lo cambie y dejar aceptada una solicitud de un perfil ya sin verificar. Con el
-   * perfil bloqueado, o la aceptación ve el nivel que dejó la revocación o la revocación espera a
-   * que la aceptación termine. Debe invocarse dentro de una transacción ya abierta.
-   *
-   * @throws ErrorDeAplicacion si el perfil no existe
-   */
+  /** Crear, aceptar y revocar se serializan en el perfil antes de tocar las solicitudes. */
   @Transactional(propagation = Propagation.MANDATORY)
-  public CondicionDePublicacion bloquearParaAceptarSolicitud(Long idPrestador) {
-    PerfilPrestador perfil = bloquear(idPrestador);
-    return new CondicionDePublicacion(perfil.getDisponibilidad(), perfil.getNivelVerificacion());
+  public Optional<CondicionDePublicacion> bloquearParaContratacion(Long idPrestador) {
+    return repositorio
+        .bloquearPorId(idPrestador)
+        .map(
+            perfil ->
+                new CondicionDePublicacion(
+                    perfil.getDisponibilidad(), perfil.getNivelVerificacion()));
   }
 
   /**
