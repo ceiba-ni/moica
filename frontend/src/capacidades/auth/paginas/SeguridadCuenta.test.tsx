@@ -74,6 +74,14 @@ describe('seguridad de la cuenta', () => {
     );
   }
 
+  it('no muestra un teléfono de muestra: la sesión no declara ninguno', async () => {
+    await abrirSeguridad();
+
+    expect(await screen.findByText('Seguridad de tu cuenta')).toBeVisible();
+    expect(screen.queryByText(/\+505/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Número de teléfono')).not.toBeInTheDocument();
+  });
+
   describe('cambio de contraseña', () => {
     it('valida en el navegador antes de llamar a la API', async () => {
       const persona = userEvent.setup();
