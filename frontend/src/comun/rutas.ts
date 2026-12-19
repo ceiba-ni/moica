@@ -6,3 +6,7 @@
  */
 
 export const RUTA_SOBRE_MOICA = '/sobre-moica';
+
+export const RUTA_PARA_EMPRESAS = '/para-empresas';
+
+export const RUTA_CONVERTITE_EN_PRESTADOR = '/convertite-en-prestador';

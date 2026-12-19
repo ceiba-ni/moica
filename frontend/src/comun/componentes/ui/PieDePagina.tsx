@@ -2,7 +2,7 @@ import { useState, type ReactNode, type SVGProps } from 'react';
 import { Link } from 'react-router';
 
 import logoHorizontalBlanco from '../../../assets/logos/moica-horizontal-blanco.png';
-import { RUTA_SOBRE_MOICA } from '../../rutas';
+import { RUTA_CONVERTITE_EN_PRESTADOR, RUTA_PARA_EMPRESAS, RUTA_SOBRE_MOICA } from '../../rutas';
 import estilos from './PieDePagina.module.css';
 
 const COLUMNAS_DE_ENLACES = [
@@ -27,8 +27,8 @@ const COLUMNAS_DE_ENLACES = [
   {
     titulo: 'Comunidad',
     enlaces: [
-      { etiqueta: 'Para empresas', destino: '#para-empresas' },
-      { etiqueta: 'Conviértete en proveedor', destino: '#conviertete-en-proveedor' },
+      { etiqueta: 'Para empresas', destino: RUTA_PARA_EMPRESAS },
+      { etiqueta: 'Convertite en prestador', destino: RUTA_CONVERTITE_EN_PRESTADOR },
       { etiqueta: 'Recomendaciones', destino: '#recomendaciones' },
       { etiqueta: 'Eventos', destino: '#eventos' },
     ],

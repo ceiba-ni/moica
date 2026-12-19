@@ -37,12 +37,12 @@ describe('PieDePagina', () => {
     expect(screen.getByRole('link', { name: 'Términos y condiciones' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Privacidad' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Para empresas' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Conviértete en proveedor' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Convertite en prestador' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Recomendaciones' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Eventos' })).toBeVisible();
   });
 
-  it('lleva «Sobre nosotros» a su página y deja las demás como anclas de maqueta', () => {
+  it('lleva «Sobre nosotros», «Para empresas» y «Convertite en prestador» a su página y deja las demás como anclas de maqueta', () => {
     render(
       <MemoryRouter>
         <PieDePagina />
@@ -52,6 +52,14 @@ describe('PieDePagina', () => {
     expect(screen.getByRole('link', { name: 'Sobre nosotros' })).toHaveAttribute(
       'href',
       '/sobre-moica'
+    );
+    expect(screen.getByRole('link', { name: 'Para empresas' })).toHaveAttribute(
+      'href',
+      '/para-empresas'
+    );
+    expect(screen.getByRole('link', { name: 'Convertite en prestador' })).toHaveAttribute(
+      'href',
+      '/convertite-en-prestador'
     );
     expect(screen.getByRole('link', { name: 'Cómo funciona' })).toHaveAttribute(
       'href',
