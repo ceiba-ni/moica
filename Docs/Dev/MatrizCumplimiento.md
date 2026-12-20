@@ -15,6 +15,10 @@ pruebas ejecutadas y el material de apoyo.
 - Se distingue siempre **dónde** se comprobó cada cosa. Una verificación local
   que no deja artefacto enlazable —la instalación de una PWA, por ejemplo— se
   anota describiendo qué se ejecutó y qué se observó, y se marca como local.
+- **Ensayo de #136.** Una entrega puede llevar además una ficha en
+  `Docs/Dev/Evidencia/`. El procedimiento, el formato y la herramienta están en
+  [Evidencia/README.md](Evidencia/README.md). Mientras el equipo no lo adopte,
+  esta política sigue vigente y las fichas no sustituyen filas de esta matriz.
 
 ## Estados
 
@@ -23,6 +27,20 @@ pruebas ejecutadas y el material de apoyo.
 | Pendiente | Todavía no se ha comenzado. |
 | En progreso | Hay evidencia parcial; el criterio aún no se cumple por completo. |
 | Cumplido | Existe evidencia verificable y el criterio está completo. |
+
+## Trazabilidad de entregas por ficha (ensayo de #136)
+
+Propuesta C de #136: ficha por entrega, herramienta local, guías e informe
+informativo de CI. Mientras la norma no se adopte, esta sección cumple la
+política vigente y la ficha
+[`trazabilidad-entregas`](Evidencia/trazabilidad-entregas.md) detalla cada
+control con su origen (ejecutada, encontrada o afirmación humana).
+
+| Capacidad | Estado | PR | Evidencia |
+|---|---|---|---|
+| Herramienta local `scripts/evidencia.mjs` y sus pruebas | En progreso | pendiente | Ficha `trazabilidad-entregas`, controles C1 y C2 |
+| Guías (`Docs/Dev/Evidencia/README.md`, plantilla de PR, DoD, mapa) | En progreso | pendiente | Ficha `trazabilidad-entregas`, control C3 |
+| Informe informativo en CI (`convenciones.yml`) | En progreso | pendiente | Sin ejecutar en GitHub Actions: ver C4 de la ficha |
 
 ## Criterios del MVP
 
