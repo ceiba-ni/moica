@@ -9,7 +9,7 @@ Ficha de la propia entrega de #136 (propuesta C). El estándar se ensaya y todav
 - **Capacidad:** Trazabilidad de entregas
 - **Requisito:** #136, propuesta C: ficha por entrega, herramienta local, guías y control informativo
 - **Issue:** #136
-- **PR:** pendiente
+- **PR:** #139
 - **Rama inicial:** chore/trazabilidad-entregas
 - **Decisión:** no aplica: ensayo de #136, sin decisión técnica con identificador todavía
 - **Base verificada:** 2111f2f09a5f427947260e8c093bdc22d6adde5a

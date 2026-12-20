@@ -38,9 +38,9 @@ control con su origen (ejecutada, encontrada o afirmación humana).
 
 | Capacidad | Estado | PR | Evidencia |
 |---|---|---|---|
-| Herramienta local `scripts/evidencia.mjs` y sus pruebas | En progreso | pendiente | Ficha `trazabilidad-entregas`, controles C1 y C2 |
-| Guías (`Docs/Dev/Evidencia/README.md`, plantilla de PR, DoD, mapa) | En progreso | pendiente | Ficha `trazabilidad-entregas`, control C3 |
-| Informe informativo en CI (`convenciones.yml`) | En progreso | pendiente | Sin ejecutar en GitHub Actions: ver C4 de la ficha |
+| Herramienta local `scripts/evidencia.mjs` y sus pruebas | En progreso | #139 | Ficha `trazabilidad-entregas`, controles C1 y C2 |
+| Guías (`Docs/Dev/Evidencia/README.md`, plantilla de PR, DoD, mapa) | En progreso | #139 | Ficha `trazabilidad-entregas`, control C3 |
+| Informe informativo en CI (`convenciones.yml`) | En progreso | #139 | Sin ejecutar en GitHub Actions: ver C4 de la ficha |
 
 ## Criterios del MVP
 
