@@ -1,10 +1,7 @@
 import { useNavigate } from 'react-router';
 
 import { BarraLateral } from '../../../comun/componentes/ui';
-import { RUTA_SEGURIDAD } from '../../auth';
-import { RUTA_PANEL } from '../../panel';
-import { RUTA_PRESTADOR } from '../../prestador';
-import { RUTA_MENSAJES } from '../../solicitud';
+import { DESTINOS_DE_BARRA } from '../../destinosDeBarra';
 import FormularioDeServicio from '../componentes/FormularioDeServicio';
 import { rutaDeEdicionDeServicio } from '../rutas';
 import propios from './servicios.module.css';
@@ -16,15 +13,7 @@ export default function NuevoServicio() {
   return (
     <div className={propios.paginaAsistente}>
       <div className={propios.barraLateralDeAsistente}>
-        <BarraLateral
-          itemActivo="inicio"
-          destinos={{
-            inicio: RUTA_PANEL,
-            mensajes: RUTA_MENSAJES,
-            perfil: RUTA_PRESTADOR,
-            configuracion: RUTA_SEGURIDAD,
-          }}
-        />
+        <BarraLateral itemActivo="inicio" destinos={DESTINOS_DE_BARRA} />
       </div>
       <main className={propios.principalAsistente}>
         <div className={propios.tarjetaAsistente}>

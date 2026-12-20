@@ -40,6 +40,13 @@ describe('Servicios propios', () => {
     expect(
       await screen.findByRole('heading', { name: 'Aún no has publicado ningún servicio' })
     ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Inicio' })).toHaveAttribute('href', '/panel');
+    expect(screen.getByRole('link', { name: 'Mensajes' })).toHaveAttribute('href', '/mensajes');
+    expect(screen.getByRole('link', { name: 'Perfil' })).toHaveAttribute('href', '/prestador');
+    expect(screen.getByRole('link', { name: 'Configuración' })).toHaveAttribute(
+      'href',
+      '/seguridad'
+    );
     expect(screen.getAllByRole('link', { name: '+ Publicar nuevo servicio' })).toHaveLength(2);
   });
 
