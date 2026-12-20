@@ -62,8 +62,8 @@ Ficha de la propia entrega de #136 (propuesta C). El estándar se ensaya y todav
 - **Tipo:** comando
 - **Localizador:** `node scripts/evidencia.mjs validar --base origin/develop --entrega --markdown`
 - **Resolución:** estática
-- **Origen:** pendiente
-- **Revisión probada:** pendiente
-- **Entorno:** pendiente
-- **Resultado observado:** pendiente
-- **Evidencia:** pendiente: el job «Evidencia (informativo)» de `convenciones.yml` y la suite en Linux no se han ejecutado en GitHub Actions. El YAML tampoco se validó con un analizador local. Hace falta publicar el PR.
+- **Origen:** ejecutada
+- **Revisión probada:** 7456fbeb473bfa27fec0211c6edbcee9c1755de5
+- **Entorno:** GitHub Actions, Ubuntu, Node 22
+- **Resultado observado:** 39/39 pruebas sin fallos en Linux. El resumen de evidencia presentó V06 porque en esa revisión todavía no constaba el número del PR. El job informativo terminó en verde sin ocultar el hallazgo.
+- **Evidencia:** [Evidencia (informativo), incluyendo las pruebas de Node y el aviso de validación](https://github.com/ceiba-ni/moica/actions/runs/50589641944/job/156100533449).

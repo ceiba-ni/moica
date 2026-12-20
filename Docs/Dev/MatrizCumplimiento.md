@@ -40,7 +40,7 @@ control con su origen (ejecutada, encontrada o afirmación humana).
 |---|---|---|---|
 | Herramienta local `scripts/evidencia.mjs` y sus pruebas | En progreso | #139 | Ficha `trazabilidad-entregas`, controles C1 y C2 |
 | Guías (`Docs/Dev/Evidencia/README.md`, plantilla de PR, DoD, mapa) | En progreso | #139 | Ficha `trazabilidad-entregas`, control C3 |
-| Informe informativo en CI (`convenciones.yml`) | En progreso | #139 | Sin ejecutar en GitHub Actions: ver C4 de la ficha |
+| Informe informativo en CI (`convenciones.yml`) | En progreso | #139 | 39/39 en Linux y [job informativo](https://github.com/ceiba-ni/moica/actions/runs/50589641944/job/156100533449); ver C4 de la ficha |
 
 ## Criterios del MVP
 
