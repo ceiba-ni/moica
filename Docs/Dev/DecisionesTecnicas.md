@@ -13,7 +13,8 @@ aquí en el mismo PR que el código.
 
 Cuando dos documentos parezcan discrepar, manda el primero de esta lista:
 
-1. `Docs/Core/DefinicionProducto.md`: alcance y reglas funcionales.
+1. `Docs/Core/DefinicionProducto.md`: alcance y reglas funcionales del producto
+   integrado.
 2. `Docs/Dev/Moica - Diccionario de Datos.xlsx`, `Docs/Dev/DiagramaLogico.mmd` y
    las migraciones de `backend/src/main/resources/db/migration`: estructura,
    nulabilidad, dominios y restricciones de PostgreSQL.
@@ -22,7 +23,8 @@ Cuando dos documentos parezcan discrepar, manda el primero de esta lista:
 5. UML de casos de uso, actividades y clases: actores, recorridos y
    responsabilidades.
 6. `Docs/Core/prompt.md`: restricciones técnicas.
-7. `Docs/Core/post-mvp.md`: exclusiones expresas.
+7. `Docs/Core/post-mvp.md`: exclusiones expresas y decisiones aprobadas después
+   del MVP, todavía sin implementar.
 8. `Docs/Design/` y `Docs/Marketing/`: lenguaje, identidad, accesibilidad y
    experiencia visual.
 
@@ -30,6 +32,10 @@ Cuando dos documentos parezcan discrepar, manda el primero de esta lista:
 históricos: explican de dónde viene una decisión, pero no se programa a partir
 de ellos. `Docs/Dev/MatrizCumplimiento.md` es el registro de evidencia de cada
 PR, no una fuente de reglas.
+
+`DefinicionProducto.md` describe lo que Moica es hoy; `post-mvp.md` recoge lo
+decidido para después. Una decisión posterior no cambia el producto integrado
+hasta que el PR que la implementa actualiza `DefinicionProducto.md`.
 
 ## 2. Decisiones vigentes
 

@@ -52,7 +52,7 @@
 
 ### Alcance real del MVP
 * **Implementado de punta a punta:** Registro e inicio de sesión con JWT en cookie `HttpOnly`; **segundo factor TOTP (RFC 6238)** obligatorio para administradores y opcional para usuarios; perfiles profesionales con catálogo territorial de Managua y portafolio en **Cloudflare R2**; verificación documental en dos niveles (`VERIFICADO_BASICO` y `PROFESIONAL_VERIFICADO`) revisada manualmente en `/admin`; catálogo público con búsqueda multifiltro; gestión de solicitudes con máquina de estados e historial inmutable; chat de texto persistente habilitado tras aceptación; revelación controlada de contactos externos; calificaciones mutuas (1-5 estrellas) al completar; y panel de moderación con medidas disciplinarias y versionado histórico inmutable (SCD2).
-* **Límites conscientes (Post-MVP):** Pagos directos integrados (la comisión se percibe post-cobro en el modelo de negocio posterior), geolocalización satelital/mapas en vivo, multimedia/audios en chat y biometría automática forman parte del roadmap futuro ([`Docs/Core/post-mvp.md`](Docs/Core/post-mvp.md)).
+* **Límites conscientes (Post-MVP):** Pagos directos integrados (Moica no cobra comisión, ni al cliente ni al prestador: 0 %; el detalle está en [`post-mvp.md` §4](Docs/Core/post-mvp.md#4-v12--pagos-en-modo-de-pruebas)), geolocalización satelital/mapas en vivo, multimedia/audios en chat y biometría automática forman parte del roadmap futuro ([`Docs/Core/post-mvp.md`](Docs/Core/post-mvp.md)).
 
 ### Principales actores
 
