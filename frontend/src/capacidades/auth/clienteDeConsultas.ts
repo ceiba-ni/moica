@@ -1,7 +1,7 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 
 import { ErrorDeApi } from './api';
-import { CLAVE_DE_SESION } from './hooks/useSesionActual';
+import { CLAVE_DE_SESION } from './cacheDeSesion';
 
 const CODIGO_CREDENCIALES_INVALIDAS = 'CREDENCIALES_INVALIDAS';
 

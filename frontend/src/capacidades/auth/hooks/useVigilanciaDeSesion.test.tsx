@@ -188,8 +188,10 @@ describe('vigilancia de la sesión', () => {
       cuerpo: [resumenDeSolicitudDeEjemplo({ nombreServicio: 'Servicio de la cuenta A' })],
     });
 
-    renderizarConProveedores(<App />, '/solicitudes');
+    const { cliente } = renderizarConProveedores(<App />, '/solicitudes');
     expect(await screen.findByText('Servicio de la cuenta A')).toBeVisible();
+
+    cliente.setQueryData(['privada', 'sin-observadores'], 'Solo de A');
 
     // En otra pestaña salió A y entró B: la cookie ya es de B, y esta pestaña
     // se entera al recuperar el foco, sin pasar nunca por una sesión nula.
@@ -206,5 +208,6 @@ describe('vigilancia de la sesión', () => {
 
     expect(await screen.findByText('Servicio de la cuenta B')).toBeVisible();
     expect(screen.queryByText('Servicio de la cuenta A')).not.toBeInTheDocument();
+    expect(cliente.getQueryData(['privada', 'sin-observadores'])).toBeUndefined();
   });
 });

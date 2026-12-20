@@ -1,7 +1,9 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 
 import { MOTIVO_SESION_VENCIDA } from './rutas';
-import { CLAVE_DE_SESION } from './hooks/useSesionActual';
+
+/** Clave con la que React Query guarda la sesión en curso. */
+export const CLAVE_DE_SESION = ['auth', 'sesion'] as const;
 
 /**
  * Qué se olvida cuando una sesión termina, y cómo se explica esa salida.
