@@ -73,6 +73,15 @@ Nombre y para qué sirve cada variable, sin valores secretos. Confirma que
 - [ ] No se agregaron variables
 - [ ] Se agregaron y están documentadas en `.env.example` y en el `README.md`
 
+## Evidencia (ensayo de #136)
+
+<!--
+Solo si el PR participa en el ensayo: ruta de la ficha en `Docs/Dev/Evidencia/`
+y resultado de `node scripts/evidencia.mjs validar --base origin/develop --entrega`.
+Si el PR no cambia comportamiento, escribe «Evidencia: no aplica — <motivo>».
+Procedimiento: `Docs/Dev/Evidencia/README.md`. Mientras no se adopte, la matriz sigue vigente.
+-->
+
 ## Riesgos y pendientes
 
 <!-- Lo que queda incompleto, lo que puede romperse y lo que se decidió posponer. -->
@@ -84,5 +93,6 @@ Nombre y para qué sirve cada variable, sin valores secretos. Confirma que
 - [ ] No hay secretos, `.env` reales, tokens ni credenciales versionados
 - [ ] `Docs/Dev/MatrizCumplimiento.md` quedó actualizado con evidencia real
 - [ ] La documentación afectada (README, variables, comandos) quedó al día
+- [ ] Si hay ficha de evidencia, `validar` no muestra errores ciertos (ensayo de #136)
 - [ ] Las capturas y mediciones de UI están adjuntas al PR y no se versionaron como binarios de evidencia (solo si este PR cambia la interfaz)
 - [ ] Otro integrante del equipo revisará este PR antes de integrarlo

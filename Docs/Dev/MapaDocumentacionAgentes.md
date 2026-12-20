@@ -39,6 +39,7 @@ son históricos y no se programa a partir de ellos.
 | Almacenamiento de archivos (bucket público de imágenes y bucket privado de expedientes) | `Docs/Dev/Almacenamiento.md` | se toca subida, entrega temporal o claves opacas | — |
 | Despliegue productivo, Docker y smoke | `Docs/Dev/DespliegueProduccion.md` | se toca imagen, Nginx, perfil `prod` o smoke | — |
 | Identidad visual, tokens, voz y accesibilidad | `Docs/Design/` y `Docs/Marketing/` | se crea pantalla o componente nuevo | se reutilizan componentes y tokens ya existentes |
+| Evidencia por entrega: fichas, búsqueda e índice (en ensayo, #136) | `Docs/Dev/Evidencia/README.md` | se crea, busca o valida la ficha de un PR | el PR no cambia comportamiento o no participa en el ensayo |
 
 ## 3. Documentos caros
 

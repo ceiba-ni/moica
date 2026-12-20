@@ -546,6 +546,7 @@ demo y las garantías.
 * [`Docs/Dev/ESTANDARES_CODIGO.md`](Docs/Dev/ESTANDARES_CODIGO.md) — Estándares de código y controles automáticos.
 * [`Docs/Dev/MapaDocumentacionAgentes.md`](Docs/Dev/MapaDocumentacionAgentes.md) — Mapa de qué documento manda en cada materia.
 * [`Docs/Dev/MatrizCumplimiento.md`](Docs/Dev/MatrizCumplimiento.md) — Trazabilidad de criterios de aceptación del MVP.
+* [`Docs/Dev/Evidencia/README.md`](Docs/Dev/Evidencia/README.md) — Fichas de evidencia por entrega y herramienta local (en ensayo, #136).
 
 ---
 

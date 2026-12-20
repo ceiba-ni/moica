@@ -116,7 +116,7 @@ Cuando un desarrollador inicie una nueva tarea, debe seguir este proceso exacto:
 *   Incluye pruebas positivas y negativas relevantes.
 *   No expone entidades, secretos, claves TOTP, hashes, documentos de identidad, claves privadas de almacenamiento ni trazas sensibles.
 *   Actualiza las variables, comandos, endpoints o decisiones documentales afectados.
-*   Registra su evidencia en `Docs/Dev/MatrizCumplimiento.md`.
+*   Registra su evidencia en `Docs/Dev/MatrizCumplimiento.md`. Si el PR participa en el ensayo de #136, la ficha de `Docs/Dev/Evidencia/` la complementa ([procedimiento](../Dev/Evidencia/README.md)).
 *   Si cambia la UI, se comprobó en teléfono, tableta y escritorio y las capturas se adjuntaron al PR.
 *   El CI está en verde, otra persona del equipo lo aprobó y todas las conversaciones están resueltas.
 
