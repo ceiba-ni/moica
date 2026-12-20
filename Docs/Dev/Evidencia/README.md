@@ -1,6 +1,6 @@
 # Evidencia por entrega
 
-**Estado: en ensayo (#136).** Este es el único documento que explica el procedimiento; los demás solo lo enlazan. Mientras el equipo no lo adopte, la política vigente sigue siendo la de [`MatrizCumplimiento.md`](../MatrizCumplimiento.md) («Cómo se usa»): cada PR actualiza las filas que avanzó. Las fichas de esta carpeta no reemplazan ninguna fila existente ni el historial del MVP.
+**Estado: en ensayo (#136).** Este es el único documento que explica el procedimiento; los demás solo lo enlazan. Mientras el equipo no lo adopte, la política vigente sigue siendo la de [`MatrizCumplimiento.md`](../MatrizCumplimiento.md) («Cómo se usa»): cada PR actualiza las filas que avanzó. Las fichas de esta carpeta no reemplazan ninguna fila existente ni el historial del MVP. El alcance del ensayo no cambia esa política: solo participan los PR que lo declaren y la matriz se sigue actualizando como hasta ahora.
 
 ## Para qué sirve
 
@@ -41,8 +41,10 @@ Si en PowerShell las tildes salen deformadas, ejecuta antes `[Console]::OutputEn
 | `crear` | Propone clave y rama, anota la base comprobable (el punto de `develop` del que parte la rama) y deja un control `pendiente`. Muestra lo que escribió. | Decidir capacidad, requisito, decisión ni resultados. |
 | `completar` | Sustituye `pendiente` por `#N` en el PR. | Cambiar ningún otro texto, ni reemplazar un PR ya anotado. |
 | `buscar` | Busca texto, capacidad, requisito, `#issue`, `#PR`, decisión, prueba o referencia sustituida, sin importar tildes ni mayúsculas. Devuelve la ruta de la ficha, dónde coincide y sus controles. También señala líneas de la matriz del MVP. | Cambiar de rama. Decir «no existe» cuando la referencia no tiene fichas: lo distingue de «sin coincidencias». |
-| `indice` | Vista Markdown ordenada por capacidad y entrega, con la búsqueda inversa de «Sustituye». `--salida <archivo.md>` guarda una copia local. | Dejar archivos por defecto. La copia no se versiona: va fuera de `Docs/`, `frontend/`, `backend/`, `scripts/` y `.github/`, o en la carpeta temporal, y nunca sobrescribe. |
+| `indice` | Vista Markdown ordenada por capacidad y entrega, con la búsqueda inversa de «Sustituye». Los enlaces del índice son relativos a la **raíz del repositorio**: funcionan al verlo en consola o desde la raíz, no desde otra carpeta. `--salida <archivo.md>` guarda una copia de consulta. | Dejar archivos por defecto. La copia solo se admite en la carpeta temporal del sistema, nunca dentro del repositorio (tampoco con otras mayúsculas, enlaces de directorio o rutas reales), y nunca sobrescribe. Así el índice no puede acabar entre las fichas ni indexarse a sí mismo. |
 | `validar` | Aplica las reglas de abajo. Con `--base` compara con esa referencia. Con `--markdown` produce el resumen para Actions. | Ejecutar pruebas ni demostrar que pasaron. |
+
+`completar` y `validar` aceptan solo números de PR canónicos (`110`, no `0` ni `0110`).
 
 Códigos de salida: `0` correcto; `1` errores ciertos en `validar` o sin coincidencias en `buscar`; `2` uso incorrecto, referencia Git desconocida o fallo de la herramienta.
 
@@ -123,24 +125,24 @@ Códigos de salida: `0` correcto; `1` errores ciertos en `validar` o sin coincid
 | V05 | Con `--base`: ficha de la base borrada o renombrada, «Clave» o «Rama inicial» editadas. Aviso: la matriz pierde o cambia texto existente, o el PR cambia código sin añadir ficha | E / A |
 | V06 | PR `pendiente` | E-entrega |
 | V07 | Cualquier otro `pendiente`; en entrega se listan uno a uno | A |
-| V08 | «Base verificada» y «Revisión probada» resuelven a un único commit; la revisión probada es ancestro de `HEAD` | E (sin Git o superficial: A) |
+| V08 | «Base verificada» y «Revisión probada» resuelven a un único commit; la revisión probada es ancestro de `HEAD` | E (sin Git, historial superficial o fallo de Git al comprobarlo: A «sin verificar») |
 | V09 | Al menos un control; `C<n>` correlativos | E |
-| V10 | En entrega, al menos un control `ejecutada` o `afirmación humana` | E-entrega |
-| V11 | `encontrada` lleva `sin ejecución`; `afirmación humana` lleva «Fuente»; `ejecutada` lleva revisión y resultado | E |
-| V12 | El localizador estático existe en «Revisión probada» (ruta y caso). Lo dinámico queda para revisión humana | E / A |
-| V13 | Con `--base`: una prueba citada por una ficha de la base que deja de resolver debe figurar como `prueba retirada` en una ficha del PR | E |
-| V14 | ``prueba retirada … en `<sha>` `` resuelve en ese SHA | E |
+| V10 | En entrega, al menos un control `ejecutada` (con revisión y resultado) o `afirmación humana` con «Fuente» real | E-entrega |
+| V11 | `encontrada` lleva `sin ejecución`; `afirmación humana` lleva «Fuente» con contenido (ni ausente, ni vacía, ni `pendiente`); `ejecutada` lleva revisión y resultado | E |
+| V12 | El archivo existe en «Revisión probada» y el texto del caso aparece en él. Lo dinámico queda para revisión humana. **Es una coincidencia textual**: no demuestra que el texto sea una prueba ni que se haya ejecutado | E / A |
+| V13 | Con `--base`: una prueba que resolvía en la base común y ya no resuelve necesita una `prueba retirada` (ruta y caso final, con grupo de Playwright si lo hay) en alguna ficha. Los retiros ya documentados y las pruebas que ya no resolvían en la base no se vuelven a exigir | E |
+| V14 | ``prueba retirada … en `<sha>` `` resuelve en ese SHA: el archivo existe y contiene el texto del caso (misma salvedad que V12) | E |
 | V15 | ``ficha `<x>` `` en «Sustituye» existe en la base o en el árbol | E |
 | V16 | «Evidencia» o «Resultado observado» con solo un enlace y sin resumen | E |
 | V17 | Enlace relativo a un binario (`png`, `jpg`, `webp`, `gif`, `zip`, `log`, `har`) | E |
 | V18 | Enlaces relativos y anclas locales de la ficha, y enlaces de la matriz hacia `Evidencia/` | E |
 | V19 | `Nota en la matriz: sí` exige que la matriz enlace la ficha; un enlace sin esa declaración es aviso | E / A |
 | V20 | Cada `D-XXX-nn` existe en `DecisionesTecnicas.md` | E |
-| V21 | El mismo PR en varias fichas | E |
-| V22 | Valor fuera de lo admitido (formato de PR, issue, SHA, tipo, origen, localizador, ruta con `..`, `\` o absoluta) | E |
+| V21 | El mismo PR en varias fichas, aunque se escriba con ceros a la izquierda | E |
+| V22 | Valor fuera de lo admitido (PR no canónico como `#0` o `#081`, issue, SHA, tipo, origen, localizador, ruta con `..`, `\` o absoluta) | E |
 | V23 | Entrada de «Sustituye» mal formada (E) o sección o fila de la matriz que no se encuentra (A) | E / A |
 
-La herramienta distingue lo **encontrado** de lo **ejecutado**: comprobar que un caso existe en una revisión nunca se informa como que pasó.
+La herramienta distingue lo **encontrado** de lo **ejecutado**: comprobar que un caso existe en una revisión nunca se informa como que pasó. V12 y V14 verifican ruta y coincidencia textual: no hay verificación semántica (por ejemplo, un `class X` o un `import` coincidirían) y la revisión humana sigue siendo necesaria.
 
 ## Seguridad de la herramienta
 

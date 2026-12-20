@@ -33,8 +33,9 @@ const AYUDA = `Fichas de evidencia de Moica (#136). Solo necesita Node 22 y Git.
              Sin --clave propone una. Opciones: --issue 80,81  --rama R  --base REF  --titulo T
   completar  Cambia solo «PR: pendiente» por #N. No toca nada más de la ficha.
   buscar     Texto, #issue, #PR, decisión, prueba o referencia sustituida. No cambia de rama.
-  indice     Vista por capacidad y entrega, en Markdown. --salida guarda una copia local
-             (dentro del repositorio fuera de Docs/, o en la carpeta temporal); nunca sobrescribe.
+  indice     Vista por capacidad y entrega, en Markdown, con enlaces relativos a la raíz del repositorio.
+             --salida guarda una copia solo en la carpeta temporal del sistema (nunca dentro del repo);
+             no sobrescribe.
   validar    Errores ciertos (salida 1) y avisos. --entrega exige PR y pruebas ejecutadas o afirmadas;
              --base compara con una referencia (fichas retiradas, filas históricas, pruebas retiradas).
 
@@ -212,6 +213,11 @@ function ancla(rel, a) {
   return cacheSlugs.get(rel).has(a);
 }
 
+// 'si' | 'no' (Git respondió que no) | 'fallo' (Git no pudo responder).
+function ascendencia(a, b) {
+  try { execFileSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: RAIZ, stdio: 'ignore' }); return 'si'; } catch (e) { return e.status === 1 ? 'no' : 'fallo'; }
+}
+
 function resolver(sha) {
   if (!HAY_GIT) return { estado: 'sinGit' };
   const r = commit(sha);
@@ -245,7 +251,7 @@ function validarFicha(f, ctx) {
 
   const val = (n, ok, ayuda) => { const x = v(n); if (x && !pendiente(x) && !ok(x)) E('V22', lin(n), `«${n}»: ${ayuda}`); };
   val('Issue', (x) => /^#\d+(, #\d+)*$/.test(x) || /^no aplica: \S/i.test(x), 'se espera «#N» (varios separados por «, ») o «no aplica: <motivo>».');
-  val('PR', (x) => /^#\d+$/.test(x), 'se espera «#N» o «pendiente».');
+  val('PR', (x) => /^#[1-9]\d*$/.test(x), 'se espera «#N» sin ceros a la izquierda (N ≥ 1) o «pendiente».');
   val('Base verificada', (x) => HEX.test(x), 'se espera un SHA de 7 a 40 caracteres hexadecimales.');
   val('Nota en la matriz', (x) => /^(no|s[ií]: \S.*)$/i.test(x), 'se espera «no» o «sí: <sección o fila>».');
   const deci = v('Decisión');
@@ -319,7 +325,8 @@ function validarFicha(f, ctx) {
     const origen = plegar(cv('Origen') ?? '');
     if (cv('Tipo') && !pendiente(cv('Tipo')) && !TIPOS.includes(tipo)) E('V22', lk('Tipo'), `${etiqueta}: «Tipo» debe ser ${TIPOS.join(', ')} o pendiente.`);
     if (cv('Origen') && !ORIGENES.includes(origen)) E('V22', lk('Origen'), `${etiqueta}: «Origen» debe ser ejecutada, encontrada, afirmación humana o pendiente.`);
-    if (origen === 'ejecutada' || origen === 'afirmacion humana') sustantivo = true;
+    const fuenteOk = !!cv('Fuente') && !pendiente(cv('Fuente'));
+    if ((origen === 'ejecutada' && !pendiente(cv('Revisión probada')) && !pendiente(cv('Resultado observado'))) || (origen === 'afirmacion humana' && fuenteOk)) sustantivo = true;
     for (const n of ['Tipo', 'Localizador', 'Resolución', 'Origen', 'Revisión probada', 'Entorno', 'Resultado observado', 'Evidencia']) {
       if (pendiente(cv(n)) && !(n === 'Origen')) pend.push({ n: `${etiqueta} · ${n}`, linea: lk(n) });
     }
@@ -328,7 +335,7 @@ function validarFicha(f, ctx) {
     // V11: origen y campos
     if (origen === 'encontrada' && plegar(cv('Resultado observado') ?? '') !== 'sin ejecucion') E('V11', lk('Resultado observado'), `${etiqueta}: una prueba «encontrada» lleva «sin ejecución» como resultado.`);
     if (origen !== 'encontrada' && plegar(cv('Resultado observado') ?? '') === 'sin ejecucion') E('V11', lk('Resultado observado'), `${etiqueta}: «sin ejecución» solo vale con origen «encontrada».`);
-    if (origen === 'afirmacion humana' && !k.campos.has('Fuente')) E('V11', k.linea, `${etiqueta}: una «afirmación humana» exige el campo «Fuente».`);
+    if (origen === 'afirmacion humana' && !fuenteOk) E('V11', lk('Fuente'), `${etiqueta}: una «afirmación humana» exige «Fuente» con contenido (ni ausente, ni vacía, ni «pendiente»).`);
     if (origen === 'ejecutada' && (pendiente(cv('Revisión probada')) || pendiente(cv('Resultado observado')))) E('V11', k.linea, `${etiqueta}: una prueba «ejecutada» necesita «Revisión probada» y el resultado observado.`);
     for (const n of ['Resultado observado', 'Evidencia']) {
       const x = cv(n);
@@ -352,7 +359,10 @@ function validarFicha(f, ctx) {
       else {
         const sha = enRevision('V08', lk('Revisión probada'), `${etiqueta}: la revisión probada`, rp);
         const cabeza = commit('HEAD');
-        if (sha && cabeza && git(['merge-base', '--is-ancestor', sha, cabeza]) === null) E('V08', lk('Revisión probada'), `${etiqueta}: la revisión probada ${rp} no es ancestro de HEAD.`);
+        const asc = sha && cabeza ? ascendencia(sha, cabeza) : 'si';
+        if (asc === 'fallo') A('V08', lk('Revisión probada'), `${etiqueta}: Git falló al comprobar si ${rp} es ancestro de HEAD: sin verificar.`);
+        else if (asc === 'no' && superficial()) A('V08', lk('Revisión probada'), `${etiqueta}: la ascendencia de ${rp} no es demostrable con historial superficial: sin verificar.`);
+        else if (asc === 'no') E('V08', lk('Revisión probada'), `${etiqueta}: la revisión probada ${rp} no es ancestro de HEAD.`);
       }
     }
   }
@@ -435,8 +445,8 @@ function analizarDiff(base, fichas, hallazgos, info) {
   if (codigo.length && cambios.some((x) => /^Docs\/|\.md$/.test(x))) info.push('PR mixto (código y documentación): no se considera solo documental.');
 
   // V13
-  const nuevasF = fichas.filter((x) => nuevas.includes(x.ruta) || cambiadas.includes(x.ruta));
-  const retiradas = nuevasF.flatMap((x) => sustituciones(x).filter((s) => s.tipo === 'prueba'));
+  // Retiradas ya documentadas (también de PR anteriores): solo se exige evidencia a las transiciones nuevas.
+  const retiradas = fichas.flatMap((x) => sustituciones(x).filter((s) => s.tipo === 'prueba'));
   for (const a of antes.values()) {
     if (!a.controles) continue;
     for (const k of a.controles) {
@@ -444,10 +454,13 @@ function analizarDiff(base, fichas, hallazgos, info) {
       if (!loc || plegar(txt(k.campos.get('Resolución')) ?? '') !== 'estatica' || plegar(txt(k.campos.get('Tipo')) ?? '') === 'comando') continue;
       const partes = [...loc.matchAll(/`([^`]*)`/g)].map((x) => x[1]);
       if (!rutaSegura(partes[0])) continue;
+      const antesC = blob(mb, partes[0]);
+      if (antesC === null || !partes.slice(1).every((x) => antesC.includes(x))) continue; // no resolvía en la base: no es una transición nueva
       const cont = leerArbol(partes[0]);
       if (cont !== null && partes.slice(1).every((x) => cont.includes(x))) continue;
-      const cubierta = retiradas.some((s) => s.ruta === partes[0] && s.caso === (partes[1] ?? s.caso));
-      if (!cubierta) E('V13', a.ruta, `C${k.n} cita «${limpio(partes.slice(0, 2).join(' › '), 90)}», que ya no resuelve; falta una «prueba retirada» en una ficha del PR.`);
+      const caso = partes.length > 1 ? partes.at(-1) : null; // con grupo, el caso es la última pieza
+      const cubierta = retiradas.some((s) => s.ruta === partes[0] && (caso === null || s.caso === caso));
+      if (!cubierta) E('V13', a.ruta, `C${k.n} cita «${limpio(partes.join(' › '), 90)}», que resolvía en la base y ya no; falta una «prueba retirada» (ruta y caso) en alguna ficha.`);
     }
   }
   return mb;
@@ -471,7 +484,8 @@ function cmdValidar(op) {
   const prs = new Map();
   for (const f of fichas) {
     const pr = txt(f.campos.get('PR'));
-    if (/^#\d+$/.test(pr ?? '')) prs.set(pr, [...(prs.get(pr) ?? []), f]);
+    const n = /^#0*([1-9]\d*)$/.exec(pr ?? '')?.[1];
+    if (n) prs.set(`#${n}`, [...(prs.get(`#${n}`) ?? []), f]);
   }
   for (const [pr, lista] of prs) if (lista.length > 1) for (const f of lista) f.h.push({ nivel: 'E', id: 'V21', ruta: f.ruta, linea: f.campos.get('PR').linea, msg: `El PR ${pr} figura en varias fichas: ${lista.map((x) => path.posix.basename(x.ruta, '.md')).join(', ')}.` });
   if (matriz !== null) {
@@ -593,7 +607,7 @@ function cmdCrear(op) {
 
 function cmdCompletar(op) {
   if (!op.clave || !CLAVE.test(op.clave)) throw new Uso('Indica --clave con una clave válida.');
-  if (!/^#?\d+$/.test(op.pr ?? '')) throw new Uso('Indica --pr con el número del PR, por ejemplo --pr 110.');
+  if (!/^#?[1-9]\d*$/.test(op.pr ?? '')) throw new Uso('Indica --pr con el número del PR sin ceros a la izquierda (≥ 1), por ejemplo --pr 110.');
   const pr = `#${op.pr.replace('#', '')}`;
   const rel = `${DIR}/${op.clave}.md`;
   const abs = path.resolve(RAIZ, rel);
@@ -690,17 +704,23 @@ function cmdIndice(op) {
   }
   if (!fichas.length) salida.push(fuente.existeDir ? 'No hay fichas.' : `No existe ${DIR} en esta referencia: todavía no hay fichas.`, '');
   const md = salida.join('\n');
-  console.log(md);
+  let abs = null;
   if (op.salida) {
-    const abs = path.resolve(process.cwd(), op.salida);
+    // La copia solo se admite en la carpeta temporal y nunca dentro del repositorio (ni por mayúsculas,
+    // enlaces de directorio o rutas reales): así el índice no puede acabar entre las fichas.
+    abs = path.resolve(process.cwd(), op.salida);
     if (!abs.endsWith('.md')) throw new Uso('--salida debe terminar en .md.');
-    const dentro = (base, x) => { const r = path.relative(base, x); return !r.startsWith('..') && !path.isAbsolute(r); };
-    if (dentro(RAIZ, abs)) {
-      if (/^(Docs|frontend|backend|scripts|\.github)(\/|\\)/.test(path.relative(RAIZ, abs))) throw new Uso('El índice no se versiona: guárdalo fuera de Docs/, frontend/, backend/, scripts/ y .github/.');
-      sinEnlaces(abs);
-    } else if (!dentro(realpathSync(tmpdir()), path.dirname(abs))) throw new Uso('--salida debe estar dentro del repositorio o de la carpeta temporal.');
-    writeFileSync(abs, `${md}\n`, { flag: 'wx' });
-    console.error(`Copia local guardada en ${path.relative(process.cwd(), abs)} (no la añadas a Git).`);
+    const real = (x) => (process.platform === 'win32' ? realpathSync(x).toLowerCase() : realpathSync(x));
+    const dentro = (base, x) => { const r = path.relative(base, x); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
+    let dir;
+    try { dir = real(path.dirname(abs)); } catch { throw new Uso('La carpeta de --salida no existe.'); }
+    if (dentro(real(RAIZ), dir)) throw new Uso('El índice no se guarda dentro del repositorio: usa la carpeta temporal.');
+    if (!dentro(real(tmpdir()), dir)) throw new Uso('--salida solo se admite en la carpeta temporal del sistema.');
+  }
+  console.log(md);
+  if (abs) {
+    writeFileSync(abs, `${md}\n`, { flag: 'wx' }); // «wx»: no sobrescribe
+    console.error(`Copia local guardada en ${abs}. Sus enlaces son relativos a la raíz del repositorio.`);
   }
   return 0;
 }
