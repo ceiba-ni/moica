@@ -59,6 +59,16 @@ describe('página Centro de ayuda', () => {
     expect(detalle).not.toHaveAttribute('open');
   });
 
+  it('no presenta solo dos salidas de una solicitud pendiente', () => {
+    renderizarConProveedores(<App />, '/centro-de-ayuda');
+
+    const texto = document.body.textContent ?? '';
+    expect(texto).toContain('La solicitud no vence por tiempo');
+    expect(texto).toContain('podés cancelarla sin dar motivo');
+    expect(texto).not.toContain('hasta que el prestador responda o tú la canceles');
+    expect(texto).not.toContain('o tú la cancelas estando pendiente');
+  });
+
   it('cada respuesta termina en un siguiente paso con enlace', () => {
     renderizarConProveedores(<App />, '/centro-de-ayuda');
 

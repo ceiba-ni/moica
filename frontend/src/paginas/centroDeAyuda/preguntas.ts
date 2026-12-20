@@ -56,7 +56,7 @@ export const GRUPOS_DE_PREGUNTAS: readonly GrupoDePreguntas[] = [
         id: 'cuando-escribir',
         pregunta: '¿Cuándo puedo escribirle al prestador?',
         respuesta: [
-          'Cuando el prestador acepta tu solicitud. Mientras está pendiente no hay chat ni contactos, porque todavía no decidió. Si la rechaza, o tú la cancelas estando pendiente, tampoco los habrá.',
+          'Cuando el prestador acepta tu solicitud. Mientras está pendiente no hay chat ni contactos, porque todavía no decidió. Si la solicitud se cierra sin que el prestador la acepte, tampoco los habrá.',
           'Al aceptar se abre un chat de texto solo entre ustedes dos y ves sus medios de contacto externos. Si después se completa o se cancela, puedes leer el historial pero ya no escribir.',
         ],
         siguiente: {
@@ -73,7 +73,7 @@ export const GRUPOS_DE_PREGUNTAS: readonly GrupoDePreguntas[] = [
         pregunta: '¿Cómo cancelo una solicitud?',
         respuesta: [],
         puntos: [
-          'Pendiente: el cliente la cancela con «Cancelar solicitud» desde su detalle, sin dar motivo. Es definitivo: para volver a intentarlo hay que enviar otra solicitud.',
+          'Pendiente: no vence por tiempo. Mientras esté pendiente, podés cancelarla con «Cancelar solicitud» desde su detalle, sin dar motivo. Es definitivo: para volver a intentarlo hay que enviar otra solicitud.',
           'Aceptada: cualquiera de las dos partes puede cancelarla, indicando el motivo. El chat queda en solo lectura.',
           'Rechazada, cancelada o completada: ya está cerrada y no se puede cancelar.',
           'Con una restricción temporal en tu cuenta todavía puedes cancelar las solicitudes que ya tenías.',
@@ -107,7 +107,7 @@ export const GRUPOS_DE_PREGUNTAS: readonly GrupoDePreguntas[] = [
         pregunta: '¿Enviar una solicitud es contratar?',
         respuesta: [
           'No. Enviarla solo le avisa al prestador de que te interesa su servicio. El trato empieza cuando él la acepta.',
-          'Moica no cobra ni procesa pagos: el precio del servicio es una referencia (o «A convenir») y lo acuerdan ustedes por el chat. Una solicitud pendiente no vence sola: sigue así hasta que el prestador responda o tú la canceles.',
+          'Moica no cobra ni procesa pagos: el precio del servicio es una referencia (o «A convenir») y lo acuerdan ustedes por el chat. La solicitud no vence por tiempo. Mientras esté pendiente, podés cancelarla sin dar motivo.',
         ],
         siguiente: {
           texto: 'Busca un servicio y revisa el perfil de quien lo ofrece antes de enviar.',

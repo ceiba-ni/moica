@@ -42,7 +42,7 @@ export const RECORRIDO_DE_CLIENTE: readonly PasoDeRecorrido[] = [
     titulo: 'Espera la respuesta',
     quien: 'El prestador decide',
     texto:
-      'El prestador puede aceptar o rechazar. Mientras esté pendiente no hay chat ni contactos, y puedes cancelarla sin dar motivo. No vence sola.',
+      'El prestador puede aceptar o rechazar. Mientras esté pendiente no hay chat ni contactos. La solicitud no vence por tiempo. Mientras esté pendiente, podés cancelarla sin dar motivo.',
     enlace: { etiqueta: 'Mis solicitudes', destino: RUTA_SOLICITUDES },
   },
   {
