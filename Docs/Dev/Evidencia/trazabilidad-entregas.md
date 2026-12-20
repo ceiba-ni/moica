@@ -1,7 +1,7 @@
 <!-- ficha-evidencia: 1 -->
 # Trazabilidad de entregas: herramienta local, guías y control informativo
 
-Ficha de la propia entrega de #136 (propuesta C). El estándar se ensaya y todavía no se adopta. «Revisión probada» es el commit de la herramienta y las guías; la ficha y la sección de la matriz se añaden después, en otro commit.
+Ficha de la propia entrega de #136 (propuesta C). El estándar se ensaya y todavía no se adopta. «Revisión probada» de C1 es el último commit de la herramienta (C2 y C3 se ejecutaron en `ce480f1`, anterior a las correcciones de la segunda pasada, y no se repitieron); la ficha y la sección de la matriz se añaden después, en otro commit.
 
 ## Ficha
 
@@ -24,9 +24,9 @@ Ficha de la propia entrega de #136 (propuesta C). El estándar se ensaya y todav
 - **Localizador:** `node --test scripts/evidencia.test.mjs`
 - **Resolución:** estática
 - **Origen:** ejecutada
-- **Revisión probada:** ce480f172cb78e72df7a3f76c76679b9db77c8da
+- **Revisión probada:** c8c0a8bcbe01ae3e9442e6970db3c2cda8233148
 - **Entorno:** Windows 11, Node 22.23.2, Git local; sin Docker, Java ni red
-- **Resultado observado:** 34 pruebas en 3 suites, 34 correctas y 0 fallidas, en unos 47 s. Cada una usa un repositorio temporal propio.
+- **Resultado observado:** 39 pruebas en 4 suites, 39 correctas y 0 fallidas, en unos 47 s. Incluye las regresiones de la segunda pasada (Fuente, exportación del índice, V13, V08 superficial y PR canónico). Cada una usa un repositorio temporal propio.
 - **Evidencia:** Resumen de esta ficha. No hay adjuntos. La ejecución en Linux y en GitHub Actions es el control C4.
 
 ### C2 · Flujo completo en PowerShell sobre un repositorio desechable
