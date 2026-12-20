@@ -1,7 +1,7 @@
 <!-- ficha-evidencia: 1 -->
 # Trazabilidad de entregas: herramienta local, guías y control informativo
 
-Ficha de la propia entrega de #136 (propuesta C). El estándar se ensaya y todavía no se adopta. «Revisión probada» de C1 es el último commit de la herramienta (C2 y C3 se ejecutaron en `ce480f1`, anterior a las correcciones de la segunda pasada, y no se repitieron); la ficha y la sección de la matriz se añaden después, en otro commit.
+Ficha de la propia entrega de #136 (propuesta C). La norma entra en vigor al integrarse en `develop`. «Revisión probada» de C1 es el último commit de la herramienta (C2 y C3 se ejecutaron en `ce480f1`, anterior a las correcciones de la segunda pasada, y no se repitieron); la ficha y la sección de la matriz se añaden después, en otro commit.
 
 ## Ficha
 
@@ -11,10 +11,10 @@ Ficha de la propia entrega de #136 (propuesta C). El estándar se ensaya y todav
 - **Issue:** #136
 - **PR:** #139
 - **Rama inicial:** chore/trazabilidad-entregas
-- **Decisión:** no aplica: ensayo de #136, sin decisión técnica con identificador todavía
+- **Decisión:** no aplica: sin decisión técnica con identificador; la norma de #136 la aprueba el equipo al revisar el PR
 - **Base verificada:** 2111f2f09a5f427947260e8c093bdc22d6adde5a
 - **Sustituye:** ninguna
-- **Nota en la matriz:** sí: «Trazabilidad de entregas por ficha (ensayo de #136)»
+- **Nota en la matriz:** sí: «Trazabilidad de entregas por ficha (#136)»
 
 ## Controles
 

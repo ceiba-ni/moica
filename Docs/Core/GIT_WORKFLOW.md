@@ -105,7 +105,7 @@ Cuando un desarrollador inicie una nueva tarea, debe seguir este proceso exacto:
 *   **Borrar ramas:** Una vez que el PR es aprobado y se integra a `develop` exitosamente, la rama `feature/` correspondiente debe ser eliminada del repositorio remoto para mantener el orden.
 *   **Evidencia visual:** Las capturas de validación de interfaz y los archivos auxiliares de medición (`medidas.json`, `medidas-*.json` o equivalentes) se adjuntan al Pull Request mediante GitHub y no se versionan dentro del repositorio. Solo podrán incorporarse al árbol cuando lo respalde una decisión documentada del equipo.
 *   **Tamaños cuando cambia la UI:** hay que comprobar teléfono, tableta y escritorio.
-*   **Evidencia real:** lo declarado en el PR o en la matriz debe existir. Prohibido inventar URLs, capturas, resultados o mediciones.
+*   **Evidencia real:** lo declarado en el PR, en la ficha de evidencia o en la matriz debe existir. Prohibido inventar URLs, capturas, resultados o mediciones.
 
 **Definition of Done.** Un PR funcional solo está listo cuando:
 
@@ -116,7 +116,7 @@ Cuando un desarrollador inicie una nueva tarea, debe seguir este proceso exacto:
 *   Incluye pruebas positivas y negativas relevantes.
 *   No expone entidades, secretos, claves TOTP, hashes, documentos de identidad, claves privadas de almacenamiento ni trazas sensibles.
 *   Actualiza las variables, comandos, endpoints o decisiones documentales afectados.
-*   Registra su evidencia en `Docs/Dev/MatrizCumplimiento.md`. Si el PR participa en el ensayo de #136, la ficha de `Docs/Dev/Evidencia/` la complementa ([procedimiento](../Dev/Evidencia/README.md)).
+*   Registra su evidencia en una ficha de `Docs/Dev/Evidencia/` ([procedimiento](../Dev/Evidencia/README.md)), o declara «Evidencia: no aplica — <motivo>» si el PR es exclusivamente documental. `Docs/Dev/MatrizCumplimiento.md` es el registro histórico del MVP y solo recibe notas excepcionales.
 *   Si cambia la UI, se comprobó en teléfono, tableta y escritorio y las capturas se adjuntaron al PR.
 *   El CI está en verde, otra persona del equipo lo aprobó y todas las conversaciones están resueltas.
 

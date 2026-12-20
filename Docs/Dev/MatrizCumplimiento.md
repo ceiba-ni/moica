@@ -15,10 +15,14 @@ pruebas ejecutadas y el material de apoyo.
 - Se distingue siempre **dónde** se comprobó cada cosa. Una verificación local
   que no deja artefacto enlazable —la instalación de una PWA, por ejemplo— se
   anota describiendo qué se ejecutó y qué se observó, y se marca como local.
-- **Ensayo de #136.** Una entrega puede llevar además una ficha en
-  `Docs/Dev/Evidencia/`. El procedimiento, el formato y la herramienta están en
-  [Evidencia/README.md](Evidencia/README.md). Mientras el equipo no lo adopte,
-  esta política sigue vigente y las fichas no sustituyen filas de esta matriz.
+- **Desde #136.** Al integrarse esa norma en `develop`, las entregas nuevas
+  aplicables registran su evidencia en una ficha de `Docs/Dev/Evidencia/`
+  ([procedimiento](Evidencia/README.md)) y esta matriz queda como **registro
+  histórico del MVP**: no se añaden filas por entregas nuevas ni se sobrescribe
+  evidencia previa. Solo se admite una nota excepcional, junto al texto afectado
+  y enlazada a la ficha, cuando una entrega sustituye una regla. Las reglas
+  anteriores de esta sección describen cómo se registró el MVP y siguen
+  valiendo para los PR abiertos antes de esa integración.
 
 ## Estados
 
@@ -28,11 +32,11 @@ pruebas ejecutadas y el material de apoyo.
 | En progreso | Hay evidencia parcial; el criterio aún no se cumple por completo. |
 | Cumplido | Existe evidencia verificable y el criterio está completo. |
 
-## Trazabilidad de entregas por ficha (ensayo de #136)
+## Trazabilidad de entregas por ficha (#136)
 
 Propuesta C de #136: ficha por entrega, herramienta local, guías e informe
-informativo de CI. Mientras la norma no se adopte, esta sección cumple la
-política vigente y la ficha
+informativo de CI. Esta es la última entrega que se registra en la matriz con la
+política del MVP: las siguientes llevan solo su ficha. La ficha
 [`trazabilidad-entregas`](Evidencia/trazabilidad-entregas.md) detalla cada
 control con su origen (ejecutada, encontrada o afirmación humana).
 

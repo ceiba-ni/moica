@@ -1,14 +1,17 @@
 # Evidencia por entrega
 
-**Estado: en ensayo (#136).** Este es el único documento que explica el procedimiento; los demás solo lo enlazan. Mientras el equipo no lo adopte, la política vigente sigue siendo la de [`MatrizCumplimiento.md`](../MatrizCumplimiento.md) («Cómo se usa»): cada PR actualiza las filas que avanzó. Las fichas de esta carpeta no reemplazan ninguna fila existente ni el historial del MVP. El alcance del ensayo no cambia esa política: solo participan los PR que lo declaren y la matriz se sigue actualizando como hasta ahora.
+**Norma de evidencia por entrega (#136).** Este es el único documento que explica el procedimiento; los demás solo lo enlazan. **Entra en vigor al integrarse en `develop`**, tras la aprobación humana del equipo. Desde entonces, las entregas nuevas aplicables registran su evidencia en una ficha independiente de esta carpeta, y [`MatrizCumplimiento.md`](../MatrizCumplimiento.md) queda como registro histórico del MVP: no se rellena con entregas nuevas y nunca se sobrescribe evidencia previa. Un PR abierto antes de esa integración puede terminar con la política anterior (filas de la matriz) y no necesita ficha.
 
 ## Para qué sirve
 
 Una **ficha** responde, para una entrega, cuatro preguntas: qué capacidad cambió, qué decisión y qué requisito la respaldan, qué pruebas la comprueban y qué texto anterior deja de describir el comportamiento. Cada ficha es un archivo Markdown que GitHub muestra sin generar nada, y una herramienta local permite crearla, buscarla y validarla sin escribir `grep`.
 
 - Una entrega con comportamiento nuevo o cambiado lleva **una** ficha: `Docs/Dev/Evidencia/<clave>.md`.
-- Una entrega solo editorial o de decisiones no lleva ficha. Su PR lo declara: «Evidencia: no aplica — <motivo>».
+- Un PR **exclusivamente documental** (sin cambios de código, pruebas ni comportamiento) puede declarar «Evidencia: no aplica — <motivo>»; el motivo se revisa como el resto del PR. Un PR mixto no se considera documental.
 - No se piden fichas retroactivas para el historial del MVP: sigue en la matriz y en los PR.
+- La matriz solo recibe una **nota excepcional** (ver «Nota en la matriz») cuando una entrega sustituye una regla y una lectura histórica induciría a error. El texto anterior se conserva y nunca se sobrescribe evidencia previa.
+- El índice se genera cuando se necesita y **no se versiona**.
+- La CI es informativa al inicio: muestra los hallazgos y no bloquea la integración. Endurecerla requiere una decisión posterior.
 
 ## Flujo
 
@@ -153,7 +156,7 @@ La herramienta distingue lo **encontrado** de lo **ejecutado**: comprobar que un
 
 ## CI informativa
 
-El job **Evidencia (informativo)** de `.github/workflows/convenciones.yml` ejecuta una sola vez por cambio del PR `validar --base origin/<rama base> --entrega --markdown` y muestra el resumen en la pantalla del job. No bloquea la integración ante hallazgos documentales. Un fallo de la propia herramienta (salida `2`) sí deja el job en rojo. Solo tiene permiso de lectura, no usa secretos ni comenta en el PR. Si el PR cambia `scripts/evidencia*`, el mismo job ejecuta además las pruebas de la herramienta.
+El job **Evidencia (informativo)** de `.github/workflows/convenciones.yml` ejecuta una sola vez por cambio del PR `validar --base origin/<rama base> --entrega --markdown` y muestra el resumen en la pantalla del job. No bloquea la integración ante hallazgos documentales (informativo al inicio). Un fallo de la propia herramienta (salida `2`) sí deja el job en rojo. Solo tiene permiso de lectura, no usa secretos ni comenta en el PR. Si el PR cambia `scripts/evidencia*`, el mismo job ejecuta además las pruebas de la herramienta.
 
 ## Pruebas de la herramienta
 

@@ -84,3 +84,15 @@ interfaz mejora la experiencia, pero no es un control de seguridad.
 | `RESTRINGIDA_TEMPORAL` | Navegar, consultar su historial, gestionar su seguridad, cerrar sesión, cancelar solicitudes existentes, reportar y consultar sus reportes. | Crear o editar perfil, portafolio, servicios o contactos; pedir verificación; enviar, aceptar, rechazar o completar solicitudes; enviar mensajes; calificar. Su perfil y sus servicios dejan de aparecer en el descubrimiento. Conserva sus sesiones. |
 | `SUSPENDIDA_TEMPORAL` | Ver, al intentar iniciar sesión, el aviso con la fecha de fin y el canal de soporte; navegar como visitante. | Iniciar sesión hasta `fechaFinEstadoCuenta`. Al aplicarse la medida se revocan todas sus sesiones. |
 | `SUSPENDIDA_PERMANENTE` | Ver el aviso y el canal de soporte; navegar como visitante. | Iniciar sesión. No hay reactivación automática: solo la revocación de la medida devuelve la cuenta a `ACTIVA`. |
+
+## 4. Registro de evidencia
+
+Desde la norma de #136, en vigor al integrarse en `develop`, la evidencia de cada
+entrega nueva aplicable vive en una ficha de `Docs/Dev/Evidencia/`, según su
+[procedimiento](Evidencia/README.md). `Docs/Dev/MatrizCumplimiento.md` queda
+como registro histórico del MVP: no se rellena con entregas nuevas, no se
+sobrescribe y solo recibe notas excepcionales cuando una entrega sustituye una
+regla. Esto completa la última frase del apartado 1: ni la matriz ni las fichas
+son fuentes de reglas. Un PR exclusivamente documental puede declarar
+«Evidencia: no aplica — <motivo>». El índice se genera cuando se necesita y no
+se versiona. La CI es informativa.
