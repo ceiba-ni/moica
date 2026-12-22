@@ -1,0 +1,83 @@
+/*
+ * «Para empresas»: dos recorridos para decidir y tres puntos sobre la cuenta.
+ * Mobile-first; las piezas comunes salen de `sobreMoica/SobreMoica.module.css`.
+ */
+
+.recorridos,
+.puntos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recorrido {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap-md);
+  padding: var(--gap-lg);
+  border: var(--border-width-xs) solid var(--color-neutral-200);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-neutral-0);
+}
+
+.recorrido:last-child {
+  background-color: var(--color-primary-50);
+}
+
+.tituloDeRecorrido,
+.tituloDePunto {
+  color: var(--color-neutral-900);
+  font-family: var(--font-family-primary);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+}
+
+.pasos {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  margin: 0;
+  padding-left: var(--gap-lg);
+  color: var(--color-neutral-800);
+}
+
+.pasos li::marker {
+  color: var(--color-primary-700);
+  font-weight: var(--font-weight-bold);
+}
+
+.punto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-xs);
+  padding: var(--gap-lg);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-secondary-50);
+  color: var(--color-neutral-800);
+}
+
+.tituloDePunto {
+  font-size: var(--font-size-lg);
+}
+
+@media (min-width: 48rem) {
+  .recorridos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .recorrido {
+    padding: var(--gap-xl);
+  }
+}
+
+@media (min-width: 64rem) {
+  .puntos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

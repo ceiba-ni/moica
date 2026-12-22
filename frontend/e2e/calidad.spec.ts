@@ -17,6 +17,8 @@ test('audita accesibilidad crítica, PWA y overflow en los viewports finales', a
   const rutas = [
     '/',
     '/sobre-moica',
+    '/para-empresas',
+    '/convertite-en-prestador',
     '/registro',
     '/401',
     '/403',
