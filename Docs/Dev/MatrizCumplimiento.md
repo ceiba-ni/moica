@@ -2126,15 +2126,19 @@ comprobación.
 
 | Control | Cómo se comprueba | Local | CI | Evidencia |
 |---|---|---|---|---|
-| Regresión de #58 | `SolicitudServicioIT.unaPendienteAntiguaSinBasicaNoPuedeAceptarse` | Sí | Histórico en #59 | Una pendiente anterior sin básica vigente sigue protegida por 409 `VERIFICACION_BASICA_REQUERIDA`. El cierre tras una nueva revocación se rige por #81. |
+| Aceptar sin verificación básica | `SolicitudServicioIT.trasRevocarLaBasicaElPrestadorNoAceptaUnaPendientePeroCierraLasDemas` | No | Sí | Un administrador revoca la básica por la ruta real. Aceptar una pendiente responde 409 `VERIFICACION_BASICA_REQUERIDA`, la solicitud sigue `PENDIENTE` y el historial no crece |
+| Cierre de las pendientes | La misma prueba | No | Sí | Tras la revocación, el prestador todavía rechaza y el cliente todavía cancela |
+| Compromisos ya aceptados | La misma prueba | No | Sí | Una solicitud aceptada antes de la revocación se completa con normalidad (D-VER-03) |
+| Concurrencia con la revocación | Revisión de `SolicitudServicioService.aceptar` y `PerfilPrestadorService.bloquearParaAceptarSolicitud` | Sí | | La verificación se lee con el perfil bloqueado (`PESSIMISTIC_WRITE`), como al activar un servicio. Aceptar bloquea la solicitud y luego el perfil; la revocación bloquea el perfil y luego la solicitud de verificación: no hay filas compartidas en orden inverso |
 | Sin regresiones | `./mvnw verify` en CI | | Sí | Las 611 pruebas de integración y las unitarias en verde |
 
 ## Cancelación al revocar la básica · [#81](https://github.com/ceiba-ni/moica/issues/81)
 
-En `2111f2f`, tras la revocación real, la prueba esperaba `CANCELADA` y encontró `PENDIENTE`. La evidencia de #59 corresponde al comportamiento anterior. Los resultados del CI de esta misión se consultan en el PR de `feature/revocacion-pendientes`.
+En `2111f2f`, tras la revocación real, la prueba esperaba `CANCELADA` y encontró `PENDIENTE`. En #59, perder la básica impedía aceptar las pendientes, pero aún permitía rechazarlas o cancelarlas. El [PR #111](https://github.com/ceiba-ni/moica/pull/111) cambia esa regla. Al revocar la básica, Moica cancela las pendientes recibidas en la misma transacción y conserva las aceptadas. Las pruebas siguientes corresponden a #111.
 
 | Control | Cómo se comprueba | Resultado local |
 |---|---|---|
+| Regresión de #58 | `SolicitudServicioIT.unaPendienteAntiguaSinBasicaNoPuedeAceptarse` | Si una solicitud antigua sigue pendiente sin básica vigente, aceptar devuelve 409 `VERIFICACION_BASICA_REQUERIDA` y no añade historial. |
 | Alcance y cierre | `SolicitudServicioIT` y `RevocacionDeVerificacionIT` | Se cancelan las pendientes recibidas en dos servicios. Otra cuenta prestadora y las enviadas quedan intactas. Una aceptada se completa. Revocar solo la profesional permite aceptar. Recuperar la básica no reabre solicitudes. |
 | Historial y privacidad | `SolicitudServicioIT.revocarLaBasicaCancelaSoloLasRecibidasPendientes` y V43 | Un cambio por pendiente con actor e instante del expediente. Ambos GET ocultan al administrador y la observación. La autoría manual se conserva. Intentos posteriores devuelven 409 `TRANSICION_NO_PERMITIDA` sin otro cambio. Un administrador ajeno no puede cancelar por la ruta manual (404). |
 | Atomicidad | `SolicitudServicioIT.siFallaElSegundoCambioSeRevierteTambienLaRevocacion` | Una restricción temporal de PostgreSQL hace fallar el segundo cambio. Persisten la básica, el nivel anterior y las dos pendientes con solo su entrada inicial. |
