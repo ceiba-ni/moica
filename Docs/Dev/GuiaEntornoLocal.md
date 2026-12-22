@@ -232,6 +232,53 @@ El arranque normal conserva la opción de demo desactivada por defecto. Los
 perfiles disponibles, los datos que se conservan y el alcance público están en
 [DatosDemostracion.md](DatosDemostracion.md).
 
+## Correo local
+
+Mailpit v1.35.1 captura mensajes ficticios sin cuenta ni dominio. Desde la raíz
+con Java 21 y Docker Compose, usa un nombre de proyecto propio si compartes equipo.
+La plantilla aporta los valores que Compose exige incluso al iniciar solo el buzón.
+
+```powershell
+docker compose --env-file .env.example -p correo75 --profile correo up -d mailpit
+cd backend
+.\mvnw.cmd test "-Dtest=CorreoLocalServiceTest" "-Dmoica.prueba.smtp=1025"
+cd ..
+```
+
+Abre http://127.0.0.1:8025 y busca el asunto `Moica · envío local` con el
+identificador impreso por Maven. Comprueba `equipo@ejemplo.invalid`, el texto
+«¡Hola, equipo! Prueba de conexión en español.» y `http://localhost:8080/#prueba`.
+El enlace solo es texto de prueba. Si hay puertos ocupados, define en PowerShell
+`$env:MOICA_SMTP_PORT=21075` y `$env:MOICA_MAILPIT_PORT=28075` antes de iniciar,
+ajusta el argumento Maven y la URL. Para detener solo tu buzón y conservar sus mensajes:
+
+```powershell
+docker compose --env-file .env.example -p correo75 stop mailpit
+```
+
+Repite el comando Maven desde `backend` con Mailpit detenido. Debe fallar
+la conexión y Maven devolver un código distinto de cero. Arranca de nuevo
+con el mismo proyecto y repite el envío. Debe aparecer otro identificador
+y conservarse el primero. El volumen persiste sin límite de mensajes.
+No uses `down -v` ni vacíes buzones compartidos.
+
+El servicio Java conecta solo al loopback del host con tiempos de espera
+de tres segundos, sin reenvío ni transporte alternativo. Dentro de la red
+`correo` de Compose las direcciones serían `mailpit:1025` para SMTP y `mailpit:8025` para HTTP (Host permitido: localhost o 127.0.0.1).
+La prueba se ejecuta en el host. Ni la demo ni PostgreSQL comparten esa red.
+El perfil `correo` es de Compose. Spring no registra el servicio ni carga
+configuración SMTP. El arranque normal, producción y la demo no disparan
+envíos. Sin la propiedad explícita, Maven omite el envío.
+
+```sh
+docker compose --env-file .env.example config --services
+docker compose --env-file .env.example --profile correo config --services
+docker compose --env-file .env.example --profile demo config --services
+```
+
+A los servicios normales (postgres y pgadmin) se agrega solo mailpit o demo
+según el perfil elegido. En Unix usa `./mvnw` en lugar de `.\mvnw.cmd`.
+
 ## Backend
 
 ```bash

@@ -61,8 +61,17 @@ aparezca después pasa a la versión siguiente.
   Nicaragua aplica la Ley 787 de protección de datos personales.
 - **Recuperación de contraseña y verificación del correo**
   ([#74](https://github.com/ceiba-ni/moica/issues/74)). Ambas comparten el
-  envío de correos. El primer candidato como proveedor es Resend. Falta decidir
-  qué puede hacer una cuenta con el correo sin verificar.
+  envío de correos. El buzón local solo sirve para pruebas. Siguen pendientes
+  en #75 la comparación de proveedores a cargo de Arven (Resend es candidato),
+  remitente, dominio, SPF/DKIM y prueba externa.
+  Para #77 se acordó la siguiente política futura, aún sin implementar.
+  - **33B.** Sin confirmar el correo se podrá explorar, iniciar sesión, completar
+    el perfil y guardar favoritos donde existan. Solicitar o publicar servicios
+    e iniciar la verificación del prestador requerirán correo confirmado
+    además de las condiciones vigentes.
+  - **34A.** Las cuentas preexistentes, incluidas las ficticias, se considerarán
+    confirmadas. Las nuevas ordinarias requerirán confirmación. Las futuras
+    cargas de demo fijarán el estado explícitamente, sin excepciones por dominio.
 - **«Recordarme»** ([#80](https://github.com/ceiba-ni/moica/issues/80)).
   - Marcado: la sesión dura siete días, como hoy.
   - Sin marcar: la cookie se borra al cerrar el navegador y el servidor vence
