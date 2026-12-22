@@ -443,6 +443,14 @@ solo admite lo que el descubrimiento publico muestra en ese momento; en otro cas
 responde 404 `RECURSO_NO_ENCONTRADO`, igual que un identificador inexistente.
 `DELETE` responde 204 aunque no estuviera guardado.
 
+La cookie de sesion es de todo el navegador: en otra pestaña pudo entrar otra
+cuenta. Por eso las cinco operaciones exigen la cabecera `X-Moica-Cuenta` con el
+`idUsuario` para el que el cliente cree actuar. Si no es el de la sesion
+responden 409 `CUENTA_CAMBIADA` sin leer ni cambiar nada; sin la cabecera,
+400 `SOLICITUD_INVALIDA`. La cabecera nunca elige la cuenta ni concede nada:
+solo puede impedir. Ante el 409 el cliente vuelve a consultar la sesion y
+descarta lo que tenia de la cuenta anterior.
+
 `GET /api/guardados`, del mas reciente al mas antiguo:
 
 ```json
