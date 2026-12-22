@@ -2,7 +2,13 @@ import { useState, type ReactNode, type SVGProps } from 'react';
 import { Link } from 'react-router';
 
 import logoHorizontalBlanco from '../../../assets/logos/moica-horizontal-blanco.png';
-import { RUTA_CONVERTITE_EN_PRESTADOR, RUTA_PARA_EMPRESAS, RUTA_SOBRE_MOICA } from '../../rutas';
+import {
+  RUTA_CENTRO_DE_AYUDA,
+  RUTA_COMO_FUNCIONA,
+  RUTA_CONVERTITE_EN_PRESTADOR,
+  RUTA_PARA_EMPRESAS,
+  RUTA_SOBRE_MOICA,
+} from '../../rutas';
 import estilos from './PieDePagina.module.css';
 
 const COLUMNAS_DE_ENLACES = [
@@ -10,7 +16,7 @@ const COLUMNAS_DE_ENLACES = [
     titulo: 'Moica',
     enlaces: [
       { etiqueta: 'Sobre nosotros', destino: RUTA_SOBRE_MOICA },
-      { etiqueta: 'Cómo funciona', destino: '#como-funciona' },
+      { etiqueta: 'Cómo funciona', destino: RUTA_COMO_FUNCIONA },
       { etiqueta: 'Trabaja con nosotros', destino: '#trabaja-con-nosotros' },
       { etiqueta: 'Blog', destino: '#blog' },
     ],
@@ -18,7 +24,7 @@ const COLUMNAS_DE_ENLACES = [
   {
     titulo: 'Ayuda',
     enlaces: [
-      { etiqueta: 'Centro de ayuda', destino: '#centro-de-ayuda' },
+      { etiqueta: 'Centro de ayuda', destino: RUTA_CENTRO_DE_AYUDA },
       { etiqueta: 'Seguridad', destino: '#seguridad' },
       { etiqueta: 'Términos y condiciones', destino: '#terminos' },
       { etiqueta: 'Privacidad', destino: '#privacidad' },

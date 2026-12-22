@@ -8,6 +8,11 @@ COPY package.json package-lock.json ./
 # cache de capas de Docker la reutiliza mientras el lockfile no cambie.
 RUN npm ci
 COPY . .
+# Correo publico del Centro de ayuda (opcional, vacio por omision). Vite lo
+# incrusta al construir: cambiarlo o quitarlo exige reconstruir la imagen. Va
+# despues de `COPY` para no invalidar las capas anteriores. En Railway basta con
+# definir la variable del servicio frontend con ese nombre.
+ARG VITE_MOICA_CORREO_DE_AYUDA=
 RUN npm run build
 
 FROM nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236

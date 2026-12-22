@@ -18,12 +18,12 @@ import { RUTA_PRESTADOR } from '../capacidades/prestador';
 import { RUTA_SERVICIOS } from '../capacidades/servicio';
 import { RUTA_SOLICITUDES } from '../capacidades/solicitud';
 import { Boton } from '../comun/componentes/ui';
-import { RUTA_PARA_EMPRESAS, RUTA_SOBRE_MOICA } from '../comun/rutas';
+import { RUTA_COMO_FUNCIONA, RUTA_PARA_EMPRESAS, RUTA_SOBRE_MOICA } from '../comun/rutas';
 import estilos from './EncabezadoDeInicio.module.css';
 
 const ENLACES_DE_NAVEGACION = [
   { etiqueta: 'Explorar', destino: RUTA_EXPLORAR },
-  { etiqueta: 'Cómo funciona', destino: '#como-funciona' },
+  { etiqueta: 'Cómo funciona', destino: RUTA_COMO_FUNCIONA },
   { etiqueta: 'Para empresas', destino: RUTA_PARA_EMPRESAS },
   { etiqueta: 'Sobre Moica', destino: RUTA_SOBRE_MOICA },
 ] as const;

@@ -17,6 +17,8 @@ test('audita accesibilidad crítica, PWA y overflow en los viewports finales', a
   const rutas = [
     '/',
     '/sobre-moica',
+    '/como-funciona',
+    '/centro-de-ayuda',
     '/para-empresas',
     '/convertite-en-prestador',
     '/registro',
@@ -45,6 +47,13 @@ test('audita accesibilidad crítica, PWA y overflow en los viewports finales', a
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Contraseña', { exact: true })).toHaveAttribute('type', 'text');
   await evidenciaResponsive(page, 'acceso', testInfo);
+  for (const [ruta, nombre] of [
+    ['/como-funciona', 'como-funciona'],
+    ['/centro-de-ayuda', 'centro-de-ayuda'],
+  ] as const) {
+    await page.goto(ruta);
+    await evidenciaResponsive(page, nombre, testInfo);
+  }
 
   const manifest = await page.evaluate(async () => {
     const respuesta = await fetch('/manifest.webmanifest', { cache: 'no-store' });

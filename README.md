@@ -256,6 +256,7 @@ La configuración sigue el estándar de *12-Factor App*. Copie la plantilla base
 | `MOICA_ADMIN_CORREO` | Correo de la cuenta a promover como administrador al arrancar | No | `admin@moica.ni` |
 | `MOICA_EXPIRACION_MEDIDAS_PERIODO` | Chequeo de vencimiento de sanciones temporales | No | `PT1M` |
 | `MOICA_SOPORTE_CANAL` | Contacto externo para recepción de apelaciones; en prod el marcador `soporte@moica.ni` impide arrancar | No (Sí en prod) | `soporte@moica.ni` |
+| `VITE_MOICA_CORREO_DE_AYUDA` | Correo público del Centro de ayuda; se incrusta al construir el frontend y sin él la página no muestra contacto. Distinto del canal de apelación | No | `novastudio26moica@gmail.com` |
 | `MOICA_SEED_DEMO_ENABLED` | Activa la carga de datos ficticios de demostración (ver [Producción](#producción)) | No | `false` |
 | `MOICA_SEED_DEMO_IMAGENES_*` | Nueve variables (`PLOMERIA`, `ELECTRICIDAD`, `CARPINTERIA`, `MAQUILLAJE`, `BARBERIA`, `UNAS`, `COMPUTADORAS`, `DISENO`, `SOPORTE`) con hasta tres object keys públicos por servicio | No | *(vacías)* |
 

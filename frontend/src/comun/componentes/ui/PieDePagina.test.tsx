@@ -42,7 +42,7 @@ describe('PieDePagina', () => {
     expect(screen.getByRole('link', { name: 'Eventos' })).toBeVisible();
   });
 
-  it('lleva «Sobre nosotros», «Para empresas» y «Convertite en prestador» a su página y deja las demás como anclas de maqueta', () => {
+  it('lleva «Sobre nosotros», «Cómo funciona», «Centro de ayuda», «Para empresas» y «Convertite en prestador» a su página y deja las demás como anclas de maqueta', () => {
     render(
       <MemoryRouter>
         <PieDePagina />
@@ -63,7 +63,11 @@ describe('PieDePagina', () => {
     );
     expect(screen.getByRole('link', { name: 'Cómo funciona' })).toHaveAttribute(
       'href',
-      '#como-funciona'
+      '/como-funciona'
+    );
+    expect(screen.getByRole('link', { name: 'Centro de ayuda' })).toHaveAttribute(
+      'href',
+      '/centro-de-ayuda'
     );
   });
 

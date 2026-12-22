@@ -139,6 +139,28 @@ del contenedor y lo actualiza cada diez segundos; tolera nuevas IP tras redeploy
 La plantilla se procesa con `envsubst` limitado a esas variables y al DNS, sin
 reemplazar las variables propias de Nginx. No se sirve la plantilla al navegador.
 
+### Contacto público del Centro de ayuda
+
+`VITE_MOICA_CORREO_DE_AYUDA` es la única fuente del correo general que muestra
+`/centro-de-ayuda`. Es **opcional**, no es un secreto y se resuelve al
+**construir** el frontend (Vite la incrusta en el JavaScript): cambiarla o quitarla
+exige reconstruir la imagen, no basta con reiniciar. Es independiente de
+`MOICA_SOPORTE_CANAL`, que es del backend y solo sirve para apelar una medida.
+
+El buzón general confirmado y autorizado para mostrarse es
+`novastudio26moica@gmail.com`. El `frontend/Dockerfile` la recibe como `ARG` vacío
+por omisión: **mientras nadie la defina, producción no muestra contacto.**
+
+| Acción | Cómo |
+|---|---|
+| Activar | Definir `VITE_MOICA_CORREO_DE_AYUDA=novastudio26moica@gmail.com` en las **Variables del servicio frontend** de Railway y volver a desplegar. Local: `docker build --build-arg VITE_MOICA_CORREO_DE_AYUDA=... frontend` o `VITE_MOICA_CORREO_DE_AYUDA=... npm run build` |
+| Comprobar | Abrir `/centro-de-ayuda`: al final aparece «¿No encontraste tu respuesta?» con el correo, «Escribir un correo» (`mailto:`) y «Copiar dirección» |
+| Desactivar | Borrar la variable (o dejarla vacía) y volver a desplegar. La página sigue completa y sin sección de contacto |
+
+Un valor que no sea un correo, o el marcador `soporte@moica.ni`, se descarta y la
+página se comporta como si no estuviera definida. Esta guía no activa nada: el
+despliegue sigue inactivo (#84) y la variable no está definida en ningún entorno.
+
 ## Railway desde cero
 
 1. El propietario inicia sesion y conecta GitHub si Railway lo solicita. El
