@@ -1,0 +1,108 @@
+/* Mobile-first; la barra lateral aparece desde escritorio, como en el resto de la cuenta. */
+.pagina {
+  display: flex;
+  min-height: 100dvh;
+  background-color: var(--color-neutral-50);
+}
+
+.barraLateral {
+  display: none;
+}
+
+.envoltorio {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.principal {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--gap-md);
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: var(--gap-md);
+}
+
+.titulo {
+  font-family: var(--font-family-primary);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-neutral-900);
+}
+
+.nota {
+  color: var(--color-neutral-600);
+  font-size: var(--font-size-sm);
+}
+
+.nota:empty {
+  display: none;
+}
+
+.pestanias {
+  display: flex;
+  border-bottom: var(--border-width-xs) solid var(--color-neutral-200);
+}
+
+.pestania {
+  flex: 1;
+  padding: var(--gap-sm) var(--gap-md);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-neutral-600);
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.pestania[aria-selected='true'] {
+  border-bottom-color: var(--color-primary-500);
+  color: var(--color-primary-700);
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  list-style: none;
+}
+
+.elemento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-sm);
+  padding: var(--gap-md);
+  border: var(--border-width-xs) solid var(--color-neutral-200);
+  border-radius: var(--radius-md);
+  background-color: var(--color-neutral-0);
+  overflow-wrap: anywhere;
+}
+
+.elemento > p:first-child {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.enlace {
+  color: var(--color-neutral-900);
+  font-weight: var(--font-weight-bold);
+}
+
+@media (min-width: 64rem) {
+  .barraLateral {
+    display: block;
+  }
+
+  .principal {
+    padding: var(--gap-lg);
+  }
+}

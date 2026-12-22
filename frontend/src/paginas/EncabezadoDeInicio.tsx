@@ -19,6 +19,7 @@ import { RUTA_SERVICIOS } from '../capacidades/servicio';
 import { RUTA_SOLICITUDES } from '../capacidades/solicitud';
 import { Boton } from '../comun/componentes/ui';
 import { RUTA_COMO_FUNCIONA, RUTA_PARA_EMPRESAS, RUTA_SOBRE_MOICA } from '../comun/rutas';
+import { RUTA_GUARDADOS } from '../capacidades/guardados/rutas';
 import estilos from './EncabezadoDeInicio.module.css';
 
 const ENLACES_DE_NAVEGACION = [
@@ -174,6 +175,11 @@ function AccionesConSesion({
               <li>
                 <Link className={estilos.opcionDeSesion} to={RUTA_SOLICITUDES}>
                   Mis solicitudes
+                </Link>
+              </li>
+              <li>
+                <Link className={estilos.opcionDeSesion} to={RUTA_GUARDADOS}>
+                  Guardados
                 </Link>
               </li>
               <li>

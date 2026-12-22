@@ -4,14 +4,13 @@ import { Link, useParams } from 'react-router';
 import logoIcono from '../../../assets/logos/moica-icono.svg';
 import { ErrorDeApi } from '../../../comun/api';
 import {
-  Boton,
   IconoCasa,
   IconoEstrella,
-  IconoGuardar,
   IconoPin,
   InsigniaVerificado,
   PieDePagina,
 } from '../../../comun/componentes/ui';
+import { BotonDeGuardar } from '../../guardados';
 import { AccionDeSolicitud } from '../../solicitud';
 import InsigniaResponsable from '../componentes/InsigniaResponsable';
 import { useServicioPublico } from '../hooks/useBusquedaPublica';
@@ -232,7 +231,6 @@ function GaleriaDeServicio({
 }
 
 function FichaDeContratacion({ servicio }: { servicio: DetallePublicoDeServicio }) {
-  const [guardado, setGuardado] = useState(false);
   const prestador = servicio.prestador;
   const precio = precioEnTarjeta(servicio.precioReferencia);
   const reputacion = servicio.reputacionPrestador;
@@ -291,15 +289,7 @@ function FichaDeContratacion({ servicio }: { servicio: DetallePublicoDeServicio 
             admiteContratacion={servicio.admiteContratacion}
           />
         </div>
-        <Boton
-          variante="contorno"
-          className={estilos.botonGuardar}
-          aria-pressed={guardado}
-          onClick={() => setGuardado((actual) => !actual)}
-        >
-          <IconoGuardar />
-          {guardado ? 'Guardado' : 'Guardar'}
-        </Boton>
+        <BotonDeGuardar tipo="servicio" id={servicio.idServicioPublicado} />
       </div>
     </section>
   );
