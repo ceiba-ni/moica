@@ -42,10 +42,10 @@ Cada cuenta guarda y quita servicios y prestadores en dos listas independientes 
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/capacidades/guardados/paginas/Guardados.test.tsx` › `al cambiar de cuenta no queda nada de la lista anterior`
 - **Origen:** ejecutada
-- **Revisión probada:** f3d33c9
+- **Revisión probada:** 7039463
 - **Entorno:** Windows, Vitest
-- **Resultado observado:** 491 pruebas en 52 archivos, sobre fe8598b (f3d33c9 solo agrega una línea de CSS), todas aprobadas; también formato, lint, tipos y build.
-- **Evidencia:** Cubre guardar y quitar con confirmación, repetición rápida, fallo de red con reintento, acceso sin sesión, pestañas con teclado, listas vacías, elemento retirado, limpieza de lista y avisos al cambiar de cuenta, revalidación al foco, rechazo y respuesta en vuelo de la cuenta anterior, y fallo de la relectura tras guardar o quitar en ambos tipos.
+- **Resultado observado:** 493 pruebas en 53 archivos, todas aprobadas; también formato, lint, tipos y build.
+- **Evidencia:** Cubre guardar y quitar con confirmación, repetición rápida, fallo de red con reintento, acceso sin sesión, pestañas con teclado, listas vacías, elemento retirado, limpieza de lista y avisos al cambiar de cuenta, revalidación al foco, ocultamiento de lo privado si la comprobación falla, rechazo y respuesta en vuelo de la cuenta anterior, y fallo de la relectura tras guardar o quitar en ambos tipos.
 
 ### C4 · Recorrido real en teléfono, tableta y escritorio
 
@@ -81,3 +81,23 @@ Cada cuenta guarda y quita servicios y prestadores en dos listas independientes 
 - **Entorno:** Windows, `scripts/e2e-local.mjs` con proyecto Compose propio y PostgreSQL 18
 - **Resultado observado:** Aprobada.
 - **Evidencia:** Sin evento de foco y con sesión de menos de 60 s, pulsar «Quitar» responde 409 y la pantalla pasa a la cuenta nueva sin avisos ajenos; al volver Ana su selección sigue intacta; una respuesta en vuelo y «atrás» no recuperan la lista anterior.
+
+### C7 · Sin identidad confirmada no se muestra nada privado
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/guardados.spec.ts` › `sin identidad confirmada no se ve ni se puede tocar nada privado de Ana`
+- **Origen:** ejecutada
+- **Revisión probada:** 7039463
+- **Entorno:** el de C6, suite completa (22 aprobadas)
+- **Resultado observado:** Aprobada. Sobre 24f9313 fallaba: la tarjeta de Ana seguía visible durante la comprobación.
+- **Evidencia:** En la lista, el detalle y el perfil, con la comprobación pendiente y luego fallida, no hay tarjetas, estado guardado ni botones; «Reintentar» recupera la cuenta vigente. La restauración desde BFCache se simula con su evento `pageshow`.
+
+### C8 · Una respuesta de sesión atrasada no cambia la identidad
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/guardados.spec.ts` › `una respuesta de sesión atrasada no deshace la entrada de Bruno por`
+- **Origen:** ejecutada
+- **Revisión probada:** 7039463
+- **Entorno:** el de C6
+- **Resultado observado:** Aprobadas las dos variantes. Sobre 24f9313 fallaban ambas: volvía Ana o Bruno no llegaba a verse.
+- **Evidencia:** Con la respuesta de Ana retenida, Bruno entra en la misma pestaña o en otra; al soltarla sigue Bruno y no sale ninguna petición con la cuenta de Ana. El cierre de sesión lo cubre `cacheDeSesion.test.ts`.
