@@ -6,6 +6,7 @@ import { esCuentaCambiada, useCambioDeGuardado, useGuardados } from '../hooks/us
 import { RUTA_GUARDADOS } from '../rutas';
 import type { TipoDeGuardado } from '../tipos';
 import estilos from './botonDeGuardar.module.css';
+import SesionSinConfirmar from './SesionSinConfirmar';
 
 /** Guarda o quita un servicio o un prestador en la cuenta de la sesión. */
 export default function BotonDeGuardar({ tipo, id }: { tipo: TipoDeGuardado; id: number }) {
@@ -22,7 +23,16 @@ export default function BotonDeGuardar({ tipo, id }: { tipo: TipoDeGuardado; id:
     );
   }
 
-  if (sesion.data?.sesion.pendienteDeSegundoFactor) {
+  // Sin identidad confirmada no se muestra ni se ofrece nada de la cuenta anterior.
+  if (sesion.data === undefined || sesion.isFetching || sesion.isError) {
+    return (
+      <div className={estilos.guardar}>
+        <SesionSinConfirmar sesion={sesion} />
+      </div>
+    );
+  }
+
+  if (sesion.data.sesion.pendienteDeSegundoFactor) {
     return (
       <p className={estilos.nota} role="status">
         Terminá de verificar tu segundo factor para guardar.
@@ -30,41 +40,19 @@ export default function BotonDeGuardar({ tipo, id }: { tipo: TipoDeGuardado; id:
     );
   }
 
-  if (sesion.data === undefined) {
-    return sesion.isError ? (
-      <FalloAlConsultar
-        mensaje="No pudimos comprobar tu sesión."
-        reintentar={() => void sesion.refetch()}
-      />
-    ) : (
-      <p className={estilos.nota} role="status">
-        Comprobando tu sesión…
-      </p>
-    );
-  }
-
   // La clave reinicia el estado de la acción al cambiar de cuenta o de elemento.
   const idUsuario = sesion.data.usuario.idUsuario;
-  return (
-    <Alternador
-      key={`${idUsuario}-${tipo}-${id}`}
-      verificando={sesion.isFetching}
-      {...{ idUsuario, tipo, id }}
-    />
-  );
+  return <Alternador key={`${idUsuario}-${tipo}-${id}`} {...{ idUsuario, tipo, id }} />;
 }
 
 function Alternador({
   idUsuario,
   tipo,
   id,
-  verificando,
 }: {
   idUsuario: number;
   tipo: TipoDeGuardado;
   id: number;
-  /** La sesión se está revalidando: podría haber cambiado de cuenta. */
-  verificando: boolean;
 }) {
   const lista = useGuardados(idUsuario);
   const cambio = useCambioDeGuardado(idUsuario, tipo, id);
@@ -96,7 +84,7 @@ function Alternador({
     <div className={estilos.guardar}>
       <Boton
         variante="contorno"
-        disabled={cambio.isPending || verificando}
+        disabled={cambio.isPending}
         onClick={() => cambio.mutate(guardado ? 'quitar' : 'guardar')}
       >
         <IconoGuardar />

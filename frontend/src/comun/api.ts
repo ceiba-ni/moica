@@ -144,7 +144,8 @@ export async function enviar(
   metodo: string,
   ruta: string,
   cuerpo?: unknown,
-  propias?: Record<string, string>
+  propias?: Record<string, string>,
+  senal?: AbortSignal
 ): Promise<Response> {
   const cabeceras: Record<string, string> = { ...propias };
 
@@ -163,6 +164,7 @@ export async function enviar(
     credentials: 'same-origin',
     headers: cabeceras,
     body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+    signal: senal,
   });
 }
 
@@ -208,6 +210,8 @@ async function fetchConTiempoDeEspera(
   }
 
   const controlador = new AbortController();
+  // Quien pidió la respuesta puede dejar de quererla antes de que venza el tiempo.
+  opciones.signal?.addEventListener('abort', () => controlador.abort(), { once: true });
   const opcionesConSenal: RequestInit = { ...opciones, signal: controlador.signal };
 
   let temporizador: ReturnType<typeof setTimeout> | undefined;

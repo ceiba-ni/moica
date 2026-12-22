@@ -46,8 +46,8 @@ export interface DatosDeDesactivacion {
 }
 
 /** Consulta la sesión en curso. Devuelve `null` cuando no hay ninguna vigente. */
-export async function obtenerSesionActual(): Promise<SesionActual | null> {
-  const respuesta = await enviar('GET', RUTA_SESION);
+export async function obtenerSesionActual(senal?: AbortSignal): Promise<SesionActual | null> {
+  const respuesta = await enviar('GET', RUTA_SESION, undefined, undefined, senal);
 
   if (respuesta.status === 401) {
     return null;

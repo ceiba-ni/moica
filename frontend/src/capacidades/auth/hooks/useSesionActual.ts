@@ -9,25 +9,32 @@ import { CLAVE_DE_SESION, olvidarDatosPrivados } from '../cacheDeSesion';
  * `data` vale `null` cuando no hay sesión vigente, que es lo que responde la API con 401. No se
  * reintenta: la ausencia de sesión no es un fallo pasajero.
  *
- * Se vuelve a pedir al recuperar el foco porque la cookie es de todo el navegador: si en otra
- * pestaña salió una cuenta y entró otra, esta solo se entera así. Cuando la respuesta trae a otra
+ * La cookie es de todo el navegador: si en otra pestaña salió una cuenta y entró otra, esta se
+ * entera porque `useVigilanciaDeSesion` vuelve a preguntar al recuperar el foco. Mientras
+ * `isFetching` o `isError`, `data` es lo último que se supo, no una identidad confirmada. Cuando la respuesta trae a otra
  * persona, lo que quedaba en caché de la anterior se descarta **antes** de publicar la sesión
  * nueva, para que ninguna pantalla llegue a pintarlo bajo la cuenta que acaba de llegar.
  */
 export function useSesionActual() {
   return useQuery({
     queryKey: CLAVE_DE_SESION,
-    queryFn: async ({ client }) => {
-      const sesion = await obtenerSesionActual();
+    queryFn: async ({ client, signal }) => {
+      const sesion = await obtenerSesionActual(signal);
       const anterior = client.getQueryData<typeof sesion>(CLAVE_DE_SESION);
-      if (anterior && sesion && anterior.usuario.idUsuario !== sesion.usuario.idUsuario) {
+      // Una respuesta cancelada llega tarde: tampoco puede borrar lo de quien está ahora.
+      if (
+        !signal.aborted &&
+        anterior &&
+        sesion &&
+        anterior.usuario.idUsuario !== sesion.usuario.idUsuario
+      ) {
         olvidarDatosPrivados(client);
       }
       return sesion;
     },
     retry: false,
     staleTime: 60_000,
-    // Siempre, aunque el dato sea reciente: la otra cuenta pudo entrar hace un segundo.
-    refetchOnWindowFocus: 'always',
+    // Lo hace la vigilancia, que además descarta la consulta anterior.
+    refetchOnWindowFocus: false,
   });
 }

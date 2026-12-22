@@ -350,17 +350,23 @@ describe('Guardados', () => {
     expect(await screen.findByText(/Todavía no guardaste servicios/)).toBeVisible();
   });
 
-  it('bloquea las acciones mientras revalida la sesión', async () => {
+  it('oculta lo privado mientras revalida y si falla, hasta una confirmación efectiva', async () => {
+    const persona = userEvent.setup();
     lista(CON_SERVICIO);
     renderizarConProveedores(<App />, '/guardados');
-    const quitar = await screen.findByRole('button', {
-      name: 'Quitar Reparación de fugas de guardados',
-    });
+    expect(await screen.findByRole('link', { name: 'Reparación de fugas' })).toBeVisible();
 
-    api.colgar('GET /api/auth/sesion');
+    api.rechazar('GET /api/auth/sesion');
     window.dispatchEvent(new Event('focus'));
 
-    await waitFor(() => expect(quitar).toBeDisabled());
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos comprobar tu sesión');
+    expect(screen.queryByText('Reparación de fugas')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Quitar/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+
+    api.responder('GET /api/auth/sesion', { estado: 200, cuerpo: sesionDeEjemplo() });
+    await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('link', { name: 'Reparación de fugas' })).toBeVisible();
   });
 
   it('descarta la respuesta en vuelo de la cuenta anterior', async () => {
