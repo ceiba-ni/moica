@@ -79,7 +79,7 @@ export const RECORRIDO_DE_PRESTADOR: readonly PasoDeRecorrido[] = [
     titulo: 'Verifica tu identidad',
     quien: 'Tú envías, una persona administradora revisa',
     texto:
-      'Envías tu documento de identidad desde tu perfil y alguien del equipo lo revisa a mano; nada se aprueba en automático. Con la verificación básica apareces en el buscador y puedes recibir solicitudes. Si te la revocan, Moica cancela las pendientes que recibiste; las aceptadas siguen su curso.',
+      'Envías tu documento de identidad desde tu perfil y alguien del equipo lo revisa a mano; nada se aprueba en automático. La básica te permite activar servicios; para recibir solicitudes necesitas además una cuenta activa, estar disponible y tener un servicio activo. Si te la revocan, Moica cancela las pendientes que recibiste; las aceptadas siguen su curso.',
     enlace: { etiqueta: 'Ir a la verificación', destino: RUTA_PRESTADOR },
   },
   {
@@ -100,7 +100,7 @@ export const RECORRIDO_DE_PRESTADOR: readonly PasoDeRecorrido[] = [
     titulo: 'Cierra el trabajo',
     quien: 'Prestador, y luego ambas partes',
     texto:
-      'Marcas la solicitud como completada cuando termina el servicio. Si no puedes continuar, la cancelas con un motivo. Después ambos pueden calificarse, sin obligación.',
+      'Marcas la solicitud como completada cuando termina el servicio. Si no puedes continuar, la cancelas con un motivo. Solo si la solicitud quedó completada, no cancelada, pueden calificarse, sin obligación.',
     enlace: { etiqueta: 'Mis solicitudes', destino: RUTA_SOLICITUDES },
   },
 ];
