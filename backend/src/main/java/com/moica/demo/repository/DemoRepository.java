@@ -27,6 +27,44 @@ public class DemoRepository {
         prestador.correo());
   }
 
+  public void crearCalificacionLocal(Long servicio, Long prestador, Long cliente, int puntuacion) {
+    // La transacción ya tiene el bloqueo de la semilla. Solo se insertan solicitudes propias.
+    jdbc.update(
+        """
+        WITH datos(servicio, prestador, cliente, puntuacion) AS (
+          VALUES (CAST(? AS bigint), CAST(? AS bigint), CAST(? AS bigint), CAST(? AS smallint))
+        ), solicitud_nueva AS (
+          INSERT INTO solicitud_servicio (id_cliente, id_servicio_publicado, id_municipio,
+              descripcion_necesidad, indicacion_ubicacion, estado_actual)
+          SELECT d.cliente, d.servicio, p.id_municipio_principal,
+              'Solicitud ficticia de Moica [demo-local-v1]', 'Ubicación de demostración', 'COMPLETADA'
+          FROM datos d JOIN perfil_prestador p ON p.id_prestador = d.prestador
+          WHERE NOT EXISTS (
+            SELECT 1 FROM solicitud_servicio s
+            WHERE s.id_cliente = d.cliente AND s.id_servicio_publicado = d.servicio
+              AND s.descripcion_necesidad = 'Solicitud ficticia de Moica [demo-local-v1]'
+          )
+          RETURNING id_solicitud_servicio
+        ), historial AS (
+          INSERT INTO cambio_estado_solicitud
+              (id_solicitud_servicio, estado_anterior, estado_nuevo, id_actor)
+          SELECT s.id_solicitud_servicio, h.anterior, h.nuevo, h.actor
+          FROM solicitud_nueva s CROSS JOIN datos d
+          CROSS JOIN LATERAL (VALUES (NULL, 'PENDIENTE', d.cliente),
+              ('PENDIENTE', 'ACEPTADA', d.prestador),
+              ('ACEPTADA', 'COMPLETADA', d.prestador)) AS h(anterior, nuevo, actor)
+        )
+        INSERT INTO calificacion_usuario (id_solicitud_servicio, id_calificador,
+            id_calificado, rol_calificado, puntuacion)
+        SELECT s.id_solicitud_servicio, d.cliente, d.prestador, 'PRESTADOR', d.puntuacion
+        FROM solicitud_nueva s CROSS JOIN datos d
+        """,
+        servicio,
+        prestador,
+        cliente,
+        puntuacion);
+  }
+
   /**
    * Si alguien llegó a usar la cuenta: una cuenta sembrada tiene una contraseña aleatoria que nadie
    * conoce, así que nunca abre sesiones ni configura un segundo factor.
