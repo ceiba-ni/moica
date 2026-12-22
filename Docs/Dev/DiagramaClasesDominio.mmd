@@ -418,6 +418,8 @@ classDiagram
     %% Relaciones — Catálogo y Servicios
     %% ==========================================
     PerfilPrestador "1" o-- "0..*" ServicioPublicado : ofrece
+    Usuario "0..*" --> "0..*" ServicioPublicado : guarda
+    Usuario "0..*" --> "0..*" PerfilPrestador : guarda
     CategoriaServicio "1" o-- "0..*" SubcategoriaServicio : agrupa
     SubcategoriaServicio "1" o-- "0..*" ServicioPublicado : clasifica
     ServicioPublicado "1" *-- "0..*" ImagenServicioPublicado : ilustra
