@@ -77,7 +77,7 @@ Cada cuenta guarda y quita servicios y prestadores en dos listas independientes 
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/guardados.spec.ts` › `dos pestañas: la que quedó con la cuenta anterior no lee ni cambia la nueva`
 - **Origen:** ejecutada
-- **Revisión probada:** fe8598b
+- **Revisión probada:** e4e84f2
 - **Entorno:** Windows, `scripts/e2e-local.mjs` con proyecto Compose propio y PostgreSQL 18
 - **Resultado observado:** Aprobada.
 - **Evidencia:** Sin evento de foco y con sesión de menos de 60 s, pulsar «Quitar» responde 409 y la pantalla pasa a la cuenta nueva sin avisos ajenos; al volver Ana su selección sigue intacta; una respuesta en vuelo y «atrás» no recuperan la lista anterior.
