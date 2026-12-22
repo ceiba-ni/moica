@@ -58,7 +58,7 @@ try {
   await waitForBackend();
   check(sql('SELECT count(*) FROM usuario') === '0', 'La base debe nacer sin usuarios');
   const history = sql('SELECT string_agg(version, \',\' ORDER BY installed_rank) FROM flyway_schema_history WHERE success');
-  check(history === '10,11,20,21,22,23,30,31,40,41,42,43,50,51,52,90', `Migraciones inesperadas: ${history}`);
+  check(history === '10,11,20,21,22,23,30,31,40,41,42,43,50,51,52,60,90', `Migraciones inesperadas: ${history}`);
   console.log(`PASS PostgreSQL limpio: 16 migraciones (${history})`);
   docker('exec', '-T', 'frontend', 'nginx', '-t');
   // Ningun X-Forwarded-* del navegador debe sobrevivir: Nginx los reescribe uno
