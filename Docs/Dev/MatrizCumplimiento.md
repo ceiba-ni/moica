@@ -15,6 +15,16 @@ pruebas ejecutadas y el material de apoyo.
 - Se distingue siempre **dónde** se comprobó cada cosa. Una verificación local
   que no deja artefacto enlazable —la instalación de una PWA, por ejemplo— se
   anota describiendo qué se ejecutó y qué se observó, y se marca como local.
+- **Desde #136.** Al integrarse esa norma en `develop`, las entregas nuevas
+  aplicables registran su evidencia en una ficha de `Docs/Dev/Evidencia/`
+  ([procedimiento](Evidencia/README.md)) y esta matriz queda como **registro
+  histórico del MVP**: no se añaden filas por entregas nuevas ni se sobrescribe
+  evidencia previa. Solo se admite una nota excepcional, junto al texto afectado
+  y enlazada a la ficha, cuando una entrega sustituye una regla. Las reglas
+  anteriores de esta sección describen cómo se registró el MVP y siguen
+  valiendo para los PR abiertos antes de esa integración. La
+  [ficha de transición de #139](Evidencia/trazabilidad-entregas.md) documenta
+  las comprobaciones de la herramienta y de las guías.
 
 ## Estados
 

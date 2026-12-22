@@ -73,6 +73,15 @@ Nombre y para qué sirve cada variable, sin valores secretos. Confirma que
 - [ ] No se agregaron variables
 - [ ] Se agregaron y están documentadas en `.env.example` y en el `README.md`
 
+## Evidencia
+
+<!--
+Si el PR cambia comportamiento: ruta de la ficha en `Docs/Dev/Evidencia/` y
+resultado de `node scripts/evidencia.mjs validar --base origin/develop --entrega`.
+Si es exclusivamente documental, escribe «Evidencia: no aplica — <motivo>».
+Procedimiento: `Docs/Dev/Evidencia/README.md`.
+-->
+
 ## Riesgos y pendientes
 
 <!-- Lo que queda incompleto, lo que puede romperse y lo que se decidió posponer. -->
@@ -82,7 +91,8 @@ Nombre y para qué sirve cada variable, sin valores secretos. Confirma que
 - [ ] La rama nace de `develop` actualizado y no incluye cambios ajenos a la tarea
 - [ ] Los commits siguen Conventional Commits con los tipos de `GIT_WORKFLOW.md`
 - [ ] No hay secretos, `.env` reales, tokens ni credenciales versionados
-- [ ] `Docs/Dev/MatrizCumplimiento.md` quedó actualizado con evidencia real
+- [ ] La evidencia real está en la ficha de `Docs/Dev/Evidencia/` (o el PR es exclusivamente documental y declara «Evidencia: no aplica — <motivo>»); la matriz solo recibe notas excepcionales
 - [ ] La documentación afectada (README, variables, comandos) quedó al día
+- [ ] Si hay ficha de evidencia, `validar` no muestra errores ciertos
 - [ ] Las capturas y mediciones de UI están adjuntas al PR y no se versionaron como binarios de evidencia (solo si este PR cambia la interfaz)
 - [ ] Otro integrante del equipo revisará este PR antes de integrarlo
