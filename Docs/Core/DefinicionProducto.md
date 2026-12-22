@@ -1,12 +1,12 @@
 # Moica — Definición base del producto
 
-> Documento de incorporación y referencia funcional para Ceiba. Establece el problema que resuelve Moica, su propuesta de valor, el alcance del MVP y las reglas que orientarán la arquitectura, los diagramas y el modelo de datos.
+> Documento de incorporación y referencia funcional para Ceiba. Describe el producto integrado; las decisiones aprobadas después, aún sin implementar, viven en [`post-mvp.md`](post-mvp.md). Establece el problema que resuelve Moica, su propuesta de valor, el alcance del MVP y las reglas que orientarán la arquitectura, los diagramas y el modelo de datos.
 
 | Dato | Definición |
 |---|---|
 | Estado | Definición funcional consolidada |
 | Equipo | Ceiba |
-| Última actualización | 10 de agosto de 2026 |
+| Última actualización | 19 de diciembre de 2026 |
 
 ---
 
@@ -569,7 +569,10 @@ Las siguientes funciones no se consideran necesarias para la primera versión:
 - Proveedores de insumos, materia prima o equipos.
 - Alquiler de equipos como oferta independiente.
 - Publicaciones abiertas de necesidades y cotizaciones competitivas.
-- Pagos, comisiones o transacciones financieras dentro de Moica.
+- Pagos o transacciones financieras dentro de Moica. Moica no cobra comisión:
+  0 % al cliente y 0 % al prestador. Las decisiones posteriores, incluida la
+  promoción de visibilidad (distinta del pago del servicio), están en
+  [`post-mvp.md` §4](post-mvp.md#4-v12--pagos-en-modo-de-pruebas).
 - Planes premium o límites diferenciados por suscripción.
 - Mapas, GPS o geolocalización automática.
 - Nombres históricos de departamentos o municipios.

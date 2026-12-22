@@ -12,7 +12,7 @@ descartada por ahora (sección 5).
 Cuando el plan cambie, este documento se actualiza en el mismo PR que la
 decisión. Si una fecha compromete la calidad, gana la calidad.
 
-Última revisión: 9 de diciembre de 2026.
+Última revisión: 19 de diciembre de 2026.
 
 ## 1. Plan hasta febrero de 2027
 
@@ -128,13 +128,25 @@ de verdad exige una cuenta de comercio, que normalmente requiere una empresa
 constituida y una cuenta bancaria. Febrero es el objetivo, pero no se fuerza si
 compromete la calidad del mapa.
 
-**Antes de implementar hay que definir**
-([#98](https://github.com/ceiba-ni/moica/issues/98)):
+**Decidido** ([#98](https://github.com/ceiba-ni/moica/issues/98)): Moica cobra
+**0 % de comisión al cliente y 0 % al prestador**, sin importar el importe del
+servicio.
+
+**Antes de implementar hay que definir** (también en #98):
 
 - cómo se acuerda el precio y en qué momento se paga;
-- si Moica cobra comisión, cuánta y a quién;
 - qué pasa con el pago si la solicitud se cancela;
 - cómo funcionan los reembolsos y las disputas.
+
+**Promoción de visibilidad (aprobada, sin implementar).** Es la única venta
+prevista: la aparición prioritaria en búsquedas, con como máximo una «Promoción
+pagada» en la primera página. No altera la reputación, las calificaciones, las
+insignias ni el orden orgánico de los demás servicios. Comprar una promoción y
+pagar un servicio son operaciones distintas: la compra no es una comisión y no
+condiciona el pago. Las condiciones comerciales se investigan en
+[#129](https://github.com/ceiba-ni/moica/issues/129) y la prueba, oculta al
+público y sin cobros ni créditos reales, está en
+[#130](https://github.com/ceiba-ni/moica/issues/130).
 
 El proveedor tiene que operar con comercios de Nicaragua
 ([#99](https://github.com/ceiba-ni/moica/issues/99)). Varios proveedores
