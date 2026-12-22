@@ -231,6 +231,7 @@ function CabeceraDePerfil({ perfil }: { perfil: PerfilPublico }) {
 
       <MetricasDestacadas
         prestador={prestador}
+        trabajosCompletados={perfil.trabajosCompletados}
         cantidadServicios={servicios.length}
         reputacion={reputacionPrestador}
       />
@@ -282,10 +283,12 @@ function AvatarPublico({ prestador }: { prestador: DatosDePrestador }) {
 
 function MetricasDestacadas({
   prestador,
+  trabajosCompletados,
   cantidadServicios,
   reputacion,
 }: {
   prestador: DatosDePrestador;
+  trabajosCompletados: number;
   cantidadServicios: number;
   reputacion: ReputacionPorRol;
 }) {
@@ -297,6 +300,15 @@ function MetricasDestacadas({
         <IconoUsuario className={estilos.iconoMetrica} />
         <p className={estilos.valorMetrica}>{nombreDelTipoPrestador(prestador.tipoPrestador)}</p>
         <p className={estilos.etiquetaMetrica}>Tipo de prestador</p>
+      </li>
+      <li className={estilos.metrica}>
+        <IconoHerramienta className={estilos.iconoMetrica} />
+        <p className={estilos.valorMetrica}>{trabajosCompletados}</p>
+        <p className={estilos.etiquetaMetrica}>
+          {trabajosCompletados === 1
+            ? 'trabajo completado en Moica'
+            : 'trabajos completados en Moica'}
+        </p>
       </li>
       <li className={estilos.metrica}>
         <IconoMaletin className={estilos.iconoMetrica} />
@@ -391,7 +403,7 @@ function PortafolioPublico({ portafolio }: { portafolio: PerfilPublico['portafol
         Portafolio
       </h2>
       {portafolio.length === 0 ? (
-        <p className={estilos.vacio}>Este prestador todavía no publicó trabajos.</p>
+        <p className={estilos.vacio}>Este prestador todavía no agregó trabajos a su portafolio.</p>
       ) : (
         <ul className={estilos.portafolio}>
           {portafolio.map((trabajo) => (

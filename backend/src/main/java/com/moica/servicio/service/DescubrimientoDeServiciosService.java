@@ -18,6 +18,7 @@ import com.moica.servicio.entity.EstadoServicio;
 import com.moica.servicio.entity.ServicioPublicado;
 import com.moica.servicio.repository.ImagenServicioPublicadoRepository;
 import com.moica.servicio.repository.ServicioPublicadoRepository;
+import com.moica.solicitud.service.SolicitudServicioService;
 import com.moica.usuario.service.UsuarioService;
 import java.util.List;
 import java.util.Locale;
@@ -52,6 +53,7 @@ public class DescubrimientoDeServiciosService {
   private final TrabajoPortafolioService portafolio;
   private final UsuarioService usuarios;
   private final ReputacionService reputaciones;
+  private final SolicitudServicioService solicitudes;
 
   public DescubrimientoDeServiciosService(
       ServicioPublicadoRepository servicios,
@@ -60,7 +62,8 @@ public class DescubrimientoDeServiciosService {
       CatalogoDeServiciosService catalogo,
       TrabajoPortafolioService portafolio,
       UsuarioService usuarios,
-      ReputacionService reputaciones) {
+      ReputacionService reputaciones,
+      SolicitudServicioService solicitudes) {
     this.servicios = servicios;
     this.imagenes = imagenes;
     this.perfiles = perfiles;
@@ -68,6 +71,7 @@ public class DescubrimientoDeServiciosService {
     this.portafolio = portafolio;
     this.usuarios = usuarios;
     this.reputaciones = reputaciones;
+    this.solicitudes = solicitudes;
   }
 
   /** Listado público combinando texto, categoría o subcategoría y municipio. */
@@ -144,7 +148,11 @@ public class DescubrimientoDeServiciosService {
             : List.of();
 
     return PerfilPublicoDePrestador.de(
-        prestador, portafolio.listarPublicos(idPrestador), publicados, reputacion);
+        prestador,
+        portafolio.listarPublicos(idPrestador),
+        publicados,
+        reputacion,
+        solicitudes.trabajosCompletadosDe(idPrestador));
   }
 
   private ResumenPublicoDeServicio aResumen(

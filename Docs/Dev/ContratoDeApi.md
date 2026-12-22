@@ -411,6 +411,12 @@ identidades de quienes calificaron. `promedio` es `null` mientras no haya
 ninguna calificacion; **no se envia `0.0`**. El listado resuelve los agregados
 de todos sus prestadores con una sola consulta agrupada.
 
+El perfil publico (solo `GET /api/prestadores/{id}`) lleva ademas
+`trabajosCompletados`, un entero mayor o igual que cero: las solicitudes en
+`COMPLETADA` en las que esa persona fue el prestador. No cuenta lo que contrato
+como cliente ni depende de los servicios visibles, del portafolio o de las
+calificaciones. Solo viaja la cifra, sin clientes ni solicitudes.
+
 `admiteContratacion` avisa si hoy se podria solicitar. Es falso cuando el
 prestador no esta disponible. Solicitar vive en `/api/solicitudes`; este campo
 no revela contactos.

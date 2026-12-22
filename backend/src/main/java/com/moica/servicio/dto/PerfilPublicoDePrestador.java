@@ -14,13 +14,17 @@ import java.util.List;
  *
  * <p>{@code reputacionPrestador} es el mismo agregado que llevan sus tarjetas: la reputación es de
  * la persona, no de cada servicio.
+ *
+ * <p>{@code trabajosCompletados} cuenta las solicitudes completadas como prestador. No depende de
+ * los servicios visibles, del portafolio ni de las calificaciones.
  */
 public record PerfilPublicoDePrestador(
     DatosPublicosDePrestador prestador,
     List<DatosDeTrabajo> portafolio,
     List<ResumenPublicoDeServicio> servicios,
     boolean admiteContratacion,
-    ReputacionPorRol reputacionPrestador) {
+    ReputacionPorRol reputacionPrestador,
+    long trabajosCompletados) {
 
   public PerfilPublicoDePrestador {
     portafolio = List.copyOf(portafolio);
@@ -31,12 +35,14 @@ public record PerfilPublicoDePrestador(
       DatosPublicosDePrestador prestador,
       List<DatosDeTrabajo> portafolio,
       List<ResumenPublicoDeServicio> servicios,
-      ReputacionPorRol reputacionPrestador) {
+      ReputacionPorRol reputacionPrestador,
+      long trabajosCompletados) {
     return new PerfilPublicoDePrestador(
         prestador,
         portafolio,
         servicios,
         prestador.disponibilidad() == EstadoDisponibilidad.DISPONIBLE,
-        reputacionPrestador);
+        reputacionPrestador,
+        trabajosCompletados);
   }
 }
