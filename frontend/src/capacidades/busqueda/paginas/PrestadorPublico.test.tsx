@@ -86,7 +86,8 @@ describe('Perfil público del prestador', () => {
     expect(screen.getByText('Plomería')).toBeVisible();
     expect(screen.getByText('Managua, NIC')).toBeVisible();
     expect(screen.getByText('Verificado')).toBeVisible();
-    expect(screen.getByLabelText('Calificación 4.3 de 5, 3 calificaciones')).toBeVisible();
+    // Cabecera y sección de reseñas leen el mismo agregado.
+    expect(screen.getAllByLabelText('Calificación 4.3 de 5, 3 calificaciones')).toHaveLength(2);
   });
 
   it('sin calificaciones lo dice y no muestra un promedio de cero', async () => {
@@ -102,21 +103,29 @@ describe('Perfil público del prestador', () => {
     expect(screen.queryByText('0.0')).not.toBeInTheDocument();
   });
 
-  it('lista reseñas individuales con nombre, estrellas y comentario', async () => {
+  it('resume las reseñas con el agregado real y sin comentarios inventados', async () => {
     api.responder(RUTA_PERFIL, { estado: 200, cuerpo: perfilPublicoDeEjemplo() });
 
     renderizarConProveedores(<App />, '/explorar/prestadores/1');
 
     await screen.findByRole('heading', { name: 'Reseñas de clientes' });
-    expect(screen.getByText('María Gómez')).toBeVisible();
-    expect(screen.getByText(/100% recomendado/)).toBeVisible();
-    expect(screen.getByText('Ana López')).toBeVisible();
-    expect(screen.getByText('Luis Martínez')).toBeVisible();
-    expect(screen.getByText('Carmen Ruiz')).toBeVisible();
-    expect(screen.getAllByLabelText('5 de 5 estrellas').length).toBeGreaterThan(0);
-    expect(screen.getByLabelText('4 de 5 estrellas')).toBeVisible();
-    expect(screen.queryByText('Clientes de Moica')).not.toBeInTheDocument();
-    expect(screen.queryByText(/calificaciones de solicitudes completadas/)).not.toBeInTheDocument();
+    expect(screen.getAllByLabelText('Calificación 4.3 de 5, 3 calificaciones')).toHaveLength(2);
+    expect(screen.queryByText('María Gómez')).not.toBeInTheDocument();
+    expect(screen.queryByText(/100% recomendado/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  });
+
+  it('dice que todavía no hay reseñas cuando el prestador no tiene calificaciones', async () => {
+    api.responder(RUTA_PERFIL, {
+      estado: 200,
+      cuerpo: perfilPublicoDeEjemplo(reputacionVaciaDeEjemplo()),
+    });
+
+    renderizarConProveedores(<App />, '/explorar/prestadores/1');
+
+    await screen.findByRole('heading', { name: 'Reseñas de clientes' });
+    expect(screen.getByText('Todavía no recibió calificaciones.')).toBeVisible();
+    expect(screen.queryByText('María Gómez')).not.toBeInTheDocument();
   });
 
   it('no pinta las cifras ficticias de la maqueta en la cabecera', async () => {
@@ -125,7 +134,7 @@ describe('Perfil público del prestador', () => {
     renderizarConProveedores(<App />, '/explorar/prestadores/1');
 
     await screen.findByRole('heading', { name: 'Taller La Esperanza' });
-    expect(screen.getByLabelText('Calificación 4.3 de 5, 3 calificaciones')).toBeVisible();
+    expect(screen.getAllByLabelText('Calificación 4.3 de 5, 3 calificaciones')).toHaveLength(2);
     expect(screen.queryByText('4.8')).not.toBeInTheDocument();
     expect(screen.queryByText(/120 reseñas/)).not.toBeInTheDocument();
     expect(screen.queryByText(/5\+ años/)).not.toBeInTheDocument();
@@ -188,7 +197,9 @@ describe('Perfil público del prestador', () => {
         .getAllByRole('link', { name: 'Moica, ir al inicio' })
         .every((enlace) => enlace.getAttribute('href') === '/')
     ).toBe(true);
-    expect(screen.getByRole('button', { name: 'Notificaciones, hay avisos' })).toBeVisible();
+    // Sin datos que lo confirmen, ninguna campana anuncia avisos.
+    expect(screen.queryByRole('button', { name: /hay avisos/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Notificaciones' }).length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toBeVisible();
     expect(screen.getByRole('contentinfo')).toBeVisible();
     expect(

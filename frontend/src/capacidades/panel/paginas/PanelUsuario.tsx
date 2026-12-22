@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router';
 
 import logoHorizontal from '../../../assets/logos/moica-horizontal.png';
 import logoIcono from '../../../assets/logos/moica-icono.svg';
+import { DESTINOS_DE_BARRA } from '../../destinosDeBarra';
 import { RUTA_ADMIN } from '../../admin';
 import {
   RUTA_SEGURIDAD,
@@ -44,13 +45,6 @@ import formulario from '../../../comun/estilos/formulario.module.css';
 import { actividadReciente, inicialDe, primerNombreDe, tareasProximas } from '../presentacion';
 import { RUTA_PANEL } from '../rutas';
 import estilos from './panel.module.css';
-
-const DESTINOS_DE_BARRA = {
-  inicio: RUTA_PANEL,
-  mensajes: RUTA_MENSAJES,
-  perfil: RUTA_PRESTADOR,
-  configuracion: RUTA_SEGURIDAD,
-};
 
 /**
  * Panel de actividad del prestador: métricas, solicitudes y atajos de gestión.

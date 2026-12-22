@@ -2,9 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 
-import { motivoDeLaSalida, olvidarDatosPrivados } from '../cacheDeSesion';
+import { CLAVE_DE_SESION, motivoDeLaSalida, olvidarDatosPrivados } from '../cacheDeSesion';
 import { rutaDeInicioSesion } from '../rutas';
-import { CLAVE_DE_SESION, useSesionActual } from './useSesionActual';
+import { useSesionActual } from './useSesionActual';
 
 /**
  * Vigila la sesión mientras Moica esté abierta, en la pantalla que sea.

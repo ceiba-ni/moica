@@ -180,7 +180,8 @@ function SolicitudDelCaso({
                 : `${cambio.estadoAnterior.toLowerCase()} → ${cambio.estadoNuevo.toLowerCase()}`}
             </p>
             <p className={propios.hitoDetalle}>
-              {cambio.nombreActor} · {fechaLegible(cambio.fechaCambio)}
+              {cambio.porRevocacionBasica ? 'Moica' : cambio.nombreActor} ·{' '}
+              {fechaLegible(cambio.fechaCambio)}
               {cambio.motivo !== null && ` · ${cambio.motivo}`}
             </p>
           </li>

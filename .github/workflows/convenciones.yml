@@ -38,3 +38,52 @@ jobs:
           SHA_BASE: ${{ github.event.pull_request.base.sha }}
           SHA_CABEZA: ${{ github.event.pull_request.head.sha }}
         run: ./.github/scripts/validar-convenciones.sh commits "$SHA_BASE" "$SHA_CABEZA"
+
+  # Informativo (#136): muestra las fichas de evidencia validadas en el resumen del job.
+  # Un hallazgo documental no deja el job en rojo; un fallo de la propia herramienta, sí.
+  # Solo lectura: sin secretos, sin escritura en el PR y sin comentarios automáticos.
+  evidencia:
+    name: Evidencia (informativo)
+    if: github.event.action != 'edited'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Preparar Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+
+      # La rama base llega por variable de entorno, no interpolada en el script.
+      - name: Pruebas de la herramienta (solo si el PR la cambia)
+        env:
+          RAMA_BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          git diff --name-only "origin/${RAMA_BASE}...HEAD" > "$RUNNER_TEMP/cambios.txt"
+          if grep -q '^scripts/evidencia' "$RUNNER_TEMP/cambios.txt"; then
+            node --test scripts/evidencia.test.mjs
+          else
+            echo "El PR no cambia la herramienta: no se repiten sus pruebas."
+          fi
+
+      - name: Validar las fichas de evidencia
+        env:
+          RAMA_BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          if [ ! -f scripts/evidencia.mjs ]; then
+            echo "Esta base todavía no incluye scripts/evidencia.mjs: no hay nada que validar." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          codigo=0
+          node scripts/evidencia.mjs validar --base "origin/${RAMA_BASE}" --entrega --markdown > "$RUNNER_TEMP/evidencia.md" || codigo=$?
+          cat "$RUNNER_TEMP/evidencia.md" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$codigo" -ge 2 ]; then
+            echo "La herramienta de evidencia falló (código $codigo)." >&2
+            exit "$codigo"
+          fi
+          if [ "$codigo" -eq 1 ]; then
+            echo "Hay hallazgos de evidencia. Son informativos: ver el resumen del job."
+          fi

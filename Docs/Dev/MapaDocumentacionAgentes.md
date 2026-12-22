@@ -16,6 +16,9 @@ escrito en el apartado 1 de `DecisionesTecnicas.md`, no aquí:
 grep -n '^## 1\.' Docs/Dev/DecisionesTecnicas.md
 ```
 
+`DefinicionProducto.md` describe el producto integrado; `post-mvp.md` contiene
+las decisiones posteriores, que pasan a la definición cuando se implementan.
+
 Es un apartado corto: se lee entero cuando hay una contradicción real y no se
 abre por rutina. `Docs/Core/DocumentoBase.md` y `Docs/Dev/PlanImplementacionMvp.md`
 son históricos y no se programa a partir de ellos.
@@ -24,7 +27,7 @@ son históricos y no se programa a partir de ellos.
 
 | Materia | Fuente | Se abre cuando | No hace falta si |
 |---|---|---|---|
-| Alcance funcional, actores, estados, reglas de negocio | `Docs/Core/DefinicionProducto.md` | falta una regla funcional para decidir | el código vecino y su contrato ya la fijan |
+| Alcance funcional, actores, estados, reglas de negocio del producto integrado | `Docs/Core/DefinicionProducto.md` | falta una regla funcional para decidir | el código vecino y su contrato ya la fijan |
 | Decisiones técnicas con identificador (`D-SEC-01`, `D-MOD-03`, …) | `Docs/Dev/DecisionesTecnicas.md` §2 | el código cita una decisión o se valora cambiarla | — |
 | Permisos por acción y efectos del estado de cuenta | `Docs/Dev/DecisionesTecnicas.md` §3 | se añade o cambia un endpoint, un rol o una guardia | no se toca autorización |
 | Definition of Done común | `Docs/Core/GIT_WORKFLOW.md` §5 | antes de cerrar y abrir el PR | — |
@@ -33,12 +36,15 @@ son históricos y no se programa a partir de ellos.
 | Convenciones de código | `Docs/Dev/ESTANDARES_CODIGO.md` | hay duda sobre estructura, nombres o capas | el código vecino ya resuelve la duda |
 | Ramas, commits, PR y promoción a `main` | `Docs/Core/GIT_WORKFLOW.md` | hay duda sobre nomenclatura, destino de un PR o evidencia visual | — |
 | Restricciones técnicas del MVP (stack, prohibiciones) | `Docs/Core/prompt.md` | se valora una dependencia, un patrón o una tecnología | `ESTANDARES_CODIGO.md` §12 ya lo prohíbe o lo permite |
-| Exclusiones expresas | `Docs/Core/post-mvp.md` | se duda de si algo pertenece al MVP | — |
+| Decisiones posteriores al MVP (aprobadas, sin implementar) y exclusiones expresas | `Docs/Core/post-mvp.md` | se duda de si algo pertenece al MVP o se busca lo decidido para después | — |
 | Qué está hecho de verdad y con qué evidencia | `Docs/Dev/MatrizCumplimiento.md` y los PR fusionados | al registrar evidencia o comprobar si algo ya existe | basta consultar el PR en GitHub |
 | Levantar y usar el entorno local | `Docs/Dev/GuiaEntornoLocal.md` | cambian comandos, puertos o variables | — |
 | Almacenamiento de archivos (bucket público de imágenes y bucket privado de expedientes) | `Docs/Dev/Almacenamiento.md` | se toca subida, entrega temporal o claves opacas | — |
 | Despliegue productivo, Docker y smoke | `Docs/Dev/DespliegueProduccion.md` | se toca imagen, Nginx, perfil `prod` o smoke | — |
 | Identidad visual, tokens, voz y accesibilidad | `Docs/Design/` y `Docs/Marketing/` | se crea pantalla o componente nuevo | se reutilizan componentes y tokens ya existentes |
+| Evidencia por entrega: fichas, búsqueda y validación (#136) | `Docs/Dev/Evidencia/README.md` | se crea, busca o valida la ficha de un PR | el PR es exclusivamente documental |
+
+**Evidencia de entregas nuevas.** La fila «Qué está hecho de verdad y con qué evidencia» describe el MVP (matriz y PR fusionados). Para las entregas posteriores a la norma de #136, la evidencia está en su ficha: ver la fila anterior.
 
 ## 3. Documentos caros
 

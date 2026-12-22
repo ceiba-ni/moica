@@ -28,7 +28,7 @@ Copy-Item .env.example .env
 | `MOICA_PGADMIN_PORT` | Puerto web de pgAdmin | Docker Compose |
 | `MOICA_BACKEND_PORT` | Puerto de Spring Boot | Backend y proxy de Vite |
 | `MOICA_JWT_SECRETO` | Clave con la que se firma el JWT de sesion (minimo 32 bytes) | Backend |
-| `MOICA_SESION_DURACION` | Cuanto dura una sesion, en formato ISO-8601 (por omision `P7D`) | Backend |
+| `MOICA_SESION_DURACION` | Duracion con Recordarme (ISO-8601, por omision `P7D`). Sin marcar se aplica el menor plazo entre este valor y doce horas | Backend |
 | `MOICA_COOKIE_SEGURA` | Marca `Secure` en las cookies; `false` en desarrollo, `true` en produccion | Backend |
 | `MOICA_TOTP_CLAVE_CIFRADO` | Clave con la que se cifra el secreto TOTP de cada cuenta (Base64 de 16, 24 o 32 bytes) | Backend |
 | `MOICA_ADMIN_CORREO` | Correo de una cuenta ya registrada que recibe el rol administrativo al arrancar; vacia por omision | Backend |
@@ -196,17 +196,43 @@ Para detener los servicios:
 docker compose down
 ```
 
+## Cargar el catálogo de demostración
+
+Desde la raíz del clon, con Node 22 y un motor Docker local en ejecución con
+Compose v2.20 o posterior:
+
+```sh
+node scripts/seed-demo.mjs
+```
+
+Funciona en PowerShell y en las terminales de Linux y macOS. Docker construye el
+cargador con Java 21. En el primer uso necesita acceso a las imágenes base y las
+dependencias de Maven. Usa `.env` si existe y `.env.example` en un clon limpio.
+El destino debe ser el PostgreSQL de este Compose y `MOICA_DB_HOST` debe ser
+`localhost` o `127.0.0.1`. Si usas `DOCKER_HOST`, quítalo de la sesión y
+selecciona un contexto local con `docker context use`.
+
+Espera a PostgreSQL, aplica las migraciones pendientes y muestra
+`Demo sincronizada`. En una base nueva crea seis prestadores, nueve servicios
+y cuatro calificaciones ficticias para comparar perfiles.
+Al repetirlo conserva la base y reutiliza los identificadores. Deja PostgreSQL
+listo para el arranque normal del backend y frontend. Para ese arranque en un
+clon limpio, copia `.env.example` a `.env` como indica esta guía.
+
+Si el nombre del contenedor o el puerto ya pertenece a otro entorno, coordina
+su uso antes de continuar. Para una base de ensayo separada se puede definir
+un `COMPOSE_PROJECT_NAME`, un `MOICA_DB_CONTENEDOR` y un `MOICA_DB_PORT`
+propios. Si la base ya se inicializó con otras credenciales, recupera su
+configuración local antes de repetir el comando.
+Si queda un volumen tras ejecutar `docker compose down`, comprueba que
+pertenece al clon, recupera la base con `docker compose up -d postgres` y
+repite la carga.
+
+El arranque normal conserva la opción de demo desactivada por defecto. Los
+perfiles disponibles, los datos que se conservan y el alcance público están en
+[DatosDemostracion.md](DatosDemostracion.md).
+
 ## Backend
-
-Para poblar la exploración con contenido ficticio, definir temporalmente
-`MOICA_SEED_DEMO_ENABLED=true` en el entorno del backend o en `.env` y reiniciarlo.
-La propiedad es `false` por omisión. Al terminar, volver a `false`: los datos
-permanecen. Es independiente de los fixtures de `frontend/e2e/support.ts`.
-El catálogo, los mapeos opcionales `MOICA_SEED_DEMO_IMAGENES_*` y los límites se
-describen en [DatosDemostracion.md](DatosDemostracion.md). No hace falta R2 para
-crear perfiles y servicios; los objetos públicos conocidos se reutilizan solo
-cuando la base pública coincide con la comprobada.
-
 
 ```bash
 cd backend
@@ -215,7 +241,7 @@ cd backend
 
 En Windows PowerShell se usa `.\mvnw.cmd` en lugar de `./mvnw`.
 
-La API queda en `http://localhost:8080`. Flyway esta habilitado y aplica al arrancar las migraciones de `src/main/resources/db/migration`. Los rangos posteriores a `V23` —verificacion (`V30`), servicios (`V31`), solicitudes, mensajes y calificaciones (`V40`–`V42`), moderacion (`V50`–`V52`) y la taxonomia de demostracion (`V90`)— se aplican en el mismo arranque. `spring.flyway.out-of-order=true` permite insertar una version intermedia, como `V40`, cuando `V90` ya esta aplicada en un entorno existente.
+La API queda en `http://localhost:8080`. Flyway esta habilitado y aplica al arrancar las migraciones de `src/main/resources/db/migration`. Los rangos posteriores a `V23` —verificacion (`V30`), servicios (`V31`), solicitudes, mensajes y calificaciones (`V40`–`V43`), moderacion (`V50`–`V52`) y la taxonomia de demostracion (`V90`)— se aplican en el mismo arranque. `spring.flyway.out-of-order=true` permite insertar una version intermedia, como `V40`, cuando `V90` ya esta aplicada en un entorno existente.
 
 El arranque lo describe asi:
 
@@ -231,11 +257,12 @@ Migrating schema "public" to version "31 - crear categorias y servicios publicad
 Migrating schema "public" to version "40 - crear solicitudes e historial de estados"
 Migrating schema "public" to version "41 - crear mensajes de solicitud"
 Migrating schema "public" to version "42 - crear calificaciones de usuario"
+Migrating schema "public" to version "43 - identificar cancelaciones por revocacion basica"
 Migrating schema "public" to version "50 - crear casos medidas e historial scd2"
 Migrating schema "public" to version "51 - proteger vigencias scd2 con exclusion temporal"
 Migrating schema "public" to version "52 - exigir una sola medida vigente por cuenta"
 Migrating schema "public" to version "90 - cargar taxonomia de demostracion"
-Successfully applied 15 migrations to schema "public", now at version v90
+Successfully applied 16 migrations to schema "public", now at version v90
 ```
 
 Hibernate arranca con `ddl-auto=validate`: si el esquema y las entidades dejaran de coincidir, la aplicacion no arrancaria. El esquema lo crea Flyway y solo Flyway.

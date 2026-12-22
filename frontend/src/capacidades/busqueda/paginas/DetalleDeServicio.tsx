@@ -6,7 +6,6 @@ import { ErrorDeApi } from '../../../comun/api';
 import {
   Boton,
   IconoCasa,
-  IconoCheckCirculo,
   IconoEstrella,
   IconoGuardar,
   IconoPin,
@@ -32,12 +31,6 @@ import type {
   ReputacionPorRol,
 } from '../tipos';
 import estilos from './detalleServicio.module.css';
-
-const GARANTIAS = [
-  'Instalaciones y reparaciones garantizadas',
-  'Atención con materiales incluidos o mano de obra',
-  'Disponibilidad en el municipio indicado',
-] as const;
 
 /** Detalle público de un servicio visible. La solicitud se envía desde aquí. */
 export default function DetalleDeServicio() {
@@ -289,15 +282,6 @@ function FichaDeContratacion({ servicio }: { servicio: DetallePublicoDeServicio 
       </div>
 
       <p className={estilos.subtitulo}>{servicio.nombreSubcategoria}</p>
-
-      <ul className={estilos.garantias}>
-        {GARANTIAS.map((garantia) => (
-          <li key={garantia}>
-            <IconoCheckCirculo className={estilos.iconoCheck} />
-            <span>{garantia}</span>
-          </li>
-        ))}
-      </ul>
 
       <div className={estilos.acciones}>
         <div className={estilos.ctaSolicitud}>

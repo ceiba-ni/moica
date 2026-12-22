@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.moica.NavegadorDePrueba;
 import java.net.http.HttpResponse;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -84,18 +86,7 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
     NavegadorDePrueba sinBasica = cuentaAutenticada("sin.basica@moica.test");
     assertThat(sinBasica.post(RUTA_PERFIL, solicitudDePerfil()).statusCode())
         .isEqualTo(HttpStatus.CREATED.value());
-    Long idServicioAjeno =
-        jdbc.queryForObject(
-            """
-            INSERT INTO servicio_publicado
-                (id_prestador, id_subcategoria_servicio, nombre, descripcion, estado)
-            VALUES (?, ?, 'Sin básica', 'Descripción', 'ACTIVO')
-            RETURNING id_servicio_publicado
-            """,
-            Long.class,
-            idDe("sin.basica@moica.test"),
-            idSubcategoria("Plomería"));
-    assertThat(idServicioAjeno).isNotNull();
+    long idServicioAjeno = insertarServicioActivoDe("sin.basica@moica.test");
 
     HttpResponse<String> respuesta =
         cliente.post(RUTA_SOLICITUDES, pedidoDeSolicitud(idServicioAjeno));
@@ -173,27 +164,156 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
   }
 
   @Test
-  void trasRevocarLaBasicaElPrestadorNoAceptaUnaPendientePeroCierraLasDemas() {
-    long aceptadaAntes = idDeSolicitud(enviarSolicitud(cliente, idServicio));
-    assertThat(aceptar(navegador, aceptadaAntes).statusCode()).isEqualTo(HttpStatus.OK.value());
-    long paraAceptar = idDeSolicitud(enviarSolicitud(cliente, idServicio));
-    long paraRechazar = idDeSolicitud(enviarSolicitud(cliente, idServicio));
+  void revocarExigeRolYSegundoFactorSinTocarLaPendiente() {
+    long pendiente = idDeSolicitud(enviarSolicitud(cliente, idServicio));
+    NavegadorDePrueba admin = abrirNavegador();
+    registrar(admin, CORREO_OTRO_ADMIN, CLAVE);
+    darRolAdministrativo(CORREO_OTRO_ADMIN);
+    iniciarSesion(admin, CORREO_OTRO_ADMIN, CLAVE);
+    activarSegundoFactor(cliente);
+    assertThat(revocarBasica(cliente).statusCode()).isEqualTo(403);
+    assertThat(revocarBasica(admin).statusCode()).isEqualTo(403);
+    assertThat(estadoDeLaSolicitud(basica)).isEqualTo("APROBADA");
+    assertThat(estadoActualEnBase(pendiente)).isEqualTo("PENDIENTE");
+    assertThat(cambiosRegistrados(pendiente)).isOne();
+  }
 
-    revocarLaBasicaDelPrestador();
+  @Test
+  void revocarLaBasicaCancelaSoloLasRecibidasPendientes() {
+    NavegadorDePrueba revisor = administradora(CORREO_OTRO_ADMIN);
+    long idRevisor = idDe(CORREO_OTRO_ADMIN);
+    jdbc.update(
+        "UPDATE usuario SET nombre_completo = 'Revisora Privada' WHERE id_usuario = ?", idRevisor);
+    long aceptada = idDeSolicitud(enviarSolicitud(cliente, idServicio));
+    assertThat(aceptar(navegador, aceptada).statusCode()).isEqualTo(200);
+    long pendiente = idDeSolicitud(enviarSolicitud(cliente, idServicio));
+    long segundoServicio = idDe(crearServicio("Reparación de tuberías"));
+    assertThat(activar(segundoServicio).statusCode()).isEqualTo(200);
+    long otra = idDeSolicitud(enviarSolicitud(cuentaAutenticada(CORREO_TERCERO), segundoServicio));
 
-    HttpResponse<String> respuesta = aceptar(navegador, paraAceptar);
-    assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
-    assertThat(codigoDeError(respuesta)).isEqualTo("VERIFICACION_BASICA_REQUERIDA");
-    assertThat(estadoActualEnBase(paraAceptar)).isEqualTo("PENDIENTE");
-    assertThat(cambiosRegistrados(paraAceptar)).isEqualTo(1);
+    assertThat(cancelar(revisor, pendiente).statusCode()).isEqualTo(404);
+    assertThat(revocarBasica(revisor).statusCode()).isEqualTo(200);
+    assertThat(nivelDelPerfil()).isEqualTo("SIN_VERIFICAR");
+    for (long id : new long[] {pendiente, otra}) {
+      assertThat(estadoActualEnBase(id)).isEqualTo("CANCELADA");
+      assertThat(cambiosRegistrados(id)).isEqualTo(2);
+      assertThat(
+              jdbc.queryForObject(
+                  """
+                  SELECT count(*) FROM cambio_estado_solicitud c
+                  JOIN solicitud_verificacion_prestador v ON v.id_solicitud_verificacion = ?
+                  WHERE c.id_solicitud_servicio = ? AND c.por_revocacion_basica
+                    AND c.id_actor = ? AND c.id_actor = v.id_administrador_revisor
+                    AND c.fecha_cambio = v.fecha_resolucion
+                    AND v.observacion_resolucion = 'Nota privada del expediente'
+                    AND c.motivo = 'El prestador dejó de tener la verificación básica.'
+                  """,
+                  Integer.class,
+                  basica,
+                  id,
+                  idRevisor))
+          .isOne();
+    }
 
-    assertThat(rechazar(navegador, paraRechazar).statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(estadoActualEnBase(paraRechazar)).isEqualTo("RECHAZADA");
-    assertThat(cancelar(cliente, paraAceptar).statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(estadoActualEnBase(paraAceptar)).isEqualTo("CANCELADA");
+    for (NavegadorDePrueba parte : new NavegadorDePrueba[] {cliente, navegador}) {
+      HttpResponse<String> detalle = parte.get(RUTA_SOLICITUDES + "/" + pendiente);
+      assertThat(detalle.body())
+          .doesNotContain("Revisora Privada", "Nota privada", "idAdministrador");
+      JsonNode historial = json(detalle).get("historial");
+      assertThat(historial).hasSize(2);
+      assertThat(historial.get(0).get("idActor").asLong()).isEqualTo(idDe(CORREO_CLIENTE));
+      assertThat(historial.get(0).get("nombreActor").asText()).isNotBlank();
+      assertThat(historial.get(0).get("porRevocacionBasica").asBoolean()).isFalse();
+      JsonNode cambio = historial.get(1);
+      assertThat(cambio.get("porRevocacionBasica").asBoolean()).isTrue();
+      assertThat(cambio.get("idActor").isNull()).isTrue();
+      assertThat(cambio.get("nombreActor").isNull()).isTrue();
+      assertThat(cambio.get("motivo").asText())
+          .isEqualTo("El prestador dejó de tener la verificación básica.");
+    }
 
-    assertThat(completar(navegador, aceptadaAntes).statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(estadoActualEnBase(aceptadaAntes)).isEqualTo("COMPLETADA");
+    for (HttpResponse<String> intento :
+        List.of(
+            aceptar(navegador, pendiente),
+            rechazar(navegador, pendiente),
+            cancelar(cliente, pendiente))) {
+      assertThat(intento.statusCode()).isEqualTo(409);
+      assertThat(codigoDeError(intento)).isEqualTo("TRANSICION_NO_PERMITIDA");
+    }
+    assertThat(estadoActualEnBase(aceptada)).isEqualTo("ACEPTADA");
+    assertThat(completar(navegador, aceptada).statusCode()).isEqualTo(200);
+    aprobarBasica(revisor);
+    assertThat(estadoActualEnBase(pendiente)).isEqualTo("CANCELADA");
+    assertThat(cambiosRegistrados(pendiente)).isEqualTo(2);
+  }
+
+  @Test
+  void revocarNoTocaLasSolicitudesEnviadasAOtroPrestador() {
+    NavegadorDePrueba otro = cuentaAutenticada(CORREO_TERCERO);
+    assertThat(otro.post(RUTA_PERFIL, solicitudDePerfil()).statusCode()).isEqualTo(201);
+    jdbc.update(
+        "UPDATE perfil_prestador SET nivel_verificacion = 'VERIFICADO_BASICO' WHERE id_prestador = ?",
+        idDe(CORREO_TERCERO));
+    long ajeno = insertarServicioActivoDe(CORREO_TERCERO);
+    long enviada = idDeSolicitud(enviarSolicitud(navegador, ajeno));
+    long ajena = idDeSolicitud(enviarSolicitud(cliente, ajeno));
+    assertThat(revocarBasica(administradora(CORREO_OTRO_ADMIN)).statusCode()).isEqualTo(200);
+    for (long id : new long[] {enviada, ajena}) {
+      assertThat(estadoActualEnBase(id)).isEqualTo("PENDIENTE");
+      assertThat(cambiosRegistrados(id)).isOne();
+    }
+  }
+
+  @Test
+  void revocarSoloLaProfesionalPermiteAceptar() {
+    NavegadorDePrueba admin = administradora(CORREO_OTRO_ADMIN);
+    long id = idDeSolicitud(enviarSolicitud(cliente, idServicio));
+    long profesional =
+        json(enviarExpediente("PROFESIONAL", certificado()))
+            .get("idSolicitudVerificacion")
+            .asLong();
+    String ruta = RUTA_REVISION + "/" + profesional;
+    assertThat(admin.post(ruta + "/toma", Map.of()).statusCode()).isEqualTo(200);
+    assertThat(admin.post(ruta + "/aprobacion", Map.of()).statusCode()).isEqualTo(200);
+    assertThat(admin.post(ruta + "/revocacion", Map.of("observacion", "Nota privada")).statusCode())
+        .isEqualTo(200);
+    assertThat(nivelDelPerfil()).isEqualTo("VERIFICADO_BASICO");
+    assertThat(cambiosRegistrados(id)).isOne();
+    assertThat(aceptar(navegador, id).statusCode()).isEqualTo(200);
+  }
+
+  @Test
+  void unaPendienteAntiguaSinBasicaNoPuedeAceptarse() {
+    long id = idDeSolicitud(enviarSolicitud(cliente, idServicio));
+    jdbc.update(
+        "UPDATE perfil_prestador SET nivel_verificacion = 'SIN_VERIFICAR' WHERE id_prestador = ?",
+        idDe(CORREO));
+    HttpResponse<String> intento = aceptar(navegador, id);
+    assertThat(intento.statusCode()).isEqualTo(409);
+    assertThat(codigoDeError(intento)).isEqualTo("VERIFICACION_BASICA_REQUERIDA");
+    assertThat(cambiosRegistrados(id)).isOne();
+  }
+
+  @Test
+  void siFallaElSegundoCambioSeRevierteTambienLaRevocacion() {
+    long primera = idDeSolicitud(enviarSolicitud(cliente, idServicio));
+    long segunda = idDeSolicitud(enviarSolicitud(cliente, idServicio));
+    NavegadorDePrueba admin = administradora(CORREO_OTRO_ADMIN);
+    jdbc.execute(
+        "ALTER TABLE cambio_estado_solicitud ADD CONSTRAINT ck_fallo_prueba CHECK (NOT por_revocacion_basica OR id_solicitud_servicio <> "
+            + segunda
+            + ")");
+    try {
+      assertThat(revocarBasica(admin).statusCode()).isEqualTo(500);
+      assertThat(estadoDeLaSolicitud(basica)).isEqualTo("APROBADA");
+      assertThat(nivelDelPerfil()).isEqualTo("VERIFICADO_BASICO");
+      for (long id : new long[] {primera, segunda}) {
+        assertThat(estadoActualEnBase(id)).isEqualTo("PENDIENTE");
+        assertThat(cambiosRegistrados(id)).isOne();
+      }
+    } finally {
+      jdbc.execute("ALTER TABLE cambio_estado_solicitud DROP CONSTRAINT ck_fallo_prueba");
+    }
   }
 
   @Test
@@ -379,25 +499,18 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
     return cuentaAutenticada(correo);
   }
 
-  /** Revoca, por la ruta administrativa real, la verificación básica que aprobó el escenario. */
-  private void revocarLaBasicaDelPrestador() {
-    Long basica =
+  private long insertarServicioActivoDe(String correo) {
+    Long idServicioAjeno =
         jdbc.queryForObject(
             """
-            SELECT id_solicitud_verificacion
-            FROM solicitud_verificacion_prestador
-            WHERE id_prestador = ? AND nivel_solicitado = 'BASICA' AND estado_solicitud = 'APROBADA'
+            INSERT INTO servicio_publicado
+                (id_prestador, id_subcategoria_servicio, nombre, descripcion, estado)
+            VALUES (?, ?, 'Otro servicio', 'Descripción', 'ACTIVO')
+            RETURNING id_servicio_publicado
             """,
             Long.class,
-            idDe(CORREO));
-    NavegadorDePrueba revisor = administradora("revisor.de.revocacion@moica.test");
-    assertThat(
-            revisor
-                .post(
-                    RUTA_REVISION + "/" + basica + "/revocacion",
-                    Map.of("observacion", "El documento de identidad no era válido."))
-                .statusCode())
-        .isEqualTo(HttpStatus.OK.value());
-    assertThat(nivelDelPerfil()).isEqualTo("SIN_VERIFICAR");
+            idDe(correo),
+            idSubcategoria("Plomería"));
+    return Objects.requireNonNull(idServicioAjeno);
   }
 }

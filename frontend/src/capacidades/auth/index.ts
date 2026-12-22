@@ -1,8 +1,7 @@
 /**
  * Punto de entrada de la capacidad de acceso.
  *
- * El resto de la aplicación usa solo lo que se publica aquí; nadie importa archivos internos de la
- * capacidad.
+ * Para enlazar sin cargar pantallas, el punto de entrada público es `./rutas`.
  *
  * La infraestructura de red ya no se publica desde aquí: vive en `src/comun/api` y cada capacidad
  * la toma de ahí. Lo que esta capacidad publica son sus propias piezas de acceso.

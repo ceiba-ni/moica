@@ -81,21 +81,24 @@ describe('pantalla de inicio de sesión', () => {
     await persona.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     expect(await screen.findByRole('button', { name: 'Hola, Erving' })).toBeVisible();
+    expect(api.ultima('POST /api/auth/sesion')?.cuerpo).toMatchObject({ recordarme: false });
     expect(screen.queryByRole('button', { name: 'Regístrate' })).not.toBeInTheDocument();
   });
 
-  it('normaliza el correo antes de enviarlo', async () => {
+  it('envía la preferencia marcada junto al correo normalizado', async () => {
     const persona = userEvent.setup();
     api.responder('POST /api/auth/sesion', { estado: 201, cuerpo: sesionDeEjemplo() });
     renderizarConProveedores(<App />, '/iniciar-sesion');
 
     await persona.type(screen.getByLabelText('Correo electrónico'), '  Erving@Moica.TEST  ');
+    await persona.click(screen.getByRole('checkbox', { name: 'Recordarme' }));
     await persona.type(screen.getByLabelText('Contraseña'), 'Moica2026$segura');
     await persona.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     await screen.findByRole('button', { name: 'Hola, Erving' });
     expect(api.ultima('POST /api/auth/sesion')?.cuerpo).toMatchObject({
       correoElectronico: 'erving@moica.test',
+      recordarme: true,
     });
   });
 });

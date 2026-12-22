@@ -105,7 +105,19 @@ administrativo y segundo factor verificado en esa sesion.
 
 ## Como se autentica una peticion
 
-1. Al iniciar sesion, Moica crea una fila en `sesion` con un identificador aleatorio y una fecha de expiracion (siete dias por omision, configurable con `MOICA_SESION_DURACION`).
+El cuerpo JSON de `POST /api/auth/sesion` incluye `correoElectronico`, `clave` y el booleano
+opcional `recordarme`. El formulario siempre envia la eleccion y empieza sin marcar.
+
+| `recordarme` | Cookie `moica_sesion` | Vigencia del JWT y de la fila |
+|---|---|---|
+| `true` | Persistente, con `Max-Age` y `Expires` | Siete dias por defecto (`MOICA_SESION_DURACION=P7D`) |
+| `false` | De sesion, sin `Max-Age` ni `Expires` | Doce horas como maximo, o el limite configurado si es menor |
+| Omitido o `null` | Persistente por compatibilidad con clientes anteriores | Igual que `true` |
+
+El navegador normalmente descarta la cookie de sesion al cerrarse. Si la restaura, el
+servidor sigue exigiendo el mismo vencimiento. Cerrar el navegador no revoca la fila.
+
+1. Al iniciar sesion, Moica crea una fila en `sesion` con un identificador aleatorio y una fecha de expiracion fija. El JWT copia el inicio y el vencimiento de esa fila.
 2. Ese identificador viaja como `jti` dentro de un JWT firmado, y el JWT viaja en la cookie `moica_sesion`, que es `HttpOnly`, `SameSite=Lax` y `Secure` en produccion. **El token no se guarda en `localStorage` ni en `sessionStorage`.**
 3. En cada peticion autenticada, el backend lee el `jti` y comprueba la fila: debe existir, no haber expirado y no haber sido revocada. Si falla cualquiera de las tres, la respuesta es 401.
 
@@ -137,6 +149,8 @@ Mientras `pendienteDeSegundoFactor` sea `true`, esa sesion solo sirve para tres 
 Las dos condiciones son necesarias: `segundoFactorVerificado: false` en una cuenta **sin** segundo
 factor activo describe una sesion normal y completa, no una provisional.
 
+El segundo paso recibe solo `codigo`. Conserva la cookie y las fechas del primer paso,
+sin reiniciar el plazo ni pedir de nuevo `recordarme`.
 Verificar el codigo completa **solo esa sesion**. Las que la misma cuenta tenga abiertas en otros
 dispositivos siguen pendientes hasta que cada una presente el suyo.
 
@@ -465,6 +479,7 @@ No se impide enviar varias solicitudes historicas al mismo servicio.
 | `PENDIENTE` | Aceptar | Prestador destinatario con cuenta `ACTIVA` y verificación básica vigente | `ACEPTADA` | No |
 | `PENDIENTE` | Rechazar | Prestador destinatario con cuenta `ACTIVA` | `RECHAZADA` | No |
 | `PENDIENTE` | Cancelar | Cliente solicitante | `CANCELADA` | No |
+| `PENDIENTE` | Revocar la básica del prestador | Moica, dentro de la revocación | `CANCELADA` | Pérdida de la verificación básica |
 | `ACEPTADA` | Cancelar | Cualquiera de los dos | `CANCELADA` | Obligatorio |
 | `ACEPTADA` | Completar | Prestador destinatario con cuenta `ACTIVA` | `COMPLETADA` | No |
 
@@ -481,10 +496,13 @@ estado incorrectos responden 409 `TRANSICION_NO_PERMITIDA`. Una cuenta
 restringida que intenta enviar, aceptar, rechazar o completar responde 403
 `CUENTA_RESTRINGIDA` y no escribe historial.
 
-Aceptar vuelve a comprobar la verificacion basica del prestador, leida con el
-perfil bloqueado. Si se la revocaron con solicitudes en `PENDIENTE`, aceptarlas
-responde 409 `VERIFICACION_BASICA_REQUERIDA` y no escribe historial; rechazarlas
-o cancelarlas sigue permitido para cerrarlas.
+Crear, aceptar y revocar bloquean primero el perfil. Si la aceptación gana,
+la solicitud sigue aceptada. Si la creación gana, la revocación incluye la
+nueva pendiente. Si gana la revocación, crear responde 409
+`VERIFICACION_BASICA_REQUERIDA`. Tras la cancelación automática, los intentos
+de aceptar, rechazar o cancelar por las partes autorizadas responden 409
+`TRANSICION_NO_PERMITIDA` y no añaden historial. Aceptar una solicitud que
+aún esté pendiente sin básica vigente sigue dando 409 `VERIFICACION_BASICA_REQUERIDA`.
 
 Aceptar no revela correos ni contactos en este cuerpo: habilita el hilo y la
 revelacion de contactos, que viven en su propia superficie autorizada.
@@ -493,7 +511,25 @@ revelacion de contactos, que viven en su propia superficie autorizada.
 
 `GET /api/solicitudes/enviadas` y `GET /api/solicitudes/recibidas` ordenan de
 la mas reciente a la mas antigua. El detalle incluye el historial
-cronologico. Ningun cuerpo lleva `correoElectronico`, contactos externos,
+cronologico. En los cambios manuales `porRevocacionBasica` es `false` y se
+conservan `idActor` y `nombreActor`. En la cancelación automática ambas partes
+ven «Solicitud cancelada por Moica». Ejemplo de la entrada que reciben en
+`GET /api/solicitudes/{id}` y en el mismo detalle usado por moderación
+
+```json
+{
+  "idCambioEstadoSolicitud": 42,
+  "estadoAnterior": "PENDIENTE",
+  "estadoNuevo": "CANCELADA",
+  "porRevocacionBasica": true,
+  "idActor": null,
+  "nombreActor": null,
+  "motivo": "El prestador dejó de tener la verificación básica.",
+  "fechaCambio": "2026-12-18T18:00:00Z"
+}
+```
+
+Ningun cuerpo lleva `correoElectronico`, contactos externos,
 documentos, hashes, secretos TOTP ni claves de almacenamiento.
 
 Aceptar habilita el hilo de mensajes y la revelacion de contactos, pero ninguno
@@ -1467,10 +1503,16 @@ expediente.
 
 ### Efectos de una revocacion
 
-- Revocar una **profesional** degrada el perfil a `VERIFICADO_BASICO`.
+- Revocar solo la **profesional** degrada el perfil a `VERIFICADO_BASICO` y conserva todas las solicitudes de servicio.
 - Revocar una **basica** devuelve el perfil a `SIN_VERIFICAR` y, **en la misma
   transaccion**, deja `REVOCADA` cualquier profesional aprobada de ese perfil,
   con el **mismo motivo, el mismo administrador y el mismo instante**.
+- En esa misma transacción, cada solicitud de servicio pendiente recibida por
+  ese prestador pasa a `CANCELADA` una sola vez. El historial interno conserva
+  administrador e instante de la revocación con el motivo público específico.
+  La observación del expediente no se copia a la solicitud. Las aceptadas,
+  las enviadas como cliente y las de otros prestadores no cambian. Recuperar
+  la básica no reabre solicitudes.
 - Una profesional revocada asi **no se reactiva sola** si el perfil vuelve a
   obtener la basica: recuperar la insignia exige una solicitud nueva.
 

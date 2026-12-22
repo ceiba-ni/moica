@@ -32,6 +32,7 @@ export interface DatosDeRegistro {
 export interface DatosDeInicioSesion {
   correoElectronico: string;
   clave: string;
+  recordarme: boolean;
 }
 
 export interface DatosDeCambioDeClave {

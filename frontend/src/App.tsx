@@ -55,10 +55,18 @@ import {
   RUTA_SOLICITUDES,
 } from './capacidades/solicitud';
 import { ColaDeVerificaciones, RUTA_ADMIN_VERIFICACIONES } from './capacidades/verificacion';
-import { RUTA_CENTRO_DE_AYUDA, RUTA_COMO_FUNCIONA, RUTA_SOBRE_MOICA } from './comun/rutas';
+import {
+  RUTA_CENTRO_DE_AYUDA,
+  RUTA_COMO_FUNCIONA,
+  RUTA_CONVERTITE_EN_PRESTADOR,
+  RUTA_PARA_EMPRESAS,
+  RUTA_SOBRE_MOICA,
+} from './comun/rutas';
 import CentroDeAyuda from './paginas/centroDeAyuda/CentroDeAyuda';
 import ComoFunciona from './paginas/comoFunciona/ComoFunciona';
+import ConvertiteEnPrestador from './paginas/convertiteEnPrestador/ConvertiteEnPrestador';
 import Inicio from './paginas/Inicio';
+import ParaEmpresas from './paginas/paraEmpresas/ParaEmpresas';
 import RutaNoEncontrada from './paginas/RutaNoEncontrada';
 import SobreMoica from './paginas/sobreMoica/SobreMoica';
 
@@ -90,6 +98,8 @@ export default function App() {
         <Route path={RUTA_SOBRE_MOICA} element={<SobreMoica />} />
         <Route path={RUTA_COMO_FUNCIONA} element={<ComoFunciona />} />
         <Route path={RUTA_CENTRO_DE_AYUDA} element={<CentroDeAyuda />} />
+        <Route path={RUTA_PARA_EMPRESAS} element={<ParaEmpresas />} />
+        <Route path={RUTA_CONVERTITE_EN_PRESTADOR} element={<ConvertiteEnPrestador />} />
         <Route path={RUTA_EXPLORAR} element={<ExplorarServicios />} />
         <Route path={RUTA_DETALLE_SERVICIO} element={<DetalleDeServicio />} />
         <Route path={RUTA_PRESTADOR_PUBLICO} element={<PrestadorPublico />} />

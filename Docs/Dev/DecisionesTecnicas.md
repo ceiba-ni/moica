@@ -13,7 +13,8 @@ aquí en el mismo PR que el código.
 
 Cuando dos documentos parezcan discrepar, manda el primero de esta lista:
 
-1. `Docs/Core/DefinicionProducto.md`: alcance y reglas funcionales.
+1. `Docs/Core/DefinicionProducto.md`: alcance y reglas funcionales del producto
+   integrado.
 2. `Docs/Dev/Moica - Diccionario de Datos.xlsx`, `Docs/Dev/DiagramaLogico.mmd` y
    las migraciones de `backend/src/main/resources/db/migration`: estructura,
    nulabilidad, dominios y restricciones de PostgreSQL.
@@ -22,20 +23,26 @@ Cuando dos documentos parezcan discrepar, manda el primero de esta lista:
 5. UML de casos de uso, actividades y clases: actores, recorridos y
    responsabilidades.
 6. `Docs/Core/prompt.md`: restricciones técnicas.
-7. `Docs/Core/post-mvp.md`: exclusiones expresas.
+7. `Docs/Core/post-mvp.md`: exclusiones expresas y decisiones aprobadas después
+   del MVP, todavía sin implementar.
 8. `Docs/Design/` y `Docs/Marketing/`: lenguaje, identidad, accesibilidad y
    experiencia visual.
 
+`DefinicionProducto.md` describe lo que Moica es hoy; `post-mvp.md` recoge lo
+decidido para después. Una decisión posterior no cambia el producto integrado
+hasta que el PR que la implementa actualiza `DefinicionProducto.md`.
+
 `Docs/Core/DocumentoBase.md` y `Docs/Dev/PlanImplementacionMvp.md` son
 históricos: explican de dónde viene una decisión, pero no se programa a partir
-de ellos. `Docs/Dev/MatrizCumplimiento.md` es el registro de evidencia de cada
-PR, no una fuente de reglas.
+de ellos. `Docs/Dev/MatrizCumplimiento.md` es el registro histórico de evidencia
+del MVP; las entregas nuevas usan fichas según la norma de #136. Ni la matriz ni
+las fichas son fuentes de reglas.
 
 ## 2. Decisiones vigentes
 
 | ID | Decisión |
 |---|---|
-| D-SEC-01 | La sesión dura siete días por omisión (`MOICA_SESION_DURACION`), sin renovación automática. Viaja en una cookie `HttpOnly` y `SameSite=Lax`, `Secure` obligatoria en producción, servida desde el mismo origen. Cada petición revalida la fila de la sesión en la base. |
+| D-SEC-01 | «Recordarme» usa una cookie persistente durante siete días por defecto (`MOICA_SESION_DURACION`). Se conserva ese comportamiento para clientes anteriores que omiten la elección o envían `null`. Sin marcar, la cookie es de sesión y el servidor limita el acceso a doce horas o al plazo configurado si es menor. La fila y el JWT vencen desde el inicio con contraseña, sin renovación automática ni extensión al verificar el segundo factor. La cookie es `HttpOnly`, `SameSite=Lax` y del mismo origen, con `Secure` obligatorio en producción. Cada petición revalida la fila aunque el navegador restaure la cookie. |
 | D-SEC-02 | La contraseña tiene de 8 a 72 caracteres, con al menos una mayúscula, una minúscula, un número y un símbolo, y no supera 72 bytes en UTF-8 (límite de BCrypt). Cambiarla exige la contraseña actual y revoca todas las sesiones. No hay recuperación de contraseña en el MVP. |
 | D-MOD-01 | Toda medida la elige una persona administradora. Reincidencia, umbrales, recomendación y escalamiento automáticos quedan fuera del MVP. |
 | D-MOD-02 | Los administradores gestionan el catálogo de medidas. Una medida nunca se borra: se deshabilita. Los efectos de cada `EstadoCuenta` son una política fija, no un motor dinámico de permisos por medida. |
@@ -48,7 +55,7 @@ PR, no una fuente de reglas.
 | D-DEP-01 | El despliegue usa imágenes Docker y mismo origen: Nginx sirve el frontend y hace de proxy de `/api`. El proveedor elegido fue Railway (`Docs/Dev/DespliegueProduccion.md`). |
 | D-VER-01 | La verificación pertenece al perfil de prestador, con los niveles `SIN_VERIFICAR`, `VERIFICADO_BASICO` y `PROFESIONAL_VERIFICADO`. La básica habilita la visibilidad pública y la activación de servicios; la profesional es posterior y opcional. |
 | D-VER-02 | La revisión del expediente es manual, por un administrador con TOTP. OCR, biometría, prueba de vida y proveedores externos de verificación quedan fuera del MVP. |
-| D-VER-03 | Una insignia confirma una revisión documental, no la calidad futura del trabajo. Una solicitud rechazada puede volver a presentarse. Revocar la básica oculta el perfil y bloquea nuevas contrataciones, incluida la aceptación de las solicitudes que quedaron pendientes, sin cancelar los compromisos ya aceptados. |
+| D-VER-03 | Una insignia confirma una revisión documental, no la calidad futura del trabajo. Una solicitud rechazada puede volver a presentarse. Revocar la básica oculta el perfil, bloquea nuevas contrataciones y cancela en la misma transacción solo las solicitudes de servicio recibidas pendientes. Las aceptadas siguen su curso. Recuperar la básica no reabre las canceladas. Revocar solo la profesional conserva la básica y todas las solicitudes. Crear, aceptar y revocar bloquean primero el perfil. La revocación bloquea las pendientes por identificador ascendente. El historial conserva administrador, instante y motivo. La marca `porRevocacionBasica` distingue el origen incluso si el administrador es cliente y permite ocultar su identidad en esa entrada. La observación queda en el expediente. |
 | D-CON-01 | Los contactos externos del prestador permanecen ocultos hasta que la solicitud llega a `ACEPTADA`, y solo los ve el cliente. Cambiar esta regla exige actualizar antes la definición funcional. |
 
 ## 3. Matriz de permisos
@@ -66,7 +73,7 @@ interfaz mejora la experiencia, pero no es un control de seguridad.
 | Revisar verificaciones y abrir documentos privados | No | No | Solo administrador con TOTP verificado. Aprobar o rechazar exige haber tomado la solicitud; revocar, no. |
 | Enviar una solicitud de servicio | No | Sí | Cuenta `ACTIVA` de ambas partes, servicio ajeno y activo, prestador disponible y verificado, municipio habilitado. |
 | Aceptar, rechazar o completar | No | Sí | Cuenta `ACTIVA`; solo el prestador destinatario y con una transición válida. Aceptar exige además la verificación básica vigente. |
-| Cancelar | No | Sí | En `PENDIENTE`, solo el cliente y sin motivo. En `ACEPTADA`, cualquiera de las dos partes y con motivo. También se permite a una cuenta restringida. |
+| Cancelar manualmente | No | Sí | En `PENDIENTE`, solo el cliente y sin motivo. La cancelación automática de D-VER-03 no concede permisos de cancelación al administrador. En `ACEPTADA`, cualquiera de las dos partes y con motivo. También se permite a una cuenta restringida. |
 | Leer o enviar mensajes | No | Sí | Solo los participantes. Lectura si la solicitud llegó a aceptarse; envío solo en `ACEPTADA` y con cuenta `ACTIVA`. |
 | Ver los contactos del prestador | No | Sí | Solo el cliente, si la solicitud llegó a aceptarse, y siempre en su versión vigente. |
 | Calificar | No | Sí | Cuenta `ACTIVA`, solicitud `COMPLETADA` y una vez por parte. |
@@ -84,3 +91,16 @@ interfaz mejora la experiencia, pero no es un control de seguridad.
 | `RESTRINGIDA_TEMPORAL` | Navegar, consultar su historial, gestionar su seguridad, cerrar sesión, cancelar solicitudes existentes, reportar y consultar sus reportes. | Crear o editar perfil, portafolio, servicios o contactos; pedir verificación; enviar, aceptar, rechazar o completar solicitudes; enviar mensajes; calificar. Su perfil y sus servicios dejan de aparecer en el descubrimiento. Conserva sus sesiones. |
 | `SUSPENDIDA_TEMPORAL` | Ver, al intentar iniciar sesión, el aviso con la fecha de fin y el canal de soporte; navegar como visitante. | Iniciar sesión hasta `fechaFinEstadoCuenta`. Al aplicarse la medida se revocan todas sus sesiones. |
 | `SUSPENDIDA_PERMANENTE` | Ver el aviso y el canal de soporte; navegar como visitante. | Iniciar sesión. No hay reactivación automática: solo la revocación de la medida devuelve la cuenta a `ACTIVA`. |
+
+## 4. Registro de evidencia
+
+Desde la norma de #136, en vigor al integrarse en `develop`, la evidencia de cada
+entrega nueva aplicable vive en una ficha de `Docs/Dev/Evidencia/`, según su
+[procedimiento](Evidencia/README.md). `Docs/Dev/MatrizCumplimiento.md` queda
+como registro histórico del MVP: no se rellena con entregas nuevas, no se
+sobrescribe y solo recibe notas excepcionales cuando una entrega sustituye una
+regla. Esto completa la última frase del apartado 1: ni la matriz ni las fichas
+son fuentes de reglas. Un PR exclusivamente documental puede declarar
+«Evidencia: no aplica — <motivo>». Los PR ya abiertos al integrarse la norma
+pueden terminar con la política anterior. La CI comprueba el formato y las
+referencias de las fichas nuevas o modificadas. Los hallazgos no bloquean la integración.

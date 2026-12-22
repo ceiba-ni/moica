@@ -86,16 +86,6 @@
   height: 1.5rem;
 }
 
-.puntoDeAviso {
-  position: absolute;
-  top: 0.45rem;
-  right: 0.5rem;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: var(--radius-full);
-  background-color: var(--color-error-500);
-}
-
 .avatarBarra {
   display: flex;
   align-items: center;
@@ -520,98 +510,6 @@
   height: 1.25rem;
   flex-shrink: 0;
   color: var(--color-neutral-400);
-}
-
-.listaDeResenas {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-sm);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.testimonio {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--gap-sm);
-  padding: var(--gap-md);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-neutral-50);
-}
-
-.avatarCliente {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: var(--radius-full);
-  background-color: var(--color-secondary-100);
-  color: var(--color-secondary-700);
-  font-family: var(--font-family-primary);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
-}
-
-.avatarCliente svg {
-  display: block;
-  width: 1.25rem;
-  height: 1.25rem;
-}
-
-.cuerpoTestimonio {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-xs);
-  min-width: 0;
-}
-
-.origenResena {
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-neutral-900);
-}
-
-.metaResena {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--gap-xs) var(--gap-sm);
-}
-
-.filaDeEstrellas {
-  display: flex;
-  align-items: center;
-  gap: 0.125rem;
-  margin: 0;
-}
-
-.estrellaLlena,
-.estrellaVacia {
-  display: block;
-  width: 1rem;
-  height: 1rem;
-  flex-shrink: 0;
-}
-
-.estrellaLlena {
-  color: var(--color-warning-500);
-}
-
-.estrellaVacia {
-  color: var(--color-neutral-400);
-}
-
-.fechaResena {
-  color: var(--color-neutral-600);
-  font-size: var(--font-size-xs);
-}
-
-.comentarioResena {
-  color: var(--color-neutral-800);
-  font-size: var(--font-size-sm);
-  overflow-wrap: anywhere;
 }
 
 .descripcionTrabajo {

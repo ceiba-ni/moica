@@ -7,6 +7,42 @@ esquema. V90 permanece exclusivamente como taxonomía; no existe V91 para estos 
 
 ## Activación y alcance
 
+Desde la raíz del clon, con Node 22 y Docker local en ejecución con Compose
+v2.20 o posterior:
+
+```sh
+node scripts/seed-demo.mjs
+```
+
+El comando usa `.env` si existe y la plantilla si todavía no lo has creado. El
+primer uso puede descargar imágenes y dependencias. Espera a PostgreSQL sin
+recrear el contenedor existente y ejecuta Flyway y el seeder en un proceso
+temporal, conectado al puerto interno del PostgreSQL de ese proyecto. La
+primera ejecución informa seis usuarios, seis perfiles y nueve servicios
+creados. Al repetirla, esos registros se informan como existentes y mantienen
+sus IDs. La aplicación los muestra al iniciar normalmente y abrir `/explorar`.
+
+Este comando carga el catálogo de texto y precios. Los mapeos de imágenes de
+R2 siguen disponibles en la activación explícita del backend descrita abajo.
+El catálogo sirve para explorar filtros, comparar un precio de referencia con
+«A convenir» y abrir perfiles con varios servicios. Para el
+[#107](https://github.com/ceiba-ni/moica/issues/107), el comando local crea
+solicitudes ficticias completadas entre cuentas reservadas. Tras la carga,
+Julio (plomería y electricidad) muestra tres calificaciones de 5, 4 y 5,
+Camila (maquillaje y uñas) muestra una de 4, y Lucía (diseño gráfico) permite
+comprobar el estado sin calificaciones. Se usa el agregado real de la API.
+La carga conserva las calificaciones existentes y omite comentarios e
+identidades públicas conforme al contrato vigente.
+
+Las categorías y municipios vienen de las migraciones. Garantías y avisos
+quedan pendientes de soporte. Para probar la revelación de contactos hay que
+declarar un contacto propio en el recorrido autenticado.
+
+Las cuentas reservadas son perfiles públicos de demostración. Para practicar
+solicitudes, chat y calificaciones hacen falta dos cuentas de prueba separadas,
+con un prestador que cumpla la verificación básica y un cliente que solicite
+su servicio. Los recorridos E2E usan sus propios datos y cubren ese escenario.
+
 `MOICA_SEED_DEMO_ENABLED=false` es el valor por omisión. Sin activación no se
 llama a la persistencia desde el arranque y el propio servicio también comprueba
 la propiedad antes de escribir. Con `true`, un `ApplicationRunner` invoca un
@@ -43,6 +79,20 @@ par categoría/subcategoría por nombre; nunca se asumen identificadores numéri
 Son seis prestadores y exactamente nueve publicaciones, una por cada subcategoría
 de V90. Los tres precios «A convenir» se guardan como `precio_referencia = NULL`.
 Coberturas y descripciones detallan sectores de Managua, citas y materiales.
+
+## Qué ya no vive en el cliente
+
+El seeder inicial carga el catálogo de demostración sin calificaciones. La
+ampliación de [#108](https://github.com/ceiba-ni/moica/pull/108) carga cuatro
+calificaciones ficticias en la demo local (tres para Julio, una para Camila y
+ninguna para Lucía). Ambas versiones dejan los contactos fuera de la carga. Cada
+prestador puede declarar los suyos en el flujo autenticado.
+
+Desde [#107](https://github.com/ceiba-ni/moica/issues/107), la app lee de la API
+las categorías, los municipios y el agregado de reputación (`reputacionPrestador`).
+El perfil público muestra el promedio y la cantidad, o «Todavía no recibió
+calificaciones» cuando la cantidad es cero. Los comentarios y las identidades
+de quienes califican quedan fuera de la respuesta pública.
 
 ## Idempotencia y datos parciales
 
@@ -280,5 +330,6 @@ npm run test
 npm run build
 ```
 
-Los resultados de esta rama se registran en el PR y en la matriz de cumplimiento;
-estos comandos documentan el procedimiento, no afirman una ejecución productiva.
+Registra los resultados en el PR y en su [ficha de evidencia](Evidencia/README.md).
+Los PR abiertos antes de integrar la norma de #136 pueden terminar con la política anterior.
+Estos comandos describen el procedimiento. No acreditan una ejecución en producción.

@@ -2,6 +2,7 @@ package com.moica.demo;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 /** Catálogo cerrado de contenido ficticio; sus claves reservadas no deben renombrarse. */
 public final class DatosDeDemostracion {
@@ -29,6 +30,14 @@ public final class DatosDeDemostracion {
       String nombre,
       String descripcion,
       BigDecimal precio) {}
+
+  public record Calificacion(String cliente, int puntuacion) {}
+
+  public static final Map<String, List<Calificacion>> CALIFICACIONES =
+      Map.of(
+          "plomeria", List.of(new Calificacion("maderas", 5), new Calificacion("tecnica", 4)),
+          "electricidad", List.of(new Calificacion("lucia", 5)),
+          "maquillaje", List.of(new Calificacion("barberia", 4)));
 
   public static final List<Prestador> PRESTADORES =
       List.of(

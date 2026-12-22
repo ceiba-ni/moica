@@ -52,7 +52,7 @@
 
 ### Alcance real del MVP
 * **Implementado de punta a punta:** Registro e inicio de sesión con JWT en cookie `HttpOnly`; **segundo factor TOTP (RFC 6238)** obligatorio para administradores y opcional para usuarios; perfiles profesionales con catálogo territorial de Managua y portafolio en **Cloudflare R2**; verificación documental en dos niveles (`VERIFICADO_BASICO` y `PROFESIONAL_VERIFICADO`) revisada manualmente en `/admin`; catálogo público con búsqueda multifiltro; gestión de solicitudes con máquina de estados e historial inmutable; chat de texto persistente habilitado tras aceptación; revelación controlada de contactos externos; calificaciones mutuas (1-5 estrellas) al completar; y panel de moderación con medidas disciplinarias y versionado histórico inmutable (SCD2).
-* **Límites conscientes (Post-MVP):** Pagos directos integrados (la comisión se percibe post-cobro en el modelo de negocio posterior), geolocalización satelital/mapas en vivo, multimedia/audios en chat y biometría automática forman parte del roadmap futuro ([`Docs/Core/post-mvp.md`](Docs/Core/post-mvp.md)).
+* **Límites conscientes (Post-MVP):** Pagos directos integrados (Moica no cobra comisión, ni al cliente ni al prestador: 0 %; el detalle está en [`post-mvp.md` §4](Docs/Core/post-mvp.md#4-v12--pagos-en-modo-de-pruebas)), geolocalización satelital/mapas en vivo, multimedia/audios en chat y biometría automática forman parte del roadmap futuro ([`Docs/Core/post-mvp.md`](Docs/Core/post-mvp.md)).
 
 ### Principales actores
 
@@ -117,7 +117,7 @@ flowchart LR
     subgraph Servidor ["Backend (Monolito Modular)"]
         API["Spring Boot 4.0 REST API\n(Java 21 LTS)"]
         Sec["Spring Security\n(JWT Cookie HttpOnly + CSRF + TOTP)"]
-        Flyway["Motor Flyway\n(15 Migraciones V10 → V90)"]
+        Flyway["Motor Flyway\n(16 Migraciones V10 → V90)"]
     end
 
     subgraph Persistencia ["Almacenamiento y Datos"]
@@ -141,7 +141,7 @@ flowchart LR
 * **Monorepo unificado:** Frontend (`frontend/`), backend (`backend/`) y especificaciones (`Docs/`) conviven en el mismo árbol, sincronizando contratos y tipos de forma atómica.
 * **Mismo origen en producción (*Same-Origin*):** Nginx sirve la PWA y enruta `/api/*` hacia el backend en el mismo host. Erradica CORS en producción y habilita cookies de sesión `HttpOnly`, `SameSite=Lax` y `Secure`.
 * **Cloudflare R2 para almacenamiento de objetos:** Sin binarios en PostgreSQL. Dos buckets estrictamente segregados mediante compatibilidad S3: **Público** (imágenes con entrega directa) y **Privado** (expedientes de identidad sin acceso anónimo, servidos exclusivamente mediante URLs temporales prefirmadas de 5 minutos generadas con `S3Presigner`).
-* **Flyway para migraciones versionadas:** 15 scripts SQL versionados (`V10` a `V90`) ejecutados al arranque con validación estricta de Hibernate (`ddl-auto=validate`).
+* **Flyway para migraciones versionadas:** 16 scripts SQL versionados (`V10` a `V90`) ejecutados al arranque con validación estricta de Hibernate (`ddl-auto=validate`).
 * **Docker para construcción y empaquetado:** *Multi-stage builds* reproducibles sobre imágenes base ligeras (Eclipse Temurin JRE 21 y Nginx Alpine).
 
 ---
@@ -197,7 +197,7 @@ moica/
 │       │   ├── solicitud/         # Máquina de estados de contratación e historial
 │       │   ├── usuario/           # Cuentas, roles y estados disciplinarios
 │       │   └── verificacion/      # Expedientes documentales y validación de insignias
-│       └── main/resources/db/     # 15 migraciones Flyway versionadas (V10 a V90)
+│       └── main/resources/db/     # 16 migraciones Flyway versionadas (V10 a V90)
 ├── frontend/                      # Cliente PWA con React 19 y TypeScript
 │   ├── Dockerfile                 # Multi-stage build con Nginx Alpine de producción
 │   ├── package.json               # Dependencias npm y scripts de compilación
@@ -238,7 +238,7 @@ La configuración sigue el estándar de *12-Factor App*. Copie la plantilla base
 | `MOICA_BACKEND_PORT` | Puerto HTTP del servidor Spring Boot; tiene prioridad sobre `PORT` | No | `8080` |
 | `PORT` | Puerto alternativo del backend si falta `MOICA_BACKEND_PORT` (por omisión `8080`); en Nginx, puerto de escucha | No | `8080` |
 | `MOICA_JWT_SECRETO` | Clave criptográfica para firma HMAC-SHA256 (mínimo 32 bytes) | Sí | `secreto_local_de_desarrollo_cambialo_en_produccion` |
-| `MOICA_SESION_DURACION`| Duración de la sesión en formato ISO-8601 | No | `P7D` |
+| `MOICA_SESION_DURACION`| Duración máxima con «Recordarme» en formato ISO-8601. Sin marcar, el límite también se acota a doce horas | No | `P7D` |
 | `MOICA_COOKIE_SEGURA` | Atributo `Secure` en cookies (`false` local y por omisión; `true` en prod HTTPS, donde `false` impide arrancar) | No (Sí en prod) | `false` |
 | `MOICA_TOTP_CLAVE_CIFRADO`| Clave AES-GCM para cifrar secretos TOTP en reposo (Base64) | Sí | `Y2xhdmUtcHVibGljYS1kZS1kZXNhcnJvbGxvLW1vaWM=` |
 | `MOICA_R2_ID_CUENTA` | Account ID de Cloudflare para bucket público | Cond.* | `id_cuenta_ejemplo` |
@@ -352,10 +352,10 @@ curl -i -X POST http://localhost:8080/api/auth/sesion \
   -b cookies.txt -c cookies.txt \
   -H "Content-Type: application/json" \
   -H "X-XSRF-TOKEN: $TOKEN" \
-  -d '{"correoElectronico":"valeria@ejemplo.com","clave":"ContraseñaSegura123!"}'
+  -d '{"correoElectronico":"valeria@ejemplo.com","clave":"ContraseñaSegura123!","recordarme":true}'
 ```
 
-La respuesta crea la sesión registrada en PostgreSQL y entrega su JWT en la cookie `moica_sesion`:
+Con «Recordarme» la respuesta entrega el JWT en la cookie persistente `moica_sesion`. Con `recordarme: false`, la cookie se emite sin `Max-Age` ni `Expires` y la sesión vence en el servidor a más tardar a las doce horas. Los clientes anteriores que omiten el campo conservan la duración persistente.
 
 ```http
 HTTP/1.1 201
@@ -496,7 +496,7 @@ Responde `201 Created`:
 
 1. **Sesiones registradas:** Cada login crea una fila en la tabla `sesion` de PostgreSQL identificada por UUID (`jti`). El estado y vigencia de la sesión residen en el servidor.
 2. **JWT en cookie `HttpOnly`:** El token firmado viaja exclusivamente en la cookie `moica_sesion` con flags `HttpOnly`, `SameSite=Lax` y `Secure` en producción. Cero almacenamiento en `localStorage` o `sessionStorage` (inmune a XSS).
-3. **Expiración determinista:** Duración configurada por defecto a 7 días (`P7D`). No se aplican extensiones silenciosas infinitas.
+3. **Expiración fija.** Al validar la contraseña se fija el vencimiento de la sesión y del JWT. Con «Recordarme» son siete días por defecto (`P7D`). Sin marcar se aplica el menor plazo entre la duración configurada y doce horas. El segundo factor conserva ese vencimiento.
 4. **Revocación inmediata:** `DELETE /api/auth/sesion`, el cambio de contraseña, la desactivación del segundo factor o una suspensión administrativa (`SUSPENDIDA_TEMPORAL` o `SUSPENDIDA_PERMANENTE`) revocan la sesión en base de datos al instante; una advertencia o una restricción la conservan. Cualquier uso posterior de una sesión revocada responde `401 NO_AUTENTICADO`.
 5. **Segundo factor TOTP (RFC 6238):** Obligatorio para rol administrativo. El secreto Base32 se guarda cifrado en reposo con **AES-GCM**. Tras el login, una cuenta con 2FA queda en sesión provisional (`pendienteDeSegundoFactor: true`) hasta validar el código.
 6. **Roles y autorización compuesta:** Rutas `/api/admin/**` exigen concurrentemente tener rol administrativo y sesión con TOTP verificado.
@@ -546,7 +546,8 @@ demo y las garantías.
 * [`Docs/Dev/DatosDemostracion.md`](Docs/Dev/DatosDemostracion.md) — Carga explícita de datos ficticios de demostración.
 * [`Docs/Dev/ESTANDARES_CODIGO.md`](Docs/Dev/ESTANDARES_CODIGO.md) — Estándares de código y controles automáticos.
 * [`Docs/Dev/MapaDocumentacionAgentes.md`](Docs/Dev/MapaDocumentacionAgentes.md) — Mapa de qué documento manda en cada materia.
-* [`Docs/Dev/MatrizCumplimiento.md`](Docs/Dev/MatrizCumplimiento.md) — Trazabilidad de criterios de aceptación del MVP.
+* [`Docs/Dev/MatrizCumplimiento.md`](Docs/Dev/MatrizCumplimiento.md) — Registro histórico de la trazabilidad de criterios del MVP.
+* [`Docs/Dev/Evidencia/README.md`](Docs/Dev/Evidencia/README.md) — Fichas de evidencia por entrega y herramienta local (#136).
 
 ---
 

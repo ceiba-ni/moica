@@ -246,6 +246,9 @@ describe('cola de verificaciones', () => {
     expect(
       screen.getByText(/si tenía la profesional, esa también queda sin efecto/i)
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Moica cancelará las solicitudes de servicio pendientes/i)
+    ).toBeVisible();
 
     await userEvent.type(screen.getByLabelText('Motivo'), 'El documento no era auténtico.');
     await userEvent.click(screen.getByRole('button', { name: 'Sí, revocar la verificación' }));

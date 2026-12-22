@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -82,8 +82,16 @@ describe('estado de acceso en la pantalla de inicio', () => {
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
   });
 
-  it('muestra el hero, la búsqueda y las categorías populares', async () => {
+  it('muestra el hero, la búsqueda y las categorías del catálogo', async () => {
     sinSesion();
+    api.responder('GET /api/catalogos/categorias', {
+      estado: 200,
+      cuerpo: catalogoDeCategoriasDeEjemplo(),
+    });
+    api.responder('GET /api/catalogos/departamentos', {
+      estado: 200,
+      cuerpo: catalogoDeEjemplo(),
+    });
     renderizarConProveedores(<App />);
 
     expect(
@@ -93,17 +101,36 @@ describe('estado de acceso en la pantalla de inicio', () => {
     ).toBeVisible();
     expect(screen.getByRole('search')).toBeVisible();
     expect(screen.getByPlaceholderText('¿Qué servicio necesitas?')).toBeVisible();
-    expect(screen.getByDisplayValue('Managua, NIC')).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Categorías populares' })).toBeVisible();
-    const categorias = within(screen.getByRole('region', { name: 'Categorías populares' }));
-    expect(categorias.getByText('Hogar')).toBeVisible();
-    expect(categorias.getByText('Construcción')).toBeVisible();
-    expect(categorias.getByText('Transporte')).toBeVisible();
-    expect(categorias.getByText('Tecnología')).toBeVisible();
-    expect(categorias.getByText('Eventos')).toBeVisible();
-    expect(categorias.getByText('Más')).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Ubicación' })).toHaveDisplayValue('Todo el país');
+    const categorias = within(await screen.findByRole('region', { name: 'Categorías populares' }));
+    expect(categorias.getByRole('link', { name: 'Hogar y mantenimiento' })).toHaveAttribute(
+      'href',
+      '/explorar?idCategoria=1'
+    );
+    expect(categorias.getByRole('link', { name: 'Belleza y cuidado personal' })).toBeVisible();
+    expect(
+      categorias.getByRole('link', { name: 'Tecnología y servicios digitales' })
+    ).toBeVisible();
+    // Solo lo que devuelve la API: nada de «Construcción», «Transporte» o «Más» fijos.
+    expect(categorias.queryByText('Construcción')).not.toBeInTheDocument();
+    expect(categorias.queryByText('Más')).not.toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toBeVisible();
     expect(screen.getByText('© 2026 Moica. Todos los derechos reservados.')).toBeVisible();
+  });
+
+  it('no dibuja categorías de respaldo si el catálogo falla o llega vacío', async () => {
+    sinSesion();
+    api.responder('GET /api/catalogos/categorias', {
+      estado: 500,
+      cuerpo: cuerpoDeError(500, 'ERROR_INTERNO', 'Algo falló en Moica.'),
+    });
+    api.responder('GET /api/catalogos/departamentos', { estado: 200, cuerpo: [] });
+    renderizarConProveedores(<App />);
+
+    await screen.findByRole('heading', { name: 'Encuentra servicios confiables en tu comunidad' });
+    await waitFor(() => expect(api.ultima('GET /api/catalogos/categorias')).toBeDefined());
+    expect(screen.queryByRole('region', { name: 'Categorías populares' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Hogar')).not.toBeInTheDocument();
   });
 
   it('saluda a quien tiene la sesión iniciada y le ofrece cerrarla', async () => {
@@ -318,6 +345,25 @@ describe('estado de acceso en la pantalla de inicio', () => {
     expect(await screen.findByRole('heading', { name: 'Explorar servicios' })).toBeVisible();
     expect(screen.getByLabelText('Buscar servicios')).toHaveValue('fuga');
     expect(api.ultima('GET /api/servicios?texto=fuga')).toBeDefined();
+  });
+
+  it('lleva el municipio elegido en el hero a explorar', async () => {
+    const persona = userEvent.setup();
+    sinSesion();
+    api.responder('GET /api/catalogos/categorias', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/catalogos/departamentos', {
+      estado: 200,
+      cuerpo: catalogoDeEjemplo(),
+    });
+    api.responder('GET /api/servicios?idMunicipio=8', { estado: 200, cuerpo: [] });
+    renderizarConProveedores(<App />);
+
+    await screen.findByRole('option', { name: 'Tipitapa, NIC' });
+    await persona.selectOptions(screen.getByRole('combobox', { name: 'Ubicación' }), '8');
+    await persona.click(screen.getByRole('button', { name: 'Buscar' }));
+
+    expect(await screen.findByRole('heading', { name: 'Explorar servicios' })).toBeVisible();
+    expect(api.ultima('GET /api/servicios?idMunicipio=8')).toBeDefined();
   });
 
   it('abre explorar sin consulta cuando el hero se envía vacío', async () => {

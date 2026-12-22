@@ -98,7 +98,7 @@ public class SolicitudServicioService {
     }
 
     CondicionDePublicacion condicion =
-        perfiles.condicionDe(servicio.idPrestador()).orElseThrow(this::noEncontrada);
+        perfiles.bloquearParaContratacion(servicio.idPrestador()).orElseThrow(this::noEncontrada);
     if (!condicion.tieneVerificacionBasica()) {
       throw new ErrorDeAplicacion(
           HttpStatus.CONFLICT,
@@ -172,17 +172,20 @@ public class SolicitudServicioService {
    * El prestador destinatario acepta una solicitud {@code PENDIENTE}.
    *
    * <p>Exige cuenta {@code ACTIVA} y la verificación básica vigente, leída con el perfil bloqueado.
-   * Una solicitud enviada antes de que se revocara la verificación ya no puede aceptarse: aceptar
-   * es la contratación, y un perfil sin verificar no admite contrataciones nuevas. Rechazarla y
-   * cancelarla siguen permitidos para cerrarla.
+   * El perfil puede faltar si un cliente intenta aceptar. La solicitud decide primero el 404 de un
+   * tercero o el 409 por actor o estado, sin cargar la entidad antes de bloquearla.
    */
   @Transactional
   public DatosDeSolicitudServicio aceptar(UsuarioAutenticado sujeto, Long idSolicitudServicio) {
     exigirCuentaActiva(
         sujeto, "Tu cuenta está restringida y por ahora no puede aceptar solicitudes.");
+    var condicion = perfiles.bloquearParaContratacion(sujeto.idUsuario());
     SolicitudServicio solicitud = solicitudBloqueada(sujeto, idSolicitudServicio);
     exigirPrestador(sujeto, solicitud);
-    if (!perfiles.bloquearParaAceptarSolicitud(sujeto.idUsuario()).tieneVerificacionBasica()) {
+    if (solicitud.getEstadoActual() != EstadoSolicitud.PENDIENTE) {
+      throw transicionNoPermitida();
+    }
+    if (!condicion.orElseThrow(this::noEncontrada).tieneVerificacionBasica()) {
       throw new ErrorDeAplicacion(
           HttpStatus.CONFLICT,
           "VERIFICACION_BASICA_REQUERIDA",
@@ -304,22 +307,52 @@ public class SolicitudServicioService {
       EstadoSolicitud origen,
       EstadoSolicitud destino,
       String motivo) {
+    registrarTransicion(solicitud, sujeto, origen, destino, motivo, OffsetDateTime.now(), false);
+    return detalleDe(solicitud);
+  }
+
+  /** Solo desde la revocación autorizada, con el perfil bloqueado en la misma transacción. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void cancelarPendientesPorRevocacionBasica(
+      Long idPrestador, UsuarioAutenticado administrador, OffsetDateTime instante) {
+    List<Long> ids = servicios.idsDeServiciosDe(idPrestador);
+    if (ids.isEmpty()) {
+      return;
+    }
+    for (SolicitudServicio solicitud : solicitudes.bloquearPendientes(ids)) {
+      registrarTransicion(
+          solicitud,
+          administrador,
+          EstadoSolicitud.PENDIENTE,
+          EstadoSolicitud.CANCELADA,
+          "El prestador dejó de tener la verificación básica.",
+          instante,
+          true);
+    }
+  }
+
+  private void registrarTransicion(
+      SolicitudServicio solicitud,
+      UsuarioAutenticado sujeto,
+      EstadoSolicitud origen,
+      EstadoSolicitud destino,
+      String motivo,
+      OffsetDateTime instante,
+      boolean porRevocacionBasica) {
     if (solicitud.getEstadoActual() != origen) {
       throw transicionNoPermitida();
     }
 
-    OffsetDateTime instante = OffsetDateTime.now();
-    EstadoSolicitud anterior = solicitud.getEstadoActual();
     solicitud.cambiarEstado(destino, instante);
     cambios.save(
         new CambioEstadoSolicitud(
             solicitud.getIdSolicitudServicio(),
-            anterior,
+            origen,
             destino,
             sujeto.idUsuario(),
+            porRevocacionBasica,
             motivo,
             instante));
-    return detalleDe(solicitud);
   }
 
   private SolicitudServicio solicitudVisible(UsuarioAutenticado sujeto, Long idSolicitudServicio) {
@@ -407,7 +440,10 @@ public class SolicitudServicioService {
             .map(
                 cambio ->
                     DatosDeCambioEstadoSolicitud.de(
-                        cambio, usuarios.obtener(cambio.getIdActor()).nombreCompleto()))
+                        cambio,
+                        cambio.esPorRevocacionBasica()
+                            ? null
+                            : usuarios.obtener(cambio.getIdActor()).nombreCompleto()))
             .toList();
     return DatosDeSolicitudServicio.de(
         solicitud,

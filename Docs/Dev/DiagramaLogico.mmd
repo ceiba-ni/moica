@@ -214,6 +214,7 @@ erDiagram
         EstadoSolicitud estadoAnterior "opcional solo al inicio"
         EstadoSolicitud estadoNuevo
         bigint idActor FK
+        boolean porRevocacionBasica "default false"
         text motivo "opcional"
         timestamptz fechaCambio
     }

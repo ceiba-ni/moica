@@ -9,9 +9,8 @@ import {
   obtenerSegundoFactor,
   verificarSegundoFactorDeLaSesion,
 } from '../api';
-import { olvidarSesion } from '../cacheDeSesion';
+import { CLAVE_DE_SESION, olvidarSesion } from '../cacheDeSesion';
 import { MOTIVO_CREDENCIALES_CAMBIADAS } from '../rutas';
-import { CLAVE_DE_SESION } from './useSesionActual';
 
 /**
  * Las operaciones de la sección de seguridad de la cuenta.

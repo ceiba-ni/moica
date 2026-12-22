@@ -1,37 +1,7 @@
-import {
-  IconoBelleza,
-  IconoConstruccion,
-  IconoEducacion,
-  IconoEventos,
-  IconoHogar,
-  IconoMasCategorias,
-  IconoTecnologia,
-  IconoTransporte,
-} from '../../../comun/componentes/ui';
+import { IconoDeCategoria } from '../../../comun/componentes/ui';
 import { useCategoriasPublicas, useDepartamentosPublicos } from '../hooks/useBusquedaPublica';
-import type { CategoriaPublica, FiltrosDeBusqueda } from '../tipos';
+import type { FiltrosDeBusqueda } from '../tipos';
 import propios from './filtros.module.css';
-
-const CATEGORIAS_VISUALES = [
-  { clave: 'hogar', etiqueta: 'Hogar', Icono: IconoHogar, patron: /hogar/i },
-  {
-    clave: 'construccion',
-    etiqueta: 'Construcción',
-    Icono: IconoConstruccion,
-    patron: /construcc/i,
-  },
-  {
-    clave: 'transporte',
-    etiqueta: 'Transporte',
-    Icono: IconoTransporte,
-    patron: /transporte|mudanza/i,
-  },
-  { clave: 'tecnologia', etiqueta: 'Tecnología', Icono: IconoTecnologia, patron: /tecnolog/i },
-  { clave: 'belleza', etiqueta: 'Belleza', Icono: IconoBelleza, patron: /belleza|cuidado/i },
-  { clave: 'eventos', etiqueta: 'Eventos', Icono: IconoEventos, patron: /evento/i },
-  { clave: 'educacion', etiqueta: 'Educación', Icono: IconoEducacion, patron: /educaci|tutoria/i },
-  { clave: 'mas', etiqueta: 'Más categorías', Icono: IconoMasCategorias, patron: null },
-] as const;
 
 const RANGOS_DE_PRECIO = [
   { valor: 'cualquiera', etiqueta: 'Cualquiera' },
@@ -44,8 +14,8 @@ const RANGOS_DE_PRECIO = [
  * Categorías y filtros del descubrimiento público.
  *
  * El texto de búsqueda vive en la barra superior. Aquí se elige oficio, zona y
- * un rango de precio de maqueta. Categoría y municipio se aplican al confirmar
- * la búsqueda para no disparar una consulta por cada toque.
+ * un tope de precio. Las categorías salen del catálogo de la API: no hay lista
+ * de respaldo en el cliente.
  */
 export default function FiltrosPublicos({
   filtros,
@@ -62,22 +32,10 @@ export default function FiltrosPublicos({
   const departamentos = useDepartamentosPublicos();
   const catalogo = categorias.data ?? [];
 
-  function elegirCategoria(categoria: (typeof CATEGORIAS_VISUALES)[number]) {
-    if (categoria.clave === 'mas') {
-      const siguientes: FiltrosDeBusqueda = { ...filtros, idCategoria: '', idSubcategoria: '' };
-      onCambiar(siguientes);
-      onAplicar(siguientes);
-      return;
-    }
-
-    const idCat = idCatalogoDe(categoria.clave, catalogo);
-    const valorCategoria = idCat !== '' ? idCat : categoria.clave;
-    const activa = categoriaEstaActiva(categoria.clave, filtros.idCategoria, catalogo);
-    const siguienteId = activa ? '' : valorCategoria;
-
+  function elegirCategoria(idCategoria: string) {
     const siguientes: FiltrosDeBusqueda = {
       ...filtros,
-      idCategoria: siguienteId,
+      idCategoria: filtros.idCategoria === idCategoria ? '' : idCategoria,
       idSubcategoria: '',
     };
     onCambiar(siguientes);
@@ -102,29 +60,49 @@ export default function FiltrosPublicos({
           </button>
         </div>
 
-        <ul className={propios.listaDeCategorias}>
-          {CATEGORIAS_VISUALES.map((categoria) => {
-            const activa = categoriaEstaActiva(categoria.clave, filtros.idCategoria, catalogo);
-            return (
-              <li key={categoria.clave}>
-                <button
-                  type="button"
-                  className={unirClases(
-                    propios.botonCategoria,
-                    activa ? propios.botonCategoriaActivo : undefined
-                  )}
-                  aria-pressed={activa}
-                  onClick={() => elegirCategoria(categoria)}
-                >
-                  <span className={propios.iconoDeCategoria}>
-                    <categoria.Icono />
-                  </span>
-                  {categoria.etiqueta}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        {categorias.isPending ? (
+          <p className={propios.estadoDeCategorias} role="status">
+            Cargando categorías…
+          </p>
+        ) : categorias.isError ? (
+          <p className={propios.estadoDeCategorias} role="alert">
+            No pudimos cargar las categorías.{' '}
+            <button
+              className={propios.verTodas}
+              type="button"
+              onClick={() => void categorias.refetch()}
+            >
+              Reintentar
+            </button>
+          </p>
+        ) : catalogo.length === 0 ? (
+          <p className={propios.estadoDeCategorias}>Todavía no hay categorías.</p>
+        ) : (
+          <ul className={propios.listaDeCategorias}>
+            {catalogo.map((categoria) => {
+              const id = String(categoria.idCategoriaServicio);
+              const activa = filtros.idCategoria === id;
+              return (
+                <li key={id}>
+                  <button
+                    type="button"
+                    className={unirClases(
+                      propios.botonCategoria,
+                      activa ? propios.botonCategoriaActivo : undefined
+                    )}
+                    aria-pressed={activa}
+                    onClick={() => elegirCategoria(id)}
+                  >
+                    <span className={propios.iconoDeCategoria}>
+                      <IconoDeCategoria nombreCategoria={categoria.nombre} />
+                    </span>
+                    {categoria.nombre}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       <section className={propios.seccion} aria-labelledby="titulo-filtros-explorar">
@@ -186,42 +164,6 @@ export default function FiltrosPublicos({
       </section>
     </aside>
   );
-}
-
-function normalizarTexto(texto: string): string {
-  return texto
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-}
-
-function idCatalogoDe(
-  clave: (typeof CATEGORIAS_VISUALES)[number]['clave'],
-  catalogo: CategoriaPublica[]
-): string {
-  const definicion = CATEGORIAS_VISUALES.find((categoria) => categoria.clave === clave);
-  if (definicion === undefined || definicion.patron === null) {
-    return '';
-  }
-  const coincidencia = catalogo.find((categoria) =>
-    definicion.patron.test(normalizarTexto(categoria.nombre))
-  );
-  return coincidencia === undefined ? '' : String(coincidencia.idCategoriaServicio);
-}
-
-function categoriaEstaActiva(
-  clave: (typeof CATEGORIAS_VISUALES)[number]['clave'],
-  idCategoria: string,
-  catalogo: CategoriaPublica[]
-): boolean {
-  if (clave === 'mas' || !idCategoria) {
-    return false;
-  }
-  if (idCategoria === clave) {
-    return true;
-  }
-  const id = idCatalogoDe(clave, catalogo);
-  return id !== '' && id === idCategoria;
 }
 
 function unirClases(...partes: Array<string | undefined>): string {

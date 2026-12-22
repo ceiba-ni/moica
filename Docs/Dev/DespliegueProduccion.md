@@ -92,7 +92,7 @@ No copiar las claves publicas de desarrollo a este entorno.
 | `MOICA_SOPORTE_CANAL` | Obligatoria, publica: `novastudio26moica@gmail.com` |
 | `PORT` | Configurar `8080` para vincular healthcheck y proxy al mismo puerto |
 | `MOICA_BACKEND_PORT` | Opcional; tiene prioridad sobre `PORT`, omitir en Railway para evitar divergencias |
-| `MOICA_SESION_DURACION` | Opcional: `P7D`; no hay refresh token |
+| `MOICA_SESION_DURACION` | Opcional, `P7D` con Recordarme. Sin marcar rige el menor plazo entre este valor y doce horas. No hay refresh token |
 | `MOICA_EXPIRACION_MEDIDAS_PERIODO` | Opcional: `PT1M` |
 | `MOICA_ADMIN_CORREO` | Opcional, dato personal; cuenta previamente registrada para bootstrap |
 
@@ -206,9 +206,9 @@ R2, el resumen saneado de logs y la comprobación de permanencia e idempotencia.
 
 
 Flyway es el unico creador del esquema: `ddl-auto=validate`, sin `create` ni
-edicion de migraciones publicadas. La base limpia aplica 15 migraciones:
-V10, V11, V20–V23, V30, V31, V40–V42, V50–V52 y V90. La ultima version es V90,
-la taxonomia demo preexistente; comprobar explicitamente V52 exitosa.
+edicion de migraciones publicadas. La base limpia aplica 16 migraciones.
+V10, V11, V20–V23, V30, V31, V40–V43, V50–V52 y V90. La ultima version es V90,
+la taxonomia demo preexistente; comprobar la secuencia completa, incluidas V43 y V52.
 `out-of-order=true` permite actualizar instalaciones que ya tenian V90.
 
 ```sql
