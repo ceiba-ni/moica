@@ -25,13 +25,27 @@ type Pestania = (typeof PESTANIAS)[number]['id'];
 export default function Guardados() {
   const sesion = useSesionActual();
   const idUsuario = sesion.data?.usuario.idUsuario;
+
+  // La clave descarta avisos y estado privado en cuanto cambia la cuenta.
+  return <ListaPrivada key={idUsuario} idUsuario={idUsuario} verificando={sesion.isFetching} />;
+}
+
+function ListaPrivada({
+  idUsuario,
+  verificando,
+}: {
+  idUsuario: number | undefined;
+  verificando: boolean;
+}) {
   const lista = useGuardados(idUsuario);
   const [parametros, setParametros] = useSearchParams();
   const [aviso, setAviso] = useState('');
+  const [fallo, setFallo] = useState('');
   const activa: Pestania = parametros.get('tipo') === 'prestadores' ? 'prestadores' : 'servicios';
 
   function elegir(pestania: Pestania) {
     setAviso('');
+    setFallo('');
     setParametros({ tipo: pestania }, { replace: true });
   }
 
@@ -43,6 +57,12 @@ export default function Guardados() {
     elegir(otra);
     document.getElementById(`pestania-${otra}`)?.focus();
   }
+
+  // Guardado confirmado cuyos datos aún no llegaron: no hay tarjeta que afirmar todavía.
+  const sinDatos =
+    lista.data !== undefined &&
+    (lista.data.servicios.some((item) => item.servicio === undefined) ||
+      lista.data.prestadores.some((item) => item.prestador === undefined));
 
   return (
     <div className={estilos.pagina}>
@@ -77,25 +97,41 @@ export default function Guardados() {
             {aviso}
           </p>
 
+          {fallo !== '' && <p role="alert">{fallo}</p>}
+
           <div id="panel-guardados" role="tabpanel" aria-labelledby={`pestania-${activa}`}>
-            {lista.isPending ? (
-              <p className={estilos.nota} role="status">
-                Cargando tus guardados…
-              </p>
-            ) : lista.data === undefined ? (
+            {lista.isError ? (
+              // Sin relectura no se sabe qué sigue visible: no se muestra ninguna tarjeta.
               <div className={estilos.elemento} role="alert">
                 <p>No pudimos consultar tus guardados. {lista.error.message}</p>
-                <Boton variante="contorno" onClick={() => void lista.refetch()}>
+                <Boton
+                  variante="contorno"
+                  disabled={lista.isFetching}
+                  onClick={() => {
+                    setFallo('');
+                    void lista.refetch();
+                  }}
+                >
                   Reintentar
                 </Boton>
               </div>
+            ) : lista.data === undefined || (sinDatos && lista.isFetching) ? (
+              <p className={estilos.nota} role="status">
+                Cargando tus guardados…
+              </p>
             ) : (
               idUsuario !== undefined && (
                 <Elementos
                   idUsuario={idUsuario}
                   lista={lista.data}
                   activa={activa}
+                  verificando={verificando}
+                  alIntentar={() => {
+                    setAviso('');
+                    setFallo('');
+                  }}
                   alQuitar={(nombre) => setAviso(`Quitaste ${nombre} de tus guardados.`)}
+                  alFallar={(error) => setFallo(error.message)}
                 />
               )
             )}
@@ -111,41 +147,38 @@ function Elementos({
   idUsuario,
   lista,
   activa,
-  alQuitar,
+  ...acciones
 }: {
   idUsuario: number;
   lista: ListaDeGuardados;
   activa: Pestania;
-  alQuitar: (nombre: string) => void;
-}) {
+} & Acciones) {
   const elementos =
     activa === 'servicios'
       ? lista.servicios.map(({ idServicioPublicado, servicio }) => ({
           tipo: 'servicio' as const,
           id: idServicioPublicado,
-          visible:
-            servicio === null
-              ? null
-              : {
-                  nombre: servicio.nombre,
-                  detalle: `${servicio.prestador.nombrePublico} · ${precioEnFila(servicio.precioReferencia)}`,
-                  ruta: rutaDeDetalleDeServicio(idServicioPublicado),
-                },
+          visible: !servicio
+            ? null
+            : {
+                nombre: servicio.nombre,
+                detalle: `${servicio.prestador.nombrePublico} · ${precioEnFila(servicio.precioReferencia)}`,
+                ruta: rutaDeDetalleDeServicio(idServicioPublicado),
+              },
         }))
       : lista.prestadores.map(({ idPrestador, prestador }) => ({
           tipo: 'prestador' as const,
           id: idPrestador,
-          visible:
-            prestador === null
-              ? null
-              : {
-                  nombre: prestador.nombrePublico,
-                  detalle:
-                    prestador.disponibilidad === 'DISPONIBLE'
-                      ? prestador.municipioPrincipal.nombreMunicipio
-                      : `${prestador.municipioPrincipal.nombreMunicipio} · No disponible para contratar`,
-                  ruta: rutaDePrestadorPublico(idPrestador),
-                },
+          visible: !prestador
+            ? null
+            : {
+                nombre: prestador.nombrePublico,
+                detalle:
+                  prestador.disponibilidad === 'DISPONIBLE'
+                    ? prestador.municipioPrincipal.nombreMunicipio
+                    : `${prestador.municipioPrincipal.nombreMunicipio} · No disponible para contratar`,
+                ruta: rutaDePrestadorPublico(idPrestador),
+              },
         }));
 
   if (elementos.length === 0) {
@@ -165,7 +198,7 @@ function Elementos({
         <Elemento
           key={`${elemento.tipo}-${elemento.id}`}
           idUsuario={idUsuario}
-          alQuitar={alQuitar}
+          {...acciones}
           {...elemento}
         />
       ))}
@@ -173,21 +206,30 @@ function Elementos({
   );
 }
 
+interface Acciones {
+  verificando: boolean;
+  alIntentar: () => void;
+  alQuitar: (nombre: string) => void;
+  alFallar: (error: Error) => void;
+}
+
 function Elemento({
   idUsuario,
   tipo,
   id,
   visible,
+  verificando,
+  alIntentar,
   alQuitar,
+  alFallar,
 }: {
   idUsuario: number;
   tipo: TipoDeGuardado;
   id: number;
   visible: { nombre: string; detalle: string; ruta: string } | null;
-  alQuitar: (nombre: string) => void;
-}) {
+} & Acciones) {
   const nombre = visible?.nombre ?? `un ${tipo} no disponible`;
-  const cambio = useCambioDeGuardado(idUsuario, tipo, id, () => alQuitar(nombre));
+  const cambio = useCambioDeGuardado(idUsuario, tipo, id, () => alQuitar(nombre), alFallar);
 
   return (
     <li className={estilos.elemento}>
@@ -204,12 +246,14 @@ function Elemento({
       <Boton
         variante="contorno"
         aria-label={`Quitar ${visible?.nombre ?? `${tipo} no disponible`} de guardados`}
-        disabled={cambio.isPending}
-        onClick={() => cambio.mutate('quitar')}
+        disabled={cambio.isPending || verificando}
+        onClick={() => {
+          alIntentar();
+          cambio.mutate('quitar');
+        }}
       >
         {cambio.isPending ? 'Quitando…' : 'Quitar'}
       </Boton>
-      {cambio.isError && <p role="alert">{cambio.error.message}</p>}
     </li>
   );
 }

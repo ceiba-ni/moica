@@ -54,6 +54,41 @@ class GuardadoIT extends EscenarioDeServicio {
   }
 
   @Test
+  void unaPestanaConLaCuentaAnteriorNoLeeNiCambiaLaQueEntroDespues() {
+    NavegadorDePrueba ana = cuenta("ana@moica.test");
+    NavegadorDePrueba bruno = cuenta("bruno@moica.test");
+    guardar(bruno, servicio);
+    guardar(bruno, prestador);
+
+    // La cookie ya es de Bruno, pero la pestaña todavía declara a Ana.
+    NavegadorDePrueba pestanaAtrasada = bruno.declarandoCuenta(idDe("ana@moica.test"));
+    for (HttpResponse<String> respuesta :
+        List.of(
+            pestanaAtrasada.get(RUTA),
+            pestanaAtrasada.put(servicio, Map.of()),
+            pestanaAtrasada.put(prestador, Map.of()),
+            pestanaAtrasada.delete(servicio),
+            pestanaAtrasada.delete(prestador))) {
+      assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
+      assertThat(json(respuesta).get("codigo").asText()).isEqualTo("CUENTA_CAMBIADA");
+      assertThat(respuesta.body()).doesNotContain("Destape urgente", "Taller La Esperanza");
+    }
+
+    assertCantidades(bruno.declarandoCuenta(idDe("bruno@moica.test")), 1, 1);
+    assertVacia(ana);
+  }
+
+  @Test
+  void sinDeclararLaCuentaNoSeAtiende() {
+    registrar(abrirNavegador(), "ana@moica.test", CLAVE);
+    NavegadorDePrueba ana = abrirNavegador();
+    iniciarSesion(ana, "ana@moica.test", CLAVE);
+
+    assertThat(ana.get(RUTA).statusCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(ana.put(servicio, Map.of()).statusCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+  }
+
+  @Test
   void quitarUnTipoConservaElOtroEnLosDosSentidos() {
     NavegadorDePrueba ana = cuenta("ana@moica.test");
 
@@ -159,7 +194,7 @@ class GuardadoIT extends EscenarioDeServicio {
   private NavegadorDePrueba entrar(String correo) {
     NavegadorDePrueba persona = abrirNavegador();
     iniciarSesion(persona, correo, CLAVE);
-    return persona;
+    return persona.declarandoCuenta(idDe(correo));
   }
 
   private void guardar(NavegadorDePrueba persona, String ruta) {

@@ -8,6 +8,7 @@ import {
   detallePublicoDeServicioDeEjemplo,
   instalarApiFalsa,
   prestadorPublicoDeEjemplo,
+  reputacionDeEjemplo,
   servicioPublicoDeEjemplo,
   sesionDeEjemplo,
   type ApiFalsa,
@@ -91,11 +92,12 @@ describe('Guardados', () => {
     api.rechazar('GET /api/guardados');
     await persona.click(guardar);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos comunicarnos');
+    expect(await screen.findByText(/No pudimos actualizar tus guardados/)).toBeVisible();
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Guardar servicio' })).toBeEnabled();
   });
 
-  it('sin red, quitar desde la lista la conserva y muestra el error', async () => {
+  it('sin red, quitar desde la lista explica los dos fallos y la recupera al reintentar', async () => {
     const persona = userEvent.setup();
     lista(CON_SERVICIO);
     renderizarConProveedores(<App />, '/guardados');
@@ -107,9 +109,80 @@ describe('Guardados', () => {
     api.rechazar('GET /api/guardados');
     await persona.click(quitar);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos comunicarnos');
-    expect(screen.getByRole('link', { name: 'Reparación de fugas' })).toBeVisible();
+    expect(await screen.findByText(/No pudimos consultar tus guardados/)).toBeVisible();
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: 'Reparación de fugas' })).not.toBeInTheDocument();
+
+    lista(CON_SERVICIO);
+    await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('link', { name: 'Reparación de fugas' })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['servicios', 'Reparación de fugas', 'DELETE /api/guardados/servicios/10'],
+    ['prestadores', 'Taller La Esperanza', 'DELETE /api/guardados/prestadores/1'],
+  ])(
+    'quitar confirmado sin relectura no deja la tarjeta de %s ni oculta el fallo',
+    async (tipo, nombre, borrado) => {
+      const persona = userEvent.setup();
+      lista(CON_AMBOS);
+      sinContenido(borrado);
+      const { cliente } = renderizarConProveedores(<App />, `/guardados?tipo=${tipo}`);
+      const quitar = await screen.findByRole('button', { name: `Quitar ${nombre} de guardados` });
+
+      api.rechazar('GET /api/guardados');
+      await persona.click(quitar);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos consultar');
+      expect(screen.getByText(`Quitaste ${nombre} de tus guardados.`)).toBeVisible();
+      expect(screen.queryByRole('link', { name: nombre })).not.toBeInTheDocument();
+      const enCache = cliente.getQueryData<typeof CON_AMBOS>(['guardados', 1])!;
+      expect([enCache.servicios.length, enCache.prestadores.length]).toEqual(
+        tipo === 'servicios' ? [0, 1] : [1, 0]
+      );
+
+      lista(VACIA);
+      await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
+      expect(await screen.findByText(/Todavía no guardaste/)).toBeVisible();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    }
+  );
+
+  it.each([
+    ['servicio', DETALLE, '/api/guardados/servicios/10'],
+    ['prestador', '/explorar/prestadores/1', '/api/guardados/prestadores/1'],
+  ])(
+    'conserva lo confirmado de un %s aunque falle la relectura tras guardar y quitar',
+    async (tipo, pantalla, ruta) => {
+      const persona = userEvent.setup();
+      api.responder('GET /api/prestadores/1', {
+        estado: 200,
+        cuerpo: {
+          prestador: prestadorPublicoDeEjemplo(),
+          portafolio: [],
+          servicios: [],
+          admiteContratacion: true,
+          reputacionPrestador: reputacionDeEjemplo(),
+          trabajosCompletados: 0,
+        },
+      });
+      sinContenido(`PUT ${ruta}`);
+      sinContenido(`DELETE ${ruta}`);
+      renderizarConProveedores(<App />, pantalla);
+      const guardar = await screen.findByRole('button', { name: `Guardar ${tipo}` });
+
+      api.rechazar('GET /api/guardados');
+      await persona.click(guardar);
+      const quitar = await screen.findByRole('button', { name: 'Quitar de guardados' });
+      expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos actualizar');
+      expect(screen.getByRole('button', { name: 'Reintentar' })).toBeEnabled();
+
+      await persona.click(quitar);
+      expect(await screen.findByRole('button', { name: `Guardar ${tipo}` })).toBeEnabled();
+      expect(screen.getByRole('alert')).toHaveTextContent('No pudimos actualizar');
+    }
+  );
 
   it('mientras guarda deshabilita el botón para no repetir la acción', async () => {
     const persona = userEvent.setup();
@@ -218,5 +291,120 @@ describe('Guardados', () => {
     expect(await screen.findByText(/Todavía no guardaste servicios/)).toBeVisible();
     await waitFor(() => expect(screen.queryByText('Reparación de fugas')).not.toBeInTheDocument());
     expect(cliente.getQueryData(['guardados', 1])).toBeUndefined();
+  });
+
+  const entraBruno = () =>
+    api.responder('GET /api/auth/sesion', {
+      estado: 200,
+      cuerpo: sesionDeEjemplo({ idUsuario: 2 }),
+    });
+  const cuentaCambiada = (clave: string) =>
+    api.responder(clave, {
+      estado: 409,
+      cuerpo: cuerpoDeError(409, 'CUENTA_CAMBIADA', 'La cuenta abierta cambió.'),
+    });
+
+  it('declara la cuenta en cada lectura y cambio', async () => {
+    const persona = userEvent.setup();
+    sinContenido('PUT /api/guardados/servicios/10');
+    renderizarConProveedores(<App />, DETALLE);
+    await persona.click(await screen.findByRole('button', { name: 'Guardar servicio' }));
+
+    for (const clave of ['GET /api/guardados', 'PUT /api/guardados/servicios/10']) {
+      expect(api.ultima(clave)?.cabeceras['X-Moica-Cuenta']).toBe('1');
+    }
+  });
+
+  it('pulsar antes de revalidar no afecta a la otra cuenta: se rechaza y se reconcilia', async () => {
+    const persona = userEvent.setup();
+    lista(CON_SERVICIO);
+    const { cliente } = renderizarConProveedores(<App />, '/guardados');
+    const quitar = await screen.findByRole('button', {
+      name: 'Quitar Reparación de fugas de guardados',
+    });
+
+    // Bruno entró en otra pestaña; esta todavía no lo sabe.
+    entraBruno();
+    cuentaCambiada('DELETE /api/guardados/servicios/10');
+    lista(VACIA);
+    await persona.click(quitar);
+
+    expect(await screen.findByText(/Todavía no guardaste servicios/)).toBeVisible();
+    expect(api.ultima('DELETE /api/guardados/servicios/10')?.cabeceras['X-Moica-Cuenta']).toBe('1');
+    expect(api.ultima('GET /api/guardados')?.cabeceras['X-Moica-Cuenta']).toBe('2');
+    expect(screen.queryByText('Reparación de fugas')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Quitaste/)).not.toBeInTheDocument();
+    // La API falsa no mira la cabecera; el servidor real respondería 409 a una relectura de Ana.
+    expect(cliente.getQueryData(['guardados', 1]) ?? VACIA).toEqual(VACIA);
+  });
+
+  it('revalida la identidad al recuperar el foco aunque la sesión sea reciente', async () => {
+    lista(CON_SERVICIO);
+    renderizarConProveedores(<App />, '/guardados');
+    expect(await screen.findByRole('link', { name: 'Reparación de fugas' })).toBeVisible();
+
+    entraBruno();
+    lista(VACIA);
+    window.dispatchEvent(new Event('focus'));
+
+    expect(await screen.findByText(/Todavía no guardaste servicios/)).toBeVisible();
+  });
+
+  it('bloquea las acciones mientras revalida la sesión', async () => {
+    lista(CON_SERVICIO);
+    renderizarConProveedores(<App />, '/guardados');
+    const quitar = await screen.findByRole('button', {
+      name: 'Quitar Reparación de fugas de guardados',
+    });
+
+    api.colgar('GET /api/auth/sesion');
+    window.dispatchEvent(new Event('focus'));
+
+    await waitFor(() => expect(quitar).toBeDisabled());
+  });
+
+  it('descarta la respuesta en vuelo de la cuenta anterior', async () => {
+    const falso = fetch;
+    let soltar = () => {};
+    let retenida = false;
+    vi.stubGlobal('fetch', async (entrada: string, opciones?: RequestInit) => {
+      const respuesta = await falso(entrada, opciones);
+      if (String(entrada) === '/api/guardados' && !retenida) {
+        retenida = true;
+        await new Promise<void>((resolver) => (soltar = resolver));
+      }
+      return respuesta;
+    });
+    lista(CON_SERVICIO);
+    const { cliente } = renderizarConProveedores(<App />, '/guardados');
+    await waitFor(() => expect(retenida).toBe(true));
+
+    entraBruno();
+    lista(VACIA);
+    window.dispatchEvent(new Event('focus'));
+    expect(await screen.findByText(/Todavía no guardaste servicios/)).toBeVisible();
+
+    soltar();
+    await new Promise((resolver) => setTimeout(resolver, 50));
+    expect(screen.queryByText('Reparación de fugas')).not.toBeInTheDocument();
+    expect(cliente.getQueryData(['guardados', 1])).toBeUndefined();
+  });
+
+  it('el aviso de una eliminación no pasa a la cuenta siguiente', async () => {
+    const persona = userEvent.setup();
+    lista(CON_SERVICIO);
+    sinContenido('DELETE /api/guardados/servicios/10');
+    renderizarConProveedores(<App />, '/guardados');
+    const quitar = await screen.findByRole('button', {
+      name: 'Quitar Reparación de fugas de guardados',
+    });
+    lista(VACIA);
+    await persona.click(quitar);
+    expect(await screen.findByText(/Quitaste Reparación de fugas/)).toBeVisible();
+
+    entraBruno();
+    window.dispatchEvent(new Event('focus'));
+
+    await waitFor(() => expect(screen.queryByText(/Quitaste/)).not.toBeInTheDocument());
   });
 });

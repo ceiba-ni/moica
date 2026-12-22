@@ -27,6 +27,7 @@ export function useSesionActual() {
     },
     retry: false,
     staleTime: 60_000,
-    refetchOnWindowFocus: true,
+    // Siempre, aunque el dato sea reciente: la otra cuenta pudo entrar hace un segundo.
+    refetchOnWindowFocus: 'always',
   });
 }

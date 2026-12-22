@@ -32,6 +32,14 @@ export function useVigilanciaDeSesion(): void {
   const sesion = useSesionActual().data;
   const huboSesion = useRef(false);
 
+  // React Query solo oye `visibilitychange`; dos ventanas lado a lado cambian el foco sin él.
+  useEffect(() => {
+    const revalidar = () =>
+      void cliente.refetchQueries({ queryKey: CLAVE_DE_SESION }, { cancelRefetch: false });
+    window.addEventListener('focus', revalidar);
+    return () => window.removeEventListener('focus', revalidar);
+  }, [cliente]);
+
   useEffect(() => {
     if (!sesion) {
       return;

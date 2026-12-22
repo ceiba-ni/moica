@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 
 import { Boton, IconoGuardar } from '../../../comun/componentes/ui';
 import { rutaDeInicioSesion, useSesionActual } from '../../auth';
-import { useCambioDeGuardado, useGuardados } from '../hooks/useGuardados';
+import { esCuentaCambiada, useCambioDeGuardado, useGuardados } from '../hooks/useGuardados';
 import { RUTA_GUARDADOS } from '../rutas';
 import type { TipoDeGuardado } from '../tipos';
 import estilos from './botonDeGuardar.module.css';
@@ -45,17 +45,26 @@ export default function BotonDeGuardar({ tipo, id }: { tipo: TipoDeGuardado; id:
 
   // La clave reinicia el estado de la acción al cambiar de cuenta o de elemento.
   const idUsuario = sesion.data.usuario.idUsuario;
-  return <Alternador key={`${idUsuario}-${tipo}-${id}`} {...{ idUsuario, tipo, id }} />;
+  return (
+    <Alternador
+      key={`${idUsuario}-${tipo}-${id}`}
+      verificando={sesion.isFetching}
+      {...{ idUsuario, tipo, id }}
+    />
+  );
 }
 
 function Alternador({
   idUsuario,
   tipo,
   id,
+  verificando,
 }: {
   idUsuario: number;
   tipo: TipoDeGuardado;
   id: number;
+  /** La sesión se está revalidando: podría haber cambiado de cuenta. */
+  verificando: boolean;
 }) {
   const lista = useGuardados(idUsuario);
   const cambio = useCambioDeGuardado(idUsuario, tipo, id);
@@ -69,7 +78,7 @@ function Alternador({
   }
 
   // Con la lista ya leída, un fallo al releerla no puede tapar el botón ni el error de la acción.
-  if (lista.data === undefined) {
+  if (lista.data === undefined || esCuentaCambiada(lista.error)) {
     return (
       <FalloAlConsultar
         mensaje="No pudimos consultar tus guardados."
@@ -87,7 +96,7 @@ function Alternador({
     <div className={estilos.guardar}>
       <Boton
         variante="contorno"
-        disabled={cambio.isPending}
+        disabled={cambio.isPending || verificando}
         onClick={() => cambio.mutate(guardado ? 'quitar' : 'guardar')}
       >
         <IconoGuardar />
@@ -99,10 +108,16 @@ function Alternador({
             ? 'Quitar de guardados'
             : `Guardar ${tipo}`}
       </Boton>
-      {(cambio.error ?? lista.error) !== null && (
+      {cambio.error !== null && (
         <p className={estilos.error} role="alert">
-          {(cambio.error ?? lista.error)?.message}
+          {cambio.error.message}
         </p>
+      )}
+      {lista.error !== null && (
+        <FalloAlConsultar
+          mensaje={`No pudimos actualizar tus guardados. ${lista.error.message}`}
+          reintentar={() => void lista.refetch()}
+        />
       )}
       <p className={estilos.nota} role="status">
         {guardado ? 'Guardado en tu cuenta. ' : ''}
