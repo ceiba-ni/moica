@@ -82,6 +82,35 @@ describe('Guardados', () => {
     expect(await screen.findByRole('button', { name: 'Quitar de guardados' })).toBeVisible();
   });
 
+  it('sin red, el fallo al releer la lista no tapa el botón ni el error de la acción', async () => {
+    const persona = userEvent.setup();
+    renderizarConProveedores(<App />, DETALLE);
+    const guardar = await screen.findByRole('button', { name: 'Guardar servicio' });
+
+    api.rechazar('PUT /api/guardados/servicios/10');
+    api.rechazar('GET /api/guardados');
+    await persona.click(guardar);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos comunicarnos');
+    expect(screen.getByRole('button', { name: 'Guardar servicio' })).toBeEnabled();
+  });
+
+  it('sin red, quitar desde la lista la conserva y muestra el error', async () => {
+    const persona = userEvent.setup();
+    lista(CON_SERVICIO);
+    renderizarConProveedores(<App />, '/guardados');
+    const quitar = await screen.findByRole('button', {
+      name: 'Quitar Reparación de fugas de guardados',
+    });
+
+    api.rechazar('DELETE /api/guardados/servicios/10');
+    api.rechazar('GET /api/guardados');
+    await persona.click(quitar);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos comunicarnos');
+    expect(screen.getByRole('link', { name: 'Reparación de fugas' })).toBeVisible();
+  });
+
   it('mientras guarda deshabilita el botón para no repetir la acción', async () => {
     const persona = userEvent.setup();
     api.colgar('PUT /api/guardados/servicios/10');

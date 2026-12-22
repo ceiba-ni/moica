@@ -68,7 +68,8 @@ function Alternador({
     );
   }
 
-  if (lista.isError) {
+  // Con la lista ya leída, un fallo al releerla no puede tapar el botón ni el error de la acción.
+  if (lista.data === undefined) {
     return (
       <FalloAlConsultar
         mensaje="No pudimos consultar tus guardados."
@@ -98,9 +99,9 @@ function Alternador({
             ? 'Quitar de guardados'
             : `Guardar ${tipo}`}
       </Boton>
-      {cambio.isError && (
+      {(cambio.error ?? lista.error) !== null && (
         <p className={estilos.error} role="alert">
-          {cambio.error.message}
+          {(cambio.error ?? lista.error)?.message}
         </p>
       )}
       <p className={estilos.nota} role="status">

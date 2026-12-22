@@ -82,7 +82,7 @@ export default function Guardados() {
               <p className={estilos.nota} role="status">
                 Cargando tus guardados…
               </p>
-            ) : lista.isError ? (
+            ) : lista.data === undefined ? (
               <div className={estilos.elemento} role="alert">
                 <p>No pudimos consultar tus guardados. {lista.error.message}</p>
                 <Boton variante="contorno" onClick={() => void lista.refetch()}>
