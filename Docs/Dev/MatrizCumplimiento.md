@@ -22,7 +22,9 @@ pruebas ejecutadas y el material de apoyo.
   evidencia previa. Solo se admite una nota excepcional, junto al texto afectado
   y enlazada a la ficha, cuando una entrega sustituye una regla. Las reglas
   anteriores de esta sección describen cómo se registró el MVP y siguen
-  valiendo para los PR abiertos antes de esa integración.
+  valiendo para los PR abiertos antes de esa integración. La
+  [ficha de transición de #139](Evidencia/trazabilidad-entregas.md) documenta
+  las comprobaciones de la herramienta y de las guías.
 
 ## Estados
 
@@ -31,20 +33,6 @@ pruebas ejecutadas y el material de apoyo.
 | Pendiente | Todavía no se ha comenzado. |
 | En progreso | Hay evidencia parcial; el criterio aún no se cumple por completo. |
 | Cumplido | Existe evidencia verificable y el criterio está completo. |
-
-## Trazabilidad de entregas por ficha (#136)
-
-Propuesta C de #136: ficha por entrega, herramienta local, guías e informe
-informativo de CI. Esta es la última entrega que se registra en la matriz con la
-política del MVP: las siguientes llevan solo su ficha. La ficha
-[`trazabilidad-entregas`](Evidencia/trazabilidad-entregas.md) detalla cada
-control con su origen (ejecutada, encontrada o afirmación humana).
-
-| Capacidad | Estado | PR | Evidencia |
-|---|---|---|---|
-| Herramienta local `scripts/evidencia.mjs` y sus pruebas | En progreso | #139 | Ficha `trazabilidad-entregas`, controles C1 y C2 |
-| Guías (`Docs/Dev/Evidencia/README.md`, plantilla de PR, DoD, mapa) | En progreso | #139 | Ficha `trazabilidad-entregas`, control C3 |
-| Informe informativo en CI (`convenciones.yml`) | En progreso | #139 | 39/39 en Linux y [job informativo](https://github.com/ceiba-ni/moica/actions/runs/50589641944/job/156100533449); ver C4 de la ficha |
 
 ## Criterios del MVP
 

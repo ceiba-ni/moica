@@ -94,5 +94,6 @@ como registro histórico del MVP: no se rellena con entregas nuevas, no se
 sobrescribe y solo recibe notas excepcionales cuando una entrega sustituye una
 regla. Esto completa la última frase del apartado 1: ni la matriz ni las fichas
 son fuentes de reglas. Un PR exclusivamente documental puede declarar
-«Evidencia: no aplica — <motivo>». El índice se genera cuando se necesita y no
-se versiona. La CI es informativa.
+«Evidencia: no aplica — <motivo>». Los PR ya abiertos al integrarse la norma
+pueden terminar con la política anterior. La CI comprueba el formato y las
+referencias de las fichas nuevas o modificadas. Los hallazgos no bloquean la integración.

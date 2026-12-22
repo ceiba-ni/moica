@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, sy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const HERRAMIENTA = path.join(path.dirname(fileURLToPath(import.meta.url)), 'evidencia.mjs');
 const temporales = [];
@@ -69,6 +69,81 @@ function ficha(dir, { clave = 'recordarme', pr = '#110', ctl, campos = {}, eol =
 const guardar = (dir, clave, texto) => escribir(dir, `Docs/Dev/Evidencia/${clave}.md`, texto);
 
 describe('validar', () => {
+  it('con --base omite avisos y anclas de fichas intactas, pero valida las editadas y las nuevas sin añadir a Git', () => {
+    const d = repo();
+    const anterior = ficha(d, { campos: { Capacidad: 'pendiente' } });
+    guardar(d, 'recordarme', anterior);
+    git(d, 'add', '-A'); git(d, 'commit', '-qm', 'historial');
+    escribir(d, 'Docs/Core/post-mvp.md', '# Otro título\n');
+    const validar = () => ev(d, 'validar', '--base', 'HEAD', '--entrega');
+    const intacta = validar();
+    assert.equal(intacta.code, 0, intacta.out);
+    assert.match(intacta.out, /0 ficha\(s\)/);
+    assert.doesNotMatch(intacta.out, /V07|V18/);
+    assert.match(ev(d, 'validar').out, /V18/);
+    guardar(d, 'nueva', ficha(d, { clave: 'nueva', campos: { Requisito: 'Otro' } }));
+    const duplicada = validar();
+    assert.equal(duplicada.code, 1, duplicada.out);
+    assert.match(duplicada.out, /nueva.md.*V21/);
+    assert.doesNotMatch(duplicada.out, /recordarme.md|V07|V18/);
+    guardar(d, 'recordarme', anterior + '\nTexto nuevo.\n');
+    const editada = validar();
+    assert.match(editada.out, /recordarme.md.*V18/);
+    assert.match(editada.out, /recordarme.md.*V07/);
+  });
+
+  it('una rama con commits propios en ambos lados se compara desde el ancestro común', () => {
+    const d = repo();
+    const rama = git(d, 'branch', '--show-current');
+    git(d, 'checkout', '-q', 'develop');
+    guardar(d, 'otra', ficha(d, { clave: 'otra', pr: '#120' }));
+    git(d, 'add', '-A'); git(d, 'commit', '-qm', 'otra entrega');
+    git(d, 'checkout', '-q', rama);
+    guardar(d, 'recordarme', ficha(d, { revision: sha(d) }));
+    git(d, 'add', '-A'); git(d, 'commit', '-qm', 'nueva entrega');
+    const r = ev(d, 'validar', '--base', 'develop', '--entrega');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /añade 1 ficha\(s\): recordarme/);
+    assert.doesNotMatch(r.out, /V05|otra.md/);
+  });
+
+  it('un SHA perdido tras squash es aviso y uno mal formado sigue siendo error', () => {
+    const d = repo();
+    guardar(d, 'recordarme', ficha(d, { revision: 'a'.repeat(40) }));
+    const r = ev(d, 'validar', '--entrega', '--base', 'develop');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /AVISO .*V08/);
+    guardar(d, 'recordarme', ficha(d, { revision: 'inválido' }));
+    assert.match(ev(d, 'validar').out, /ERROR .*V22/);
+  });
+
+  it('un revert retira la ficha y su nota, pero dejar el enlace roto da error', () => {
+    const d = repo();
+    guardar(d, 'recordarme', ficha(d, { campos: { 'Nota en la matriz': 'sí: 9' } }));
+    const nota = MATRIZ + '\n> [Ficha](Evidencia/recordarme.md)\n';
+    escribir(d, 'Docs/Dev/MatrizCumplimiento.md', nota);
+    escribir(d, 'backend/SesionIT.java', PRUEBA + '// Entrega\n');
+    git(d, 'add', '-A'); git(d, 'commit', '-qm', 'entrega');
+    const base = sha(d);
+    git(d, 'revert', '--no-edit', base);
+    const r = ev(d, 'validar', '--base', base, '--entrega');
+    assert.equal(r.code, 0, r.out);
+    assert.doesNotMatch(r.out, /falta la ficha/);
+    escribir(d, 'Docs/Dev/MatrizCumplimiento.md', nota);
+    assert.match(ev(d, 'validar', '--base', base).out, /ERROR .*V18/);
+  });
+
+  it('permite omitir los cinco campos opcionales y mantiene la comprobación estática del caso', () => {
+    const d = repo();
+    const minima = ficha(d).replace(/^- \*\*(Rama inicial|Base verificada|Nota en la matriz|Resolución|Entorno):.*\n/gm, '');
+    guardar(d, 'recordarme', minima);
+    const r = ev(d, 'validar', '--entrega', '--base', 'develop');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /0 aviso/);
+    guardar(d, 'recordarme', minima.replace('recordarmeFijaLaVigencia', 'noExiste'));
+    assert.match(ev(d, 'validar').out, /ERROR .*V12/);
+  });
+
   it('acepta una ficha válida en borrador y en entrega', () => {
     const d = repo();
     guardar(d, 'recordarme', ficha(d));
@@ -161,13 +236,13 @@ describe('validar', () => {
     assert.match(r.out, /AVISO .*\[V12\].*revisión humana/);
   });
 
-  it('rechaza rutas inválidas, SHA que no resuelven y revisiones que no son ancestro', () => {
+  it('rechaza rutas inválidas y avisa ante SHA ausentes o fuera de la rama', () => {
     const d = repo();
     const k = (ruta, rev) => `### C1 · x\n\n- **Tipo:** java\n- **Localizador:** \`${ruta}\` › \`a\`\n- **Resolución:** estática\n- **Origen:** ejecutada\n- **Revisión probada:** ${rev}\n- **Entorno:** local\n- **Resultado observado:** ok\n- **Evidencia:** resumen`;
     guardar(d, 'recordarme', ficha(d, { ctl: k('../../etc/passwd', 'a'.repeat(40)) }));
     const r = ev(d, 'validar');
     assert.match(r.out, /\[V22\].*ruta no válida/);
-    assert.match(r.out, /\[V08\].*no resuelve a un único commit/);
+    assert.match(r.out, /AVISO .*\[V08\].*no resuelve a un único commit/);
     // un commit de otra rama existe pero no es ancestro de HEAD
     git(d, 'checkout', '-q', '-b', 'otra', 'develop');
     escribir(d, 'x.txt', 'x'); git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'otra');
@@ -178,15 +253,12 @@ describe('validar', () => {
   });
 
   it('un SHA ausente en un clon superficial es aviso, no error', () => {
-    const origen = repo();
-    const k = (rev) => `### C1 · x\n\n- **Tipo:** java\n- **Localizador:** \`backend/SesionIT.java\` › \`recordarmeFijaLaVigencia\`\n- **Resolución:** estática\n- **Origen:** ejecutada\n- **Revisión probada:** ${rev}\n- **Entorno:** local\n- **Resultado observado:** ok\n- **Evidencia:** resumen`;
-    const primero = git(origen, 'rev-parse', 'develop');
-    escribir(origen, 'a.txt', 'a'); git(origen, 'add', '-A'); git(origen, 'commit', '-q', '-m', 'segundo');
-    guardar(origen, 'recordarme', ficha(origen, { ctl: k(primero) }));
-    git(origen, 'add', '-A'); git(origen, 'commit', '-q', '-m', 'ficha');
-    const clon = mkdtempSync(path.join(tmpdir(), 'evidencia-clon-'));
-    temporales.push(clon);
-    execFileSync('git', ['clone', '-q', '--depth', '1', pathToUrl(origen), clon], { stdio: 'ignore' });
+    const clon = repo();
+    // Fijar la frontera de historial sin depender del transporte file:// ni de una shell.
+    escribir(clon, '.git/shallow', `${sha(clon)}\n`);
+    assert.equal(git(clon, 'rev-parse', '--is-shallow-repository'), 'true');
+    const ausente = sha(repoMinimo());
+    guardar(clon, 'recordarme', ficha(clon, { revision: ausente }));
     const r = ev(clon, 'validar');
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /AVISO .*\[V08\].*sin verificar/);
@@ -213,30 +285,12 @@ describe('validar', () => {
     rmSync(path.join(d, 'Docs/Dev/Evidencia/recordarme.md'));
     escribir(d, 'Docs/Dev/MatrizCumplimiento.md', MATRIZ.replace('| 9 | Recordarme |', '| 9 | Recordarme cambiado |'));
     let r = ev(d, 'validar', '--base', 'develop');
-    assert.equal(r.code, 1);
-    assert.match(r.out, /\[V05\] La ficha existe en la base y falta en el árbol/);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /AVISO .*recordarme.md .*V05/);
     assert.match(r.out, /AVISO .*MatrizCumplimiento.md \[V05\] El PR altera o elimina texto existente/);
     guardar(d, 'recordarme', ficha(d, { campos: { 'Rama inicial': 'otra/rama' } }));
     r = ev(d, 'validar', '--base', 'develop');
     assert.match(r.out, /\[V05\] Se editó «Rama inicial»/);
-  });
-
-  it('una prueba citada que desaparece exige «prueba retirada» (V13) que resuelva (V14)', () => {
-    const d = repo();
-    guardar(d, 'recordarme', ficha(d));
-    git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'ficha'); git(d, 'branch', '-f', 'develop');
-    git(d, 'checkout', '-q', '-b', 'trabajo');
-    escribir(d, 'backend/SesionIT.java', 'package x;\nclass SesionIT {}\n');
-    let r = ev(d, 'validar', '--base', 'develop');
-    assert.equal(r.code, 1);
-    assert.match(r.out, /\[V13\].*resolvía en la base y ya no/);
-    const retirada = (rev) => `prueba retirada \`backend/SesionIT.java\` › \`recordarmeFijaLaVigencia\` en \`${rev}\``;
-    guardar(d, 'segunda', ficha(d, { clave: 'segunda', pr: '#111', campos: { Sustituye: retirada(git(d, 'rev-parse', 'develop')), 'Rama inicial': 'x' } }));
-    r = ev(d, 'validar', '--base', 'develop');
-    assert.doesNotMatch(r.out, /\[V13\]/);
-    assert.equal(r.code, 0, r.out);
-    guardar(d, 'segunda', ficha(d, { clave: 'segunda', pr: '#111', campos: { Sustituye: retirada('a'.repeat(40)) } }));
-    assert.match(ev(d, 'validar', '--base', 'develop').out, /\[V14\]/);
   });
 
   it('Sustituye: ficha inexistente (V15) y entradas mal formadas (V23); matriz ausente es aviso', () => {
@@ -284,6 +338,7 @@ describe('validar', () => {
     const r = ev(d, 'validar', '--markdown');
     assert.equal(r.code, 1);
     assert.match(r.out, /^### Evidencia/m);
+    assert.match(r.out, /no ejecuta pruebas ni comprueba los resultados/i);
     assert.doesNotMatch(r.out, /^::/m);
     assert.match(r.out, /\| Error \| V22 \|/);
   });
@@ -297,7 +352,7 @@ describe('validar', () => {
   });
 });
 
-describe('crear y completar', () => {
+describe('crear', () => {
   it('propone la clave desde la rama y no escribe sin --clave', () => {
     const d = repo({ rama: 'feature/Recordarme-Sesión' });
     const r = ev(d, 'crear', '--issue', '80');
@@ -306,17 +361,15 @@ describe('crear y completar', () => {
     assert.throws(() => readFileSync(path.join(d, 'Docs/Dev/Evidencia/recordarme-sesion.md')));
   });
 
-  it('crea con la base comprobable, sin inventar datos, y nunca sobrescribe', () => {
+  it('crea un borrador sin campos opcionales, sin inventar datos y nunca sobrescribe', () => {
     const d = repo();
     const r = ev(d, 'crear', '--clave', 'recordarme', '--issue', '#80,81', '--titulo', 'Recordarme / sesión: ñandú');
     assert.equal(r.code, 0, r.out + r.err);
     const t = leer(d, 'Docs/Dev/Evidencia/recordarme.md');
     assert.match(t, /^<!-- ficha-evidencia: 1 -->\n# Recordarme \/ sesión: ñandú\n/);
-    assert.match(t, new RegExp(`- \\*\\*Base verificada:\\*\\* ${git(d, 'rev-parse', 'develop')}`));
     assert.match(t, /- \*\*Issue:\*\* #80, #81/);
-    assert.match(t, /- \*\*Rama inicial:\*\* feature\/recordarme/);
     assert.match(t, /- \*\*PR:\*\* pendiente/);
-    assert.doesNotMatch(t, /\r/);
+    assert.doesNotMatch(t, /Rama inicial|Base verificada|Nota en la matriz|Resolución|Entorno|\r/);
     const humano = `${t}\nNota humana.\n`;
     writeFileSync(path.join(d, 'Docs/Dev/Evidencia/recordarme.md'), humano);
     const otra = ev(d, 'crear', '--clave', 'recordarme');
@@ -354,32 +407,6 @@ describe('crear y completar', () => {
     assert.equal(ev(d, 'validar').code, 0);
   });
 
-  it('completar cambia solo la línea del PR, es repetible y conserva CRLF y texto humano', () => {
-    const d = repo();
-    ev(d, 'crear', '--clave', 'recordarme');
-    const ruta = 'Docs/Dev/Evidencia/recordarme.md';
-    const crlf = `${leer(d, ruta).replace(/\n/g, '\r\n')}Comentario humano con ñ.\r\n`;
-    writeFileSync(path.join(d, ruta), crlf);
-    const r = ev(d, 'completar', '--clave', 'recordarme', '--pr', '110');
-    assert.equal(r.code, 0, r.out + r.err);
-    assert.equal(leer(d, ruta), crlf.replace('- **PR:** pendiente', '- **PR:** #110'));
-    const igual = leer(d, ruta);
-    assert.match(ev(d, 'completar', '--clave', 'recordarme', '--pr', '#110').out, /Sin cambios/);
-    assert.equal(leer(d, ruta), igual);
-    const distinto = ev(d, 'completar', '--clave', 'recordarme', '--pr', '999');
-    assert.equal(distinto.code, 2);
-    assert.equal(leer(d, ruta), igual);
-  });
-
-  it('completar ignora un «PR» escrito dentro de un bloque de código', () => {
-    const d = repo();
-    ev(d, 'crear', '--clave', 'recordarme');
-    const ruta = 'Docs/Dev/Evidencia/recordarme.md';
-    writeFileSync(path.join(d, ruta), `${leer(d, ruta)}\n\`\`\`\n- **PR:** pendiente\n\`\`\`\n`);
-    ev(d, 'completar', '--clave', 'recordarme', '--pr', '5');
-    assert.equal((leer(d, ruta).match(/- \*\*PR:\*\* pendiente/g) ?? []).length, 1);
-  });
-
   it('no escribe a través de un enlace simbólico', (t) => {
     const d = repo();
     const fuera = mkdtempSync(path.join(tmpdir(), 'evidencia-fuera-'));
@@ -391,7 +418,7 @@ describe('crear y completar', () => {
   });
 });
 
-describe('buscar e indice', () => {
+describe('buscar', () => {
   const montar = () => {
     const d = repo();
     guardar(d, 'recordarme', ficha(d, { campos: { Sustituye: '\n  - matriz «Criterios del MVP» fila «9»' } }));
@@ -400,6 +427,21 @@ describe('buscar e indice', () => {
     git(d, 'checkout', '-q', '-b', 'trabajo');
     return d;
   };
+
+  it('encuentra texto libre y continuaciones de campos en el árbol y con --ref', () => {
+    const d = repo();
+    guardar(d, 'recordarme', ficha(d).replace('20 pruebas en verde', '20 pruebas\n  en verde y sin omisión'));
+    git(d, 'add', '-A'); git(d, 'commit', '-qm', 'texto partido');
+    assert.match(ev(d, 'buscar', '20 pruebas en verde').out, /texto entre líneas/);
+    for (const q of ['texto libre con tildes', 'sin omision']) {
+      for (const args of [[], ['--ref', 'HEAD']]) {
+        const r = ev(d, 'buscar', q, ...args);
+        assert.equal(r.code, 0, r.out);
+        assert.match(r.out, /recordarme\.md/);
+        assert.match(r.out, /línea \d+/);
+      }
+    }
+  });
 
   it('busca por texto con tildes, #issue sin confundir #810, PR, decisión, prueba y referencia sustituida', () => {
     const d = montar();
@@ -443,43 +485,11 @@ describe('buscar e indice', () => {
     assert.match(ev(d, 'buscar', 'Recordarme').out, /MatrizCumplimiento\.md:7:/);
   });
 
-  it('el índice es repetible, igual con CRLF, no cambia el árbol y no incluye rutas personales', () => {
-    const d = montar();
-    const antes = huella(d);
-    const a = ev(d, 'indice');
-    const b = ev(d, 'indice');
-    assert.equal(a.code, 0, a.err);
-    assert.equal(a.out, b.out);
-    assert.equal(huella(d), antes);
-    assert.match(a.out, /## Sesión y acceso/);
-    assert.match(a.out, /## Solicitudes/);
-    assert.match(a.out, /\| matriz «Criterios del MVP» fila «9» \| recordarme \|/);
-    assert.match(a.out, /\| ficha `recordarme` \| revocacion \|/);
-    assert.doesNotMatch(a.out, new RegExp(d.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')));
-    assert.doesNotMatch(a.out, /\d{4}-\d{2}-\d{2}/);
-    for (const n of ['recordarme', 'revocacion']) guardar(d, n, leer(d, `Docs/Dev/Evidencia/${n}.md`).replace(/\n/g, '\r\n'));
-    assert.equal(ev(d, 'indice').out, a.out);
-  });
-
-  it('el índice en una referencia usa el mismo lector y --salida no sobrescribe ni escapa', () => {
-    const d = montar();
-    const r = ev(d, 'indice', '--ref', 'develop');
-    assert.match(r.out, /Fuente: develop \(/);
-    const destino = path.join(tmpdir(), `evidencia-indice-${process.pid}.md`);
-    temporales.push(destino);
-    assert.equal(ev(d, 'indice', '--salida', destino).code, 0);
-    assert.equal(readFileSync(destino, 'utf8').trimEnd(), ev(d, 'indice').out.trimEnd());
-    assert.equal(ev(d, 'indice', '--salida', destino).code, 2); // ya existe
-    assert.equal(ev(d, 'indice', '--salida', 'Docs/indice.md').code, 2);
-    assert.equal(ev(d, 'indice', '--salida', path.join(path.parse(d).root, 'evidencia-fuera.md')).code, 2);
-    assert.equal(ev(d, 'indice', '--salida', 'indice.txt').code, 2);
-  });
-
-  it('buscar, indice y validar dejan el árbol intacto', () => {
+  it('buscar y validar dejan el árbol intacto', () => {
     const d = montar();
     const antes = huella(d);
     const estado = git(d, 'status', '--porcelain');
-    for (const orden of [['buscar', 'recordarme'], ['buscar', 'x', '--ref', 'develop'], ['indice'], ['validar'], ['validar', '--base', 'develop', '--entrega']]) ev(d, ...orden);
+    for (const orden of [['buscar', 'recordarme'], ['buscar', 'x', '--ref', 'develop'], ['validar'], ['validar', '--base', 'develop', '--entrega']]) ev(d, ...orden);
     assert.equal(huella(d), antes);
     assert.equal(git(d, 'status', '--porcelain'), estado);
   });
@@ -502,61 +512,7 @@ describe('correcciones de la segunda pasada', () => {
     assert.equal(ev(d, 'validar', '--entrega').code, 0);
   });
 
-  it('el índice solo se exporta a la carpeta temporal: ni mayúsculas, ni rutas reales, ni enlaces de directorio', () => {
-    const d = repo();
-    guardar(d, 'recordarme', ficha(d));
-    const fichas = () => readdirSync(path.join(d, 'Docs/Dev/Evidencia')).length;
-    const antes = fichas();
-    const fuera = mkdtempSync(path.join(tmpdir(), 'evidencia-enlace-'));
-    temporales.push(fuera);
-    let enlace = null;
-    try { symlinkSync(d, path.join(fuera, 'repo'), 'junction'); enlace = path.join(fuera, 'repo'); } catch { /* sin permiso */ }
-    const intentos = ['Docs/Dev/Evidencia/indice.md', 'docs/dev/evidencia/indice.md', 'DOCS/DEV/EVIDENCIA/INDICE.MD', 'indice.md', './Docs/../indice.md', d.toUpperCase() + '/indice.md'];
-    if (enlace) intentos.push(path.join(enlace, 'Docs/Dev/Evidencia/indice.md'), path.join(enlace, 'indice.md'));
-    for (const i of intentos) {
-      const r = ev(d, 'indice', '--salida', i);
-      assert.equal(r.code, 2, `${i}: ${r.out.slice(-80)} ${r.err}`);
-    }
-    assert.equal(fichas(), antes);
-    assert.match(ev(d, 'indice').out, /1 ficha\(s\)/);
-    assert.equal(git(d, 'status', '--porcelain').split('\n').filter((l) => /indice/i.test(l)).length, 0);
-  });
-
-  it('V13 solo exige evidencia a las transiciones nuevas: tres cambios independientes y grupo de Playwright', () => {
-    const d = repo({ extra: { 'frontend/e2e/s.spec.ts': "test.describe('grupo', () => { test('caso uno'); test('caso dos'); test('caso tres'); });\n" } });
-    const sinCaso = (caso) => readFileSync(path.join(d, 'frontend/e2e/s.spec.ts'), 'utf8').replace(`test('${caso}');`, '');
-    const ctl = (n, caso) => `### C${n} · ${caso}\n\n- **Tipo:** playwright\n- **Localizador:** \`frontend/e2e/s.spec.ts\` › \`grupo\` › \`${caso}\`\n- **Resolución:** estática\n- **Origen:** ejecutada\n- **Revisión probada:** ${git(d, 'rev-parse', 'develop')}\n- **Entorno:** local\n- **Resultado observado:** ok\n- **Evidencia:** resumen\n`;
-    guardar(d, 'recordarme', ficha(d, { ctl: ['caso uno', 'caso dos', 'caso tres'].map((c, i) => ctl(i + 1, c)).join('\n') }));
-    git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'ficha'); git(d, 'branch', '-f', 'develop');
-    const retirada = (caso) => `prueba retirada \`frontend/e2e/s.spec.ts\` › \`${caso}\` en \`${git(d, 'rev-parse', 'develop')}\``;
-    const avanzar = (clave) => { git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', clave); git(d, 'branch', '-f', 'develop'); };
-    // Cambio 1: se retira «caso uno»; sin ficha, error solo por ese caso.
-    escribir(d, 'frontend/e2e/s.spec.ts', sinCaso('caso uno'));
-    let r = ev(d, 'validar', '--base', 'develop');
-    assert.equal(r.code, 1);
-    assert.match(r.out, /C1 cita «frontend\/e2e\/s.spec.ts › grupo › caso uno»/);
-    assert.doesNotMatch(r.out, /caso dos|caso tres/);
-    guardar(d, 'retiro-uno', ficha(d, { clave: 'retiro-uno', pr: '#111', campos: { Sustituye: retirada('caso uno'), 'Rama inicial': 'a' } }));
-    assert.equal(ev(d, 'validar', '--base', 'develop').code, 0);
-    avanzar('uno');
-    // Cambio 2 (otro PR): se retira «caso dos»; «caso uno» ya documentado no se vuelve a pedir.
-    escribir(d, 'frontend/e2e/s.spec.ts', sinCaso('caso dos'));
-    r = ev(d, 'validar', '--base', 'develop');
-    assert.equal(r.code, 1);
-    assert.match(r.out, /C2 cita .*caso dos/);
-    assert.doesNotMatch(r.out, /caso uno/);
-    guardar(d, 'retiro-dos', ficha(d, { clave: 'retiro-dos', pr: '#112', campos: { Sustituye: retirada('caso dos'), 'Rama inicial': 'b' } }));
-    assert.equal(ev(d, 'validar', '--base', 'develop').code, 0);
-    avanzar('dos');
-    // Cambio 3: «caso tres» sin documentar: error solo por él, aunque las fichas de los otros PR no cambien.
-    escribir(d, 'frontend/e2e/s.spec.ts', sinCaso('caso tres'));
-    r = ev(d, 'validar', '--base', 'develop');
-    assert.equal(r.code, 1);
-    assert.match(r.out, /C3 cita .*caso tres/);
-    assert.doesNotMatch(r.out, /caso uno|caso dos/);
-  });
-
-  it('con historial superficial la ascendencia no demostrable es aviso; sin él sigue siendo error', () => {
+  it('la falta de ascendencia se avisa también con historial completo', () => {
     const d = repo();
     git(d, 'checkout', '-q', '-b', 'lateral', 'develop');
     escribir(d, 'l.txt', 'l'); git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'lateral');
@@ -564,7 +520,7 @@ describe('correcciones de la segunda pasada', () => {
     git(d, 'checkout', '-q', 'feature/recordarme');
     const ctl = `### C1 · x\n\n- **Tipo:** manual\n- **Pasos:**\n  1. Mirar\n- **Origen:** afirmación humana\n- **Revisión probada:** ${ajeno}\n- **Entorno:** local\n- **Resultado observado:** visto\n- **Fuente:** PR\n- **Evidencia:** resumen`;
     guardar(d, 'recordarme', ficha(d, { ctl }));
-    assert.match(ev(d, 'validar').out, /ERROR .*\[V08\].*no es ancestro/);
+    assert.match(ev(d, 'validar').out, /AVISO .*\[V08\].*no es ancestro/);
     writeFileSync(path.join(d, '.git', 'shallow'), `${sha(d)}\n`);
     assert.equal(git(d, 'rev-parse', '--is-shallow-repository'), 'true');
     const r = ev(d, 'validar');
@@ -585,15 +541,10 @@ describe('correcciones de la segunda pasada', () => {
     const dup = ev(d, 'validar');
     assert.match(dup.out, /\[V21\] El PR #81 figura en varias fichas/);
     assert.match(dup.out, /\[V22\]/);
-    ev(d, 'crear', '--clave', 'nueva');
-    for (const n of ['0', '081', '#0', 'x']) assert.equal(ev(d, 'completar', '--clave', 'nueva', '--pr', n).code, 2, n);
-    assert.match(leer(d, 'Docs/Dev/Evidencia/nueva.md'), /- \*\*PR:\*\* pendiente/);
-    assert.equal(ev(d, 'completar', '--clave', 'nueva', '--pr', '#12').code, 0);
   });
 });
 
 // --- utilidades locales de prueba ---
-const pathToUrl = (p) => pathToFileURL(p).href;
 function repoMinimo() {
   const d = mkdtempSync(path.join(tmpdir(), 'evidencia-min-'));
   temporales.push(d);

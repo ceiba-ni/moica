@@ -280,5 +280,6 @@ npm run test
 npm run build
 ```
 
-Los resultados de esta rama se registran en el PR y en la matriz de cumplimiento;
-estos comandos documentan el procedimiento, no afirman una ejecución productiva.
+Registra los resultados en el PR y en su [ficha de evidencia](Evidencia/README.md).
+Los PR abiertos antes de integrar la norma de #136 pueden terminar con la política anterior.
+Estos comandos describen el procedimiento. No acreditan una ejecución en producción.
