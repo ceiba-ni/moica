@@ -2174,3 +2174,18 @@ comprobación.
 | Compromisos ya aceptados | La misma prueba | No | Sí | Una solicitud aceptada antes de la revocación se completa con normalidad (D-VER-03) |
 | Concurrencia con la revocación | Revisión de `SolicitudServicioService.aceptar` y `PerfilPrestadorService.bloquearParaAceptarSolicitud` | Sí | | La verificación se lee con el perfil bloqueado (`PESSIMISTIC_WRITE`), como al activar un servicio. Aceptar bloquea la solicitud y luego el perfil; la revocación bloquea el perfil y luego la solicitud de verificación: no hay filas compartidas en orden inverso |
 | Sin regresiones | `./mvnw verify` en CI | | Sí | Las 611 pruebas de integración y las unitarias en verde |
+
+## Cancelación al revocar la básica · [#81](https://github.com/ceiba-ni/moica/issues/81)
+
+En `2111f2f`, tras la revocación real, la prueba esperaba `CANCELADA` y encontró `PENDIENTE`. En #59, perder la básica impedía aceptar las pendientes, pero aún permitía rechazarlas o cancelarlas. El [PR #111](https://github.com/ceiba-ni/moica/pull/111) cambia esa regla. Al revocar la básica, Moica cancela las pendientes recibidas en la misma transacción y conserva las aceptadas. Las pruebas siguientes corresponden a #111.
+
+| Control | Cómo se comprueba | Resultado local |
+|---|---|---|
+| Regresión de #58 | `SolicitudServicioIT.unaPendienteAntiguaSinBasicaNoPuedeAceptarse` | Si una solicitud antigua sigue pendiente sin básica vigente, aceptar devuelve 409 `VERIFICACION_BASICA_REQUERIDA` y no añade historial. |
+| Alcance y cierre | `SolicitudServicioIT` y `RevocacionDeVerificacionIT` | Se cancelan las pendientes recibidas en dos servicios. Otra cuenta prestadora y las enviadas quedan intactas. Una aceptada se completa. Revocar solo la profesional permite aceptar. Recuperar la básica no reabre solicitudes. |
+| Historial y privacidad | `SolicitudServicioIT.revocarLaBasicaCancelaSoloLasRecibidasPendientes` y V43 | Un cambio por pendiente con actor e instante del expediente. Ambos GET ocultan al administrador y la observación. La autoría manual se conserva. Intentos posteriores devuelven 409 `TRANSICION_NO_PERMITIDA` sin otro cambio. Un administrador ajeno no puede cancelar por la ruta manual (404). |
+| Atomicidad | `SolicitudServicioIT.siFallaElSegundoCambioSeRevierteTambienLaRevocacion` | Una restricción temporal de PostgreSQL hace fallar el segundo cambio. Persisten la básica, el nivel anterior y las dos pendientes con solo su entrada inicial. |
+| Concurrencia | `ConcurrenciaDeSolicitudIT` | Seis casos con bloqueos observados en PostgreSQL. Crear y aceptar compiten con revocar en ambos órdenes. Ninguna pendiente sobrevive y la aceptación que gana se conserva. |
+| Historial visible | Detalle en Orca con respuestas ficticias de la API | A 390, 768 y 1440 px aparece «Solicitud cancelada por Moica» y el motivo. El ancho del contenido coincide con el disponible (375, 753 y 1440 px). |
+| Acceso y presentación | `DetalleDeSolicitud.test.tsx` y `ColaDeVerificaciones.test.tsx` | El historial identifica a Moica para ambas partes sin acciones pendientes. El formulario avisa del cierre antes de confirmar. Suite local de 433 pruebas en verde. |
+| Migraciones | `scripts/smoke-produccion.mjs` | La base limpia de Testcontainers aplica 16 migraciones, incluida V43. La prueba de arranque de CI comprueba el orden completo hasta V90. |

@@ -55,7 +55,7 @@ las fichas son fuentes de reglas.
 | D-DEP-01 | El despliegue usa imágenes Docker y mismo origen: Nginx sirve el frontend y hace de proxy de `/api`. El proveedor elegido fue Railway (`Docs/Dev/DespliegueProduccion.md`). |
 | D-VER-01 | La verificación pertenece al perfil de prestador, con los niveles `SIN_VERIFICAR`, `VERIFICADO_BASICO` y `PROFESIONAL_VERIFICADO`. La básica habilita la visibilidad pública y la activación de servicios; la profesional es posterior y opcional. |
 | D-VER-02 | La revisión del expediente es manual, por un administrador con TOTP. OCR, biometría, prueba de vida y proveedores externos de verificación quedan fuera del MVP. |
-| D-VER-03 | Una insignia confirma una revisión documental, no la calidad futura del trabajo. Una solicitud rechazada puede volver a presentarse. Revocar la básica oculta el perfil y bloquea nuevas contrataciones, incluida la aceptación de las solicitudes que quedaron pendientes, sin cancelar los compromisos ya aceptados. |
+| D-VER-03 | Una insignia confirma una revisión documental, no la calidad futura del trabajo. Una solicitud rechazada puede volver a presentarse. Revocar la básica oculta el perfil, bloquea nuevas contrataciones y cancela en la misma transacción solo las solicitudes de servicio recibidas pendientes. Las aceptadas siguen su curso. Recuperar la básica no reabre las canceladas. Revocar solo la profesional conserva la básica y todas las solicitudes. Crear, aceptar y revocar bloquean primero el perfil. La revocación bloquea las pendientes por identificador ascendente. El historial conserva administrador, instante y motivo. La marca `porRevocacionBasica` distingue el origen incluso si el administrador es cliente y permite ocultar su identidad en esa entrada. La observación queda en el expediente. |
 | D-CON-01 | Los contactos externos del prestador permanecen ocultos hasta que la solicitud llega a `ACEPTADA`, y solo los ve el cliente. Cambiar esta regla exige actualizar antes la definición funcional. |
 
 ## 3. Matriz de permisos
@@ -73,7 +73,7 @@ interfaz mejora la experiencia, pero no es un control de seguridad.
 | Revisar verificaciones y abrir documentos privados | No | No | Solo administrador con TOTP verificado. Aprobar o rechazar exige haber tomado la solicitud; revocar, no. |
 | Enviar una solicitud de servicio | No | Sí | Cuenta `ACTIVA` de ambas partes, servicio ajeno y activo, prestador disponible y verificado, municipio habilitado. |
 | Aceptar, rechazar o completar | No | Sí | Cuenta `ACTIVA`; solo el prestador destinatario y con una transición válida. Aceptar exige además la verificación básica vigente. |
-| Cancelar | No | Sí | En `PENDIENTE`, solo el cliente y sin motivo. En `ACEPTADA`, cualquiera de las dos partes y con motivo. También se permite a una cuenta restringida. |
+| Cancelar manualmente | No | Sí | En `PENDIENTE`, solo el cliente y sin motivo. La cancelación automática de D-VER-03 no concede permisos de cancelación al administrador. En `ACEPTADA`, cualquiera de las dos partes y con motivo. También se permite a una cuenta restringida. |
 | Leer o enviar mensajes | No | Sí | Solo los participantes. Lectura si la solicitud llegó a aceptarse; envío solo en `ACEPTADA` y con cuenta `ACTIVA`. |
 | Ver los contactos del prestador | No | Sí | Solo el cliente, si la solicitud llegó a aceptarse, y siempre en su versión vigente. |
 | Calificar | No | Sí | Cuenta `ACTIVA`, solicitud `COMPLETADA` y una vez por parte. |

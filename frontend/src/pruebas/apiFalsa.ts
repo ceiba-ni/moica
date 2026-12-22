@@ -538,11 +538,12 @@ function solicitudDeServicioBase() {
     fechaActualizacion: '2026-08-29T10:00:00-06:00',
     historial: [
       {
+        porRevocacionBasica: false,
         idCambioEstadoSolicitud: 1,
         estadoAnterior: null as string | null,
         estadoNuevo: 'PENDIENTE',
-        idActor: 2,
-        nombreActor: 'Ana Cliente',
+        idActor: 2 as number | null,
+        nombreActor: 'Ana Cliente' as string | null,
         motivo: null as string | null,
         fechaCambio: '2026-08-29T10:00:00-06:00',
       },
@@ -597,6 +598,7 @@ export function imagenDeServicioDeEjemplo(
 export function historialConAceptacion() {
   return [
     {
+      porRevocacionBasica: false,
       idCambioEstadoSolicitud: 1,
       estadoAnterior: null as string | null,
       estadoNuevo: 'PENDIENTE',
@@ -606,6 +608,7 @@ export function historialConAceptacion() {
       fechaCambio: '2026-08-29T10:00:00-06:00',
     },
     {
+      porRevocacionBasica: false,
       idCambioEstadoSolicitud: 2,
       estadoAnterior: 'PENDIENTE' as string | null,
       estadoNuevo: 'ACEPTADA',

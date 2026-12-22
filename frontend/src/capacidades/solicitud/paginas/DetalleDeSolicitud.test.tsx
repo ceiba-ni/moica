@@ -76,6 +76,45 @@ describe('Detalle de solicitud', () => {
     expect(screen.queryByRole('button', { name: 'Aceptar' })).not.toBeInTheDocument();
   });
 
+  it.each([1, 2])(
+    'muestra la cancelación de Moica a la parte %i sin acciones pendientes',
+    async (idUsuario) => {
+      const motivo = 'El prestador dejó de tener la verificación básica.';
+      api.responder('GET /api/auth/sesion', {
+        estado: 200,
+        cuerpo: sesionDeEjemplo({ idUsuario }),
+      });
+      api.responder('GET /api/solicitudes/21', {
+        estado: 200,
+        cuerpo: solicitudDeServicioDeEjemplo({
+          estadoActual: 'CANCELADA',
+          historial: [
+            ...solicitudDeServicioDeEjemplo().historial,
+            {
+              idCambioEstadoSolicitud: 2,
+              estadoAnterior: 'PENDIENTE',
+              estadoNuevo: 'CANCELADA',
+              porRevocacionBasica: true,
+              idActor: null,
+              nombreActor: null,
+              motivo,
+              fechaCambio: '2026-08-29T11:00:00-06:00',
+            },
+          ],
+        }),
+      });
+
+      renderizarConProveedores(<App />, '/solicitudes/21');
+
+      expect(await screen.findByText('Solicitud cancelada por Moica')).toBeVisible();
+      expect(screen.getByText(motivo)).toBeVisible();
+      expect(screen.getByRole('list', { name: 'Historial' })).toHaveTextContent('Ana Cliente ·');
+      expect(
+        screen.queryByRole('button', { name: /^(Aceptar|Rechazar|Cancelar solicitud)$/ })
+      ).not.toBeInTheDocument();
+    }
+  );
+
   it('rechaza y actualiza el estado', async () => {
     const persona = userEvent.setup();
     const pendiente = solicitudDeServicioDeEjemplo();
@@ -84,6 +123,7 @@ describe('Detalle de solicitud', () => {
       historial: [
         ...pendiente.historial,
         {
+          porRevocacionBasica: false,
           idCambioEstadoSolicitud: 2,
           estadoAnterior: 'PENDIENTE',
           estadoNuevo: 'RECHAZADA',
@@ -120,6 +160,7 @@ describe('Detalle de solicitud', () => {
       historial: [
         ...pendiente.historial,
         {
+          porRevocacionBasica: false,
           idCambioEstadoSolicitud: 2,
           estadoAnterior: 'PENDIENTE',
           estadoNuevo: 'ACEPTADA',
@@ -185,6 +226,7 @@ describe('Detalle de solicitud', () => {
       estadoActual: 'ACEPTADA',
       historial: [
         solicitudDeServicioDeEjemplo().historial[0] ?? {
+          porRevocacionBasica: false,
           idCambioEstadoSolicitud: 1,
           estadoAnterior: null,
           estadoNuevo: 'PENDIENTE',
@@ -194,6 +236,7 @@ describe('Detalle de solicitud', () => {
           fechaCambio: '2026-08-29T10:00:00-06:00',
         },
         {
+          porRevocacionBasica: false,
           idCambioEstadoSolicitud: 2,
           estadoAnterior: 'PENDIENTE',
           estadoNuevo: 'ACEPTADA',
@@ -210,6 +253,7 @@ describe('Detalle de solicitud', () => {
       historial: [
         ...aceptada.historial,
         {
+          porRevocacionBasica: false,
           idCambioEstadoSolicitud: 3,
           estadoAnterior: 'ACEPTADA',
           estadoNuevo: 'COMPLETADA',

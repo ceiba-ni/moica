@@ -245,7 +245,9 @@ Reglas del flujo:
 
 #### Efectos de una revocación
 
-Si se revoca la verificación básica, el perfil vuelve a `SIN_VERIFICAR`: deja de aparecer públicamente, sus servicios dejan de mostrarse y de admitir nuevas solicitudes y cualquier nivel profesional deja de surtir efecto. La revocación no cambia el estado de los servicios: los que estaban `ACTIVO` lo conservan, ocultos, hasta que el perfil recupere la verificación básica. Las solicitudes ya aceptadas conservan su flujo normal —chat, cancelación, finalización y calificación— para no dejar compromisos abiertos sin cierre. Las solicitudes pendientes anteriores a la revocación podrán rechazarse o cancelarse, pero no aceptarse: la aceptación vuelve a exigir la verificación básica vigente.
+Si se revoca la verificación básica, el perfil vuelve a `SIN_VERIFICAR`: deja de aparecer públicamente, sus servicios dejan de mostrarse y de admitir nuevas solicitudes y cualquier nivel profesional deja de surtir efecto. La revocación no cambia el estado de los servicios: los que estaban `ACTIVO` lo conservan, ocultos, hasta que el perfil recupere la verificación básica. Las solicitudes ya aceptadas conservan su flujo normal —chat, cancelación, finalización y calificación— para no dejar compromisos abiertos sin cierre. En la misma transacción, Moica cancela todas las solicitudes de servicio que el prestador recibió y aún están en `PENDIENTE`. Las que envió como cliente y las dirigidas a otros prestadores no cambian. Recuperar la básica no reabre las canceladas.
+
+Cada cancelación queda vinculada internamente a la persona administradora que revocó la básica, con el instante de la revocación y un motivo específico. En el historial de servicio ambas partes ven «Solicitud cancelada por Moica» y «El prestador dejó de tener la verificación básica». La observación y la identidad administrativa se reservan al expediente de verificación y a la auditoría interna.
 
 «Dejar de surtir efecto» significa exactamente esto: la solicitud profesional aprobada queda también `REVOCADA`, **en la misma operación** y con el mismo motivo, la misma persona administradora y el mismo instante que la básica. No es una consecuencia diferida ni un estado intermedio: una profesional que sobreviviera diría que Moica respalda la trayectoria de alguien cuya identidad ya no respalda.
 
@@ -320,7 +322,7 @@ stateDiagram-v2
     [*] --> Pendiente: Cliente envía solicitud
     Pendiente --> Aceptada: Prestador acepta
     Pendiente --> Rechazada: Prestador rechaza
-    Pendiente --> Cancelada: Cliente cancela
+    Pendiente --> Cancelada: Cliente cancela o Moica cancela al revocar la básica
     Aceptada --> Completada: Prestador completa
     Aceptada --> Cancelada: Una de las partes cancela
     Rechazada --> [*]
@@ -346,6 +348,7 @@ stateDiagram-v2
 | `PENDIENTE` | Aceptar | Prestador destinatario | `ACEPTADA` | Requiere cuenta activa y verificación básica vigente. Habilita el envío de mensajes y revela los contactos externos. |
 | `PENDIENTE` | Rechazar | Prestador destinatario | `RECHAZADA` | No exige motivo. Es un estado definitivo. |
 | `PENDIENTE` | Cancelar | Cliente solicitante | `CANCELADA` | No exige motivo. Es un estado definitivo. |
+| `PENDIENTE` | Revocar la básica del destinatario | Moica, por revocación administrativa | `CANCELADA` | Automática, con motivo y sin reapertura. |
 | `ACEPTADA` | Cancelar | Cliente o prestador participante | `CANCELADA` | Exige motivo y deja el chat en modo de solo lectura. |
 | `ACEPTADA` | Marcar como completada | Prestador participante | `COMPLETADA` | Habilita las calificaciones y deja el chat en modo de solo lectura. |
 
@@ -353,7 +356,7 @@ stateDiagram-v2
 
 Enviar, aceptar, rechazar y completar exigirán que la cuenta de quien actúa esté en estado `ACTIVA`. Cancelar seguirá permitido a una cuenta con restricción temporal, para que pueda cerrar los compromisos existentes.
 
-Las solicitudes pendientes permanecerán indefinidamente durante el MVP. La expiración automática podrá incorporarse en una versión posterior.
+Las pendientes no caducan por el paso del tiempo.
 
 Cada transición se registrará en un historial con la solicitud, el estado alcanzado, el actor responsable, la fecha y el motivo cuando corresponda. El historial permitirá reconstruir la evolución del caso sin sustituir el estado actual almacenado en la solicitud.
 
@@ -611,7 +614,7 @@ Estas funciones podrán evaluarse para versiones futuras sin comprometer el alca
 14. La verificación profesional es opcional, exige una verificación básica vigente y solo añade una insignia superior.
 15. Solo puede existir una solicitud de verificación abierta del mismo nivel por perfil; una solicitud rechazada puede volver a presentarse con documentos corregidos y el perfil conserva el nivel que ya tenía.
 16. Toda resolución de verificación es manual y exige rol administrativo con segundo factor verificado; un rechazo o una revocación exige registrar una observación.
-17. Al revocarse la verificación básica, el perfil deja de ser público, sus servicios dejan de mostrarse y de admitir nuevas solicitudes aunque conserven el estado `ACTIVO`, y el nivel profesional deja de surtir efecto; las solicitudes ya aceptadas conservan su flujo normal y las pendientes anteriores a la revocación pueden rechazarse o cancelarse, pero no aceptarse.
+17. Al revocarse la verificación básica, el perfil deja de ser público, sus servicios dejan de mostrarse y de admitir nuevas solicitudes aunque conserven el estado `ACTIVO`, y el nivel profesional deja de surtir efecto; las solicitudes ya aceptadas conservan su flujo normal y las recibidas pendientes se cancelan en la misma transacción. Revocar solo la profesional no cancela solicitudes.
 18. Los documentos del expediente son privados: solo su propietario consulta los metadatos y solo un administrador con segundo factor verificado abre los archivos; la insignia es lo único público.
 19. Un prestador puede publicar múltiples servicios.
 20. Cada servicio pertenece a una subcategoría principal y puede incluir varias imágenes.
