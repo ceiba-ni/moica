@@ -2066,6 +2066,32 @@ No se modificó Railway ni se activó el seeder en producción: las ocho variabl
 configuran después con los valores de la tabla de
 [DatosDemostracion.md](DatosDemostracion.md#imágenes-propias-de-la-demostración).
 
+## Páginas «Para empresas» y «Convertite en prestador»
+
+Controles de las dos páginas públicas del [#71](https://github.com/ceiba-ni/moica/issues/71),
+dentro del [#66](https://github.com/ceiba-ni/moica/issues/66), que sustituyen las
+anclas de maqueta `#para-empresas` y `#conviertete-en-proveedor` del encabezado y
+del pie. Resultado real de cada comprobación sobre `feature/empresas-prestadores`,
+con base en `origin/develop` en `2111f2f`.
+
+Una casilla vacía significa que ahí no aplica, no que fallara.
+
+| Control | Cómo se comprueba | Local | CI | Evidencia |
+|---|---|---|---|---|
+| Contenido de «Para empresas» | `ParaEmpresas.test.tsx` | Sí | | `h1` «Contratá o ofrecé servicios con la misma cuenta», dos recorridos (empresa que busca mantenimiento para su local; taller que ofrece reparaciones) y tres puntos sobre la cuenta única. No hay cuenta empresarial, planes ni insumos: se conservan los tipos de cuenta y los permisos |
+| Contenido de «Convertite en prestador» | `ConvertiteEnPrestador.test.tsx` | Sí | | Tres pasos separados (crear el perfil, preparar el servicio, activarlo) y tres niveles; cada uno dice qué se hace o permite, qué se revisa y el siguiente paso. Reglas contrastadas con `DefinicionProducto.md` §5.6 y con `ServicioPublicadoService.cambiarEstado`: el servicio nace `INACTIVO`; activar exige verificación básica y perfil disponible; la profesional exige la básica, es opcional y no garantiza calidad |
+| Destinos | `ParaEmpresas.test.tsx`, `ConvertiteEnPrestador.test.tsx` | Sí | | «Buscá un servicio» → `/explorar`; «Convertite en prestador» → `/convertite-en-prestador`; sin sesión, «Creá tu cuenta» → `/registro`; con sesión, «Ir a mi perfil de prestador» → `/prestador` (la misma pantalla crea y administra el perfil) y «Ir a mi panel» → `/panel`, sin pedir otra cuenta |
+| Navegación | `ParaEmpresas.test.tsx`, `PieDePagina.test.tsx` | Sí | | Encabezado (`NavLink` con `aria-current="page"`) y pie llevan a `RUTA_PARA_EMPRESAS` y `RUTA_CONVERTITE_EN_PRESTADOR` (`src/comun/rutas.ts`). «Conviértete en proveedor» pasó a «Convertite en prestador». Las demás anclas del pie y «Cómo funciona» no se tocan |
+| Recorrido real | `e2e/paginas-institucionales.spec.ts` | Sí | | 5 pruebas en verde (1,4 min) con `node scripts/e2e-local.mjs` contra el entorno Docker aislado (puerto 18187, retirado al terminar): abre cada página desde el encabezado (con teclado), el pie, por dirección y tras recargar; atrás y adelante; no queda ningún `a[href="#para-empresas"]` ni `#conviertete-en-proveedor`; búsqueda, registro y sesión real (cuenta creada por API) |
+| Accesibilidad y desbordamiento | `e2e/calidad.spec.ts` y `e2e/paginas-institucionales.spec.ts` | Sí | | `calidad.spec.ts` y la spec nueva, en verde en esa misma ejecución local. Las dos rutas se suman a la auditoría de axe de `calidad.spec.ts`. Además se auditan con axe y `scrollWidth == clientWidth` a 375x812, 768x1024 y 1280x800, comprobando que la acción principal sigue visible |
+| Movimiento y foco | Revisión de los CSS Modules | Sí | | Se reutilizan `.revelar` y el panel de cierre de «Sobre Moica», que ya respetan `prefers-reduced-motion` y el foco visible. Estas páginas no añaden animaciones propias |
+| Pruebas del frontend | `npx vitest run` | Sí | | **440 en verde, 49 archivos** con `--maxWorkers=2`: 9 pruebas nuevas (4 de «Para empresas», 5 de «Convertite en prestador») y 1 ampliada del pie. Con todos los workers por defecto, `ContactosDelPrestador.test.tsx` y `PanelAdministrativo.test.tsx` agotaron el tiempo en dos ejecuciones por la carga; aisladas pasan y no tocan estos archivos. Prettier, ESLint, `tsc` (app y e2e) y `vite build` en verde |
+| Capturas a tres tamaños | Playwright a 375x812, 768x1024 y 1280x800 | Sí | | Seis capturas (dos páginas por tres tamaños), generadas por la spec; no se versionan, se adjuntan al PR |
+
+Fuera de esta pasada: la confirmación del correo, los pagos, los mapas y las
+páginas de G (Cómo funciona, Seguridad, Centro de ayuda, etc.) siguen sin
+prometerse ni construirse.
+
 ## Página «Sobre Moica»
 
 Controles de la página institucional `/sobre-moica`, que sustituye el ancla de
@@ -2131,29 +2157,3 @@ comprobación.
 | Compromisos ya aceptados | La misma prueba | No | Sí | Una solicitud aceptada antes de la revocación se completa con normalidad (D-VER-03) |
 | Concurrencia con la revocación | Revisión de `SolicitudServicioService.aceptar` y `PerfilPrestadorService.bloquearParaAceptarSolicitud` | Sí | | La verificación se lee con el perfil bloqueado (`PESSIMISTIC_WRITE`), como al activar un servicio. Aceptar bloquea la solicitud y luego el perfil; la revocación bloquea el perfil y luego la solicitud de verificación: no hay filas compartidas en orden inverso |
 | Sin regresiones | `./mvnw verify` en CI | | Sí | Las 611 pruebas de integración y las unitarias en verde |
-
-## Páginas «Para empresas» y «Convertite en prestador»
-
-Controles de las dos páginas públicas del [#71](https://github.com/ceiba-ni/moica/issues/71),
-dentro del [#66](https://github.com/ceiba-ni/moica/issues/66), que sustituyen las
-anclas de maqueta `#para-empresas` y `#conviertete-en-proveedor` del encabezado y
-del pie. Resultado real de cada comprobación sobre `feature/empresas-prestadores`,
-con base en `origin/develop` en `2111f2f`.
-
-Una casilla vacía significa que ahí no aplica, no que fallara.
-
-| Control | Cómo se comprueba | Local | CI | Evidencia |
-|---|---|---|---|---|
-| Contenido de «Para empresas» | `ParaEmpresas.test.tsx` | Sí | | `h1` «Contratá o ofrecé servicios con la misma cuenta», dos recorridos (empresa que busca mantenimiento para su local; taller que ofrece reparaciones) y tres puntos sobre la cuenta única. No hay cuenta empresarial, planes ni insumos: se conservan los tipos de cuenta y los permisos |
-| Contenido de «Convertite en prestador» | `ConvertiteEnPrestador.test.tsx` | Sí | | Tres pasos separados (crear el perfil, preparar el servicio, activarlo) y tres niveles; cada uno dice qué se hace o permite, qué se revisa y el siguiente paso. Reglas contrastadas con `DefinicionProducto.md` §5.6 y con `ServicioPublicadoService.cambiarEstado`: el servicio nace `INACTIVO`; activar exige verificación básica y perfil disponible; la profesional exige la básica, es opcional y no garantiza calidad |
-| Destinos | `ParaEmpresas.test.tsx`, `ConvertiteEnPrestador.test.tsx` | Sí | | «Buscá un servicio» → `/explorar`; «Convertite en prestador» → `/convertite-en-prestador`; sin sesión, «Creá tu cuenta» → `/registro`; con sesión, «Ir a mi perfil de prestador» → `/prestador` (la misma pantalla crea y administra el perfil) y «Ir a mi panel» → `/panel`, sin pedir otra cuenta |
-| Navegación | `ParaEmpresas.test.tsx`, `PieDePagina.test.tsx` | Sí | | Encabezado (`NavLink` con `aria-current="page"`) y pie llevan a `RUTA_PARA_EMPRESAS` y `RUTA_CONVERTITE_EN_PRESTADOR` (`src/comun/rutas.ts`). «Conviértete en proveedor» pasó a «Convertite en prestador». Las demás anclas del pie y «Cómo funciona» no se tocan |
-| Recorrido real | `e2e/paginas-institucionales.spec.ts` | Sí | | 5 pruebas en verde (1,4 min) con `node scripts/e2e-local.mjs` contra el entorno Docker aislado (puerto 18187, retirado al terminar): abre cada página desde el encabezado (con teclado), el pie, por dirección y tras recargar; atrás y adelante; no queda ningún `a[href="#para-empresas"]` ni `#conviertete-en-proveedor`; búsqueda, registro y sesión real (cuenta creada por API) |
-| Accesibilidad y desbordamiento | `e2e/calidad.spec.ts` y `e2e/paginas-institucionales.spec.ts` | Sí | | `calidad.spec.ts` y la spec nueva, en verde en esa misma ejecución local. Las dos rutas se suman a la auditoría de axe de `calidad.spec.ts`. Además se auditan con axe y `scrollWidth == clientWidth` a 375x812, 768x1024 y 1280x800, comprobando que la acción principal sigue visible |
-| Movimiento y foco | Revisión de los CSS Modules | Sí | | Se reutilizan `.revelar` y el panel de cierre de «Sobre Moica», que ya respetan `prefers-reduced-motion` y el foco visible. Estas páginas no añaden animaciones propias |
-| Pruebas del frontend | `npx vitest run` | Sí | | **440 en verde, 49 archivos** con `--maxWorkers=2`: 9 pruebas nuevas (4 de «Para empresas», 5 de «Convertite en prestador») y 1 ampliada del pie. Con todos los workers por defecto, `ContactosDelPrestador.test.tsx` y `PanelAdministrativo.test.tsx` agotaron el tiempo en dos ejecuciones por la carga; aisladas pasan y no tocan estos archivos. Prettier, ESLint, `tsc` (app y e2e) y `vite build` en verde |
-| Capturas a tres tamaños | Playwright a 375x812, 768x1024 y 1280x800 | Sí | | Seis capturas (dos páginas por tres tamaños), generadas por la spec; no se versionan, se adjuntan al PR |
-
-Fuera de esta pasada: la confirmación del correo, los pagos, los mapas y las
-páginas de G (Cómo funciona, Seguridad, Centro de ayuda, etc.) siguen sin
-prometerse ni construirse.
