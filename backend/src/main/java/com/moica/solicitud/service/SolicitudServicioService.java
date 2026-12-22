@@ -159,6 +159,19 @@ public class SolicitudServicioService {
   }
 
   /**
+   * Cuántas solicitudes completó una persona como prestador, sin contar las que contrató.
+   *
+   * <p>Se llega por sus servicios, activos o no. Solo sale la cifra: ni clientes ni solicitudes.
+   */
+  @Transactional(readOnly = true)
+  public long trabajosCompletadosDe(Long idPrestador) {
+    List<Long> ids = servicios.idsDeServiciosDe(idPrestador);
+    return ids.isEmpty()
+        ? 0
+        : solicitudes.countByIdServicioPublicadoInAndEstadoActual(ids, EstadoSolicitud.COMPLETADA);
+  }
+
+  /**
    * Detalle e historial de una solicitud de la que el sujeto es participante.
    *
    * @throws ErrorDeAplicacion 404 si no existe o no le pertenece

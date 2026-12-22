@@ -27,6 +27,7 @@ function perfilPublicoDeEjemplo(
     servicios: [servicioPublicoDeEjemplo({ reputacionPrestador })],
     admiteContratacion: true,
     reputacionPrestador,
+    trabajosCompletados: 2,
   };
 }
 
@@ -139,6 +140,30 @@ describe('Perfil público del prestador', () => {
     expect(screen.queryByText(/120 reseñas/)).not.toBeInTheDocument();
     expect(screen.queryByText(/5\+ años/)).not.toBeInTheDocument();
     expect(screen.queryByText('98%')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [0, 'trabajos completados en Moica'],
+    [1, 'trabajo completado en Moica'],
+    [3, 'trabajos completados en Moica'],
+  ])('muestra %i como contador propio, aun sin calificaciones ni portafolio', async (n, texto) => {
+    api.responder(RUTA_PERFIL, {
+      estado: 200,
+      cuerpo: {
+        ...perfilPublicoDeEjemplo(reputacionVaciaDeEjemplo()),
+        servicios: [],
+        trabajosCompletados: n,
+      },
+    });
+
+    renderizarConProveedores(<App />, '/explorar/prestadores/1');
+
+    const etiqueta = await screen.findByText(texto);
+    expect(etiqueta.closest('li')).toHaveTextContent(`${n}${texto}`);
+    expect(screen.getByText('Todavía no recibió calificaciones.')).toBeVisible();
+    expect(
+      screen.getByText('Este prestador todavía no agregó trabajos a su portafolio.')
+    ).toBeVisible();
   });
 
   it('enlaza cada servicio al detalle público con su precio', async () => {

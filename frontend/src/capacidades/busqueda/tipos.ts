@@ -100,6 +100,8 @@ export interface PerfilPublico {
   servicios: ResumenPublicoDeServicio[];
   admiteContratacion: boolean;
   reputacionPrestador: ReputacionPorRol;
+  /** Solicitudes completadas como prestador; no depende del portafolio ni de las calificaciones. */
+  trabajosCompletados: number;
 }
 
 export interface FiltrosDeBusqueda {

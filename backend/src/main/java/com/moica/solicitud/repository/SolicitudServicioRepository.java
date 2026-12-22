@@ -1,5 +1,6 @@
 package com.moica.solicitud.repository;
 
+import com.moica.solicitud.entity.EstadoSolicitud;
 import com.moica.solicitud.entity.SolicitudServicio;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
@@ -18,6 +19,9 @@ public interface SolicitudServicioRepository extends JpaRepository<SolicitudServ
   List<SolicitudServicio>
       findByIdServicioPublicadoInOrderByFechaCreacionDescIdSolicitudServicioDesc(
           Collection<Long> idsServicioPublicado);
+
+  long countByIdServicioPublicadoInAndEstadoActual(
+      Collection<Long> idsServicioPublicado, EstadoSolicitud estadoActual);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query(
