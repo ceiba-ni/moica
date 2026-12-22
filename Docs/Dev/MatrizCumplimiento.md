@@ -2216,6 +2216,17 @@ Una casilla vacía significa que ahí no aplica, no que fallara.
 | Accesibilidad y desbordamiento | `e2e/calidad.spec.ts` | Sí | | axe sin violaciones críticas en ambas rutas y sin desbordamiento horizontal a 375x812, 768x1024 y 1280x800 |
 | Capturas | `frontend/test-results/evidencia-*.png` | Sí | | Seis capturas (dos páginas por tres tamaños), fuera del árbol; se adjuntan al PR |
 
+### Integración con `develop` y revocación (22-dic)
+
+- `origin/develop` `619c4dc` se integró con un merge normal. Los seis archivos
+  compartidos con #112 (rutas, encabezado, pie y auditoría) quedan con los cuatro
+  destinos: `/como-funciona`, `/centro-de-ayuda`, `/para-empresas` y
+  `/convertite-en-prestador`.
+- Ambas páginas describen el efecto de #111: revocar la básica cancela las
+  solicitudes pendientes recibidas y conserva las aceptadas; revocar solo la
+  profesional no cancela y recuperar la básica no reabre (`DefinicionProducto.md`,
+  «Efectos de una revocación»).
+
 ### Contacto
 
 - **Fuente pública**: `VITE_MOICA_CORREO_DE_AYUDA`, variable del build del

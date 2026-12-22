@@ -69,6 +69,16 @@ describe('página Centro de ayuda', () => {
     expect(texto).not.toContain('o tú la cancelas estando pendiente');
   });
 
+  it('explica qué hace la revocación de la básica con las solicitudes', () => {
+    renderizarConProveedores(<App />, '/centro-de-ayuda');
+
+    const texto = screen.getByRole('main').textContent;
+    expect(texto).toContain('Moica cancela las solicitudes pendientes que había recibido');
+    expect(texto).toContain('Las aceptadas siguen su curso');
+    expect(texto).toContain('Revocar solo la verificación profesional no cancela ninguna');
+    expect(texto).toContain('recuperar la básica no reabre las canceladas');
+  });
+
   it('cada respuesta termina en un siguiente paso con enlace', () => {
     renderizarConProveedores(<App />, '/centro-de-ayuda');
 

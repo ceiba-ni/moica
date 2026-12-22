@@ -42,7 +42,7 @@ export const RECORRIDO_DE_CLIENTE: readonly PasoDeRecorrido[] = [
     titulo: 'Espera la respuesta',
     quien: 'El prestador decide',
     texto:
-      'El prestador puede aceptar o rechazar. Mientras esté pendiente no hay chat ni contactos. La solicitud no vence por tiempo. Mientras esté pendiente, podés cancelarla sin dar motivo.',
+      'El prestador puede aceptar o rechazar. Mientras esté pendiente no hay chat ni contactos. La solicitud no vence por tiempo. Mientras esté pendiente, podés cancelarla sin dar motivo. Si al prestador le revocan la verificación básica, Moica la cancela.',
     enlace: { etiqueta: 'Mis solicitudes', destino: RUTA_SOLICITUDES },
   },
   {
@@ -79,7 +79,7 @@ export const RECORRIDO_DE_PRESTADOR: readonly PasoDeRecorrido[] = [
     titulo: 'Verifica tu identidad',
     quien: 'Tú envías, una persona administradora revisa',
     texto:
-      'Envías tu documento de identidad desde tu perfil y alguien del equipo lo revisa a mano; nada se aprueba en automático. Con la verificación básica apareces en el buscador y puedes recibir solicitudes.',
+      'Envías tu documento de identidad desde tu perfil y alguien del equipo lo revisa a mano; nada se aprueba en automático. Con la verificación básica apareces en el buscador y puedes recibir solicitudes. Si te la revocan, Moica cancela las pendientes que recibiste; las aceptadas siguen su curso.',
     enlace: { etiqueta: 'Ir a la verificación', destino: RUTA_PRESTADOR },
   },
   {

@@ -46,6 +46,13 @@ describe('página Cómo funciona', () => {
     ).toBeVisible();
   });
 
+  it('avisa en ambos recorridos que revocar la básica cancela las pendientes', () => {
+    renderizarConProveedores(<App />, '/como-funciona');
+
+    expect(screen.getByText(/revocan la verificación básica, Moica la cancela/)).toBeVisible();
+    expect(screen.getByText(/las aceptadas siguen su curso/)).toBeVisible();
+  });
+
   it('enlaza a acciones existentes y ofrece saltar a cada recorrido', () => {
     renderizarConProveedores(<App />, '/como-funciona');
 

@@ -38,7 +38,7 @@ export const GRUPOS_DE_PREGUNTAS: readonly GrupoDePreguntas[] = [
         ],
         puntos: [
           'El servicio está activo. Todos nacen inactivos y activarlo es decisión tuya.',
-          'Tu perfil tiene la verificación básica vigente. Sin ella el perfil es privado. Si una persona administradora la revocó, tus servicios activos siguen activos pero ocultos hasta que la recuperes.',
+          'Tu perfil tiene la verificación básica vigente. Sin ella el perfil es privado. Si una persona administradora la revocó, tus servicios activos siguen activos pero ocultos hasta que la recuperes. Además, Moica cancela las solicitudes pendientes que habías recibido; las aceptadas siguen su curso.',
           'Estás marcado como disponible.',
           'Tu cuenta está activa. Con una restricción temporal, tu perfil y tus servicios dejan de aparecer.',
           'Quien busca por municipio ve los servicios de prestadores cuyo municipio principal coincide; la cobertura que describes en texto no filtra.',
@@ -74,6 +74,7 @@ export const GRUPOS_DE_PREGUNTAS: readonly GrupoDePreguntas[] = [
         respuesta: [],
         puntos: [
           'Pendiente: no vence por tiempo. Mientras esté pendiente, podés cancelarla con «Cancelar solicitud» desde su detalle, sin dar motivo. Es definitivo: para volver a intentarlo hay que enviar otra solicitud.',
+          'Si a un prestador le revocan la verificación básica, Moica cancela las solicitudes pendientes que había recibido: ambas partes ven en el historial «Solicitud cancelada por Moica» y que el prestador dejó de tener la verificación básica. Las aceptadas siguen su curso. Revocar solo la verificación profesional no cancela ninguna, y recuperar la básica no reabre las canceladas.',
           'Aceptada: cualquiera de las dos partes puede cancelarla, indicando el motivo. El chat queda en solo lectura.',
           'Rechazada, cancelada o completada: ya está cerrada y no se puede cancelar.',
           'Con una restricción temporal en tu cuenta todavía puedes cancelar las solicitudes que ya tenías.',
