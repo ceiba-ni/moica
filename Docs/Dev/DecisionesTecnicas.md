@@ -28,14 +28,15 @@ Cuando dos documentos parezcan discrepar, manda el primero de esta lista:
 8. `Docs/Design/` y `Docs/Marketing/`: lenguaje, identidad, accesibilidad y
    experiencia visual.
 
-`Docs/Core/DocumentoBase.md` y `Docs/Dev/PlanImplementacionMvp.md` son
-históricos: explican de dónde viene una decisión, pero no se programa a partir
-de ellos. `Docs/Dev/MatrizCumplimiento.md` es el registro de evidencia de cada
-PR, no una fuente de reglas.
-
 `DefinicionProducto.md` describe lo que Moica es hoy; `post-mvp.md` recoge lo
 decidido para después. Una decisión posterior no cambia el producto integrado
 hasta que el PR que la implementa actualiza `DefinicionProducto.md`.
+
+`Docs/Core/DocumentoBase.md` y `Docs/Dev/PlanImplementacionMvp.md` son
+históricos: explican de dónde viene una decisión, pero no se programa a partir
+de ellos. `Docs/Dev/MatrizCumplimiento.md` es el registro histórico de evidencia
+del MVP; las entregas nuevas usan fichas según la norma de #136. Ni la matriz ni
+las fichas son fuentes de reglas.
 
 ## 2. Decisiones vigentes
 
