@@ -47,7 +47,7 @@ class RepresentacionSinSecretosTest {
     List<Object> solicitudes =
         List.of(
             new SolicitudDeRegistro("Persona de prueba", "persona@moica.test", CLAVE),
-            new SolicitudDeInicioSesion("persona@moica.test", CLAVE),
+            new SolicitudDeInicioSesion("persona@moica.test", CLAVE, true),
             new SolicitudDeCambioDeClave(CLAVE, CLAVE_NUEVA),
             new SolicitudDeCodigoTotp(CODIGO),
             new SolicitudDeDesactivacionDeSegundoFactor(CLAVE, CODIGO));
@@ -63,7 +63,7 @@ class RepresentacionSinSecretosTest {
 
   @Test
   void describeLoQueNoEsSecretoParaQueLaRepresentacionSigaSirviendo() {
-    assertThat(new SolicitudDeInicioSesion("persona@moica.test", CLAVE).toString())
+    assertThat(new SolicitudDeInicioSesion("persona@moica.test", CLAVE, false).toString())
         .contains("persona@moica.test");
     assertThat(new SolicitudDeRegistro("Persona de prueba", "persona@moica.test", CLAVE).toString())
         .contains("Persona de prueba")

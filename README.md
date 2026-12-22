@@ -238,7 +238,7 @@ La configuración sigue el estándar de *12-Factor App*. Copie la plantilla base
 | `MOICA_BACKEND_PORT` | Puerto HTTP del servidor Spring Boot; tiene prioridad sobre `PORT` | No | `8080` |
 | `PORT` | Puerto alternativo del backend si falta `MOICA_BACKEND_PORT` (por omisión `8080`); en Nginx, puerto de escucha | No | `8080` |
 | `MOICA_JWT_SECRETO` | Clave criptográfica para firma HMAC-SHA256 (mínimo 32 bytes) | Sí | `secreto_local_de_desarrollo_cambialo_en_produccion` |
-| `MOICA_SESION_DURACION`| Duración de la sesión en formato ISO-8601 | No | `P7D` |
+| `MOICA_SESION_DURACION`| Duración máxima con «Recordarme» en formato ISO-8601. Sin marcar, el límite también se acota a doce horas | No | `P7D` |
 | `MOICA_COOKIE_SEGURA` | Atributo `Secure` en cookies (`false` local y por omisión; `true` en prod HTTPS, donde `false` impide arrancar) | No (Sí en prod) | `false` |
 | `MOICA_TOTP_CLAVE_CIFRADO`| Clave AES-GCM para cifrar secretos TOTP en reposo (Base64) | Sí | `Y2xhdmUtcHVibGljYS1kZS1kZXNhcnJvbGxvLW1vaWM=` |
 | `MOICA_R2_ID_CUENTA` | Account ID de Cloudflare para bucket público | Cond.* | `id_cuenta_ejemplo` |
@@ -351,10 +351,10 @@ curl -i -X POST http://localhost:8080/api/auth/sesion \
   -b cookies.txt -c cookies.txt \
   -H "Content-Type: application/json" \
   -H "X-XSRF-TOKEN: $TOKEN" \
-  -d '{"correoElectronico":"valeria@ejemplo.com","clave":"ContraseñaSegura123!"}'
+  -d '{"correoElectronico":"valeria@ejemplo.com","clave":"ContraseñaSegura123!","recordarme":true}'
 ```
 
-La respuesta crea la sesión registrada en PostgreSQL y entrega su JWT en la cookie `moica_sesion`:
+Con «Recordarme» la respuesta entrega el JWT en la cookie persistente `moica_sesion`. Con `recordarme: false`, la cookie se emite sin `Max-Age` ni `Expires` y la sesión vence en el servidor a más tardar a las doce horas. Los clientes anteriores que omiten el campo conservan la duración persistente.
 
 ```http
 HTTP/1.1 201
@@ -495,7 +495,7 @@ Responde `201 Created`:
 
 1. **Sesiones registradas:** Cada login crea una fila en la tabla `sesion` de PostgreSQL identificada por UUID (`jti`). El estado y vigencia de la sesión residen en el servidor.
 2. **JWT en cookie `HttpOnly`:** El token firmado viaja exclusivamente en la cookie `moica_sesion` con flags `HttpOnly`, `SameSite=Lax` y `Secure` en producción. Cero almacenamiento en `localStorage` o `sessionStorage` (inmune a XSS).
-3. **Expiración determinista:** Duración configurada por defecto a 7 días (`P7D`). No se aplican extensiones silenciosas infinitas.
+3. **Expiración fija.** Al validar la contraseña se fija el vencimiento de la sesión y del JWT. Con «Recordarme» son siete días por defecto (`P7D`). Sin marcar se aplica el menor plazo entre la duración configurada y doce horas. El segundo factor conserva ese vencimiento.
 4. **Revocación inmediata:** `DELETE /api/auth/sesion`, el cambio de contraseña, la desactivación del segundo factor o una suspensión administrativa (`SUSPENDIDA_TEMPORAL` o `SUSPENDIDA_PERMANENTE`) revocan la sesión en base de datos al instante; una advertencia o una restricción la conservan. Cualquier uso posterior de una sesión revocada responde `401 NO_AUTENTICADO`.
 5. **Segundo factor TOTP (RFC 6238):** Obligatorio para rol administrativo. El secreto Base32 se guarda cifrado en reposo con **AES-GCM**. Tras el login, una cuenta con 2FA queda en sesión provisional (`pendienteDeSegundoFactor: true`) hasta validar el código.
 6. **Roles y autorización compuesta:** Rutas `/api/admin/**` exigen concurrentemente tener rol administrativo y sesión con TOTP verificado.

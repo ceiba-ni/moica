@@ -79,7 +79,7 @@ public class AutenticacionService {
       throw cuentaSuspendida(usuario);
     }
 
-    Sesion sesion = sesiones.abrir(usuario.idUsuario());
+    Sesion sesion = sesiones.abrir(usuario.idUsuario(), solicitud.recordarme());
     boolean requerido = segundoFactor.estaActivoEn(usuario.idUsuario());
 
     return new SesionIniciada(

@@ -28,7 +28,7 @@ Copy-Item .env.example .env
 | `MOICA_PGADMIN_PORT` | Puerto web de pgAdmin | Docker Compose |
 | `MOICA_BACKEND_PORT` | Puerto de Spring Boot | Backend y proxy de Vite |
 | `MOICA_JWT_SECRETO` | Clave con la que se firma el JWT de sesion (minimo 32 bytes) | Backend |
-| `MOICA_SESION_DURACION` | Cuanto dura una sesion, en formato ISO-8601 (por omision `P7D`) | Backend |
+| `MOICA_SESION_DURACION` | Duracion con Recordarme (ISO-8601, por omision `P7D`). Sin marcar se aplica el menor plazo entre este valor y doce horas | Backend |
 | `MOICA_COOKIE_SEGURA` | Marca `Secure` en las cookies; `false` en desarrollo, `true` en produccion | Backend |
 | `MOICA_TOTP_CLAVE_CIFRADO` | Clave con la que se cifra el secreto TOTP de cada cuenta (Base64 de 16, 24 o 32 bytes) | Backend |
 | `MOICA_ADMIN_CORREO` | Correo de una cuenta ya registrada que recibe el rol administrativo al arrancar; vacia por omision | Backend |

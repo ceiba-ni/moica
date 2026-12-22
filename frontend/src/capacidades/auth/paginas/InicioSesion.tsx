@@ -103,13 +103,9 @@ export default function InicioSesion() {
             />
           </div>
 
-          {/*
-            La sesión ya persiste en cookie HttpOnly. El recuadro es del diseño;
-            no se envía al backend porque el contrato no tiene «recordarme».
-          */}
           <div className={estilos.opciones}>
             <label className={estilos.recordarme}>
-              <input type="checkbox" />
+              <input type="checkbox" {...register('recordarme')} />
               Recordarme
             </label>
             <button

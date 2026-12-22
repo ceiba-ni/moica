@@ -1,5 +1,39 @@
 import { expect, test } from '@playwright/test';
-import { crearCuentaApi, ejecutarSql, iniciarSesionEnPagina, mutar } from './support';
+import {
+  activarSegundoFactorApi,
+  crearCuentaApi,
+  ejecutarSql,
+  iniciarSesionEnPagina,
+  mutar,
+} from './support';
+
+test.use({ trace: 'off', video: 'off' });
+
+test.describe('Recordarme', () => {
+  for (const conFactor of [false, true]) {
+    for (const recordar of [false, true]) {
+      const modo = recordar ? 'persistente' : 'de sesión';
+      test(`cookie ${modo} ${conFactor ? 'con' : 'sin'} segundo factor`, async ({ page }) => {
+        const cuenta = await crearCuentaApi('recordarme');
+        const secreto = conFactor ? await activarSegundoFactorApi(cuenta) : undefined;
+        const antes = Math.floor(Date.now() / 1000);
+        await iniciarSesionEnPagina(page, cuenta, secreto, recordar);
+
+        const cookies = await page.context().cookies();
+        const sesion = cookies.find((cookie) => cookie.name === 'moica_sesion');
+        expect(sesion?.httpOnly).toBe(true);
+        expect(sesion?.sameSite).toBe('Lax');
+        if (recordar) {
+          const semana = 7 * 24 * 60 * 60;
+          expect(sesion?.expires).toBeGreaterThanOrEqual(antes + semana);
+          expect(sesion?.expires).toBeLessThanOrEqual(Math.ceil(Date.now() / 1000) + semana);
+        } else {
+          expect(sesion?.expires).toBe(-1);
+        }
+      });
+    }
+  }
+});
 
 test('una cuenta ordinaria no accede a admin ni por página ni por API', async ({ page }) => {
   const cuenta = await crearCuentaApi('sin-rol');

@@ -235,11 +235,15 @@ export async function seedVerificationRequest(idPrestador: number): Promise<numb
 export async function iniciarSesionEnPagina(
   page: Page,
   cuenta: CuentaE2E,
-  secretoTotp?: string
+  secretoTotp?: string,
+  recordarme = false
 ): Promise<void> {
   await page.goto('/iniciar-sesion');
   await page.getByLabel('Correo electrónico').fill(cuenta.correo);
   await page.getByLabel('Contraseña', { exact: true }).fill(cuenta.clave);
+  if (recordarme) {
+    await page.getByRole('checkbox', { name: 'Recordarme' }).check();
+  }
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   if (secretoTotp !== undefined) {
     await page.waitForURL('**/verificar-segundo-factor');
