@@ -1,0 +1,188 @@
+package com.moica.guardado;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.moica.NavegadorDePrueba;
+import com.moica.servicio.EscenarioDeServicio;
+import java.net.http.HttpResponse;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import tools.jackson.databind.JsonNode;
+
+/** Guardados privados por cuenta (#119): aislamiento, independencia, repetición y visibilidad. */
+class GuardadoIT extends EscenarioDeServicio {
+
+  private static final String RUTA = "/api/guardados";
+
+  private long idServicio;
+  private long idPrestador;
+  private String servicio;
+  private String prestador;
+
+  @BeforeEach
+  void publicar() {
+    aprobarBasica(administradora(CORREO_ADMIN));
+    idServicio = idDe(crearServicio("Destape urgente"));
+    assertThat(activar(idServicio).statusCode()).isEqualTo(HttpStatus.OK.value());
+    idPrestador = idDe(CORREO);
+    servicio = RUTA + "/servicios/" + idServicio;
+    prestador = RUTA + "/prestadores/" + idPrestador;
+  }
+
+  @Test
+  void cadaCuentaVeYCambiaSoloSuListaTambienDesdeOtraSesion() {
+    NavegadorDePrueba ana = cuenta("ana@moica.test");
+    guardar(ana, servicio);
+    guardar(ana, prestador);
+
+    JsonNode otraSesion = lista(entrar("ana@moica.test"));
+    assertThat(otraSesion.get("servicios").get(0).get("servicio").get("nombre").asText())
+        .isEqualTo("Destape urgente");
+    assertThat(otraSesion.get("prestadores").get(0).get("prestador").get("nombrePublico").asText())
+        .isEqualTo("Taller La Esperanza");
+
+    NavegadorDePrueba bruno = cuenta("bruno@moica.test");
+    assertVacia(bruno);
+    quitar(bruno, servicio);
+    quitar(bruno, prestador);
+    assertCantidades(ana, 1, 1);
+  }
+
+  @Test
+  void quitarUnTipoConservaElOtroEnLosDosSentidos() {
+    NavegadorDePrueba ana = cuenta("ana@moica.test");
+
+    guardar(ana, servicio);
+    assertCantidades(ana, 1, 0);
+    guardar(ana, prestador);
+
+    quitar(ana, servicio);
+    assertCantidades(ana, 0, 1);
+
+    guardar(ana, servicio);
+    quitar(ana, prestador);
+    assertCantidades(ana, 1, 0);
+  }
+
+  @Test
+  void repetirUnaAccionAunqueSeaALaVezNoDuplicaNiFalla() {
+    NavegadorDePrueba ana = cuenta("ana@moica.test");
+
+    List<CompletableFuture<Integer>> intentos =
+        IntStream.range(0, 8)
+            .mapToObj(
+                i -> CompletableFuture.supplyAsync(() -> ana.put(servicio, Map.of()).statusCode()))
+            .toList();
+    assertThat(intentos.stream().map(CompletableFuture::join))
+        .containsOnly(HttpStatus.NO_CONTENT.value());
+    guardar(ana, prestador);
+    guardar(ana, prestador);
+    assertCantidades(ana, 1, 1);
+
+    quitar(ana, servicio);
+    quitar(ana, servicio);
+    assertCantidades(ana, 0, 1);
+  }
+
+  @Test
+  void sinSesionOSinTokenCsrfNoSeLeeNiSeGuardaNada() {
+    NavegadorDePrueba visitante = abrirNavegador();
+    assertThat(visitante.get(RUTA).statusCode()).isEqualTo(HttpStatus.UNAUTHORIZED.value());
+    assertThat(visitante.put(servicio, Map.of()).statusCode())
+        .isEqualTo(HttpStatus.UNAUTHORIZED.value());
+    assertThat(visitante.delete(prestador).statusCode()).isEqualTo(HttpStatus.UNAUTHORIZED.value());
+
+    NavegadorDePrueba ana = cuenta("ana@moica.test");
+    assertThat(ana.putSinTokenCsrf(servicio, Map.of()).statusCode())
+        .isEqualTo(HttpStatus.FORBIDDEN.value());
+    assertVacia(ana);
+  }
+
+  @Test
+  void laListaPrivadaNoSePuedeCachear() {
+    HttpResponse<String> respuesta = cuenta("ana@moica.test").get(RUTA);
+
+    assertThat(respuesta.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+  }
+
+  @Test
+  void loQueDejaDeVerseNoEntregaDatosYSeSiguePudiendoQuitar() {
+    NavegadorDePrueba ana = cuenta("ana@moica.test");
+    guardar(ana, servicio);
+    guardar(ana, prestador);
+
+    // No disponible: el perfil público sigue visible; el servicio, no.
+    dejarDisponible("NO_DISPONIBLE");
+    JsonNode noDisponible = lista(ana);
+    assertThat(noDisponible.get("servicios").get(0).get("servicio").isNull()).isTrue();
+    assertThat(
+            noDisponible.get("prestadores").get(0).get("prestador").get("disponibilidad").asText())
+        .isEqualTo("NO_DISPONIBLE");
+
+    restringirCuenta(CORREO);
+    HttpResponse<String> retirado = ana.get(RUTA);
+    assertThat(retirado.body()).doesNotContain("Destape urgente", "Taller La Esperanza");
+    assertThat(json(retirado).get("prestadores").get(0).get("prestador").isNull()).isTrue();
+
+    // Guardar de nuevo algo oculto responde como si no existiera.
+    NavegadorDePrueba bruno = cuenta("bruno@moica.test");
+    assertThat(bruno.put(servicio, Map.of()).statusCode()).isEqualTo(HttpStatus.NOT_FOUND.value());
+    assertThat(bruno.put(prestador, Map.of()).statusCode()).isEqualTo(HttpStatus.NOT_FOUND.value());
+    assertVacia(bruno);
+
+    quitar(ana, servicio);
+    quitar(ana, prestador);
+    assertVacia(ana);
+  }
+
+  @Test
+  void unaCuentaRestringidaConservaSusGuardadosYPuedeCambiarlos() {
+    NavegadorDePrueba ana = cuenta("ana@moica.test");
+    guardar(ana, servicio);
+    restringirCuenta("ana@moica.test");
+
+    guardar(ana, prestador);
+    quitar(ana, servicio);
+    assertCantidades(ana, 0, 1);
+  }
+
+  private NavegadorDePrueba cuenta(String correo) {
+    registrar(abrirNavegador(), correo, CLAVE);
+    return entrar(correo);
+  }
+
+  private NavegadorDePrueba entrar(String correo) {
+    NavegadorDePrueba persona = abrirNavegador();
+    iniciarSesion(persona, correo, CLAVE);
+    return persona;
+  }
+
+  private void guardar(NavegadorDePrueba persona, String ruta) {
+    assertThat(persona.put(ruta, Map.of()).statusCode()).isEqualTo(HttpStatus.NO_CONTENT.value());
+  }
+
+  private void quitar(NavegadorDePrueba persona, String ruta) {
+    assertThat(persona.delete(ruta).statusCode()).isEqualTo(HttpStatus.NO_CONTENT.value());
+  }
+
+  private JsonNode lista(NavegadorDePrueba persona) {
+    HttpResponse<String> respuesta = persona.get(RUTA);
+    assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
+    return json(respuesta);
+  }
+
+  private void assertCantidades(NavegadorDePrueba persona, int servicios, int prestadores) {
+    JsonNode lista = lista(persona);
+    assertThat(lista.get("servicios")).hasSize(servicios);
+    assertThat(lista.get("prestadores")).hasSize(prestadores);
+  }
+
+  private void assertVacia(NavegadorDePrueba persona) {
+    assertCantidades(persona, 0, 0);
+  }
+}
