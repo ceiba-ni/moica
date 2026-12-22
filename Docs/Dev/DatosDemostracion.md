@@ -80,6 +80,20 @@ Son seis prestadores y exactamente nueve publicaciones, una por cada subcategor�
 de V90. Los tres precios «A convenir» se guardan como `precio_referencia = NULL`.
 Coberturas y descripciones detallan sectores de Managua, citas y materiales.
 
+## Qué ya no vive en el cliente
+
+El seeder inicial carga el catálogo de demostración sin calificaciones. La
+ampliación de [#108](https://github.com/ceiba-ni/moica/pull/108) carga cuatro
+calificaciones ficticias en la demo local (tres para Julio, una para Camila y
+ninguna para Lucía). Ambas versiones dejan los contactos fuera de la carga. Cada
+prestador puede declarar los suyos en el flujo autenticado.
+
+Desde [#107](https://github.com/ceiba-ni/moica/issues/107), la app lee de la API
+las categorías, los municipios y el agregado de reputación (`reputacionPrestador`).
+El perfil público muestra el promedio y la cantidad, o «Todavía no recibió
+calificaciones» cuando la cantidad es cero. Los comentarios y las identidades
+de quienes califican quedan fuera de la respuesta pública.
+
 ## Idempotencia y datos parciales
 
 - Usuario: correo reservado `moica-demo-v1-<clave>@demo.moica.invalid`, con claves

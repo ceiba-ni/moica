@@ -2009,6 +2009,37 @@ productiva posterior conserva la red privada y se documenta como
 completaron después: ver
 [Imágenes propias de la demostración e icono de Belleza](#imágenes-propias-de-la-demostración-e-icono-de-belleza--septiembre-de-2026).
 
+## Datos de maqueta fuera del cliente — diciembre de 2026
+
+Misión [#107](https://github.com/ceiba-ni/moica/issues/107): la app muestra lo
+que devuelve la API y nada más. Sin respaldo en el cliente ni cuando la API falla.
+
+| Dato de maqueta | Dónde estaba | Qué se hizo |
+|---|---|---|
+| 4 reseñas con nombre y comentario | Perfil público del prestador | Retiradas. La sección muestra el agregado real (nota y cantidad) o «Todavía no recibió calificaciones». El contrato no publica comentarios ni identidades |
+| 3 garantías fijas | Detalle de servicio | Retiradas: ningún prestador las declara (T1–T4) |
+| Teléfono `+505 0000 0000` | Configuración > Cuenta | Fila retirada. El teléfono es un contacto declarado del prestador |
+| Punto de «hay avisos» en la campana | Explorar y perfil público | Retirado. No hay endpoint de avisos que lo confirme |
+| Categorías fijas (Hogar, Construcción, Transporte, Tecnología, Eventos, Más) | Portada y filtros de Explorar | Salen de `GET /api/catalogos/categorias`. Cargando, error y vacío se distinguen; sin catálogo la portada omite la sección |
+| «Managua, NIC» como valor por omisión | Portada y selector de Explorar | La portada usa un selector de municipios del catálogo («Todo el país» por omisión) y envía `idMunicipio` |
+
+Se conservan, sin cambios: ayudas y marcadores de formularios, textos editoriales
+(«Sobre Moica», pie), indicadores de carga y los datos de `pruebas/apiFalsa.ts`.
+
+Pendientes que no se tocaron (no son datos, son funciones sin respaldo): los
+botones «Guardar» y «Seguir» solo cambian de estado en la pantalla y no persisten
+(Guardados es F5); los enlaces `#` del pie y de «Cómo funciona»/«Para empresas»
+siguen siendo anclas sin página; el filtro de precio de Explorar es un tope
+aplicado en el cliente sobre la respuesta.
+
+| Control | Cómo se comprueba | Evidencia |
+|---|---|---|
+| Estados de cada vista | `PrestadorPublico.test.tsx`, `DetalleDeServicio.test.tsx`, `ExplorarServicios.test.tsx`, `Inicio.test.tsx`, `SeguridadCuenta.test.tsx` | Con agregado, sin calificaciones, catálogo con error y catálogo vacío no aparece ningún ejemplo |
+| Base sin ejemplos y base de demostración | Backend real con PostgreSQL 18 desechable, con y sin `MOICA_SEED_DEMO_ENABLED` | Sin ejemplos: Explorar vacío y portada con solo el catálogo V90. Con la demo: seis prestadores, y calificaciones creadas por el flujo normal (solicitud, aceptación, completado, calificación) |
+| Perfiles distintos y recarga | Playwright contra esa API | Julio muestra 4.7 (3); Lucía, sin calificaciones, no hereda nada al cambiar de perfil. Julio desactiva un servicio por la API, se recarga y solo ese servicio desaparece |
+| Caída de red | Playwright con `/api/**` abortada | Portada, Explorar, perfil y detalle no muestran reseñas, categorías, garantías ni teléfono de ejemplo |
+| Tamaños | Playwright a 375x812, 768x1024 y 1280x800 | Sin desbordamiento horizontal en las siete vistas revisadas |
+
 ## Pasada de estabilización y auditoría — septiembre de 2026
 
 Auditoría de solo lectura sobre `develop` en `44b1fd6`, por zonas de riesgo:

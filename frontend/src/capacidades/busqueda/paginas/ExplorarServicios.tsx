@@ -235,7 +235,7 @@ function BarraDeExploracion({
               onAplicar(siguientes);
             }}
           >
-            <option value="">Managua, NIC</option>
+            <option value="">Todo el país</option>
             {(departamentos.data ?? []).flatMap((departamento) =>
               departamento.municipios.map((municipio) => (
                 <option key={municipio.idMunicipio} value={municipio.idMunicipio}>
@@ -254,13 +254,8 @@ function BarraDeExploracion({
       </form>
 
       <div className={propios.accionesDeBarra}>
-        <button
-          type="button"
-          className={propios.botonIcono}
-          aria-label="Notificaciones, hay avisos"
-        >
+        <button type="button" className={propios.botonIcono} aria-label="Notificaciones">
           <IconoCampana />
-          <span className={propios.puntoDeAviso} aria-hidden="true" />
         </button>
         {usuario === undefined || inicial === null ? (
           <Link className={propios.avatar} to={RUTA_INICIO_SESION} aria-label="Iniciar sesión">
