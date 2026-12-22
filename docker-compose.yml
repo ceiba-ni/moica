@@ -63,6 +63,21 @@ services:
       MOICA_DB_CLAVE: ${MOICA_DB_CLAVE:?define MOICA_DB_CLAVE en .env}
     command: ["--cargar-demo-local"]
 
+  mailpit:
+    profiles: ["correo"]
+    image: axllent/mailpit:v1.35.1
+    command: ["--allowed-hosts", "localhost,127.0.0.1", "--disable-version-check", "--smtp-disable-rdns", "--database", "/data/mailpit.db", "--max", "0"]
+    networks: [correo]
+    ports:
+      - "127.0.0.1:${MOICA_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MOICA_MAILPIT_PORT:-8025}:8025"
+    volumes:
+      - mailpit_data:/data
+
+networks:
+  correo: {}
+
 volumes:
+  mailpit_data:
   postgres_data:
   pgadmin_data:

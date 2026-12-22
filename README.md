@@ -304,6 +304,32 @@ curl http://localhost:8080/actuator/health
 # {"status":"UP"}
 ```
 
+### Correo local
+
+Mailpit v1.35.1 captura mensajes ficticios sin cuenta ni dominio. Desde la raíz
+con Java 21 y Docker Compose, usa un nombre de proyecto propio si compartes equipo.
+La plantilla aporta los valores que Compose exige incluso al iniciar solo el buzón.
+
+```powershell
+docker compose --env-file .env.example -p correo75 --profile correo up -d mailpit
+cd backend
+.\mvnw.cmd test "-Dtest=CorreoLocalServiceTest" "-Dmoica.prueba.smtp=1025"
+cd ..
+```
+
+Abre http://127.0.0.1:8025 y busca el asunto `Moica · envío local` con el
+identificador impreso por Maven. Comprueba `equipo@ejemplo.invalid`, el texto
+«¡Hola, equipo! Prueba de conexión en español.» y `http://localhost:8080/#prueba`.
+El enlace solo es texto de prueba. Si hay puertos ocupados, define en PowerShell
+`$env:MOICA_SMTP_PORT=21075` y `$env:MOICA_MAILPIT_PORT=28075` antes de iniciar,
+ajusta el argumento Maven y la URL. Para detener solo tu buzón y conservar sus mensajes:
+
+```powershell
+docker compose --env-file .env.example -p correo75 stop mailpit
+```
+
+El backend usa `org.eclipse.angus:jakarta.mail` 2.0.5 (gestionado por Spring Boot) para SMTP y codificación MIME. [Aislamiento y prueba de fallo](Docs/Dev/GuiaEntornoLocal.md#correo-local).
+
 ### Compilación y pruebas
 * **Backend:** `./mvnw verify` (Ejecuta pruebas unitarias, integración con **Testcontainers**, SpotBugs y Spotless).
 * **Frontend:** `npm run test` (Vitest), `npm run typecheck` (TypeScript) y `npm run lint` (ESLint).

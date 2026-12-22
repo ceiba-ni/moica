@@ -53,6 +53,12 @@
   </dependencyManagement>
 
   <dependencies>
+    <!-- SMTP y MIME sin activar la autoconfiguración de correo de Spring. -->
+    <dependency>
+      <groupId>org.eclipse.angus</groupId>
+      <artifactId>jakarta.mail</artifactId>
+    </dependency>
+
     <!-- API REST -->
     <dependency>
       <groupId>org.springframework.boot</groupId>

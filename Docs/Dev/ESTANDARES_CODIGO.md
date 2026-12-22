@@ -198,6 +198,7 @@ Dependencias con una justificación propia:
 
 | Dependencia | Para qué | Decisión |
 |---|---|---|
+| `org.eclipse.angus:jakarta.mail` | SMTP y MIME UTF-8 para Mailpit con sesión aislada, sin autoconfiguración de transporte | [Correo local](GuiaEntornoLocal.md#correo-local) |
 | `software.amazon.awssdk:s3` | Almacenamiento de objetos en Cloudflare R2 por su compatibilidad con S3 | [Almacenamiento.md](Almacenamiento.md) |
 | `software.amazon.awssdk:apache5-client` | Cliente HTTP síncrono del SDK, declarado para fijar el tiempo máximo de conexión con R2 | [Almacenamiento.md](Almacenamiento.md) y comentario en `backend/pom.xml` |
 | `commons-codec:commons-codec` | Base32 del secreto TOTP, alfabeto que esperan las aplicaciones autenticadoras y que el JDK no trae | Comentario en `backend/pom.xml` |
