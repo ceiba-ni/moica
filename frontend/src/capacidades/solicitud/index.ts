@@ -1,7 +1,7 @@
 /**
  * Punto de entrada de la capacidad de solicitudes de servicio.
  *
- * El resto de la aplicación usa solo lo que se publica aquí; nadie importa archivos internos.
+ * Para enlazar sin cargar pantallas, el punto de entrada público es `./rutas`.
  */
 
 export { default as AccionDeSolicitud } from './componentes/AccionDeSolicitud';

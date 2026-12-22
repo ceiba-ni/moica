@@ -1,10 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { obtenerSesionActual } from '../api';
-import { olvidarDatosPrivados } from '../cacheDeSesion';
-
-/** Clave con la que React Query guarda la sesión en curso. */
-export const CLAVE_DE_SESION = ['auth', 'sesion'] as const;
+import { CLAVE_DE_SESION, olvidarDatosPrivados } from '../cacheDeSesion';
 
 /**
  * Estado de la sesión de quien está usando Moica.

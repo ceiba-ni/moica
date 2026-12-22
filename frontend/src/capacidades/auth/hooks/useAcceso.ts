@@ -9,13 +9,12 @@ import {
   MENSAJE_SIN_RESPUESTA,
   registrarUsuario,
 } from '../api';
-import { olvidarDatosPrivados, olvidarSesion } from '../cacheDeSesion';
+import { CLAVE_DE_SESION, olvidarDatosPrivados, olvidarSesion } from '../cacheDeSesion';
 import {
   MOTIVO_CUENTA_CREADA,
   RUTA_VERIFICACION_SEGUNDO_FACTOR,
   rutaDeInicioSesion,
 } from '../rutas';
-import { CLAVE_DE_SESION } from './useSesionActual';
 
 /**
  * Las tres operaciones que cambian el estado de acceso: registrarse, entrar y salir.
