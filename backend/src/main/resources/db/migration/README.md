@@ -86,9 +86,26 @@ versión que ese código no conoce, y como `V90` es mayor no la trata como futur
 `Detected applied migration not resolved locally: 32`. Volver al código previo exige
 retirar antes `V32`.
 
-En un **entorno de prueba**, en este orden: detener el backend, respaldar con `pg_dump`,
-ejecutar lo siguiente y desplegar el código anterior. Se pierden modalidad, unidad y
-preferencia; importes, identificadores, estados y relaciones quedan iguales:
+Retirar el esquema no es recuperar los datos. Son dos pasos distintos:
+
+- **Retirar `V32`** quita cinco columnas y su fila del historial. Se pierden modalidad,
+  unidad y preferencia; importes, textos, identificadores, estados, fechas y relaciones
+  quedan iguales, guardados de `V60` incluidos. `V60` no se toca: el código anterior la
+  conoce.
+- **Recuperar** lo que se escribió con `V32` solo es posible desde el respaldo, y con
+  esta versión del código.
+
+En un **entorno de prueba**, en este orden:
+
+1. Detener el backend y comprobar que `MOICA_SEED_DEMO_ENABLED=false`.
+2. Respaldar con `pg_dump -Fc` y no seguir si falla.
+3. Ejecutar el SQL de abajo.
+4. Arrancar el código anterior **con la demo desactivada** y comparar los datos.
+
+La demo tiene que seguir desactivada porque el cargador anterior sí sincroniza el precio:
+al ejecutarse devuelve a su importe de semilla uno editado y reescribe los campos que
+enumera [Datos de demostración](../../../../../../Docs/Dev/DatosDemostracion.md). Eso no
+lo causa el retiro de `V32`, pero se confunde con una pérdida.
 
 ```sql
 BEGIN;
@@ -102,5 +119,7 @@ DELETE FROM flyway_schema_history WHERE version = '32';
 COMMIT;
 ```
 
-PostgreSQL retira las restricciones junto con las columnas. En producción no se
+PostgreSQL retira las restricciones junto con las columnas. Para volver a esta versión
+con todo, se restaura el respaldo en una base nueva con `pg_restore`; arrancar sin
+restaurar aplica `V32` de nuevo y deja los importes como referencia. En producción no se
 ejecuta: se corrige con una migración nueva.

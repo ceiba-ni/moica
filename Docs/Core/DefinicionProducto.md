@@ -288,7 +288,7 @@ El precio se publica en córdobas (NIO, C$), la única moneda, y dice qué signi
 - **Desde**: es un mínimo; el total puede ser mayor.
 - **A convenir**: no hay importe ni unidad, y se negocia por definición.
 
-La modalidad y la unidad son independientes. Fijo y Desde exigen un importe y una unidad: por trabajo, hora, día, unidad, metro cuadrado (m²) u otra que el prestador nombra en hasta 30 caracteres. También indican si el precio es negociable; es un aviso y no limita ninguna acción. Por ejemplo: «C$250 por trabajo», «C$150 por hora», «Desde C$900 por persona». Los materiales y el transporte se aclaran en la descripción.
+La modalidad y la unidad son independientes. Fijo y Desde exigen un importe y una unidad: por trabajo, hora, día, unidad, metro cuadrado (m²) u otra que el prestador nombra en hasta 30 caracteres, siempre que no repita una de las anteriores. También indican si el precio es negociable; es un aviso y no limita ninguna acción. Por ejemplo: «C$250 por trabajo», «C$150 por hora», «Desde C$900 por persona». Los materiales y el transporte se aclaran en la descripción.
 
 Un importe publicado antes de que existieran las modalidades se muestra como «C$500 de referencia» hasta que el prestador diga qué significa. Moica no lo deduce. Ningún precio es una cotización final ni un pago dentro de Moica.
 

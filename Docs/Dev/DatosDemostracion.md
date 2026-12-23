@@ -135,6 +135,19 @@ de la semilla. Si alguien lo editó, el precio queda como está y el
 arranque lo avisa en el registro con una línea `Demo <clave>: el precio fue editado…`. Los precios
 de cuentas ajenas a la demo nunca se clasifican.
 
+En las seis cuentas reservadas, cada carga **sí reescribe** estos campos si difieren de
+la semilla, aunque alguien los haya editado:
+
+| Tabla | Campos |
+|---|---|
+| `servicio_publicado` | `nombre`, `descripcion` y `estado` (vuelve a `ACTIVO`) |
+| `perfil_prestador` | `nombre_publico`, `descripcion`, `tipo_prestador`, municipio principal, `descripcion_cobertura`, `disponibilidad` y `nivel_verificacion` |
+| `usuario` | `estado_cuenta` y su fecha de fin |
+| `imagen_servicio_publicado` | `url_imagen` y `texto_alternativo` de las posiciones con mapeo |
+
+El cargador anterior a `V32` reescribe además `precio_referencia`. Para conservar una
+edición de texto, la carga debe quedar desactivada, que es su valor por omisión.
+
 La sincronización es aditiva y por posición: cada clave de la lista crea o
 reescribe la imagen de su posición y las posiciones que la lista no alcanza se
 conservan. Por eso acortar una lista no retira las posiciones sobrantes y puede

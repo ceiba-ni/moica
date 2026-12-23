@@ -402,6 +402,15 @@ peticion que se pueda formular.
   `unidadPersonalizada` sin `OTRA`) responde 400 `VALIDACION` con el campo en
   `errores`; no se descarta en silencio ni se redondea. Un valor fuera de los
   dominios, como `"moneda": "USD"`, responde 400 `SOLICITUD_INVALIDA`.
+- Los datos nuevos del precio exigen su tipo JSON exacto: cadena, o booleano en
+  `precioNegociable`. Un ordinal, un numero por booleano, `"true"`, una cadena
+  vacia o una lista responden 400 `SOLICITUD_INVALIDA` y no cambian nada.
+  `precioReferencia` conserva la lectura que ya tenia: numero o cadena numerica.
+- `unidadPersonalizada` no puede repetir una unidad de la lista. No se miran
+  mayusculas, tildes, espacios, plural ni articulos: `"trabajo"`, `" TRABAJO "`,
+  `"por hora"` o `"m²"` responden 400 `VALIDACION` en ese campo. «Persona» o
+  «sesion» son nombres propios. Una fila que ya lo tuviera se sigue leyendo, y la
+  web la muestra como `por «trabajo» (unidad propia)`.
 
   | Cuerpo | Se lee |
   |---|---|
@@ -423,6 +432,11 @@ aplica el navegador sobre el listado completo y compara solo totales: precios
 `A_CONVENIR`, y avisa cuantos servicios dejo fuera. Como no hay paginas, no se
 pierde ninguna coincidencia. Si algun dia las hay, el tope tendra que pasar al
 servidor. Alternativas al filtro: #117. Orden: #118.
+
+`precioMaximo` es un decimal escrito de 0.01 a 9999999999.99, con dos decimales
+como maximo. Uno que no lo sea (`499.999`, `0.001`, `0x100`, `1e3`) no se
+redondea ni se aplica: sale de la direccion, los demas filtros quedan y la pagina
+lo avisa.
 
 Solo aparecen servicios `ACTIVO` de cuentas `ACTIVA`, prestadores `DISPONIBLE` y
 perfiles `VERIFICADO_BASICO` o `PROFESIONAL_VERIFICADO`. Un identificador que no
