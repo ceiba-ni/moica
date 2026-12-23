@@ -227,7 +227,7 @@ export async function seedVerificationRequest(idPrestador: number): Promise<numb
   await ejecutarSql(
     `INSERT INTO documento_verificacion_prestador ` +
       `(id_solicitud_verificacion, tipo_documento, clave_almacenamiento, nombre_original, tipo_mime, tamano_bytes) ` +
-      `VALUES (${id}, 'IDENTIDAD', 'e2e/documento.png', 'documento-e2e.png', 'image/png', 64);`
+      `VALUES (${id}, 'IDENTIDAD', 'e2e/${randomUUID()}.png', 'documento-e2e.png', 'image/png', 64);`
   );
   return id;
 }

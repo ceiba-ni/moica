@@ -5,6 +5,7 @@ import {
   crearAdministradorApi,
   crearCasoModeracionApi,
   crearPrestadorApi,
+  identificadorUnico,
   iniciarSesionEnPagina,
   mutar,
   seedVerificationRequest,
@@ -14,10 +15,13 @@ test('revisa verificación, asigna moderación, resuelve y deja visible la medid
   page,
   browser,
 }) => {
-  const escenario = await crearCasoModeracionApi('administracion');
+  // Un reintento corre sobre la misma base: sin nombres propios de cada ejecución, los
+  // selectores encontrarían también lo que dejó el intento anterior.
+  const ejecucion = identificadorUnico('adm');
+  const escenario = await crearCasoModeracionApi(ejecucion);
   const admin = await crearAdministradorApi('administracion');
   const secreto = await activarSegundoFactorApi(admin);
-  const candidato = await crearPrestadorApi('verificacion', false);
+  const candidato = await crearPrestadorApi(`verificacion-${ejecucion}`, false);
   await seedVerificationRequest(candidato.idUsuario);
 
   await iniciarSesionEnPagina(page, admin, secreto);
@@ -49,7 +53,11 @@ test('revisa verificación, asigna moderación, resuelve y deja visible la medid
 
   await page.goto('/admin/casos');
   await expect(page.getByRole('heading', { name: 'Casos de moderación' })).toBeVisible();
-  await page.getByRole('link', { name: /Trato irrespetuoso/ }).click();
+  await page
+    .getByRole('row')
+    .filter({ hasText: escenario.servicio.nombre })
+    .getByRole('link', { name: /Trato irrespetuoso/ })
+    .click();
   await page
     .getByRole('combobox', { name: 'Asignar responsable' })
     .selectOption(String(admin.idUsuario));
