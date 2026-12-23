@@ -197,7 +197,7 @@ moica/
 │       │   ├── solicitud/         # Máquina de estados de contratación e historial
 │       │   ├── usuario/           # Cuentas, roles y estados disciplinarios
 │       │   └── verificacion/      # Expedientes documentales y validación de insignias
-│       └── main/resources/db/     # 16 migraciones Flyway versionadas (V10 a V90)
+│       └── main/resources/db/     # 17 migraciones Flyway versionadas (V10 a V90)
 ├── frontend/                      # Cliente PWA con React 19 y TypeScript
 │   ├── Dockerfile                 # Multi-stage build con Nginx Alpine de producción
 │   ├── package.json               # Dependencias npm y scripts de compilación
@@ -421,6 +421,11 @@ curl -X GET "http://localhost:8080/api/servicios?texto=laptops&idMunicipio=3"
     "nombre": "Diagnóstico y mantenimiento de laptops",
     "descripcion": "Revisión de fallas, limpieza interna y mantenimiento preventivo desde C$800. Repuestos y recuperación de información requieren presupuesto previo. Servicio ficticio para demostración.",
     "precioReferencia": 800.00,
+    "moneda": "NIO",
+    "modalidadPrecio": "DESDE",
+    "unidadPrecio": "TRABAJO",
+    "unidadPersonalizada": null,
+    "precioNegociable": false,
     "idCategoriaServicio": 3,
     "nombreCategoria": "Tecnología y servicios digitales",
     "idSubcategoriaServicio": 7,

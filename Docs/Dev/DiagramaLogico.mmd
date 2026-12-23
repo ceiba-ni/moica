@@ -7,6 +7,12 @@ erDiagram
     %% DISPONIBLE, NO_DISPONIBLE.
     %% EstadoServicio:
     %% ACTIVO, INACTIVO.
+    %% Moneda:
+    %% NIO.
+    %% ModalidadPrecio (nula: A convenir sin importe, referencia con importe):
+    %% FIJO, DESDE.
+    %% UnidadPrecio:
+    %% TRABAJO, HORA, DIA, UNIDAD, METRO_CUADRADO, OTRA.
     %% EstadoSolicitud:
     %% PENDIENTE, ACEPTADA, RECHAZADA, CANCELADA, COMPLETADA.
     %% RolCalificado:
@@ -181,6 +187,11 @@ erDiagram
         varchar nombre
         text descripcion
         numeric precioReferencia "opcional numeric(12,2)"
+        Moneda moneda
+        ModalidadPrecio modalidadPrecio "opcional"
+        UnidadPrecio unidadPrecio "opcional"
+        varchar unidadPersonalizada "opcional"
+        boolean precioNegociable "opcional"
         EstadoServicio estado
         timestamptz fechaCreacion
         timestamptz fechaActualizacion

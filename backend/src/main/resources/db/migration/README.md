@@ -6,7 +6,7 @@ P2 abre el rango de identidad con `V10__crear_usuario_y_sesion.sql`, P3 lo
 completa con `V11__crear_administrador_y_segundo_factor.sql`, P4 abre el rango
 de territorio, perfiles y portafolio con `V20`–`V23` y P4V abre el de
 verificación documental con `V30`. P5 abre servicios y catálogos de oficio con
-`V31` y carga la taxonomía de demostración con `V90`. P6 abre el ciclo de
+`V31`, que `V32` amplía con la modalidad del precio, y carga la taxonomía de demostración con `V90`. P6 abre el ciclo de
 solicitudes con `V40`, P7 suma sus mensajes con `V41` y P8 añade las calificaciones
 en `V42`. La cancelación por revocación básica se identifica desde `V43`. P9 abre el de moderación con
 `V50` y `V51`, y P10B añade `V52`.
@@ -65,6 +65,7 @@ adelantado un rango que todavía no hace falta.
 | `V23__cargar_managua_y_sus_municipios.sql` | P4 | Departamento de Managua habilitado y sus nueve municipios |
 | `V30__crear_solicitudes_y_documentos_de_verificacion.sql` | P4V | Tablas `solicitud_verificacion_prestador` y `documento_verificacion_prestador`, el índice parcial `uq_solicitud_verificacion_abierta` y los índices por prestador, por estado y por solicitud |
 | `V31__crear_categorias_y_servicios_publicados.sql` | P5 | Tablas `categoria_servicio`, `subcategoria_servicio`, `servicio_publicado` e `imagen_servicio_publicado`, con dominio `ACTIVO`/`INACTIVO`, precio opcional `numeric(12,2)` y los índices de propiedad, listado y filtros públicos |
+| `V32__distinguir_modalidad_unidad_y_moneda_del_precio.sql` | #116 | Agrega a `servicio_publicado` `moneda` (`NIO`), `modalidad_precio` (`FIJO`/`DESDE`), `unidad_precio`, `unidad_personalizada` y `precio_negociable`, con sus `CHECK` y la coherencia entre ellos. No reescribe filas: sin modalidad, un importe nulo sigue siendo «A convenir» y uno presente sigue siendo una referencia. Ver «Volver atrás de `V32`» |
 | `V40__crear_solicitudes_e_historial_de_estados.sql` | P6 | Tablas `solicitud_servicio` y `cambio_estado_solicitud`, dominio `PENDIENTE`/`ACEPTADA`/`RECHAZADA`/`CANCELADA`/`COMPLETADA`, transición inicial con `estado_anterior` nulo e índices de bandeja, propiedad, estado e historial |
 | `V41__crear_mensajes_de_solicitud.sql` | P7 | Tabla `mensaje_solicitud`, con FK `RESTRICT` hacia `solicitud_servicio` y `usuario`, la restricción `ck_mensaje_solicitud_contenido` que rechaza un mensaje en blanco y el índice `ix_mensaje_solicitud_id_solicitud` para leer el hilo en orden estable. Sin tabla `conversacion` |
 | `V42__crear_calificaciones_de_usuario.sql` | P8 | Tabla `calificacion_usuario`, con FK `RESTRICT` hacia `solicitud_servicio` y dos veces hacia `usuario`, las restricciones `uq_calificacion_usuario_solicitud_calificador` y `uq_calificacion_usuario_solicitud_calificado` —una calificación emitida y una recibida por participante y solicitud—, `ck_calificacion_usuario_participantes`, `ck_calificacion_usuario_puntuacion` (1 a 5), el dominio `CLIENTE`/`PRESTADOR` y el índice `ix_calificacion_usuario_calificado_rol` que resuelve la reputación por persona y rol. Sin tabla `reputacion` |
@@ -73,3 +74,30 @@ adelantado un rango que todavía no hace falta.
 | `V51__proteger_vigencias_scd2_con_exclusion_temporal.sql` | P9 | Extensión `btree_gist` idempotente y la restricción `ex_historial_caso_vigencia`, un `EXCLUDE USING GIST` sobre `id_caso_moderacion` y el intervalo semiabierto `[fecha_inicio_vigencia, fecha_fin_vigencia)`: dos versiones del mismo caso no pueden superponerse, y dos consecutivas sí pueden compartir el instante de transición |
 | `V52__exigir_una_sola_medida_vigente_por_cuenta.sql` | P10B | Índice único parcial `uq_caso_moderacion_medida_vigente_por_cuenta` sobre `caso_moderacion (id_reportado)` donde `id_medida_administrativa_actual` no es nulo: una sola medida vigente por cuenta (D-MOD-03). Sin tablas ni columnas nuevas |
 | `V90__cargar_taxonomia_de_demostracion.sql` | P5 | Tres categorías de demostración —hogar, belleza y tecnología— con tres subcategorías cada una. No es una taxonomía exhaustiva |
+
+## Volver atrás de `V32`
+
+`V32` solo agrega columnas: ninguna fila se reescribe. Aun así, una versión anterior de
+la aplicación **no arranca** sobre una base que ya la aplicó. Flyway encuentra una
+versión que ese código no conoce, y como `V90` es mayor no la trata como futura:
+`Detected applied migration not resolved locally: 32`. Volver al código previo exige
+retirar antes `V32`.
+
+En un **entorno de prueba**, en este orden: detener el backend, respaldar con `pg_dump`,
+ejecutar lo siguiente y desplegar el código anterior. Se pierden modalidad, unidad y
+preferencia; importes, identificadores, estados y relaciones quedan iguales:
+
+```sql
+BEGIN;
+ALTER TABLE servicio_publicado
+    DROP COLUMN moneda,
+    DROP COLUMN modalidad_precio,
+    DROP COLUMN unidad_precio,
+    DROP COLUMN unidad_personalizada,
+    DROP COLUMN precio_negociable;
+DELETE FROM flyway_schema_history WHERE version = '32';
+COMMIT;
+```
+
+PostgreSQL retira las restricciones junto con las columnas. En producción no se
+ejecuta: se corrige con una migración nueva.

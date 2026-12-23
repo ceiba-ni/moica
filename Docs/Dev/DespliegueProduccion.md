@@ -206,8 +206,8 @@ R2, el resumen saneado de logs y la comprobación de permanencia e idempotencia.
 
 
 Flyway es el unico creador del esquema: `ddl-auto=validate`, sin `create` ni
-edicion de migraciones publicadas. La base limpia aplica 16 migraciones.
-V10, V11, V20–V23, V30, V31, V40–V43, V50–V52 y V90. La ultima version es V90,
+edicion de migraciones publicadas. La base limpia aplica 17 migraciones.
+V10, V11, V20–V23, V30, V31, V32, V40–V43, V50–V52 y V90. La ultima version es V90,
 la taxonomia demo preexistente; comprobar la secuencia completa, incluidas V43 y V52.
 `out-of-order=true` permite actualizar instalaciones que ya tenian V90.
 

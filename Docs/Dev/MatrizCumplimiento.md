@@ -1084,6 +1084,8 @@ resultado real de cada comprobación.
 
 Una casilla vacía significa que ahí no aplica, no que fallara.
 
+> **Nota posterior al MVP · ficha [`precios-servicios`](Evidencia/precios-servicios.md):** el tope de precio compara solo precios fijos por trabajo, y publicar exige elegir modalidad en vez de dejar el precio vacío. El texto siguiente se conserva como registro del #23.
+
 | Control | Cómo se comprueba | Local | CI | Evidencia |
 |---|---|---|---|---|
 | Iconos de categoría | Revisión de `iconosDeCategorias.tsx` | Sí | | Ocho SVG inline (`viewBox="0 0 24 24"`, `stroke="currentColor"`): Hogar, Construcción, Transporte, Tecnología, Belleza, Eventos, Educación y Más categorías |

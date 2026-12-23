@@ -24,8 +24,8 @@ sus IDs. La aplicación los muestra al iniciar normalmente y abrir `/explorar`.
 
 Este comando carga el catálogo de texto y precios. Los mapeos de imágenes de
 R2 siguen disponibles en la activación explícita del backend descrita abajo.
-El catálogo sirve para explorar filtros, comparar un precio de referencia con
-«A convenir» y abrir perfiles con varios servicios. Para el
+El catálogo sirve para explorar filtros, comparar precios fijos, mínimos y
+«A convenir», y abrir perfiles con varios servicios. Para el
 [#107](https://github.com/ceiba-ni/moica/issues/107), el comando local crea
 solicitudes ficticias completadas entre cuentas reservadas. Tras la carga,
 Julio (plomería y electricidad) muestra tres calificaciones de 5, 4 y 5,
@@ -67,17 +67,20 @@ Todos los usuarios quedan `ACTIVA`, los perfiles `DISPONIBLE` y los servicios
 `ACTIVO`. Se resuelven el departamento habilitado Managua, sus municipios y cada
 par categoría/subcategoría por nombre; nunca se asumen identificadores numéricos.
 
-| Prestador ficticio | Municipio | Insignia | Servicios y precio de referencia |
+| Prestador ficticio | Municipio | Insignia | Servicios y precio |
 |---|---|---|---|
-| Julio Mendoza · Soluciones del Hogar | Managua | PROFESIONAL_VERIFICADO | Plomería: fugas y grifería, C$450; electricidad: luminarias y tomacorrientes, C$650 |
+| Julio Mendoza · Soluciones del Hogar | Managua | PROFESIONAL_VERIFICADO | Plomería: fugas y grifería, desde C$450 por trabajo; electricidad: luminarias y tomacorrientes, desde C$650 por trabajo |
 | Maderas del Patio | Ciudad Sandino | VERIFICADO_BASICO | Carpintería: muebles a medida y reparaciones, A convenir |
-| Camila Ríos · Belleza a Domicilio | Managua | VERIFICADO_BASICO | Maquillaje social, C$900; manicura semipermanente, C$400 |
-| Barbería La Esquina | Tipitapa | VERIFICADO_BASICO | Barbería/peluquería: corte y barba, C$250 |
-| Punto Técnico Managua | Managua | PROFESIONAL_VERIFICADO | Reparación de computadoras: diagnóstico y mantenimiento, C$800; soporte técnico: Wi-Fi y equipos de oficina, A convenir |
+| Camila Ríos · Belleza a Domicilio | Managua | VERIFICADO_BASICO | Maquillaje social, desde C$900 por persona; manicura semipermanente, desde C$400 por trabajo |
+| Barbería La Esquina | Tipitapa | VERIFICADO_BASICO | Barbería/peluquería: corte y barba, C$250 por trabajo (fijo) |
+| Punto Técnico Managua | Managua | PROFESIONAL_VERIFICADO | Reparación de computadoras: diagnóstico y mantenimiento, desde C$800 por trabajo; soporte técnico: Wi-Fi y equipos de oficina, A convenir |
 | Lucía Vega · Diseño Local | Ticuantepe | VERIFICADO_BASICO | Diseño gráfico: menús y redes sociales, A convenir |
 
 Son seis prestadores y exactamente nueve publicaciones, una por cada subcategoría
-de V90. Los tres precios «A convenir» se guardan como `precio_referencia = NULL`.
+de V90. Los tres precios «A convenir» se guardan sin importe ni modalidad. «Persona»
+es una unidad `OTRA`. Los seis precios con importe quedan como no negociables,
+porque nadie declaró lo contrario. Ninguna publicación cobra por hora: esa tarifa se
+prueba con datos aparte y no suma una décima.
 Coberturas y descripciones detallan sectores de Managua, citas y materiales.
 
 ## Qué ya no vive en el cliente
@@ -118,13 +121,19 @@ hashes y fechas; los `UPDATE` solo cambian filas cuyos campos semilla difieren.
 No hay `TRUNCATE`, reinicios de secuencias, borrados de registros ni de objetos.
 
 Un usuario sin perfil, un perfil sin publicaciones o un servicio sin imágenes se
-completan. Los estados, cobertura, textos y precios de los datos propios se
-sincronizan. Un correo reservado con nombre de cuenta inesperado o varias filas
+completan. Los estados, cobertura y textos de los datos propios se sincronizan. Un correo reservado con nombre de cuenta inesperado o varias filas
 para la misma clave natural provocan un error y rollback; no se intenta adoptar
 cuentas dudosas ni borrar duplicados. Los correos y la clasificación forman la
 identidad de la semilla: no editarlos manualmente para convertirla en datos reales.
 Usuarios ajenos a esos seis correos, incluso con nombres o servicios iguales,
 quedan intactos.
+
+El **precio** no se sincroniza: se escribe al crear el servicio y, en una base
+sembrada antes de `V32`, se clasifica una sola vez. Esa clasificación exige que el
+servicio sea de la cuenta reservada, siga sin modalidad y conserve el importe exacto
+de la semilla. Si alguien lo editó, el precio queda como está y el
+arranque lo avisa en el registro con una línea `Demo <clave>: el precio fue editado…`. Los precios
+de cuentas ajenas a la demo nunca se clasifican.
 
 La sincronización es aditiva y por posición: cada clave de la lista crea o
 reescribe la imagen de su posición y las posiciones que la lista no alcanza se
