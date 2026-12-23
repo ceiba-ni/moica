@@ -5,8 +5,11 @@ import com.moica.auth.dto.RespuestaDeSegundoFactor;
 import com.moica.auth.dto.SolicitudDeCodigoTotp;
 import com.moica.auth.dto.SolicitudDeDesactivacionDeSegundoFactor;
 import com.moica.auth.seguridad.CookieDeSesion;
+import com.moica.auth.seguridad.RotacionDeTokenCsrf;
 import com.moica.auth.seguridad.UsuarioAutenticado;
 import com.moica.auth.service.SegundoFactorService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -30,10 +33,13 @@ public class SegundoFactorController {
 
   private final SegundoFactorService servicio;
   private final CookieDeSesion cookie;
+  private final RotacionDeTokenCsrf csrf;
 
-  public SegundoFactorController(SegundoFactorService servicio, CookieDeSesion cookie) {
+  public SegundoFactorController(
+      SegundoFactorService servicio, CookieDeSesion cookie, RotacionDeTokenCsrf csrf) {
     this.servicio = servicio;
     this.cookie = cookie;
+    this.csrf = csrf;
   }
 
   /** Estado del segundo factor de la cuenta. Nunca devuelve el secreto. */
@@ -58,9 +64,14 @@ public class SegundoFactorController {
   @PostMapping("/activacion")
   public RespuestaDeSegundoFactor confirmarActivacion(
       @AuthenticationPrincipal UsuarioAutenticado sujeto,
-      @Valid @RequestBody SolicitudDeCodigoTotp solicitud) {
+      @Valid @RequestBody SolicitudDeCodigoTotp solicitud,
+      HttpServletRequest peticion,
+      HttpServletResponse respuesta) {
 
-    return servicio.confirmarActivacion(sujeto.idUsuario(), sujeto.idSesion(), solicitud.codigo());
+    RespuestaDeSegundoFactor activado =
+        servicio.confirmarActivacion(sujeto.idUsuario(), sujeto.idSesion(), solicitud.codigo());
+    csrf.rotar(peticion, respuesta);
+    return activado;
   }
 
   /**
@@ -72,12 +83,14 @@ public class SegundoFactorController {
   @PostMapping("/desactivacion")
   public ResponseEntity<Void> desactivar(
       @AuthenticationPrincipal UsuarioAutenticado sujeto,
-      @Valid @RequestBody SolicitudDeDesactivacionDeSegundoFactor solicitud) {
+      @Valid @RequestBody SolicitudDeDesactivacionDeSegundoFactor solicitud,
+      HttpServletRequest peticion,
+      HttpServletResponse respuesta) {
 
     servicio.desactivar(sujeto.idUsuario(), solicitud.claveActual(), solicitud.codigo());
+    csrf.rotar(peticion, respuesta);
+    respuesta.addHeader(HttpHeaders.SET_COOKIE, cookie.caducada().toString());
 
-    return ResponseEntity.noContent()
-        .header(HttpHeaders.SET_COOKIE, cookie.caducada().toString())
-        .build();
+    return ResponseEntity.noContent().build();
   }
 }

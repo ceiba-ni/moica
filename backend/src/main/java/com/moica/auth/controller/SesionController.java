@@ -4,8 +4,11 @@ import com.moica.auth.dto.RespuestaDeSesion;
 import com.moica.auth.dto.SolicitudDeCodigoTotp;
 import com.moica.auth.dto.SolicitudDeInicioSesion;
 import com.moica.auth.seguridad.CookieDeSesion;
+import com.moica.auth.seguridad.RotacionDeTokenCsrf;
 import com.moica.auth.seguridad.UsuarioAutenticado;
 import com.moica.auth.service.AutenticacionService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -31,24 +34,29 @@ public class SesionController {
 
   private final AutenticacionService servicio;
   private final CookieDeSesion cookie;
+  private final RotacionDeTokenCsrf csrf;
 
-  public SesionController(AutenticacionService servicio, CookieDeSesion cookie) {
+  public SesionController(
+      AutenticacionService servicio, CookieDeSesion cookie, RotacionDeTokenCsrf csrf) {
     this.servicio = servicio;
     this.cookie = cookie;
+    this.csrf = csrf;
   }
 
   /** Inicia sesión: crea la fila {@code sesion} y entrega su JWT en la cookie. */
   @PostMapping
   public ResponseEntity<RespuestaDeSesion> iniciar(
-      @Valid @RequestBody SolicitudDeInicioSesion solicitud) {
+      @Valid @RequestBody SolicitudDeInicioSesion solicitud,
+      HttpServletRequest peticion,
+      HttpServletResponse respuesta) {
 
     AutenticacionService.SesionIniciada iniciada = servicio.iniciarSesion(solicitud);
+    csrf.rotar(peticion, respuesta);
+    respuesta.addHeader(
+        HttpHeaders.SET_COOKIE,
+        cookie.conToken(iniciada.token(), solicitud.recordarme()).toString());
 
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .header(
-            HttpHeaders.SET_COOKIE,
-            cookie.conToken(iniciada.token(), solicitud.recordarme()).toString())
-        .body(iniciada.respuesta());
+    return ResponseEntity.status(HttpStatus.CREATED).body(iniciada.respuesta());
   }
 
   /**
@@ -72,18 +80,25 @@ public class SesionController {
   @PostMapping("/segundo-factor")
   public RespuestaDeSesion verificarSegundoFactor(
       @AuthenticationPrincipal UsuarioAutenticado sujeto,
-      @Valid @RequestBody SolicitudDeCodigoTotp solicitud) {
+      @Valid @RequestBody SolicitudDeCodigoTotp solicitud,
+      HttpServletRequest peticion,
+      HttpServletResponse respuesta) {
 
-    return servicio.verificarSegundoFactor(sujeto, solicitud.codigo());
+    RespuestaDeSesion completada = servicio.verificarSegundoFactor(sujeto, solicitud.codigo());
+    csrf.rotar(peticion, respuesta);
+    return completada;
   }
 
   /** Cierra la sesión: la revoca en la base de datos y borra la cookie del navegador. */
   @DeleteMapping
-  public ResponseEntity<Void> cerrar(@AuthenticationPrincipal UsuarioAutenticado sujeto) {
+  public ResponseEntity<Void> cerrar(
+      @AuthenticationPrincipal UsuarioAutenticado sujeto,
+      HttpServletRequest peticion,
+      HttpServletResponse respuesta) {
     servicio.cerrarSesion(sujeto);
+    csrf.rotar(peticion, respuesta);
+    respuesta.addHeader(HttpHeaders.SET_COOKIE, cookie.caducada().toString());
 
-    return ResponseEntity.noContent()
-        .header(HttpHeaders.SET_COOKIE, cookie.caducada().toString())
-        .build();
+    return ResponseEntity.noContent().build();
   }
 }
