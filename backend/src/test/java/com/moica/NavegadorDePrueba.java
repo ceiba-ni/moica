@@ -39,6 +39,7 @@ public final class NavegadorDePrueba {
   private final ObjectWriter escritor;
   private final CookieManager galletas = new CookieManager();
   private final HttpClient cliente;
+  private Long cuentaDeclarada;
 
   public NavegadorDePrueba(int puerto, ObjectMapper mapeador) {
     this.base = "http://localhost:" + puerto;
@@ -229,9 +230,19 @@ public final class NavegadorDePrueba {
     galletas.getCookieStore().removeAll();
   }
 
+  /** Cabecera {@code X-Moica-Cuenta} que envía una pestaña que cree actuar para esa cuenta. */
+  public NavegadorDePrueba declarandoCuenta(long idUsuario) {
+    this.cuentaDeclarada = idUsuario;
+    return this;
+  }
+
   private HttpRequest.Builder constructor(String ruta) {
-    return HttpRequest.newBuilder(URI.create(base + ruta))
-        .header("Content-Type", "application/json");
+    HttpRequest.Builder constructor =
+        HttpRequest.newBuilder(URI.create(base + ruta)).header("Content-Type", "application/json");
+    if (cuentaDeclarada != null) {
+      constructor.header("X-Moica-Cuenta", cuentaDeclarada.toString());
+    }
+    return constructor;
   }
 
   private HttpRequest.BodyPublisher comoJson(Object cuerpo) {

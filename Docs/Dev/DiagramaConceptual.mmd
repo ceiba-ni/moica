@@ -115,6 +115,8 @@ erDiagram
 	CategoriaServicio||--o{SubcategoriaServicio:"categoriaSubcategoria"
 	SubcategoriaServicio||--o{ServicioPublicado:"subcategoriaServicioPublicado"
 	PerfilPrestador||--o{ServicioPublicado:"perfilServicioPublicado"
+	Usuario }o--o{ ServicioPublicado : guarda
+	Usuario }o--o{ PerfilPrestador : guarda
 	ServicioPublicado||--o{ImagenServicioPublicado:"servicioImagenPublicada"
 	Usuario||--o{SolicitudServicio:"usuarioSolicitudServicio"
 	ServicioPublicado||--o{SolicitudServicio:"servicioSolicitudServicio"

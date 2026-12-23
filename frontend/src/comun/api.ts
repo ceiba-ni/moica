@@ -80,8 +80,8 @@ export class ErrorDeApi extends Error {
 }
 
 /** Lee un recurso JSON. */
-export async function obtenerJson<T>(ruta: string): Promise<T> {
-  const respuesta = await enviar('GET', ruta);
+export async function obtenerJson<T>(ruta: string, propias?: Record<string, string>): Promise<T> {
+  const respuesta = await enviar('GET', ruta, undefined, propias);
   return (await comoJson(respuesta)) as T;
 }
 
@@ -95,9 +95,10 @@ export async function enviarJson<T>(metodo: string, ruta: string, cuerpo?: unkno
 export async function enviarSinRespuesta(
   metodo: string,
   ruta: string,
-  cuerpo?: unknown
+  cuerpo?: unknown,
+  propias?: Record<string, string>
 ): Promise<void> {
-  const respuesta = await enviar(metodo, ruta, cuerpo);
+  const respuesta = await enviar(metodo, ruta, cuerpo, propias);
 
   if (!respuesta.ok) {
     throw await comoErrorDeApi(respuesta);
@@ -139,8 +140,14 @@ export async function enviarArchivo<T>(
 }
 
 /** La petición cruda, para los pocos casos que necesitan decidir según el estado HTTP. */
-export async function enviar(metodo: string, ruta: string, cuerpo?: unknown): Promise<Response> {
-  const cabeceras: Record<string, string> = {};
+export async function enviar(
+  metodo: string,
+  ruta: string,
+  cuerpo?: unknown,
+  propias?: Record<string, string>,
+  senal?: AbortSignal
+): Promise<Response> {
+  const cabeceras: Record<string, string> = { ...propias };
 
   if (cuerpo !== undefined) {
     cabeceras['Content-Type'] = 'application/json';
@@ -157,6 +164,7 @@ export async function enviar(metodo: string, ruta: string, cuerpo?: unknown): Pr
     credentials: 'same-origin',
     headers: cabeceras,
     body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+    signal: senal,
   });
 }
 
@@ -202,6 +210,8 @@ async function fetchConTiempoDeEspera(
   }
 
   const controlador = new AbortController();
+  // Quien pidió la respuesta puede dejar de quererla antes de que venza el tiempo.
+  opciones.signal?.addEventListener('abort', () => controlador.abort(), { once: true });
   const opcionesConSenal: RequestInit = { ...opciones, signal: controlador.signal };
 
   let temporizador: ReturnType<typeof setTimeout> | undefined;

@@ -352,10 +352,6 @@
   font-size: var(--font-size-sm);
 }
 
-.botonGuardar {
-  width: 100%;
-}
-
 .cabeceraPrestador {
   display: flex;
   align-items: center;

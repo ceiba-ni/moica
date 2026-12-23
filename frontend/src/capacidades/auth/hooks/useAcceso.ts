@@ -9,7 +9,7 @@ import {
   MENSAJE_SIN_RESPUESTA,
   registrarUsuario,
 } from '../api';
-import { CLAVE_DE_SESION, olvidarDatosPrivados, olvidarSesion } from '../cacheDeSesion';
+import { fijarSesion, olvidarDatosPrivados, olvidarSesion } from '../cacheDeSesion';
 import {
   MOTIVO_CUENTA_CREADA,
   RUTA_VERIFICACION_SEGUNDO_FACTOR,
@@ -56,7 +56,7 @@ export function useInicioSesion() {
       // entre dos cuentas no se recarga la aplicación y esta es la última
       // oportunidad de comprobarlo.
       olvidarDatosPrivados(cliente);
-      cliente.setQueryData(CLAVE_DE_SESION, sesion);
+      fijarSesion(cliente, sesion);
       navegar(sesion.sesion.pendienteDeSegundoFactor ? RUTA_VERIFICACION_SEGUNDO_FACTOR : '/');
     },
   });

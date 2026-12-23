@@ -2,7 +2,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 
-import { CLAVE_DE_SESION, motivoDeLaSalida, olvidarDatosPrivados } from '../cacheDeSesion';
+import {
+  CLAVE_DE_SESION,
+  fijarSesion,
+  motivoDeLaSalida,
+  olvidarDatosPrivados,
+} from '../cacheDeSesion';
 import { rutaDeInicioSesion } from '../rutas';
 import { useSesionActual } from './useSesionActual';
 
@@ -32,6 +37,34 @@ export function useVigilanciaDeSesion(): void {
   const sesion = useSesionActual().data;
   const huboSesion = useRef(false);
 
+  // La cookie pudo cambiar en otra pestaña, en otra ventana o mientras la página estaba en BFCache.
+  useEffect(() => {
+    const revalidar = () => {
+      // Una consulta anterior puede traer la cuenta que había antes: no sirve como respuesta.
+      void cliente.cancelQueries({ queryKey: CLAVE_DE_SESION, exact: true });
+      void cliente.refetchQueries({ queryKey: CLAVE_DE_SESION, exact: true });
+    };
+    const alCambiarVisibilidad = () => {
+      if (document.visibilityState === 'visible') {
+        revalidar();
+      }
+    };
+    const alMostrar = (evento: PageTransitionEvent) => {
+      if (evento.persisted) {
+        revalidar();
+      }
+    };
+
+    window.addEventListener('focus', revalidar);
+    window.addEventListener('visibilitychange', alCambiarVisibilidad);
+    window.addEventListener('pageshow', alMostrar);
+    return () => {
+      window.removeEventListener('focus', revalidar);
+      window.removeEventListener('visibilitychange', alCambiarVisibilidad);
+      window.removeEventListener('pageshow', alMostrar);
+    };
+  }, [cliente]);
+
   useEffect(() => {
     if (!sesion) {
       return;
@@ -39,10 +72,7 @@ export function useVigilanciaDeSesion(): void {
     huboSesion.current = true;
 
     const restante = new Date(sesion.sesion.fechaExpiracion).getTime() - Date.now();
-    const temporizador = setTimeout(
-      () => cliente.setQueryData(CLAVE_DE_SESION, null),
-      Math.max(restante, 0)
-    );
+    const temporizador = setTimeout(() => fijarSesion(cliente, null), Math.max(restante, 0));
 
     return () => clearTimeout(temporizador);
   }, [sesion, cliente]);

@@ -195,6 +195,18 @@ erDiagram
         timestamptz fechaCreacion
     }
 
+    ServicioGuardado {
+        bigint idUsuario PK, FK
+        bigint idServicioPublicado PK, FK
+        timestamptz fechaCreacion
+    }
+
+    PrestadorGuardado {
+        bigint idUsuario PK, FK
+        bigint idPrestador PK, FK
+        timestamptz fechaCreacion
+    }
+
     SolicitudServicio {
         bigint idSolicitudServicio PK
         bigint idCliente FK
@@ -311,6 +323,11 @@ erDiagram
     PerfilPrestador ||--o{ ServicioPublicado : prestadorServiciosPublicados
     ServicioPublicado ||--o{ ImagenServicioPublicado : servicioPublicadoImagenes
 
+    Usuario ||--o{ ServicioGuardado : usuarioServiciosGuardados
+    ServicioPublicado ||--o{ ServicioGuardado : servicioPublicadoGuardados
+    Usuario ||--o{ PrestadorGuardado : usuarioPrestadoresGuardados
+    PerfilPrestador ||--o{ PrestadorGuardado : perfilPrestadorGuardados
+
     Usuario ||--o{ SolicitudServicio : clienteSolicitudesServicio
     ServicioPublicado ||--o{ SolicitudServicio : servicioPublicadoSolicitudes
     SolicitudServicio ||--|{ CambioEstadoSolicitud : solicitudCambiosEstado
@@ -341,7 +358,7 @@ erDiagram
     classDef contratacion fill:#FFF3E0,stroke:#EF6C00,color:#1B1B1B
     classDef moderacion fill:#FFEBEE,stroke:#C62828,color:#1B1B1B
 
-    class Usuario,Administrador,SegundoFactorUsuario,Sesion acceso
+    class Usuario,Administrador,SegundoFactorUsuario,Sesion,ServicioGuardado,PrestadorGuardado acceso
     class Departamento,Municipio ubicacion
     class PerfilPrestador,MedioContactoPrestador,TrabajoPortafolio,ImagenTrabajoPortafolio,SolicitudVerificacionPrestador,DocumentoVerificacionPrestador prestador
     class CategoriaServicio,SubcategoriaServicio,ServicioPublicado,ImagenServicioPublicado catalogo

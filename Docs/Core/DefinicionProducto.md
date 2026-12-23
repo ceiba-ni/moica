@@ -300,6 +300,8 @@ Todo servicio nacerá `INACTIVO`, aunque el perfil ya esté verificado: activarl
 
 La exploración se hará por servicios y podrá combinar texto, categoría o subcategoría y municipio. El texto se buscará en el nombre y la descripción del servicio, y el municipio se comparará con el municipio principal del prestador. El perfil público de un prestador se abrirá desde cada servicio; un prestador sin servicios visibles no aparecerá en los resultados de búsqueda. El texto libre de cobertura se mostrará junto al perfil para complementar el filtro territorial cuando un prestador no atienda todo el municipio, pero no interviene en la búsqueda. El descubrimiento público solo incluirá perfiles con verificación básica vigente y cuenta activa, y cada resultado mostrará la insignia correspondiente al nivel del prestador. El perfil de un prestador verificado que esté no disponible seguirá visible con su portafolio, pero sin servicios listados ni opción de contratación. El perfil público muestra además cuántos trabajos completó esa persona como prestador, tengan o no calificación; es una cifra aparte de las calificaciones y del portafolio, y no incluye lo que contrató como cliente.
 
+Una persona con sesión podrá guardar servicios y prestadores, en dos listas independientes y privadas que se consultan en «Guardados». Guardar un servicio no guarda a quien lo ofrece, ni al revés; no implica seguir, recibir avisos ni crear colecciones. Lo guardado que deje de ser visible se indica como no disponible, sin mostrar sus datos, y se puede quitar.
+
 ## 7. Solicitud de servicio
 
 La solicitud registrará el interés de un cliente en un servicio publicado. Contendrá:

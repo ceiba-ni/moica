@@ -20,6 +20,9 @@ Todos los endpoints de negocio viven bajo `/api`, que es lo que reenvia el proxy
 | `POST /api/auth/segundo-factor/desactivacion` | Desactiva el segundo factor y revoca todas las sesiones | Sesion plena, sin rol administrativo |
 | `GET /api/admin/resumen` | Describe la sesion administrativa en curso | Rol administrativo con segundo factor verificado |
 | `GET /api/catalogos/departamentos` | Departamentos habilitados con sus municipios | Cualquiera |
+| `GET /api/guardados` | Servicios y prestadores guardados por la cuenta | Sesion plena |
+| `PUT /api/guardados/servicios/{id}` y `.../prestadores/{id}` | Guarda un elemento visible | Sesion plena |
+| `DELETE /api/guardados/servicios/{id}` y `.../prestadores/{id}` | Quita un elemento | Sesion plena |
 | `POST /api/prestador/perfil` | Crea el perfil de prestador propio | Sesion plena con cuenta `ACTIVA` |
 | `GET /api/prestador/perfil` | Devuelve el perfil propio | Sesion plena |
 | `PUT /api/prestador/perfil` | Actualiza el perfil propio | Sesion plena con cuenta `ACTIVA` |
@@ -424,6 +427,45 @@ no revela contactos.
 `GET /api/catalogos/departamentos` y `GET /api/catalogos/categorias` son
 publicos para alimentar los filtros. La taxonomia de demostracion no se
 presenta como exhaustiva.
+
+## Guardados
+
+Dos listas privadas e independientes: servicios y prestadores (#119). La cuenta
+sale siempre de la sesion; ninguna ruta admite indicar otra. Exigen sesion plena
+con cualquier estado de cuenta que permita operar, incluida
+`RESTRINGIDA_TEMPORAL`: guardar es una preferencia propia, sin efecto sobre
+terceros. Sin sesion responden 401. Las mutaciones llevan token CSRF. Las
+respuestas salen con `Cache-Control: no-store`, y ninguna superficie publica
+incluye datos de guardados.
+
+`PUT` y `DELETE` responden 204 sin cuerpo y repetirlos no cambia nada. `PUT`
+solo admite lo que el descubrimiento publico muestra en ese momento; en otro caso
+responde 404 `RECURSO_NO_ENCONTRADO`, igual que un identificador inexistente.
+`DELETE` responde 204 aunque no estuviera guardado.
+
+La cookie de sesion es de todo el navegador: en otra pestaña pudo entrar otra
+cuenta. Por eso las cinco operaciones exigen la cabecera `X-Moica-Cuenta` con el
+`idUsuario` para el que el cliente cree actuar. Si no es el de la sesion
+responden 409 `CUENTA_CAMBIADA` sin leer ni cambiar nada; sin la cabecera,
+400 `SOLICITUD_INVALIDA`. La cabecera nunca elige la cuenta ni concede nada:
+solo puede impedir. Ante el 409 el cliente vuelve a consultar la sesion y
+descarta lo que tenia de la cuenta anterior.
+
+`GET /api/guardados`, del mas reciente al mas antiguo:
+
+```json
+{
+  "servicios": [{ "idServicioPublicado": 10, "servicio": null }],
+  "prestadores": [{ "idPrestador": 1, "prestador": { "nombrePublico": "..." } }]
+}
+```
+
+`servicio` es la tarjeta publica de `GET /api/servicios` y `prestador` los datos
+publicos de `GET /api/prestadores/{id}`. Cuando el elemento deja de ser visible
+viaja `null`: se conserva el identificador para poder quitarlo y no se entrega
+ningun dato. Un prestador `NO_DISPONIBLE` sigue visible, con su
+`disponibilidad`; sus servicios no. Guardar no sigue, no avisa ni crea
+colecciones (#134).
 
 ## Solicitudes de servicio
 
