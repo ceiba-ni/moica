@@ -74,10 +74,10 @@ class CicloDeSesionIT extends PruebaDeIntegracionConPostgres {
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
 
     JsonNode cuerpo = mapeador.readTree(respuesta.body());
-    assertThat(cuerpo.path("usuario").get("correoElectronico").asText()).isEqualTo(CORREO);
-    assertThat(cuerpo.path("usuario").get("nombreCompleto").asText())
+    assertThat(cuerpo.path("usuario").get("correoElectronico").asString()).isEqualTo(CORREO);
+    assertThat(cuerpo.path("usuario").get("nombreCompleto").asString())
         .isEqualTo("Persona Con Sesión");
-    assertThat(cuerpo.path("sesion").get("fechaExpiracion").asText()).isNotBlank();
+    assertThat(cuerpo.path("sesion").get("fechaExpiracion").asString()).isNotBlank();
     assertThat(respuesta.body()).doesNotContain(CLAVE).doesNotContain("identificadorToken");
   }
 
@@ -90,9 +90,9 @@ class CicloDeSesionIT extends PruebaDeIntegracionConPostgres {
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.UNAUTHORIZED.value());
 
     JsonNode cuerpo = mapeador.readTree(respuesta.body());
-    assertThat(cuerpo.get("codigo").asText()).isEqualTo("NO_AUTENTICADO");
+    assertThat(cuerpo.get("codigo").asString()).isEqualTo("NO_AUTENTICADO");
     assertThat(cuerpo.get("estado").asInt()).isEqualTo(401);
-    assertThat(cuerpo.get("ruta").asText()).isEqualTo(RUTA_SESION);
+    assertThat(cuerpo.get("ruta").asString()).isEqualTo(RUTA_SESION);
     assertThat(cuerpo.has("errores")).isFalse();
   }
 

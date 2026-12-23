@@ -28,10 +28,10 @@ class ReputacionPorRolIT extends EscenarioDeCalificacion {
 
     JsonNode reputacion = detallePublico(idServicio).get("reputacionPrestador");
 
-    assertThat(reputacion.get("rol").asText()).isEqualTo("PRESTADOR");
+    assertThat(reputacion.get("rol").asString()).isEqualTo("PRESTADOR");
     assertThat(reputacion.get("cantidad").asLong()).isEqualTo(3);
     // 13 / 3 = 4.33..., redondeado a un decimal en el servidor.
-    assertThat(reputacion.get("promedio").asText()).isEqualTo("4.3");
+    assertThat(reputacion.get("promedio").asString()).isEqualTo("4.3");
     assertThat(cantidadPorEstrellas(reputacion))
         .containsExactly(
             Map.entry(5, 1L),
@@ -62,12 +62,12 @@ class ReputacionPorRolIT extends EscenarioDeCalificacion {
     JsonNode comoPrestador = detallePublico(idServicio).get("reputacionPrestador");
     JsonNode comoCliente = json(leerReputacionDelCliente(navegador, idSolicitud));
 
-    assertThat(comoPrestador.get("rol").asText()).isEqualTo("PRESTADOR");
-    assertThat(comoPrestador.get("promedio").asText()).isEqualTo("5.0");
+    assertThat(comoPrestador.get("rol").asString()).isEqualTo("PRESTADOR");
+    assertThat(comoPrestador.get("promedio").asString()).isEqualTo("5.0");
     assertThat(comoPrestador.get("cantidad").asLong()).isEqualTo(1);
 
-    assertThat(comoCliente.get("rol").asText()).isEqualTo("CLIENTE");
-    assertThat(comoCliente.get("promedio").asText()).isEqualTo("2.0");
+    assertThat(comoCliente.get("rol").asString()).isEqualTo("CLIENTE");
+    assertThat(comoCliente.get("promedio").asString()).isEqualTo("2.0");
     assertThat(comoCliente.get("cantidad").asLong()).isEqualTo(1);
   }
 
@@ -112,9 +112,9 @@ class ReputacionPorRolIT extends EscenarioDeCalificacion {
     JsonNode enElListado = listadoPublico().get(0).get("reputacionPrestador");
     JsonNode perfil = perfilPublico(idDe(CORREO));
 
-    assertThat(enElListado.get("promedio").asText()).isEqualTo("4.3");
-    assertThat(detalle.get("promedio").asText()).isEqualTo("4.3");
-    assertThat(perfil.get("reputacionPrestador").get("promedio").asText()).isEqualTo("4.3");
+    assertThat(enElListado.get("promedio").asString()).isEqualTo("4.3");
+    assertThat(detalle.get("promedio").asString()).isEqualTo("4.3");
+    assertThat(perfil.get("reputacionPrestador").get("promedio").asString()).isEqualTo("4.3");
     assertThat(perfil.get("reputacionPrestador").get("cantidad").asLong()).isEqualTo(3);
   }
 
@@ -127,8 +127,8 @@ class ReputacionPorRolIT extends EscenarioDeCalificacion {
     JsonNode listado = listadoPublico();
 
     assertThat(listado).hasSize(2);
-    assertThat(listado.get(0).get("reputacionPrestador").get("promedio").asText())
-        .isEqualTo(listado.get(1).get("reputacionPrestador").get("promedio").asText());
+    assertThat(listado.get(0).get("reputacionPrestador").get("promedio").asString())
+        .isEqualTo(listado.get(1).get("reputacionPrestador").get("promedio").asString());
     assertThat(listado.get(1).get("reputacionPrestador").get("cantidad").asLong()).isEqualTo(3);
   }
 
@@ -143,7 +143,7 @@ class ReputacionPorRolIT extends EscenarioDeCalificacion {
     JsonNode conNota = reputacionDe(listado, idDe(CORREO));
     JsonNode sinNota = reputacionDe(listado, idDe(CORREO_OTRO_PRESTADOR));
 
-    assertThat(conNota.get("promedio").asText()).isEqualTo("4.3");
+    assertThat(conNota.get("promedio").asString()).isEqualTo("4.3");
     assertThat(conNota.get("cantidad").asLong()).isEqualTo(3);
     assertThat(sinNota.get("promedio").isNull()).isTrue();
     assertThat(sinNota.get("cantidad").asLong()).isZero();

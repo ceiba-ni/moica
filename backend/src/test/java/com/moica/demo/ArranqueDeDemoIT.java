@@ -52,12 +52,12 @@ class ArranqueDeDemoIT extends PruebaDeIntegracionConPostgres {
     for (JsonNode servicio : lista) {
       long id = servicio.get("idServicioPublicado").asLong();
       JsonNode detalle = consultar(visitante, "/api/servicios/" + id);
-      assertThat(detalle.get("nombre").asText()).isEqualTo(servicio.get("nombre").asText());
+      assertThat(detalle.get("nombre").asString()).isEqualTo(servicio.get("nombre").asString());
       assertThat(detalle.get("admiteContratacion").asBoolean()).isTrue();
       JsonNode prestador = detalle.get("prestador");
       long idPrestador = prestador.get("idPrestador").asLong();
       prestadores.add(idPrestador);
-      subcategorias.add(detalle.get("nombreSubcategoria").asText());
+      subcategorias.add(detalle.get("nombreSubcategoria").asString());
       if (detalle.get("precioReferencia").isNull()) {
         preciosAConvenir++;
       }

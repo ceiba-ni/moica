@@ -27,11 +27,11 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
     HttpResponse<String> respuesta = crearServicio("Destape de cañería");
 
     JsonNode cuerpo = json(respuesta);
-    assertThat(cuerpo.get("nombre").asText()).isEqualTo("Destape de cañería");
-    assertThat(cuerpo.get("estado").asText()).isEqualTo("INACTIVO");
+    assertThat(cuerpo.get("nombre").asString()).isEqualTo("Destape de cañería");
+    assertThat(cuerpo.get("estado").asString()).isEqualTo("INACTIVO");
     assertThat(cuerpo.get("precioReferencia").isNull()).isTrue();
-    assertThat(cuerpo.get("nombreCategoria").asText()).isEqualTo("Hogar y mantenimiento");
-    assertThat(cuerpo.get("nombreSubcategoria").asText()).isEqualTo("Plomería");
+    assertThat(cuerpo.get("nombreCategoria").asString()).isEqualTo("Hogar y mantenimiento");
+    assertThat(cuerpo.get("nombreSubcategoria").asString()).isEqualTo("Plomería");
     assertThat(estadoEnBase(cuerpo.get("idServicioPublicado").asLong())).isEqualTo("INACTIVO");
   }
 
@@ -47,7 +47,7 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
 
     JsonNode propios = json(navegador.get(RUTA_SERVICIOS_PROPIOS));
     assertThat(propios).hasSize(1);
-    assertThat(propios.get(0).get("nombre").asText()).isEqualTo("Propio");
+    assertThat(propios.get(0).get("nombre").asString()).isEqualTo("Propio");
   }
 
   @Test
@@ -61,10 +61,10 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
     JsonNode cuerpo = json(respuesta);
-    assertThat(cuerpo.get("nombre").asText()).isEqualTo("Corregido");
-    assertThat(cuerpo.get("nombreSubcategoria").asText()).isEqualTo("Electricidad");
+    assertThat(cuerpo.get("nombre").asString()).isEqualTo("Corregido");
+    assertThat(cuerpo.get("nombreSubcategoria").asString()).isEqualTo("Electricidad");
     assertThat(cuerpo.get("precioReferencia").decimalValue()).isEqualByComparingTo("450.00");
-    assertThat(cuerpo.get("estado").asText()).isEqualTo("INACTIVO");
+    assertThat(cuerpo.get("estado").asString()).isEqualTo("INACTIVO");
   }
 
   @Test
@@ -319,7 +319,7 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
     HttpResponse<String> respuesta = activar(id);
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(respuesta).get("estado").asText()).isEqualTo("ACTIVO");
+    assertThat(json(respuesta).get("estado").asString()).isEqualTo("ACTIVO");
     assertThat(estadoEnBase(id)).isEqualTo("ACTIVO");
   }
 
@@ -361,7 +361,7 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
     HttpResponse<String> respuesta = desactivar(id);
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(respuesta).get("estado").asText()).isEqualTo("INACTIVO");
+    assertThat(json(respuesta).get("estado").asString()).isEqualTo("INACTIVO");
   }
 
   @Test
@@ -485,8 +485,8 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
     } else {
       assertThat(vista.get("precioReferencia").decimalValue()).isEqualByComparingTo(importe);
     }
-    assertThat(vista.get("moneda").asText()).isEqualTo("NIO");
-    assertThat(vista.get("modalidadPrecio").asText()).isEqualTo(modalidad);
+    assertThat(vista.get("moneda").asString()).isEqualTo("NIO");
+    assertThat(vista.get("modalidadPrecio").asString()).isEqualTo(modalidad);
     assertThat(texto(vista.get("unidadPrecio"))).isEqualTo(unidad);
     assertThat(texto(vista.get("unidadPersonalizada"))).isEqualTo(personalizada);
     assertThat(texto(vista.get("precioNegociable")))
@@ -494,7 +494,7 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
   }
 
   private static String texto(JsonNode nodo) {
-    return nodo.isNull() ? null : nodo.asText();
+    return nodo.isNull() ? null : nodo.asString();
   }
 
   private String filaDe(long id) {
@@ -507,6 +507,6 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
   private void comprobarErrorEn(HttpResponse<String> respuesta, String campo) {
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
     assertThat(codigoDeError(respuesta)).isEqualTo("VALIDACION");
-    assertThat(json(respuesta).get("errores").get(0).get("campo").asText()).isEqualTo(campo);
+    assertThat(json(respuesta).get("errores").get(0).get("campo").asString()).isEqualTo(campo);
   }
 }

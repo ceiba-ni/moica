@@ -123,7 +123,7 @@ public abstract class EscenarioDeSeguridad extends PruebaDeIntegracionConPostgre
     HttpResponse<String> activacion = desde.post(RUTA_SEGUNDO_FACTOR, Map.of());
     assertThat(activacion.statusCode()).isEqualTo(HttpStatus.OK.value());
 
-    String secreto = json(activacion).get("claveManual").asText();
+    String secreto = json(activacion).get("claveManual").asString();
 
     HttpResponse<String> confirmacion =
         desde.post(RUTA_SEGUNDO_FACTOR + "/activacion", Map.of("codigo", codigoValido(secreto)));
@@ -157,7 +157,7 @@ public abstract class EscenarioDeSeguridad extends PruebaDeIntegracionConPostgre
   }
 
   protected String codigoDeError(HttpResponse<String> respuesta) {
-    return json(respuesta).get("codigo").asText();
+    return json(respuesta).get("codigo").asString();
   }
 
   protected Integer sesionesVigentes() {

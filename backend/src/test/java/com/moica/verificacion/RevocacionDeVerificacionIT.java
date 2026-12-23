@@ -146,11 +146,11 @@ class RevocacionDeVerificacionIT extends EscenarioDeVerificacion {
     revocar(basica);
 
     JsonNode propia = json(navegador.get(RUTA_SOLICITUDES_PROPIAS + "/" + basica));
-    assertThat(propia.get("estadoSolicitud").asText()).isEqualTo("REVOCADA");
-    assertThat(propia.get("observacionResolucion").asText()).isEqualTo(MOTIVO);
+    assertThat(propia.get("estadoSolicitud").asString()).isEqualTo("REVOCADA");
+    assertThat(propia.get("observacionResolucion").asString()).isEqualTo(MOTIVO);
 
     JsonNode estado = json(navegador.get(RUTA_VERIFICACION_PROPIA));
-    assertThat(estado.get("nivelVerificacion").asText()).isEqualTo("SIN_VERIFICAR");
+    assertThat(estado.get("nivelVerificacion").asString()).isEqualTo("SIN_VERIFICAR");
     assertThat(estado.get("puedeSolicitarBasica").asBoolean())
         .as("después de una revocación se puede volver a presentar el expediente")
         .isTrue();

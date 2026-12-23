@@ -65,10 +65,10 @@ class RevisionDeVerificacionIT extends EscenarioDeVerificacion {
 
     JsonNode expediente = json(cola).get(0);
     assertThat(expediente.get("idSolicitudVerificacion").asLong()).isEqualTo(basica);
-    assertThat(expediente.get("prestador").get("nombrePublico").asText())
+    assertThat(expediente.get("prestador").get("nombrePublico").asString())
         .isEqualTo("Taller La Esperanza");
-    assertThat(expediente.get("prestador").get("correoElectronico").asText()).isEqualTo(CORREO);
-    assertThat(expediente.get("prestador").get("nivelVerificacion").asText())
+    assertThat(expediente.get("prestador").get("correoElectronico").asString()).isEqualTo(CORREO);
+    assertThat(expediente.get("prestador").get("nivelVerificacion").asString())
         .isEqualTo("SIN_VERIFICAR");
     assertThat(expediente.get("documentos")).hasSize(1);
 
@@ -96,7 +96,7 @@ class RevisionDeVerificacionIT extends EscenarioDeVerificacion {
         admin.post(RUTA_REVISION + "/" + solicitud + "/toma", Map.of());
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(respuesta).get("estadoSolicitud").asText()).isEqualTo("EN_REVISION");
+    assertThat(json(respuesta).get("estadoSolicitud").asString()).isEqualTo("EN_REVISION");
     assertThat(json(respuesta).get("idAdministradorRevisor").asLong())
         .isEqualTo(idDe(CORREO_ADMIN));
     assertThat(json(respuesta).get("fechaInicioRevision").isNull()).isFalse();
@@ -197,7 +197,7 @@ class RevisionDeVerificacionIT extends EscenarioDeVerificacion {
     assertThat(nivelDelPerfil()).isEqualTo("VERIFICADO_BASICO");
 
     JsonNode estado = json(navegador.get(RUTA_VERIFICACION_PROPIA));
-    assertThat(estado.get("nivelVerificacion").asText()).isEqualTo("VERIFICADO_BASICO");
+    assertThat(estado.get("nivelVerificacion").asString()).isEqualTo("VERIFICADO_BASICO");
     assertThat(estado.get("puedeSolicitarProfesional").asBoolean()).isTrue();
     assertThat(estado.get("puedeSolicitarBasica").asBoolean()).isFalse();
   }
@@ -240,8 +240,8 @@ class RevisionDeVerificacionIT extends EscenarioDeVerificacion {
 
     JsonNode propia = json(navegador.get(RUTA_SOLICITUDES_PROPIAS + "/" + solicitud));
 
-    assertThat(propia.get("estadoSolicitud").asText()).isEqualTo("RECHAZADA");
-    assertThat(propia.get("observacionResolucion").asText())
+    assertThat(propia.get("estadoSolicitud").asString()).isEqualTo("RECHAZADA");
+    assertThat(propia.get("observacionResolucion").asString())
         .isEqualTo("El documento está ilegible; envía una foto más nítida.");
     assertThat(propia.has("idAdministradorRevisor"))
         .as("al prestador le corresponde saber qué se decidió, no quién lo decidió")

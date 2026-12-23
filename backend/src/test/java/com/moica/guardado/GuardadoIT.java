@@ -42,9 +42,10 @@ class GuardadoIT extends EscenarioDeServicio {
     guardar(ana, prestador);
 
     JsonNode otraSesion = lista(entrar("ana@moica.test"));
-    assertThat(otraSesion.get("servicios").get(0).get("servicio").get("nombre").asText())
+    assertThat(otraSesion.get("servicios").get(0).get("servicio").get("nombre").asString())
         .isEqualTo("Destape urgente");
-    assertThat(otraSesion.get("prestadores").get(0).get("prestador").get("nombrePublico").asText())
+    assertThat(
+            otraSesion.get("prestadores").get(0).get("prestador").get("nombrePublico").asString())
         .isEqualTo("Taller La Esperanza");
 
     NavegadorDePrueba bruno = cuenta("bruno@moica.test");
@@ -71,7 +72,7 @@ class GuardadoIT extends EscenarioDeServicio {
             pestanaAtrasada.delete(servicio),
             pestanaAtrasada.delete(prestador))) {
       assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
-      assertThat(json(respuesta).get("codigo").asText()).isEqualTo("CUENTA_CAMBIADA");
+      assertThat(json(respuesta).get("codigo").asString()).isEqualTo("CUENTA_CAMBIADA");
       assertThat(respuesta.body()).doesNotContain("Destape urgente", "Taller La Esperanza");
     }
 
@@ -157,7 +158,12 @@ class GuardadoIT extends EscenarioDeServicio {
     JsonNode noDisponible = lista(ana);
     assertThat(noDisponible.get("servicios").get(0).get("servicio").isNull()).isTrue();
     assertThat(
-            noDisponible.get("prestadores").get(0).get("prestador").get("disponibilidad").asText())
+            noDisponible
+                .get("prestadores")
+                .get(0)
+                .get("prestador")
+                .get("disponibilidad")
+                .asString())
         .isEqualTo("NO_DISPONIBLE");
 
     restringirCuenta(CORREO);
@@ -223,7 +229,9 @@ class GuardadoIT extends EscenarioDeServicio {
                     "unidadPrecio",
                     "unidadPersonalizada",
                     "precioNegociable")
-                .map(campo -> guardado.get(campo).isNull() ? "null" : guardado.get(campo).asText()))
+                .map(
+                    campo ->
+                        guardado.get(campo).isNull() ? "null" : guardado.get(campo).asString()))
         .containsExactly(importe, "NIO", modalidad, unidad, personalizada, negociable);
   }
 

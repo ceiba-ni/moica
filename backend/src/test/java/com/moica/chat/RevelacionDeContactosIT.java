@@ -181,7 +181,7 @@ class RevelacionDeContactosIT extends EscenarioDeChat {
 
   private List<String> contenidosDeContactos(HttpResponse<String> respuesta) {
     return StreamSupport.stream(json(respuesta).spliterator(), false)
-        .map(nodo -> nodo.get("contenido").asText())
+        .map(nodo -> nodo.get("contenido").asString())
         .toList();
   }
 }

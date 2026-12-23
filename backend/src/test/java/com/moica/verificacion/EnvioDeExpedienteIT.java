@@ -29,8 +29,8 @@ class EnvioDeExpedienteIT extends EscenarioDeVerificacion {
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CREATED.value());
 
     JsonNode solicitud = json(respuesta);
-    assertThat(solicitud.get("nivelSolicitado").asText()).isEqualTo("BASICA");
-    assertThat(solicitud.get("estadoSolicitud").asText()).isEqualTo("PENDIENTE");
+    assertThat(solicitud.get("nivelSolicitado").asString()).isEqualTo("BASICA");
+    assertThat(solicitud.get("estadoSolicitud").asString()).isEqualTo("PENDIENTE");
     assertThat(solicitud.get("observacionResolucion").isNull()).isTrue();
     assertThat(solicitud.get("documentos")).hasSize(1);
 
@@ -320,8 +320,8 @@ class EnvioDeExpedienteIT extends EscenarioDeVerificacion {
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
 
     JsonNode estado = json(respuesta);
-    assertThat(estado.get("nivelVerificacion").asText()).isEqualTo("SIN_VERIFICAR");
-    assertThat(estado.get("significado").asText()).isNotBlank();
+    assertThat(estado.get("nivelVerificacion").asString()).isEqualTo("SIN_VERIFICAR");
+    assertThat(estado.get("significado").asString()).isNotBlank();
     assertThat(estado.get("puedeSolicitarBasica").asBoolean()).isTrue();
     assertThat(estado.get("puedeSolicitarProfesional").asBoolean()).isFalse();
     assertThat(estado.get("solicitudAbierta").isNull()).isTrue();
@@ -334,7 +334,7 @@ class EnvioDeExpedienteIT extends EscenarioDeVerificacion {
     JsonNode estado = json(navegador.get(RUTA_VERIFICACION_PROPIA));
 
     assertThat(estado.get("puedeSolicitarBasica").asBoolean()).isFalse();
-    assertThat(estado.get("solicitudAbierta").get("estadoSolicitud").asText())
+    assertThat(estado.get("solicitudAbierta").get("estadoSolicitud").asString())
         .isEqualTo("PENDIENTE");
   }
 
@@ -346,7 +346,7 @@ class EnvioDeExpedienteIT extends EscenarioDeVerificacion {
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
     assertThat(json(respuesta)).hasSize(1);
-    assertThat(json(respuesta).get(0).get("documentos").get(0).get("nombreOriginal").asText())
+    assertThat(json(respuesta).get(0).get("documentos").get(0).get("nombreOriginal").asString())
         .isEqualTo("cedula frente.png");
   }
 

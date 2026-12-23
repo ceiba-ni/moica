@@ -26,12 +26,12 @@ class PerfilPrestadorIT extends EscenarioDePrestador {
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CREATED.value());
 
     JsonNode perfil = json(respuesta);
-    assertThat(perfil.get("nombrePublico").asText()).isEqualTo("Taller La Esperanza");
-    assertThat(perfil.get("disponibilidad").asText()).isEqualTo("DISPONIBLE");
-    assertThat(perfil.get("nivelVerificacion").asText()).isEqualTo("SIN_VERIFICAR");
-    assertThat(perfil.get("municipioPrincipal").get("nombreMunicipio").asText())
+    assertThat(perfil.get("nombrePublico").asString()).isEqualTo("Taller La Esperanza");
+    assertThat(perfil.get("disponibilidad").asString()).isEqualTo("DISPONIBLE");
+    assertThat(perfil.get("nivelVerificacion").asString()).isEqualTo("SIN_VERIFICAR");
+    assertThat(perfil.get("municipioPrincipal").get("nombreMunicipio").asString())
         .isEqualTo("Managua");
-    assertThat(perfil.get("municipioPrincipal").get("nombreDepartamento").asText())
+    assertThat(perfil.get("municipioPrincipal").get("nombreDepartamento").asString())
         .isEqualTo("Managua");
     assertThat(perfil.get("urlImagenPerfil").isNull()).isTrue();
 
@@ -71,9 +71,9 @@ class PerfilPrestadorIT extends EscenarioDePrestador {
     HttpResponse<String> respuesta = navegador.put(RUTA_PERFIL, cambios);
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(respuesta).get("nombrePublico").asText())
+    assertThat(json(respuesta).get("nombrePublico").asString())
         .isEqualTo("Taller La Esperanza y Familia");
-    assertThat(json(respuesta).get("tipoPrestador").asText()).isEqualTo("EMPRENDIMIENTO");
+    assertThat(json(respuesta).get("tipoPrestador").asString()).isEqualTo("EMPRENDIMIENTO");
 
     assertThat(
             jdbc.queryForObject(
@@ -111,11 +111,11 @@ class PerfilPrestadorIT extends EscenarioDePrestador {
     HttpResponse<String> apagada =
         navegador.put(RUTA_DISPONIBILIDAD, Map.of("disponibilidad", "NO_DISPONIBLE"));
     assertThat(apagada.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(apagada).get("disponibilidad").asText()).isEqualTo("NO_DISPONIBLE");
+    assertThat(json(apagada).get("disponibilidad").asString()).isEqualTo("NO_DISPONIBLE");
 
     HttpResponse<String> encendida =
         navegador.put(RUTA_DISPONIBILIDAD, Map.of("disponibilidad", "DISPONIBLE"));
-    assertThat(json(encendida).get("disponibilidad").asText()).isEqualTo("DISPONIBLE");
+    assertThat(json(encendida).get("disponibilidad").asString()).isEqualTo("DISPONIBLE");
 
     assertThat(jdbc.queryForObject("SELECT disponibilidad FROM perfil_prestador", String.class))
         .isEqualTo("DISPONIBLE");
@@ -133,7 +133,7 @@ class PerfilPrestadorIT extends EscenarioDePrestador {
     HttpResponse<String> respuesta = navegador.put(RUTA_PERFIL, conNivel);
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(respuesta).get("nivelVerificacion").asText()).isEqualTo("SIN_VERIFICAR");
+    assertThat(json(respuesta).get("nivelVerificacion").asString()).isEqualTo("SIN_VERIFICAR");
     assertThat(jdbc.queryForObject("SELECT nivel_verificacion FROM perfil_prestador", String.class))
         .isEqualTo("SIN_VERIFICAR");
   }

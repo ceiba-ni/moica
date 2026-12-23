@@ -35,8 +35,8 @@ class PortafolioIT extends EscenarioDePrestador {
     JsonNode trabajos = json(navegador.get(RUTA_TRABAJOS));
 
     assertThat(trabajos).hasSize(2);
-    assertThat(trabajos.get(0).get("titulo").asText()).isEqualTo("Instalación eléctrica");
-    assertThat(trabajos.get(0).get("fechaRealizacion").asText()).isEqualTo("2024-05-20");
+    assertThat(trabajos.get(0).get("titulo").asString()).isEqualTo("Instalación eléctrica");
+    assertThat(trabajos.get(0).get("fechaRealizacion").asString()).isEqualTo("2024-05-20");
     assertThat(trabajos.get(0).get("ordenVisualizacion").asInt()).isZero();
     assertThat(trabajos.get(1).get("fechaRealizacion").isNull())
         .as("la fecha solo aparece si el prestador la indica")
@@ -56,7 +56,7 @@ class PortafolioIT extends EscenarioDePrestador {
     HttpResponse<String> respuesta = navegador.put(RUTA_TRABAJOS + "/" + id, cambios);
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(respuesta).get("titulo").asText()).isEqualTo("Título corregido");
+    assertThat(json(respuesta).get("titulo").asString()).isEqualTo("Título corregido");
     assertThat(
             jdbc.queryForObject(
                 "SELECT fecha_actualizacion > fecha_creacion FROM trabajo_portafolio",
@@ -75,8 +75,8 @@ class PortafolioIT extends EscenarioDePrestador {
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
 
     JsonNode trabajos = json(navegador.get(RUTA_TRABAJOS));
-    assertThat(trabajos.get(0).get("titulo").asText()).isEqualTo("Segundo");
-    assertThat(trabajos.get(1).get("titulo").asText()).isEqualTo("Primero");
+    assertThat(trabajos.get(0).get("titulo").asString()).isEqualTo("Segundo");
+    assertThat(trabajos.get(1).get("titulo").asString()).isEqualTo("Primero");
   }
 
   @Test
@@ -102,9 +102,9 @@ class PortafolioIT extends EscenarioDePrestador {
             imagenPng(),
             Map.of("textoAlternativo", "Fachada pintada de blanco"));
     assertThat(primera.statusCode()).isEqualTo(HttpStatus.CREATED.value());
-    assertThat(json(primera).get("textoAlternativo").asText())
+    assertThat(json(primera).get("textoAlternativo").asString())
         .isEqualTo("Fachada pintada de blanco");
-    assertThat(json(primera).get("urlImagen").asText())
+    assertThat(json(primera).get("urlImagen").asString())
         .startsWith("https://imagenes.moica.test/trabajos/")
         .doesNotContain("obra");
 
@@ -130,7 +130,7 @@ class PortafolioIT extends EscenarioDePrestador {
             Map.of("textoAlternativo", "Vista del comedor terminado"));
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(respuesta).get("textoAlternativo").asText())
+    assertThat(json(respuesta).get("textoAlternativo").asString())
         .isEqualTo("Vista del comedor terminado");
   }
 

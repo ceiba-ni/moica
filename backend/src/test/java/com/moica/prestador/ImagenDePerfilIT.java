@@ -33,7 +33,7 @@ class ImagenDePerfilIT extends EscenarioDePrestador {
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
 
-    String url = json(respuesta).get("urlImagenPerfil").asText();
+    String url = json(respuesta).get("urlImagenPerfil").asString();
     assertThat(url).startsWith("https://imagenes.moica.test/perfiles/");
     assertThat(url).as("la clave es opaca: nada del nombre original").doesNotContain("foto");
 

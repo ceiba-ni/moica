@@ -25,7 +25,7 @@ class CatalogoTerritorialIT extends EscenarioDePrestador {
 
     JsonNode departamentos = json(respuesta);
     assertThat(departamentos).hasSize(1);
-    assertThat(departamentos.get(0).get("nombre").asText()).isEqualTo("Managua");
+    assertThat(departamentos.get(0).get("nombre").asString()).isEqualTo("Managua");
 
     JsonNode municipios = departamentos.get(0).get("municipios");
     assertThat(nombresDe(municipios))
@@ -48,7 +48,7 @@ class CatalogoTerritorialIT extends EscenarioDePrestador {
     JsonNode departamentos = json(navegador.get(RUTA_CATALOGO));
 
     assertThat(departamentos).hasSize(1);
-    assertThat(departamentos.get(0).get("nombre").asText()).isEqualTo("Managua");
+    assertThat(departamentos.get(0).get("nombre").asString()).isEqualTo("Managua");
   }
 
   @Test
@@ -56,12 +56,12 @@ class CatalogoTerritorialIT extends EscenarioDePrestador {
     HttpResponse<String> respuesta = abrirNavegador().get(RUTA_CATALOGO);
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(respuesta).get(0).get("nombre").asText()).isEqualTo("Managua");
+    assertThat(json(respuesta).get(0).get("nombre").asString()).isEqualTo("Managua");
   }
 
   private static Iterable<String> nombresDe(JsonNode municipios) {
     return StreamSupport.stream(municipios.spliterator(), false)
-        .map(municipio -> municipio.get("nombre").asText())
+        .map(municipio -> municipio.get("nombre").asString())
         .toList();
   }
 }

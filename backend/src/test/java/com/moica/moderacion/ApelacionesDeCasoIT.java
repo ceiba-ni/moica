@@ -81,9 +81,9 @@ class ApelacionesDeCasoIT extends EscenarioDeMedidas {
     HttpResponse<String> registrada = registrarApelacion(admin, idCaso);
 
     assertThat(registrada.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(registrada).get("apelacion").asText()).isEqualTo("PENDIENTE");
+    assertThat(json(registrada).get("apelacion").asString()).isEqualTo("PENDIENTE");
     // El caso no se mueve: registrar no reabre nada.
-    assertThat(json(registrada).get("caso").get("estadoActual").asText()).isEqualTo("CERRADO");
+    assertThat(json(registrada).get("caso").get("estadoActual").asString()).isEqualTo("CERRADO");
 
     Map<String, Object> version = versionActual(idCaso);
     assertThat(version.get("tipo_evento")).isEqualTo("APELACION_PRESENTADA");
@@ -130,8 +130,8 @@ class ApelacionesDeCasoIT extends EscenarioDeMedidas {
     HttpResponse<String> aceptada = resolverApelacion(admin, idCaso, true);
 
     assertThat(aceptada.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(aceptada).get("apelacion").asText()).isEqualTo("ACEPTADA");
-    assertThat(json(aceptada).get("caso").get("estadoActual").asText()).isEqualTo("CERRADO");
+    assertThat(json(aceptada).get("apelacion").asString()).isEqualTo("ACEPTADA");
+    assertThat(json(aceptada).get("caso").get("estadoActual").asString()).isEqualTo("CERRADO");
     assertThat(versionActual(idCaso).get("tipo_evento")).isEqualTo("APELACION_ACEPTADA");
   }
 
@@ -143,9 +143,10 @@ class ApelacionesDeCasoIT extends EscenarioDeMedidas {
     HttpResponse<String> rechazada = resolverApelacion(admin, idCaso, false);
 
     assertThat(rechazada.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(rechazada).get("apelacion").asText()).isEqualTo("RECHAZADA");
-    assertThat(json(rechazada).get("caso").get("resultadoActual").asText()).isEqualTo("PROCEDENTE");
-    assertThat(json(rechazada).get("resolucionActual").asText()).isEqualTo(RESOLUCION);
+    assertThat(json(rechazada).get("apelacion").asString()).isEqualTo("RECHAZADA");
+    assertThat(json(rechazada).get("caso").get("resultadoActual").asString())
+        .isEqualTo("PROCEDENTE");
+    assertThat(json(rechazada).get("resolucionActual").asString()).isEqualTo(RESOLUCION);
     assertThat(versionActual(idCaso).get("tipo_evento")).isEqualTo("APELACION_RECHAZADA");
   }
 
@@ -198,7 +199,7 @@ class ApelacionesDeCasoIT extends EscenarioDeMedidas {
     assertThat(reabierto.statusCode()).isEqualTo(HttpStatus.OK.value());
     // Es el mismo caso, no otro: no se abre ningún expediente nuevo.
     assertThat(json(reabierto).get("caso").get("idCasoModeracion").asLong()).isEqualTo(idCaso);
-    assertThat(json(reabierto).get("caso").get("estadoActual").asText()).isEqualTo("REABIERTO");
+    assertThat(json(reabierto).get("caso").get("estadoActual").asString()).isEqualTo("REABIERTO");
     assertThat(json(reabierto).get("caso").get("resultadoActual").isNull()).isTrue();
     assertThat(json(reabierto).get("resolucionActual").isNull()).isTrue();
 
@@ -278,7 +279,7 @@ class ApelacionesDeCasoIT extends EscenarioDeMedidas {
 
     assertThat(segundaReapertura.statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
     assertThat(codigoDeError(segundaReapertura)).isEqualTo("APELACION_NO_ACEPTADA");
-    assertThat(json(consultarExpediente(admin, idCaso)).get("apelacion").asText())
+    assertThat(json(consultarExpediente(admin, idCaso)).get("apelacion").asString())
         .isEqualTo("SIN_APELACION");
   }
 
@@ -317,6 +318,6 @@ class ApelacionesDeCasoIT extends EscenarioDeMedidas {
     HttpResponse<String> nueva = registrarApelacion(admin, idCaso);
 
     assertThat(nueva.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(nueva).get("apelacion").asText()).isEqualTo("PENDIENTE");
+    assertThat(json(nueva).get("apelacion").asString()).isEqualTo("PENDIENTE");
   }
 }

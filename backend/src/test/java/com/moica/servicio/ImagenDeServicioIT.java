@@ -26,8 +26,8 @@ class ImagenDeServicioIT extends EscenarioDeServicio {
             Map.of("textoAlternativo", "Tubería ya instalada"));
 
     assertThat(primera.statusCode()).isEqualTo(HttpStatus.CREATED.value());
-    assertThat(json(primera).get("textoAlternativo").asText()).isEqualTo("Tubería ya instalada");
-    assertThat(json(primera).get("urlImagen").asText())
+    assertThat(json(primera).get("textoAlternativo").asString()).isEqualTo("Tubería ya instalada");
+    assertThat(json(primera).get("urlImagen").asString())
         .startsWith("https://imagenes.moica.test/servicios/")
         .doesNotContain("trabajo");
 
@@ -90,7 +90,7 @@ class ImagenDeServicioIT extends EscenarioDeServicio {
         navegador.put(
             rutaImagenes(idServicio) + "/" + primera,
             Map.of("textoAlternativo", "Detalle del empalme"));
-    assertThat(json(texto).get("textoAlternativo").asText()).isEqualTo("Detalle del empalme");
+    assertThat(json(texto).get("textoAlternativo").asString()).isEqualTo("Detalle del empalme");
   }
 
   @Test

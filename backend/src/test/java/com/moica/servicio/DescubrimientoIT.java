@@ -23,7 +23,7 @@ class DescubrimientoIT extends EscenarioDeServicio {
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
     JsonNode lista = json(respuesta);
     assertThat(lista).hasSize(1);
-    assertThat(lista.get(0).get("nombre").asText()).isEqualTo("Destape urgente");
+    assertThat(lista.get(0).get("nombre").asString()).isEqualTo("Destape urgente");
     assertThat(lista.get(0).get("precioReferencia").isNull()).isTrue();
     assertThat(lista.get(0).has("correoElectronico")).isFalse();
     assertThat(lista.get(0).has("contactos")).isFalse();
@@ -132,9 +132,9 @@ class DescubrimientoIT extends EscenarioDeServicio {
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
     JsonNode cuerpo = json(respuesta);
     assertThat(cuerpo.get("admiteContratacion").asBoolean()).isTrue();
-    assertThat(cuerpo.get("prestador").get("nivelVerificacion").asText())
+    assertThat(cuerpo.get("prestador").get("nivelVerificacion").asString())
         .isEqualTo("VERIFICADO_BASICO");
-    assertThat(cuerpo.get("prestador").get("advertenciaDeInsignia").asText())
+    assertThat(cuerpo.get("prestador").get("advertenciaDeInsignia").asString())
         .contains("No garantiza la calidad futura");
     assertThat(cuerpo.get("prestador").has("contactos")).isFalse();
     assertThat(respuesta.body())
@@ -157,10 +157,10 @@ class DescubrimientoIT extends EscenarioDeServicio {
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
     JsonNode cuerpo = json(respuesta);
-    assertThat(cuerpo.get("prestador").get("nombrePublico").asText())
+    assertThat(cuerpo.get("prestador").get("nombrePublico").asString())
         .isEqualTo("Taller La Esperanza");
     assertThat(cuerpo.get("portafolio")).hasSize(1);
-    assertThat(cuerpo.get("portafolio").get(0).get("titulo").asText())
+    assertThat(cuerpo.get("portafolio").get(0).get("titulo").asString())
         .isEqualTo("Cambio de tubería");
     assertThat(cuerpo.get("servicios")).hasSize(1);
     assertThat(cuerpo.get("admiteContratacion").asBoolean()).isTrue();
@@ -185,10 +185,10 @@ class DescubrimientoIT extends EscenarioDeServicio {
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
     JsonNode cuerpo = json(respuesta);
-    assertThat(cuerpo.get("prestador").get("nombrePublico").asText())
+    assertThat(cuerpo.get("prestador").get("nombrePublico").asString())
         .isEqualTo("Taller La Esperanza");
     assertThat(cuerpo.get("portafolio")).hasSize(1);
-    assertThat(cuerpo.get("portafolio").get(0).get("titulo").asText())
+    assertThat(cuerpo.get("portafolio").get(0).get("titulo").asString())
         .isEqualTo("Cambio de tubería");
     assertThat(cuerpo.get("servicios")).isEmpty();
     assertThat(cuerpo.get("admiteContratacion").asBoolean()).isFalse();
@@ -258,7 +258,7 @@ class DescubrimientoIT extends EscenarioDeServicio {
 
   private static Iterable<String> nombresDe(JsonNode lista) {
     return java.util.stream.StreamSupport.stream(lista.spliterator(), false)
-        .map(nodo -> nodo.get("nombre").asText())
+        .map(nodo -> nodo.get("nombre").asString())
         .toList();
   }
 }

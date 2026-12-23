@@ -37,9 +37,9 @@ class SegundoFactorIT extends EscenarioDeSeguridad {
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
 
-    String secreto = json(respuesta).get("claveManual").asText();
+    String secreto = json(respuesta).get("claveManual").asString();
     assertThat(secreto).hasSize(32).matches("[A-Z2-7]+");
-    assertThat(json(respuesta).get("uriDeConfiguracion").asText())
+    assertThat(json(respuesta).get("uriDeConfiguracion").asString())
         .startsWith("otpauth://totp/")
         .contains("secret=" + secreto);
     assertThat(json(respuesta).get("digitos").asInt()).isEqualTo(6);
@@ -60,7 +60,7 @@ class SegundoFactorIT extends EscenarioDeSeguridad {
   @Test
   void guardaElSecretoCifradoYNuncaEnClaro() {
     String secreto =
-        json(navegador.post(RUTA_SEGUNDO_FACTOR, Map.of())).get("claveManual").asText();
+        json(navegador.post(RUTA_SEGUNDO_FACTOR, Map.of())).get("claveManual").asString();
 
     String guardado = secretoGuardado();
 
@@ -73,14 +73,14 @@ class SegundoFactorIT extends EscenarioDeSeguridad {
   @Test
   void elPrimerCodigoValidoDejaElSegundoFactorActivo() {
     String secreto =
-        json(navegador.post(RUTA_SEGUNDO_FACTOR, Map.of())).get("claveManual").asText();
+        json(navegador.post(RUTA_SEGUNDO_FACTOR, Map.of())).get("claveManual").asString();
 
     HttpResponse<String> confirmacion =
         navegador.post(
             RUTA_SEGUNDO_FACTOR + "/activacion", Map.of("codigo", codigoValido(secreto)));
 
     assertThat(confirmacion.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(confirmacion).get("estado").asText()).isEqualTo("ACTIVO");
+    assertThat(json(confirmacion).get("estado").asString()).isEqualTo("ACTIVO");
     assertThat(estadoGuardado()).isEqualTo("ACTIVO");
     assertThat(fechaGuardada("fecha_activacion")).isNotNull();
     assertThat(fechaGuardada("fecha_ultima_verificacion")).isNotNull();
@@ -113,7 +113,7 @@ class SegundoFactorIT extends EscenarioDeSeguridad {
   @Test
   void rechazaLaConfirmacionConUnCodigoDeOtroMomento() {
     String secreto =
-        json(navegador.post(RUTA_SEGUNDO_FACTOR, Map.of())).get("claveManual").asText();
+        json(navegador.post(RUTA_SEGUNDO_FACTOR, Map.of())).get("claveManual").asString();
 
     HttpResponse<String> respuesta =
         navegador.post(
@@ -127,9 +127,9 @@ class SegundoFactorIT extends EscenarioDeSeguridad {
   @Test
   void volverAEmpezarLaActivacionSustituyeElSecretoPendiente() {
     String abandonado =
-        json(navegador.post(RUTA_SEGUNDO_FACTOR, Map.of())).get("claveManual").asText();
+        json(navegador.post(RUTA_SEGUNDO_FACTOR, Map.of())).get("claveManual").asString();
     String vigente =
-        json(navegador.post(RUTA_SEGUNDO_FACTOR, Map.of())).get("claveManual").asText();
+        json(navegador.post(RUTA_SEGUNDO_FACTOR, Map.of())).get("claveManual").asString();
 
     assertThat(vigente).isNotEqualTo(abandonado);
 
@@ -151,7 +151,7 @@ class SegundoFactorIT extends EscenarioDeSeguridad {
     HttpResponse<String> consulta = navegador.get(RUTA_SEGUNDO_FACTOR);
 
     assertThat(consulta.body()).doesNotContain("claveManual").doesNotContain("otpauth");
-    assertThat(json(consulta).get("estado").asText()).isEqualTo("ACTIVO");
+    assertThat(json(consulta).get("estado").asString()).isEqualTo("ACTIVO");
   }
 
   @Test

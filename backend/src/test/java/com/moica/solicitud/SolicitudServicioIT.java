@@ -36,14 +36,14 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
     JsonNode cuerpo = json(respuesta);
     long id = cuerpo.get("idSolicitudServicio").asLong();
 
-    assertThat(cuerpo.get("estadoActual").asText()).isEqualTo("PENDIENTE");
+    assertThat(cuerpo.get("estadoActual").asString()).isEqualTo("PENDIENTE");
     assertThat(cuerpo.get("idServicioPublicado").asLong()).isEqualTo(idServicio);
-    assertThat(cuerpo.get("descripcionNecesidad").asText()).contains("lavamanos");
-    assertThat(cuerpo.get("indicacionUbicacion").asText()).contains("UCA");
-    assertThat(cuerpo.get("fechaPreferida").asText()).isEqualTo("2026-09-15");
+    assertThat(cuerpo.get("descripcionNecesidad").asString()).contains("lavamanos");
+    assertThat(cuerpo.get("indicacionUbicacion").asString()).contains("UCA");
+    assertThat(cuerpo.get("fechaPreferida").asString()).isEqualTo("2026-09-15");
     assertThat(cuerpo.get("historial")).hasSize(1);
     assertThat(cuerpo.get("historial").get(0).get("estadoAnterior").isNull()).isTrue();
-    assertThat(cuerpo.get("historial").get(0).get("estadoNuevo").asText()).isEqualTo("PENDIENTE");
+    assertThat(cuerpo.get("historial").get(0).get("estadoNuevo").asString()).isEqualTo("PENDIENTE");
     assertThat(cuerpo.toString()).doesNotContain("correoElectronico");
     assertThat(cuerpo.toString()).doesNotContain("@moica.test");
 
@@ -124,7 +124,7 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
     HttpResponse<String> delPrestador = navegador.get(RUTA_SOLICITUDES + "/" + id);
     assertThat(delCliente.statusCode()).isEqualTo(HttpStatus.OK.value());
     assertThat(delPrestador.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(delCliente).get("indicacionUbicacion").asText()).contains("portón verde");
+    assertThat(json(delCliente).get("indicacionUbicacion").asString()).contains("portón verde");
 
     NavegadorDePrueba tercero = cuentaAutenticada(CORREO_TERCERO);
     HttpResponse<String> ajena = tercero.get(RUTA_SOLICITUDES + "/" + id);
@@ -222,13 +222,13 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
       JsonNode historial = json(detalle).get("historial");
       assertThat(historial).hasSize(2);
       assertThat(historial.get(0).get("idActor").asLong()).isEqualTo(idDe(CORREO_CLIENTE));
-      assertThat(historial.get(0).get("nombreActor").asText()).isNotBlank();
+      assertThat(historial.get(0).get("nombreActor").asString()).isNotBlank();
       assertThat(historial.get(0).get("porRevocacionBasica").asBoolean()).isFalse();
       JsonNode cambio = historial.get(1);
       assertThat(cambio.get("porRevocacionBasica").asBoolean()).isTrue();
       assertThat(cambio.get("idActor").isNull()).isTrue();
       assertThat(cambio.get("nombreActor").isNull()).isTrue();
-      assertThat(cambio.get("motivo").asText())
+      assertThat(cambio.get("motivo").asString())
           .isEqualTo("El prestador dejó de tener la verificación básica.");
     }
 
@@ -332,7 +332,7 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
     HttpResponse<String> cancelacion =
         cancelarConMotivo(cliente, paraCancelar, "Ya no necesito la visita.");
     assertThat(cancelacion.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(cancelacion).get("historial").get(2).get("motivo").asText())
+    assertThat(json(cancelacion).get("historial").get(2).get("motivo").asString())
         .isEqualTo("Ya no necesito la visita.");
     assertThat(estadoActualEnBase(paraCancelar)).isEqualTo("CANCELADA");
 

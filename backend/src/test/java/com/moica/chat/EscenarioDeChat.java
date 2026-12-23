@@ -91,7 +91,7 @@ public abstract class EscenarioDeChat extends EscenarioDeSolicitud {
   /** Los contenidos del hilo tal como los devuelve la API, en el orden en que llegan. */
   protected List<String> contenidosDe(HttpResponse<String> respuesta) {
     return StreamSupport.stream(json(respuesta).spliterator(), false)
-        .map(nodo -> nodo.get("contenido").asText())
+        .map(nodo -> nodo.get("contenido").asString())
         .toList();
   }
 }
