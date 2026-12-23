@@ -12,6 +12,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Proyección controlada para demo, nunca un sustituto del flujo de verificación real. */
 @Service
 public class DemoService {
+  private static final Logger LOG = LoggerFactory.getLogger(DemoService.class);
   private final SecureRandom aleatorio = new SecureRandom();
   private final DemoRepository repositorio;
   private final PasswordEncoder codificador;
@@ -111,6 +114,10 @@ public class DemoService {
       } else {
         id = unico(encontrados);
         repositorio.sincronizarServicio(id, s);
+        repositorio.clasificarPrecio(id, s);
+        if (!repositorio.conservaElPrecioDeLaSemilla(id, s)) {
+          LOG.warn("Demo {}: el precio fue editado y se conserva sin reclasificar.", s.clave());
+        }
       }
       if (conCalificaciones) {
         for (var calificacion :
