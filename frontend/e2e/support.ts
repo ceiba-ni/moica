@@ -87,6 +87,8 @@ export async function crearPrestadorApi(prefijo: string, verificado = true): Pro
     descripcion: 'Servicio de prueba visible para los recorridos críticos.',
     idSubcategoriaServicio: idSubcategoria,
     precioReferencia: 450,
+    modalidadPrecio: 'FIJO',
+    unidadPrecio: 'TRABAJO',
   })) as { idServicioPublicado: number };
 
   if (verificado)
