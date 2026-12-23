@@ -379,15 +379,64 @@ peticion que se pueda formular.
   disponibilidad, 409 `PRESTADOR_NO_DISPONIBLE`.
 - Desactivar no exige verificacion ni disponibilidad.
 - La subcategoria debe existir; si no, 400 `SUBCATEGORIA_NO_DISPONIBLE`.
-- `precioReferencia` es opcional. Nulo se conserva nulo; «A convenir» es solo
-  presentacion. Si viaja, debe ser mayor que cero y con como maximo dos
-  decimales.
+- El precio son seis campos, iguales en el servicio propio, el listado, el
+  detalle y el perfil publico:
+
+  | Campo | Valores | `FIJO` / `DESDE` | `A_CONVENIR` | `REFERENCIA` |
+  |---|---|---|---|---|
+  | `modalidadPrecio` | `FIJO`, `DESDE`, `A_CONVENIR`, `REFERENCIA` | | | |
+  | `precioReferencia` | 0.01 a 9999999999.99, maximo dos decimales | obligatorio | `null` | el importe anterior |
+  | `moneda` | `NIO` | `NIO` | `NIO` | `NIO` |
+  | `unidadPrecio` | `TRABAJO`, `HORA`, `DIA`, `UNIDAD`, `METRO_CUADRADO`, `OTRA` | obligatorio | `null` | `null` |
+  | `unidadPersonalizada` | texto visible de 1 a 30 caracteres | obligatorio con `OTRA`, `null` si no | `null` | `null` |
+  | `precioNegociable` | booleano | `false` si se omite | siempre `true` | `null` |
+
+- Omitir no es contradecir. Sin `moneda` se entiende `NIO`. Sin
+  `modalidadPrecio` y sin ningun otro dato del precio, queda `A_CONVENIR`, como
+  hacia un cliente anterior. Al editar, sin modalidad y con el mismo importe
+  guardado, el precio se conserva entero. Un importe nuevo sin modalidad
+  responde 400: no se adivina si es un total, un minimo o una tarifa.
+- `REFERENCIA` es un precio publicado antes de `V32`. Solo se acepta al editar un
+  servicio que ya la tiene y con el mismo importe. No se puede crear.
+- Un dato que la modalidad no admite (por ejemplo `A_CONVENIR` con importe, o
+  `unidadPersonalizada` sin `OTRA`) responde 400 `VALIDACION` con el campo en
+  `errores`; no se descarta en silencio ni se redondea. Un valor fuera de los
+  dominios, como `"moneda": "USD"`, responde 400 `SOLICITUD_INVALIDA`.
+- Los datos nuevos del precio exigen su tipo JSON exacto: cadena, o booleano en
+  `precioNegociable`. Un ordinal, un numero por booleano, `"true"`, una cadena
+  vacia o una lista responden 400 `SOLICITUD_INVALIDA` y no cambian nada.
+  `precioReferencia` conserva la lectura que ya tenia: numero o cadena numerica.
+- `unidadPersonalizada` no puede repetir una unidad de la lista. No se miran
+  mayusculas, tildes, espacios, plural ni articulos: `"trabajo"`, `" TRABAJO "`,
+  `"por hora"` o `"m²"` responden 400 `VALIDACION` en ese campo. «Persona» o
+  «sesion» son nombres propios. Una fila que ya lo tuviera se sigue leyendo, y la
+  web la muestra como `por «trabajo» (unidad propia)`.
+
+  | Cuerpo | Se lee |
+  |---|---|
+  | `{"modalidadPrecio":"FIJO","precioReferencia":250,"unidadPrecio":"TRABAJO"}` | C$250 por trabajo |
+  | `{"modalidadPrecio":"DESDE","precioReferencia":450,"unidadPrecio":"TRABAJO"}` | Desde C$450 por trabajo |
+  | `{"modalidadPrecio":"FIJO","precioReferencia":150,"unidadPrecio":"HORA"}` | C$150 por hora |
+  | `{"modalidadPrecio":"DESDE","precioReferencia":900,"unidadPrecio":"OTRA","unidadPersonalizada":"persona"}` | Desde C$900 por persona |
+  | `{"modalidadPrecio":"A_CONVENIR"}` | A convenir |
 
 ### Descubrimiento publico
 
 `GET /api/servicios` combina `texto`, `idCategoria`, `idSubcategoria` e
 `idMunicipio`. Los parametros ausentes o vacios no filtran. El orden es
 determinista: nombre y, si empatan, identificador. No hay paginacion.
+
+El precio no es un parametro de este endpoint. `/explorar?precioMaximo=500` lo
+aplica el navegador sobre el listado completo y compara solo totales: precios
+`FIJO` por `TRABAJO`. Excluye `DESDE`, otras unidades, `REFERENCIA` y
+`A_CONVENIR`, y avisa cuantos servicios dejo fuera. Como no hay paginas, no se
+pierde ninguna coincidencia. Si algun dia las hay, el tope tendra que pasar al
+servidor. Alternativas al filtro: #117. Orden: #118.
+
+`precioMaximo` es un decimal escrito de 0.01 a 9999999999.99, con dos decimales
+como maximo. Uno que no lo sea (`499.999`, `0.001`, `0x100`, `1e3`) no se
+redondea ni se aplica: sale de la direccion, los demas filtros quedan y la pagina
+lo avisa.
 
 Solo aparecen servicios `ACTIVO` de cuentas `ACTIVA`, prestadores `DISPONIBLE` y
 perfiles `VERIFICADO_BASICO` o `PROFESIONAL_VERIFICADO`. Un identificador que no

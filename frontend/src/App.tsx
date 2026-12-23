@@ -61,6 +61,7 @@ import {
   RUTA_COMO_FUNCIONA,
   RUTA_CONVERTITE_EN_PRESTADOR,
   RUTA_PARA_EMPRESAS,
+  RUTA_SEGURIDAD_EN_MOICA,
   RUTA_SOBRE_MOICA,
 } from './comun/rutas';
 import CentroDeAyuda from './paginas/centroDeAyuda/CentroDeAyuda';
@@ -69,6 +70,7 @@ import ConvertiteEnPrestador from './paginas/convertiteEnPrestador/ConvertiteEnP
 import Inicio from './paginas/Inicio';
 import ParaEmpresas from './paginas/paraEmpresas/ParaEmpresas';
 import RutaNoEncontrada from './paginas/RutaNoEncontrada';
+import SeguridadEnMoica from './paginas/seguridadEnMoica/SeguridadEnMoica';
 import SobreMoica from './paginas/sobreMoica/SobreMoica';
 
 /**
@@ -99,6 +101,7 @@ export default function App() {
         <Route path={RUTA_SOBRE_MOICA} element={<SobreMoica />} />
         <Route path={RUTA_COMO_FUNCIONA} element={<ComoFunciona />} />
         <Route path={RUTA_CENTRO_DE_AYUDA} element={<CentroDeAyuda />} />
+        <Route path={RUTA_SEGURIDAD_EN_MOICA} element={<SeguridadEnMoica />} />
         <Route path={RUTA_PARA_EMPRESAS} element={<ParaEmpresas />} />
         <Route path={RUTA_CONVERTITE_EN_PRESTADOR} element={<ConvertiteEnPrestador />} />
         <Route path={RUTA_EXPLORAR} element={<ExplorarServicios />} />

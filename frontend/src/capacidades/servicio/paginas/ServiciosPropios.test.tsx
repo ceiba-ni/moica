@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../../App';
 import {
   catalogoDeCategoriasDeEjemplo,
+  cuerpoDeError,
   imagenDeServicioDeEjemplo,
   instalarApiFalsa,
+  precioDeEjemplo,
   sesionDeEjemplo,
   servicioPropioDeEjemplo,
   type ApiFalsa,
@@ -102,6 +104,88 @@ describe('Servicios propios', () => {
     expect(screen.getByRole('navigation', { name: 'Migas de pan' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Mis servicios' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Guardar cambios generales' })).toBeVisible();
+  });
+
+  it('reabre el precio publicado y lo cambia a otra modalidad sin perder el resto', async () => {
+    const persona = userEvent.setup();
+    const publicado = precioDeEjemplo({
+      modalidadPrecio: 'DESDE',
+      precioReferencia: 900.5,
+      unidadPrecio: 'OTRA',
+      unidadPersonalizada: 'persona',
+    });
+    const servicio = servicioPropioDeEjemplo(publicado);
+    api.responder('GET /api/prestador/servicios/10', { estado: 200, cuerpo: servicio });
+    api.responder('PUT /api/prestador/servicios/10', { estado: 200, cuerpo: servicio });
+
+    renderizarConProveedores(<App />, '/prestador/servicios/10');
+
+    expect(await screen.findByRole('radio', { name: /Desde/ })).toBeChecked();
+    expect(screen.getByLabelText('Importe mínimo en córdobas')).toHaveValue(900.5);
+    expect(screen.getByLabelText('Unidad')).toHaveValue('OTRA');
+    expect(screen.getByLabelText('Nombre de la unidad')).toHaveValue('persona');
+    expect(screen.getByRole('checkbox', { name: /negociable/ })).toBeChecked();
+
+    await persona.click(screen.getByRole('button', { name: 'Guardar cambios generales' }));
+    await waitFor(() => {
+      expect(api.ultima('PUT /api/prestador/servicios/10')?.cuerpo).toMatchObject(publicado);
+    });
+
+    await persona.click(screen.getByRole('radio', { name: /A convenir/ }));
+    await persona.click(screen.getByRole('button', { name: 'Guardar cambios generales' }));
+    await waitFor(() => {
+      expect(api.ultima('PUT /api/prestador/servicios/10')?.cuerpo).toMatchObject({
+        nombre: servicio.nombre,
+        descripcion: servicio.descripcion,
+        ...precioDeEjemplo(),
+      });
+    });
+  });
+
+  it('deja un precio anterior como referencia hasta que alguien diga qué significa', async () => {
+    const persona = userEvent.setup();
+    const anterior = precioDeEjemplo({
+      modalidadPrecio: 'REFERENCIA',
+      precioReferencia: 500,
+      precioNegociable: null,
+    });
+    const servicio = servicioPropioDeEjemplo(anterior);
+    api.responder('GET /api/prestador/servicios/10', { estado: 200, cuerpo: servicio });
+    api.responder('PUT /api/prestador/servicios/10', { estado: 200, cuerpo: servicio });
+
+    renderizarConProveedores(<App />, '/prestador/servicios/10');
+
+    expect(await screen.findByRole('radio', { name: /Dejarlo como referencia/ })).toBeChecked();
+    await persona.click(screen.getByRole('button', { name: 'Guardar cambios generales' }));
+    await waitFor(() => {
+      expect(api.ultima('PUT /api/prestador/servicios/10')?.cuerpo).toMatchObject(anterior);
+    });
+
+    await persona.click(screen.getByRole('radio', { name: /A convenir/ }));
+    await persona.click(screen.getByRole('radio', { name: /Dejarlo como referencia/ }));
+    await persona.click(screen.getByRole('radio', { name: /Precio fijo/ }));
+    expect(screen.getByLabelText('Importe en córdobas')).toHaveValue(500);
+  });
+
+  it('muestra junto al campo el error de precio que devuelve la API', async () => {
+    const persona = userEvent.setup();
+    const servicio = servicioPropioDeEjemplo(
+      precioDeEjemplo({ modalidadPrecio: 'FIJO', precioReferencia: 500, unidadPrecio: 'TRABAJO' })
+    );
+    api.responder('GET /api/prestador/servicios/10', { estado: 200, cuerpo: servicio });
+    api.responder('PUT /api/prestador/servicios/10', {
+      estado: 400,
+      cuerpo: {
+        ...cuerpoDeError(400, 'VALIDACION', 'Revisá los datos.'),
+        errores: [{ campo: 'unidadPrecio', mensaje: 'Indicá la unidad del precio.' }],
+      },
+    });
+
+    renderizarConProveedores(<App />, '/prestador/servicios/10');
+    await persona.click(await screen.findByRole('button', { name: 'Guardar cambios generales' }));
+
+    expect(await screen.findByText('Indicá la unidad del precio.')).toBeVisible();
+    expect(screen.getByLabelText('Unidad')).toBeInvalid();
   });
 
   it('la zona de subida de la galería tiene una sola parada de teclado y visible', async () => {

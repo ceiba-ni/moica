@@ -7,6 +7,7 @@ import {
   RUTA_COMO_FUNCIONA,
   RUTA_CONVERTITE_EN_PRESTADOR,
   RUTA_PARA_EMPRESAS,
+  RUTA_SEGURIDAD_EN_MOICA,
   RUTA_SOBRE_MOICA,
 } from '../../rutas';
 import estilos from './PieDePagina.module.css';
@@ -25,7 +26,7 @@ const COLUMNAS_DE_ENLACES = [
     titulo: 'Ayuda',
     enlaces: [
       { etiqueta: 'Centro de ayuda', destino: RUTA_CENTRO_DE_AYUDA },
-      { etiqueta: 'Seguridad', destino: '#seguridad' },
+      { etiqueta: 'Seguridad', destino: RUTA_SEGURIDAD_EN_MOICA },
       { etiqueta: 'Términos y condiciones', destino: '#terminos' },
       { etiqueta: 'Privacidad', destino: '#privacidad' },
     ],

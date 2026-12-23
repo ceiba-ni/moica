@@ -46,4 +46,5 @@ export {
 } from './iconosDeCategorias';
 export { InsigniaVerificado } from './InsigniaVerificado';
 export { PieDePagina } from './PieDePagina';
+export { PrecioDeServicio } from './PrecioDeServicio';
 export { TarjetaMetrica } from './TarjetaMetrica';

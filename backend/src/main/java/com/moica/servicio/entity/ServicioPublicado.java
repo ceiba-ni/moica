@@ -1,6 +1,7 @@
 package com.moica.servicio.entity;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -10,15 +11,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
 /**
  * Oferta concreta que un prestador publica en Moica.
  *
  * <p>Corresponde con la tabla {@code servicio_publicado} que crea la migración {@code V31}. Un
- * servicio pertenece a un perfil y a una sola subcategoría. El precio es opcional: nulo se presenta
- * como «A convenir». No se borra: se desactiva.
+ * servicio pertenece a un perfil y a una sola subcategoría. No se borra: se desactiva.
  */
 @Entity
 @Table(name = "servicio_publicado")
@@ -41,8 +40,7 @@ public class ServicioPublicado {
   @Column(name = "descripcion", nullable = false)
   private String descripcion;
 
-  @Column(name = "precio_referencia", precision = 12, scale = 2)
-  private BigDecimal precioReferencia;
+  @Embedded private PrecioDeServicio precio;
 
   @Enumerated(EnumType.STRING)
   @Column(name = "estado", nullable = false, length = 30)
@@ -68,24 +66,21 @@ public class ServicioPublicado {
       Integer idSubcategoriaServicio,
       String nombre,
       String descripcion,
-      BigDecimal precioReferencia) {
+      PrecioDeServicio precio) {
     this.idPrestador = idPrestador;
     this.idSubcategoriaServicio = idSubcategoriaServicio;
     this.nombre = nombre;
     this.descripcion = descripcion;
-    this.precioReferencia = precioReferencia;
+    this.precio = precio;
     this.estado = EstadoServicio.INACTIVO;
   }
 
   public void actualizar(
-      Integer idSubcategoriaServicio,
-      String nombre,
-      String descripcion,
-      BigDecimal precioReferencia) {
+      Integer idSubcategoriaServicio, String nombre, String descripcion, PrecioDeServicio precio) {
     this.idSubcategoriaServicio = idSubcategoriaServicio;
     this.nombre = nombre;
     this.descripcion = descripcion;
-    this.precioReferencia = precioReferencia;
+    this.precio = precio;
   }
 
   public void cambiarEstado(EstadoServicio estado) {
@@ -124,8 +119,8 @@ public class ServicioPublicado {
     return descripcion;
   }
 
-  public BigDecimal getPrecioReferencia() {
-    return precioReferencia;
+  public PrecioDeServicio getPrecio() {
+    return precio;
   }
 
   public EstadoServicio getEstado() {

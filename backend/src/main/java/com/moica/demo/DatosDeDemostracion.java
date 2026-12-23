@@ -1,5 +1,9 @@
 package com.moica.demo;
 
+import com.moica.servicio.entity.ModalidadPrecio;
+import com.moica.servicio.entity.Moneda;
+import com.moica.servicio.entity.PrecioDeServicio;
+import com.moica.servicio.entity.UnidadPrecio;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +33,7 @@ public final class DatosDeDemostracion {
       String subcategoria,
       String nombre,
       String descripcion,
-      BigDecimal precio) {}
+      PrecioDeServicio precio) {}
 
   public record Calificacion(String cliente, int puntuacion) {}
 
@@ -103,7 +107,7 @@ public final class DatosDeDemostracion {
               "Plomería",
               "Reparación de fugas y cambio de grifería",
               "Revisión de fugas visibles en lavamanos, fregaderos y sanitarios. Mano de obra desde C$450; materiales y reparaciones adicionales se cotizan después de revisar. Servicio ficticio para demostración.",
-              new BigDecimal("450")),
+              desde(450, UnidadPrecio.TRABAJO, null)),
           new Servicio(
               "electricidad",
               "julio",
@@ -111,7 +115,7 @@ public final class DatosDeDemostracion {
               "Electricidad",
               "Instalación de luminarias y tomacorrientes",
               "Cambio de luminarias, interruptores y tomacorrientes de uso doméstico. Visita y mano de obra básica desde C$650; materiales por separado. Servicio ficticio para demostración.",
-              new BigDecimal("650")),
+              desde(650, UnidadPrecio.TRABAJO, null)),
           new Servicio(
               "carpinteria",
               "maderas",
@@ -119,7 +123,7 @@ public final class DatosDeDemostracion {
               "Carpintería",
               "Muebles de madera a medida y reparaciones",
               "Reparamos puertas y fabricamos repisas, escritorios y muebles pequeños. El presupuesto depende de medidas, madera y acabado; coordinamos una visita para medir. Servicio ficticio para demostración.",
-              null),
+              PrecioDeServicio.aConvenir()),
           new Servicio(
               "maquillaje",
               "camila",
@@ -127,15 +131,15 @@ public final class DatosDeDemostracion {
               "Maquillaje",
               "Maquillaje social para tus ocasiones especiales",
               "Preparación de piel y maquillaje para graduaciones, cumpleaños y eventos. Desde C$900 por persona; pestañas y traslado fuera de cobertura se acuerdan al reservar. Servicio ficticio para demostración.",
-              new BigDecimal("900")),
+              desde(900, UnidadPrecio.OTRA, "persona")),
           new Servicio(
               "barberia",
               "barberia",
               BELLEZA,
               "Barbería/peluquería",
               "Corte de cabello y perfilado de barba",
-              "Corte a tijera o máquina y perfilado de barba, con asesoría de estilo. Precio de referencia C$250 por el conjunto, atención con cita. Servicio ficticio para demostración.",
-              new BigDecimal("250")),
+              "Corte a tijera o máquina y perfilado de barba, con asesoría de estilo. C$250 por el conjunto, atención con cita. Servicio ficticio para demostración.",
+              precio(250, ModalidadPrecio.FIJO, UnidadPrecio.TRABAJO, null)),
           new Servicio(
               "unas",
               "camila",
@@ -143,7 +147,7 @@ public final class DatosDeDemostracion {
               "Uñas",
               "Manicura con esmaltado semipermanente",
               "Limpieza, limado y esmaltado semipermanente en un color desde C$400. Diseños especiales y retiro de producto anterior se cotizan al reservar. Servicio ficticio para demostración.",
-              new BigDecimal("400")),
+              desde(400, UnidadPrecio.TRABAJO, null)),
           new Servicio(
               "computadoras",
               "tecnica",
@@ -151,7 +155,7 @@ public final class DatosDeDemostracion {
               "Reparación de computadoras",
               "Diagnóstico y mantenimiento de laptops",
               "Revisión de fallas, limpieza interna y mantenimiento preventivo desde C$800. Repuestos y recuperación de información requieren presupuesto previo. Servicio ficticio para demostración.",
-              new BigDecimal("800")),
+              desde(800, UnidadPrecio.TRABAJO, null)),
           new Servicio(
               "diseno",
               "lucia",
@@ -159,7 +163,7 @@ public final class DatosDeDemostracion {
               "Diseño gráfico",
               "Diseño de menús y piezas para redes sociales",
               "Piezas gráficas para negocios locales con propuesta visual y ajustes acordados. Cotizamos según cantidad de diseños, formatos y contenido disponible. Servicio ficticio para demostración.",
-              null),
+              PrecioDeServicio.aConvenir()),
           new Servicio(
               "soporte",
               "tecnica",
@@ -167,5 +171,15 @@ public final class DatosDeDemostracion {
               "Soporte técnico",
               "Soporte de Wi-Fi y equipos para pequeñas oficinas",
               "Revisamos conectividad, impresoras y configuración de equipos. Acordamos alcance y precio según cantidad de dispositivos y visita necesaria. Servicio ficticio para demostración.",
-              null));
+              PrecioDeServicio.aConvenir()));
+
+  private static PrecioDeServicio desde(int importe, UnidadPrecio unidad, String personalizada) {
+    return precio(importe, ModalidadPrecio.DESDE, unidad, personalizada);
+  }
+
+  private static PrecioDeServicio precio(
+      int importe, ModalidadPrecio modalidad, UnidadPrecio unidad, String personalizada) {
+    return new PrecioDeServicio(
+        BigDecimal.valueOf(importe), Moneda.NIO, modalidad, unidad, personalizada, false);
+  }
 }

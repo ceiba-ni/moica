@@ -98,12 +98,15 @@
   color: var(--color-neutral-800);
   font-family: var(--font-family-secondary);
   font-size: var(--font-size-sm);
-  white-space: nowrap;
+  text-align: right;
+  /* Un nombre de unidad largo baja de línea; el importe no se parte. */
+  overflow-wrap: anywhere;
 }
 
-.monto {
+.precio strong {
   font-weight: var(--font-weight-bold);
   color: var(--color-neutral-900);
+  white-space: nowrap;
 }
 
 @media (min-width: 48rem) {

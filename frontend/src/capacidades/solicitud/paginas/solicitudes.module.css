@@ -75,6 +75,15 @@
   font-size: 1.35rem;
 }
 
+.precioDelServicio {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: var(--gap-md);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-neutral-50);
+}
+
 /* ─── Chips de resumen (acceso rápido a cada bandeja) ─── */
 
 .resumenRapido {

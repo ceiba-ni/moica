@@ -2,8 +2,8 @@ import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { BarraLateral, Boton, PieDePagina } from '../../../comun/componentes/ui';
+import { precioVisible } from '../../../comun/precio';
 import { useSesionActual } from '../../auth';
-import { precioEnFila } from '../../busqueda/presentacion';
 import {
   RUTA_EXPLORAR,
   rutaDeDetalleDeServicio,
@@ -173,7 +173,7 @@ function Elementos({
             ? null
             : {
                 nombre: servicio.nombre,
-                detalle: `${servicio.prestador.nombrePublico} · ${precioEnFila(servicio.precioReferencia)}`,
+                detalle: `${servicio.prestador.nombrePublico} · ${precioVisible(servicio)}`,
                 ruta: rutaDeDetalleDeServicio(idServicioPublicado),
               },
         }))

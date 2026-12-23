@@ -2,7 +2,10 @@ package com.moica.servicio.dto;
 
 import com.moica.catalogo.dto.ClasificacionDeServicio;
 import com.moica.servicio.entity.EstadoServicio;
+import com.moica.servicio.entity.ModalidadPrecio;
+import com.moica.servicio.entity.Moneda;
 import com.moica.servicio.entity.ServicioPublicado;
+import com.moica.servicio.entity.UnidadPrecio;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -13,6 +16,11 @@ public record DatosDeServicioPublicado(
     String nombre,
     String descripcion,
     BigDecimal precioReferencia,
+    Moneda moneda,
+    ModalidadPrecio modalidadPrecio,
+    UnidadPrecio unidadPrecio,
+    String unidadPersonalizada,
+    Boolean precioNegociable,
     EstadoServicio estado,
     Short idCategoriaServicio,
     String nombreCategoria,
@@ -34,7 +42,12 @@ public record DatosDeServicioPublicado(
         servicio.getIdServicioPublicado(),
         servicio.getNombre(),
         servicio.getDescripcion(),
-        servicio.getPrecioReferencia(),
+        servicio.getPrecio().importe(),
+        servicio.getPrecio().moneda(),
+        servicio.getPrecio().modalidad(),
+        servicio.getPrecio().unidad(),
+        servicio.getPrecio().unidadPersonalizada(),
+        servicio.getPrecio().negociable(),
         servicio.getEstado(),
         clasificacion.idCategoriaServicio(),
         clasificacion.nombreCategoria(),

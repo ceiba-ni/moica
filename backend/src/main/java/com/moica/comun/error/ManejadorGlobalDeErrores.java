@@ -38,6 +38,16 @@ public class ManejadorGlobalDeErrores extends ResponseEntityExceptionHandler {
   ResponseEntity<RespuestaDeError> manejarErrorDeAplicacion(
       ErrorDeAplicacion error, HttpServletRequest peticion) {
 
+    if (error.getCampo() != null) {
+      return ResponseEntity.status(error.getEstado())
+          .contentType(MediaType.APPLICATION_JSON)
+          .body(
+              cuerpoDeValidacion(
+                  peticion.getRequestURI(),
+                  List.of(
+                      new RespuestaDeError.ErrorDeCampo(error.getCampo(), error.getMessage()))));
+    }
+
     RespuestaDeError cuerpo =
         RespuestaDeError.de(
             error.getEstado().value(),
@@ -85,14 +95,7 @@ public class ManejadorGlobalDeErrores extends ResponseEntityExceptionHandler {
             .map(ManejadorGlobalDeErrores::aErrorDeCampo)
             .toList();
 
-    RespuestaDeError cuerpo =
-        new RespuestaDeError(
-            OffsetDateTime.now(),
-            HttpStatus.BAD_REQUEST.value(),
-            "VALIDACION",
-            "Revisa los datos enviados.",
-            rutaDe(peticion),
-            errores);
+    RespuestaDeError cuerpo = cuerpoDeValidacion(rutaDe(peticion), errores);
 
     return ResponseEntity.status(HttpStatus.BAD_REQUEST)
         .contentType(MediaType.APPLICATION_JSON)
@@ -113,6 +116,17 @@ public class ManejadorGlobalDeErrores extends ResponseEntityExceptionHandler {
             estado.value(), codigoPara(estado), mensajePara(estado), rutaDe(peticion));
 
     return ResponseEntity.status(estado).contentType(MediaType.APPLICATION_JSON).body(cuerpo);
+  }
+
+  private static RespuestaDeError cuerpoDeValidacion(
+      String ruta, List<RespuestaDeError.ErrorDeCampo> errores) {
+    return new RespuestaDeError(
+        OffsetDateTime.now(),
+        HttpStatus.BAD_REQUEST.value(),
+        "VALIDACION",
+        "Revisa los datos enviados.",
+        ruta,
+        errores);
   }
 
   private static RespuestaDeError.ErrorDeCampo aErrorDeCampo(FieldError error) {

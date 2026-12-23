@@ -21,7 +21,7 @@ const PASOS = [
   {
     titulo: 'Preparate el servicio',
     hacés:
-      'Cargá el nombre, la categoría, la descripción y, si querés, un precio de referencia. Podés preparar varios.',
+      'Cargá el nombre, la categoría, la descripción y cómo cobrás: precio fijo, desde un mínimo o a convenir. Podés preparar varios.',
     revisa: 'Nada. El servicio queda guardado como inactivo, aunque tu perfil ya esté verificado.',
     siguiente: 'Pedir la verificación básica, si todavía no la tenés.',
   },

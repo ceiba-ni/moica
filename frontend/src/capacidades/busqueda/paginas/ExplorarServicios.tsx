@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type SVGProps } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 
 import logoHorizontal from '../../../assets/logos/moica-horizontal.png';
 import logoIcono from '../../../assets/logos/moica-icono.svg';
@@ -17,10 +17,12 @@ import { RUTA_SERVICIOS } from '../../servicio';
 import { RUTA_SOLICITUDES } from '../../solicitud';
 import { ErrorDeApi } from '../../../comun/api';
 import { Boton, Entrada, IconoLupa, IconoPin, PieDePagina } from '../../../comun/componentes/ui';
+import { esTotalDelTrabajo } from '../../../comun/precio';
 import FiltrosPublicos from '../componentes/FiltrosPublicos';
 import TarjetaDeServicio from '../componentes/TarjetaDeServicio';
 import lista from '../componentes/tarjeta.module.css';
 import { useDepartamentosPublicos, useServiciosPublicos } from '../hooks/useBusquedaPublica';
+import { topeDePrecio } from '../presentacion';
 import type { FiltrosDeBusqueda } from '../tipos';
 import { RUTA_GUARDADOS } from '../../guardados/rutas';
 import propios from './explorar.module.css';
@@ -39,7 +41,7 @@ function filtrosDesdeParametros(params: URLSearchParams): FiltrosDeBusqueda {
     idCategoria: params.get('idCategoria') ?? '',
     idSubcategoria: params.get('idSubcategoria') ?? '',
     idMunicipio: params.get('idMunicipio') ?? '',
-    precioMaximo: params.get('precioMaximo') ?? '',
+    precioMaximo: String(topeDePrecio(params.get('precioMaximo') ?? '') ?? ''),
   };
 }
 
@@ -58,12 +60,9 @@ function parametrosDesdeFiltros(filtros: FiltrosDeBusqueda): Record<string, stri
   if (filtros.idMunicipio !== '') {
     parametros.idMunicipio = filtros.idMunicipio;
   }
-  if (
-    filtros.precioMaximo &&
-    filtros.precioMaximo !== '' &&
-    filtros.precioMaximo !== 'cualquiera'
-  ) {
-    parametros.precioMaximo = filtros.precioMaximo;
+  const tope = topeDePrecio(filtros.precioMaximo);
+  if (tope !== null) {
+    parametros.precioMaximo = String(tope);
   }
   return parametros;
 }
@@ -90,23 +89,35 @@ export default function ExplorarServicios() {
     setBorrador(aplicados);
   }
 
+  // La API devuelve el listado completo, sin páginas, así que filtrar aquí no deja coincidencias
+  // fuera. Un mínimo, una tarifa o una referencia no prometen un total y A convenir no es cero.
+  const tope = topeDePrecio(aplicados.precioMaximo);
   const serviciosFiltrados = useMemo(() => {
     const todos = resultados.data ?? [];
-    if (
-      !aplicados.precioMaximo ||
-      aplicados.precioMaximo === '' ||
-      aplicados.precioMaximo === 'cualquiera'
-    ) {
-      return todos;
+    return tope === null
+      ? todos
+      : todos.filter(
+          (servicio) =>
+            esTotalDelTrabajo(servicio) &&
+            servicio.precioReferencia !== null &&
+            servicio.precioReferencia <= tope
+        );
+  }, [resultados.data, tope]);
+  // Un tope que no se puede comparar sale de la dirección, que así dice lo que se aplica. El aviso
+  // viaja con esa entrada del historial y se va con la próxima búsqueda.
+  const topeInvalido = tope === null && (parametros.get('precioMaximo') ?? '') !== '';
+  const topeDescartado = useLocation().state?.topeDescartado === true;
+  useEffect(() => {
+    if (topeInvalido) {
+      const limpios = new URLSearchParams(serialDeUrl);
+      limpios.delete('precioMaximo');
+      setParametros(limpios, { replace: true, state: { topeDescartado: true } });
     }
-    const tope = Number(aplicados.precioMaximo);
-    if (Number.isNaN(tope)) {
-      return todos;
-    }
-    return todos.filter(
-      (servicio) => servicio.precioReferencia !== null && Number(servicio.precioReferencia) <= tope
-    );
-  }, [resultados.data, aplicados.precioMaximo]);
+  }, [topeInvalido, serialDeUrl, setParametros]);
+  const sinTotalComparable =
+    tope === null
+      ? 0
+      : (resultados.data ?? []).filter((servicio) => !esTotalDelTrabajo(servicio)).length;
 
   function aplicar(siguientes?: FiltrosDeBusqueda) {
     const destino = siguientes ?? borrador;
@@ -136,6 +147,25 @@ export default function ExplorarServicios() {
         <main className={propios.principalExplorar}>
           <header className={propios.encabezadoDeResultados}>
             <h1 className={propios.tituloDeResultados}>Explorar servicios</h1>
+            {topeDescartado && (
+              <p className={propios.estado} role="status">
+                El precio máximo del enlace no es un importe válido, así que no se aplicó.
+              </p>
+            )}
+            {tope !== null && sinTotalComparable > 0 && (
+              <p className={propios.estado} role="status">
+                Fuera de la comparación:{' '}
+                {sinTotalComparable === 1 ? '1 servicio' : `${sinTotalComparable} servicios`} sin
+                precio fijo por trabajo (mínimos, tarifas, referencias o a convenir).{' '}
+                <button
+                  className={propios.reintentar}
+                  type="button"
+                  onClick={() => aplicar({ ...aplicados, precioMaximo: '' })}
+                >
+                  Quitar el tope
+                </button>
+              </p>
+            )}
           </header>
 
           {resultados.isPending && (

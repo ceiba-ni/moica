@@ -8,6 +8,7 @@ import {
   cuerpoDeError,
   detallePublicoDeServicioDeEjemplo,
   instalarApiFalsa,
+  precioDeEjemplo,
   sesionDeEjemplo,
   solicitudDeServicioDeEjemplo,
   type ApiFalsa,
@@ -45,6 +46,39 @@ describe('Nueva solicitud', () => {
     expect(screen.getByText('Elige el municipio.')).toBeVisible();
     expect(screen.getByText('Indica la dirección, el sector o una referencia.')).toBeVisible();
     expect(api.ultima('POST /api/solicitudes')).toBeUndefined();
+  });
+
+  it('muestra el precio completo y si se negocia antes de enviar', async () => {
+    api.responder('GET /api/servicios/10', {
+      estado: 200,
+      cuerpo: detallePublicoDeServicioDeEjemplo(
+        precioDeEjemplo({
+          modalidadPrecio: 'FIJO',
+          precioReferencia: 150,
+          unidadPrecio: 'HORA',
+          precioNegociable: true,
+        })
+      ),
+    });
+    renderizarConProveedores(<App />, '/explorar/servicios/10/solicitar');
+
+    const precio = await screen.findByRole('region', { name: 'Precio publicado' });
+    expect(precio).toHaveTextContent('Reparación de fugas');
+    expect(precio).toHaveTextContent('C$150 por hora');
+    expect(precio).toHaveTextContent(
+      'Es una tarifa: el total depende de la cantidad. Precio negociable'
+    );
+  });
+
+  it('deja solicitar aunque el precio no cargue, y lo dice', async () => {
+    api.responder('GET /api/servicios/10', {
+      estado: 500,
+      cuerpo: cuerpoDeError(500, 'ERROR_INTERNO', 'Algo falló en Moica.'),
+    });
+    renderizarConProveedores(<App />, '/explorar/servicios/10/solicitar');
+
+    expect(await screen.findByText(/No pudimos cargar el precio/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Enviar solicitud' })).toBeEnabled();
   });
 
   it('envía una solicitud válida y abre el detalle', async () => {

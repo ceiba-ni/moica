@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -173,6 +174,57 @@ class GuardadoIT extends EscenarioDeServicio {
     quitar(ana, servicio);
     quitar(ana, prestador);
     assertVacia(ana);
+  }
+
+  /** La lista privada entrega el precio completo, no solo el importe, y sigue sus cambios. */
+  @Test
+  void elServicioGuardadoLlevaSuPrecioCompletoEnCadaModalidad() {
+    NavegadorDePrueba ana = cuenta("ana@moica.test");
+    guardar(ana, servicio);
+    comprobarPrecioGuardado(ana, "null", "A_CONVENIR", "null", "null", "true");
+
+    ponerPrecio("499.99, 'FIJO', 'TRABAJO', NULL, FALSE");
+    comprobarPrecioGuardado(ana, "499.99", "FIJO", "TRABAJO", "null", "false");
+    ponerPrecio("450, 'DESDE', 'HORA', NULL, TRUE");
+    comprobarPrecioGuardado(ana, "450.0", "DESDE", "HORA", "null", "true");
+    ponerPrecio("900, 'FIJO', 'OTRA', 'persona', FALSE");
+    comprobarPrecioGuardado(ana, "900.0", "FIJO", "OTRA", "persona", "false");
+    ponerPrecio("500, NULL, NULL, NULL, NULL");
+    comprobarPrecioGuardado(ana, "500.0", "REFERENCIA", "null", "null", "null");
+
+    quitar(ana, servicio);
+    assertVacia(ana);
+    guardar(ana, servicio);
+    comprobarPrecioGuardado(ana, "500.0", "REFERENCIA", "null", "null", "null");
+  }
+
+  private void ponerPrecio(String valores) {
+    jdbc.execute(
+        "UPDATE servicio_publicado SET (precio_referencia, modalidad_precio, unidad_precio,"
+            + " unidad_personalizada, precio_negociable) = ("
+            + valores
+            + ") WHERE id_servicio_publicado = "
+            + idServicio);
+  }
+
+  private void comprobarPrecioGuardado(
+      NavegadorDePrueba persona,
+      String importe,
+      String modalidad,
+      String unidad,
+      String personalizada,
+      String negociable) {
+    JsonNode guardado = lista(persona).get("servicios").get(0).get("servicio");
+    assertThat(
+            Stream.of(
+                    "precioReferencia",
+                    "moneda",
+                    "modalidadPrecio",
+                    "unidadPrecio",
+                    "unidadPersonalizada",
+                    "precioNegociable")
+                .map(campo -> guardado.get(campo).isNull() ? "null" : guardado.get(campo).asText()))
+        .containsExactly(importe, "NIO", modalidad, unidad, personalizada, negociable);
   }
 
   @Test

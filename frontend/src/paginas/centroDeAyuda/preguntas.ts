@@ -108,7 +108,7 @@ export const GRUPOS_DE_PREGUNTAS: readonly GrupoDePreguntas[] = [
         pregunta: '¿Enviar una solicitud es contratar?',
         respuesta: [
           'No. Enviarla solo le avisa al prestador de que te interesa su servicio. El trato empieza cuando él la acepta.',
-          'Moica no cobra ni procesa pagos: el precio del servicio es una referencia (o «A convenir») y lo acuerdan ustedes por el chat. La solicitud no vence por tiempo. Mientras esté pendiente, podés cancelarla sin dar motivo.',
+          'Moica no cobra ni procesa pagos: el servicio dice si su precio es fijo, un mínimo («Desde») o «A convenir», y el trato final lo acuerdan ustedes por el chat. La solicitud no vence por tiempo. Mientras esté pendiente, podés cancelarla sin dar motivo.',
         ],
         siguiente: {
           texto: 'Busca un servicio y revisa el perfil de quien lo ofrece antes de enviar.',

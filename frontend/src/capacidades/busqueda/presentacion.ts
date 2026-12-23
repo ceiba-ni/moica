@@ -1,31 +1,11 @@
 /**
- * Cómo se lee un precio, una reputación o un tipo de prestador en las pantallas
- * públicas.
+ * Cómo se lee una reputación o un tipo de prestador en las pantallas públicas.
  *
- * «A convenir» es solo presentación: la API sigue enviando `precioReferencia: null`.
+ * El precio se lee igual en toda la aplicación: vive en `comun/precio`.
  */
 
+import { leerImporte } from '../../comun/precio';
 import type { ReputacionPorRol } from './tipos';
-
-export function precioVisible(precioReferencia: number | null): string {
-  return precioReferencia === null ? 'A convenir' : `C$ ${precioReferencia.toFixed(2)}`;
-}
-
-/**
- * Precio compacto de la tarjeta de exploración: «A convenir» o «Desde C$300».
- *
- * El detalle público sigue usando {@link precioVisible}; aquí el número va sin
- * decimales para leerse de un vistazo.
- */
-export function precioEnTarjeta(precioReferencia: number | null): {
-  prefijo: string | null;
-  valor: string;
-} {
-  if (precioReferencia === null) {
-    return { prefijo: null, valor: 'A convenir' };
-  }
-  return { prefijo: 'Desde', valor: `C$${Math.round(precioReferencia)}` };
-}
 
 /**
  * Cómo se lee una reputación real.
@@ -123,8 +103,7 @@ export function porcentajeDeSatisfaccion(reputacion: ReputacionPorRol): number |
   return Math.round((favorables / reputacion.cantidad) * 100);
 }
 
-/** Precio de una fila de servicios: «A convenir» o «Desde C$600». */
-export function precioEnFila(precioReferencia: number | null): string {
-  const precio = precioEnTarjeta(precioReferencia);
-  return precio.prefijo === null ? precio.valor : `${precio.prefijo} ${precio.valor}`;
+/** El tope que trae la dirección, o `null` si no es un importe con el que se pueda comparar. */
+export function topeDePrecio(precioMaximo: string | undefined): number | null {
+  return leerImporte(precioMaximo ?? '');
 }

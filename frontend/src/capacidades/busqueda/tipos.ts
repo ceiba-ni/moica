@@ -1,3 +1,4 @@
+import type { PrecioPublicado } from '../../comun/precio';
 import type { NivelVerificacion } from '../verificacion';
 
 /** Cuántas calificaciones recibió una puntuación concreta. */
@@ -48,11 +49,10 @@ export interface PrestadorPublico {
   advertenciaDeInsignia: string;
 }
 
-export interface ResumenPublicoDeServicio {
+export interface ResumenPublicoDeServicio extends PrecioPublicado {
   idServicioPublicado: number;
   nombre: string;
   descripcion: string;
-  precioReferencia: number | null;
   idCategoriaServicio: number;
   nombreCategoria: string;
   idSubcategoriaServicio: number;
@@ -62,11 +62,10 @@ export interface ResumenPublicoDeServicio {
   reputacionPrestador: ReputacionPorRol;
 }
 
-export interface DetallePublicoDeServicio {
+export interface DetallePublicoDeServicio extends PrecioPublicado {
   idServicioPublicado: number;
   nombre: string;
   descripcion: string;
-  precioReferencia: number | null;
   idCategoriaServicio: number;
   nombreCategoria: string;
   idSubcategoriaServicio: number;
@@ -109,6 +108,7 @@ export interface FiltrosDeBusqueda {
   idCategoria: string;
   idSubcategoria: string;
   idMunicipio: string;
+  /** Tope del total. Se aplica en el navegador, solo a precios fijos por trabajo. */
   precioMaximo?: string;
 }
 

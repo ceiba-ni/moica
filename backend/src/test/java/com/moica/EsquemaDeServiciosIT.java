@@ -12,7 +12,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Las migraciones {@code V31} y {@code V90} sobre PostgreSQL real.
+ * Las migraciones {@code V31}, {@code V32} y {@code V90} sobre PostgreSQL real.
  *
  * <p>Comprueba claves, unicidad, dominios, precio, relaciones y la taxonomía de demostración. Las
  * reglas de activación y visibilidad se prueban en las pruebas de API.
@@ -209,6 +209,46 @@ class EsquemaDeServiciosIT extends PruebaDeIntegracionConPostgres {
             BigDecimal.class);
 
     assertThat(precio).isEqualByComparingTo("350.50");
+  }
+
+  @Test
+  void elPrecioIncoherenteLoRechazaLaBase() {
+    insertarPrecio("500, 'NIO', 'FIJO', 'TRABAJO', NULL, false");
+    insertarPrecio("900, 'NIO', 'DESDE', 'OTRA', 'persona', true");
+    insertarPrecio("500, 'NIO', NULL, NULL, NULL, NULL");
+    insertarPrecio("NULL, 'NIO', NULL, NULL, NULL, NULL");
+
+    for (String incoherente :
+        List.of(
+            "500, 'USD', 'FIJO', 'TRABAJO', NULL, false",
+            "500, 'NIO', 'A_CONVENIR', 'TRABAJO', NULL, false",
+            "500, 'NIO', 'FIJO', 'SEMANA', NULL, false",
+            "500, 'NIO', 'FIJO', NULL, NULL, false",
+            "500, 'NIO', 'FIJO', 'TRABAJO', NULL, NULL",
+            "500, 'NIO', 'FIJO', 'TRABAJO', 'persona', false",
+            "500, 'NIO', 'FIJO', 'OTRA', NULL, false",
+            "500, 'NIO', 'FIJO', 'OTRA', '', false",
+            "500, 'NIO', 'FIJO', 'OTRA', ' ', false",
+            "NULL, 'NIO', 'FIJO', 'TRABAJO', NULL, false",
+            "NULL, 'NIO', NULL, 'HORA', NULL, NULL",
+            "NULL, 'NIO', NULL, NULL, NULL, false")) {
+      assertThatThrownBy(() -> insertarPrecio(incoherente))
+          .as(incoherente)
+          .isInstanceOf(DataIntegrityViolationException.class);
+    }
+  }
+
+  private void insertarPrecio(String valores) {
+    jdbc.update(
+        """
+        INSERT INTO servicio_publicado
+            (id_prestador, id_subcategoria_servicio, nombre, descripcion, precio_referencia,
+             moneda, modalidad_precio, unidad_precio, unidad_personalizada, precio_negociable)
+        VALUES (?, ?, 'X', 'Y', :precio)
+        """
+            .replace(":precio", valores),
+        idUsuario,
+        idSubcategoria("Hogar y mantenimiento", "Plomería"));
   }
 
   @Test

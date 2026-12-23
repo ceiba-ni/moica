@@ -129,6 +129,83 @@ class DemoIT extends PruebaDeIntegracionConPostgres {
   }
 
   @Test
+  void clasificaLosNuevePreciosDelCatalogo() {
+    demo.sincronizar();
+    assertThat(preciosDeLaDemo())
+        .containsExactlyInAnyOrder(
+            "Barbería/peluquería 250.00 FIJO TRABAJO",
+            "Plomería 450.00 DESDE TRABAJO",
+            "Electricidad 650.00 DESDE TRABAJO",
+            "Uñas 400.00 DESDE TRABAJO",
+            "Reparación de computadoras 800.00 DESDE TRABAJO",
+            "Maquillaje 900.00 DESDE OTRA persona",
+            "Carpintería",
+            "Soporte técnico",
+            "Diseño gráfico");
+  }
+
+  /** Una demo cargada antes de {@code V32} tiene los importes, pero ninguna modalidad. */
+  @Test
+  void clasificaUnaVezUnaDemoAnteriorYRespetaLosPreciosEditados() {
+    demo.sincronizar();
+    var nueva = preciosDeLaDemo();
+    var ids = idsDeServicios();
+    jdbc.update(
+        """
+        UPDATE servicio_publicado SET modalidad_precio = NULL, unidad_precio = NULL,
+          unidad_personalizada = NULL, precio_negociable = NULL
+        """);
+    demo.sincronizar();
+    assertThat(preciosDeLaDemo()).isEqualTo(nueva);
+    assertThat(idsDeServicios()).isEqualTo(ids);
+
+    // Plomería: importe cambiado antes de clasificar. Uñas: modalidad cambiada después.
+    // Carpintería: alguien le puso importe. Maquillaje: alguien le quitó el suyo.
+    editarPrecioDe("Plomería", "500, NULL, NULL, NULL, NULL");
+    editarPrecioDe("Uñas", "150, 'FIJO', 'HORA', NULL, true");
+    editarPrecioDe("Carpintería", "1200, 'DESDE', 'OTRA', 'mueble', false");
+    editarPrecioDe("Maquillaje", "NULL, NULL, NULL, NULL, NULL");
+    var editada = instantanea();
+    demo.sincronizar();
+    demo.sincronizar();
+    assertThat(instantanea()).isEqualTo(editada);
+  }
+
+  private void editarPrecioDe(String subcategoria, String valores) {
+    assertThat(
+            jdbc.update(
+                """
+                UPDATE servicio_publicado s SET (precio_referencia, modalidad_precio, unidad_precio,
+                  unidad_personalizada, precio_negociable) = ROW(:precio)
+                FROM subcategoria_servicio sc, usuario u
+                WHERE sc.id_subcategoria_servicio = s.id_subcategoria_servicio AND sc.nombre = ?
+                  AND u.id_usuario = s.id_prestador
+                  AND u.correo_electronico LIKE 'moica-demo-v1-%@demo.moica.invalid'
+                """
+                    .replace(":precio", valores),
+                subcategoria))
+        .isEqualTo(1);
+  }
+
+  private List<String> preciosDeLaDemo() {
+    return jdbc.queryForList(
+        """
+        SELECT concat_ws(' ', sc.nombre, s.precio_referencia, s.modalidad_precio, s.unidad_precio,
+          s.unidad_personalizada)
+        FROM servicio_publicado s JOIN subcategoria_servicio sc USING (id_subcategoria_servicio)
+        JOIN usuario u ON u.id_usuario = s.id_prestador
+        WHERE u.correo_electronico LIKE 'moica-demo-v1-%@demo.moica.invalid'
+        ORDER BY s.id_servicio_publicado
+        """,
+        String.class);
+  }
+
+  private List<Long> idsDeServicios() {
+    return jdbc.queryForList(
+        "SELECT id_servicio_publicado FROM servicio_publicado ORDER BY 1", Long.class);
+  }
+
+  @Test
   void completaDatosParcialesYSincronizaCamposSinReemplazarIds() {
     demo.sincronizar();
     Long julio = repositorio.usuarios(DatosDeDemostracion.PRESTADORES.getFirst()).getFirst();

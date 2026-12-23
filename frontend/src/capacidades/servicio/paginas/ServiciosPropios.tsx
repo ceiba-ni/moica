@@ -1,9 +1,15 @@
 import { ErrorDeApi } from '../../../comun/api';
-import { Boton, IconoDeCategoria, IconoLapiz, IconoMaletin } from '../../../comun/componentes/ui';
+import {
+  Boton,
+  IconoDeCategoria,
+  IconoLapiz,
+  IconoMaletin,
+  PrecioDeServicio,
+} from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
+import { negociacionVisible } from '../../../comun/precio';
 import secciones from '../../../comun/estilos/secciones.module.css';
 import { useCambioDeEstadoDeServicio, useServiciosPropios } from '../hooks/useServiciosPropios';
-import { precioPropio } from '../presentacion';
 import { RUTA_NUEVO_SERVICIO, rutaDeEdicionDeServicio } from '../rutas';
 import type { ServicioPropio } from '../tipos';
 import MarcoDeGestionDeServicios from './MarcoDeGestionDeServicios';
@@ -111,8 +117,8 @@ function TarjetaPropia({ servicio }: { servicio: ServicioPropio }) {
   const siguiente = servicio.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
   const activo = servicio.estado === 'ACTIVO';
   const imagen = servicio.imagenes[0];
-  const precio = precioPropio(servicio.precioReferencia);
-  const aConvenir = servicio.precioReferencia === null;
+  const aConvenir = servicio.modalidadPrecio === 'A_CONVENIR';
+  const negociacion = negociacionVisible(servicio);
 
   return (
     <li className={propios.tarjeta}>
@@ -154,9 +160,11 @@ function TarjetaPropia({ servicio }: { servicio: ServicioPropio }) {
           <span className={propios.pildoraCategoria}>{servicio.nombreSubcategoria}</span>
         </div>
         <h2 className={propios.nombre}>{servicio.nombre}</h2>
-        <p className={unirClases(propios.precio, aConvenir ? propios.precioConvenido : undefined)}>
-          {precio}
-        </p>
+        <PrecioDeServicio
+          precio={servicio}
+          className={unirClases(propios.precio, aConvenir ? propios.precioConvenido : undefined)}
+        />
+        {negociacion !== null && <p className={propios.pistaAsistente}>{negociacion}</p>}
       </div>
 
       {cambio.isError && (

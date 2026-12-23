@@ -20,6 +20,7 @@ import {
   InsigniaVerificado,
   PieDePagina,
 } from '../../../comun/componentes/ui';
+import { precioVisible } from '../../../comun/precio';
 import { RUTA_INICIO_SESION, RUTA_SEGURIDAD, useSesionActual } from '../../auth';
 import { BotonDeGuardar } from '../../guardados';
 import { RUTA_PRESTADOR } from '../../prestador';
@@ -31,7 +32,6 @@ import {
   nombreDeDisponibilidad,
   nombreDelTipoPrestador,
   porcentajeDeSatisfaccion,
-  precioEnFila,
   profesionVisible,
 } from '../presentacion';
 import { RUTA_EXPLORAR, rutaDeDetalleDeServicio } from '../rutas';
@@ -352,9 +352,7 @@ function ServiciosOfrecidos({ servicios }: { servicios: ResumenPublicoDeServicio
                   </span>
                   <span className={estilos.datosDeServicio}>
                     <span className={estilos.nombreDeServicio}>{servicio.nombre}</span>
-                    <span className={estilos.precioDeServicio}>
-                      {precioEnFila(servicio.precioReferencia)}
-                    </span>
+                    <span className={estilos.precioDeServicio}>{precioVisible(servicio)}</span>
                   </span>
                   <IconoChevronDerecha className={estilos.chevron} />
                 </Link>

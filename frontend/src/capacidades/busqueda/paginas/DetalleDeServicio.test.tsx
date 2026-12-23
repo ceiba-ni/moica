@@ -8,6 +8,7 @@ import {
   detallePublicoDeServicioDeEjemplo,
   imagenDeServicioDeEjemplo,
   instalarApiFalsa,
+  precioDeEjemplo,
   reputacionVaciaDeEjemplo,
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
@@ -98,16 +99,41 @@ describe('Detalle de servicio', () => {
     expect(screen.getByRole('contentinfo')).toBeVisible();
   });
 
-  it('presenta un precio de referencia como Desde y el monto compacto', async () => {
+  it('distingue un total de un mínimo con el mismo importe, y dice si se negocia', async () => {
+    const fijo = precioDeEjemplo({
+      modalidadPrecio: 'FIJO',
+      precioReferencia: 500,
+      unidadPrecio: 'TRABAJO',
+      precioNegociable: false,
+    });
     api.responder('GET /api/servicios/10', {
       estado: 200,
-      cuerpo: detallePublicoDeServicioDeEjemplo({ precioReferencia: 200 }),
+      cuerpo: detallePublicoDeServicioDeEjemplo(fijo),
+    });
+    api.responder('GET /api/servicios/11', {
+      estado: 200,
+      cuerpo: detallePublicoDeServicioDeEjemplo({
+        ...fijo,
+        idServicioPublicado: 11,
+        modalidadPrecio: 'DESDE',
+        precioNegociable: true,
+      }),
     });
 
-    renderizarConProveedores(<App />, '/explorar/servicios/10');
+    const { unmount } = renderizarConProveedores(<App />, '/explorar/servicios/10');
+    expect((await screen.findByText('C$500')).parentElement).toHaveTextContent(
+      /^C\$500 por trabajo$/
+    );
+    expect(screen.getByText('Es el total por el trabajo publicado.')).toBeVisible();
+    expect(screen.getByText('Precio no negociable')).toBeVisible();
+    unmount();
 
-    expect(await screen.findByText('Desde')).toBeVisible();
-    expect(screen.getByText('C$200')).toBeVisible();
+    renderizarConProveedores(<App />, '/explorar/servicios/11');
+    expect((await screen.findByText('C$500')).parentElement).toHaveTextContent(
+      /^Desde C\$500 por trabajo$/
+    );
+    expect(screen.getByText('Es un mínimo: el total puede ser mayor.')).toBeVisible();
+    expect(screen.getByText('Precio negociable')).toBeVisible();
   });
 
   it('muestra un placeholder cuando el servicio no tiene imágenes', async () => {
