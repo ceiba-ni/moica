@@ -9,11 +9,13 @@ import {
   cuerpoDeError,
   detallePublicoDeServicioDeEjemplo,
   instalarApiFalsa,
+  precioDeEjemplo,
   reputacionVaciaDeEjemplo,
   servicioPublicoDeEjemplo,
   sesionDeEjemplo,
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
+import type { PrecioPublicado } from '../../../comun/precio';
 import { renderizarConProveedores } from '../../../pruebas/utilidades';
 
 describe('Explorar servicios', () => {
@@ -78,7 +80,9 @@ describe('Explorar servicios', () => {
         servicioPublicoDeEjemplo({
           idServicioPublicado: 11,
           nombre: 'Instalación eléctrica',
-          precioReferencia: 450,
+          modalidadPrecio: 'FIJO',
+          unidadPrecio: 'HORA',
+          precioReferencia: 499.99,
           nombreSubcategoria: 'Electricidad',
         }),
       ],
@@ -88,11 +92,63 @@ describe('Explorar servicios', () => {
 
     expect(await screen.findByRole('heading', { name: 'Reparación de fugas' })).toBeVisible();
     expect(screen.getByText('A convenir')).toBeVisible();
-    expect(screen.getByText('C$450')).toBeVisible();
+    expect(screen.getByText('C$499.99').parentElement).toHaveTextContent(/^C\$499\.99 por hora$/);
     expect(screen.getAllByText('Verificado').length).toBeGreaterThan(0);
     expect(screen.queryByText(/@moica\.test/)).not.toBeInTheDocument();
     expect(screen.queryByText(/correo/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/teléfono/i)).not.toBeInTheDocument();
+  });
+
+  it('el tope compara solo totales y avisa lo que deja fuera', async () => {
+    const persona = userEvent.setup();
+    const publicado = (id: number, nombre: string, precio: Partial<PrecioPublicado>) =>
+      servicioPublicoDeEjemplo({
+        idServicioPublicado: id,
+        nombre,
+        ...precioDeEjemplo({ modalidadPrecio: 'FIJO', unidadPrecio: 'TRABAJO', ...precio }),
+      });
+    api.responder('GET /api/servicios', {
+      estado: 200,
+      cuerpo: [
+        publicado(1, 'Total justo', { precioReferencia: 500 }),
+        publicado(2, 'Total mayor', { precioReferencia: 500.01 }),
+        publicado(3, 'Tarifa por hora', { precioReferencia: 150, unidadPrecio: 'HORA' }),
+        publicado(4, 'Mínimo', { precioReferencia: 450, modalidadPrecio: 'DESDE' }),
+        publicado(5, 'Referencia', {
+          precioReferencia: 100,
+          modalidadPrecio: 'REFERENCIA',
+          unidadPrecio: null,
+          precioNegociable: null,
+        }),
+        servicioPublicoDeEjemplo({ idServicioPublicado: 6, nombre: 'Sin importe' }),
+      ],
+    });
+
+    renderizarConProveedores(<App />, '/explorar?precioMaximo=500');
+
+    expect(await screen.findByRole('heading', { name: 'Total justo' })).toBeVisible();
+    for (const fuera of ['Total mayor', 'Tarifa por hora', 'Mínimo', 'Referencia', 'Sin importe']) {
+      expect(screen.queryByRole('heading', { name: fuera })).not.toBeInTheDocument();
+    }
+    expect(screen.getByText(/Fuera de la comparación: 4 servicios sin precio fijo/)).toBeVisible();
+
+    await persona.click(screen.getByRole('button', { name: 'Quitar el tope' }));
+
+    expect(await screen.findByRole('heading', { name: 'Sin importe' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Tarifa por hora' })).toBeVisible();
+    expect(screen.queryByText(/Fuera de la comparación/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['300', '300'],
+    ['cualquiera', ''],
+    ['-5', ''],
+  ])('un enlace con precioMaximo=%s deja el selector en «%s»', async (enlace, elegido) => {
+    api.responder('GET /api/servicios', { estado: 200, cuerpo: [servicioPublicoDeEjemplo()] });
+
+    renderizarConProveedores(<App />, `/explorar?precioMaximo=${enlace}`);
+
+    expect(await screen.findByLabelText('Total del trabajo')).toHaveValue(elegido);
   });
 
   it('lee el texto inicial desde la dirección y pide ese filtro', async () => {

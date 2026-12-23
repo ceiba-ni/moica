@@ -1,5 +1,7 @@
 import { vi } from 'vitest';
 
+import type { PrecioPublicado } from '../comun/precio';
+
 /**
  * Un backend de mentira para las pruebas del navegador.
  *
@@ -447,6 +449,19 @@ function prestadorPublicoBase() {
   };
 }
 
+/** Un precio completo; sin cambios, a convenir. */
+export function precioDeEjemplo(cambios: Partial<PrecioPublicado> = {}): PrecioPublicado {
+  return {
+    precioReferencia: null,
+    moneda: 'NIO',
+    modalidadPrecio: 'A_CONVENIR',
+    unidadPrecio: null,
+    unidadPersonalizada: null,
+    precioNegociable: true,
+    ...cambios,
+  };
+}
+
 /** Resumen público de un servicio, como aparece en el listado. */
 export function servicioPublicoDeEjemplo(
   cambios: Partial<ReturnType<typeof servicioPublicoBase>> = {}
@@ -459,7 +474,7 @@ function servicioPublicoBase() {
     idServicioPublicado: 10,
     nombre: 'Reparación de fugas',
     descripcion: 'Reparo tuberías y fugas en el hogar.',
-    precioReferencia: null as number | null,
+    ...precioDeEjemplo(),
     idCategoriaServicio: 1,
     nombreCategoria: 'Hogar y mantenimiento',
     idSubcategoriaServicio: 1,
@@ -498,7 +513,7 @@ function servicioPropioBase() {
     idServicioPublicado: 10,
     nombre: 'Reparación de fugas',
     descripcion: 'Reparo tuberías y fugas en el hogar.',
-    precioReferencia: null as number | null,
+    ...precioDeEjemplo(),
     estado: 'INACTIVO' as 'ACTIVO' | 'INACTIVO',
     idCategoriaServicio: 1,
     nombreCategoria: 'Hogar y mantenimiento',

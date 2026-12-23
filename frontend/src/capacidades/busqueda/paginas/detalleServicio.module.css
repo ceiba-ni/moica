@@ -289,12 +289,18 @@
   gap: 0.125rem;
 }
 
-.etiquetaDesde {
-  color: var(--color-neutral-600);
-  font-size: var(--font-size-sm);
+.precio {
+  color: var(--color-neutral-800);
+  overflow-wrap: anywhere;
 }
 
-.monto {
+.negociacion {
+  color: var(--color-neutral-900);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.precio strong {
   font-family: var(--font-family-primary);
   font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-bold);

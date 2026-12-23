@@ -4,8 +4,8 @@ import {
   EstrellasCalificacion,
   IconoDeCategoria,
   InsigniaVerificado,
+  PrecioDeServicio,
 } from '../../../comun/componentes/ui';
-import { precioEnTarjeta } from '../presentacion';
 import { rutaDeDetalleDeServicio } from '../rutas';
 import type { ResumenPublicoDeServicio } from '../tipos';
 import estilos from './tarjeta.module.css';
@@ -18,7 +18,6 @@ import estilos from './tarjeta.module.css';
  * muestran la misma cifra.
  */
 export default function TarjetaDeServicio({ servicio }: { servicio: ResumenPublicoDeServicio }) {
-  const precio = precioEnTarjeta(servicio.precioReferencia);
   const estaVerificado = servicio.prestador.nivelVerificacion !== 'SIN_VERIFICAR';
 
   return (
@@ -52,15 +51,7 @@ export default function TarjetaDeServicio({ servicio }: { servicio: ResumenPubli
                   : servicio.reputacionPrestador.cantidad
               }
             />
-            <p className={estilos.precio}>
-              {precio.prefijo === null ? (
-                precio.valor
-              ) : (
-                <>
-                  {precio.prefijo} <span className={estilos.monto}>{precio.valor}</span>
-                </>
-              )}
-            </p>
+            <PrecioDeServicio precio={servicio} className={estilos.precio} />
           </div>
         </div>
       </Link>

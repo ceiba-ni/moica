@@ -1,3 +1,5 @@
+import type { PrecioPublicado } from '../../comun/precio';
+
 export type EstadoServicio = 'ACTIVO' | 'INACTIVO';
 
 export interface ImagenDeServicio {
@@ -8,11 +10,10 @@ export interface ImagenDeServicio {
   fechaCreacion: string;
 }
 
-export interface ServicioPropio {
+export interface ServicioPropio extends PrecioPublicado {
   idServicioPublicado: number;
   nombre: string;
   descripcion: string;
-  precioReferencia: number | null;
   estado: EstadoServicio;
   idCategoriaServicio: number;
   nombreCategoria: string;
@@ -23,11 +24,10 @@ export interface ServicioPropio {
   fechaActualizacion: string;
 }
 
-export interface DatosDeServicio {
+export interface DatosDeServicio extends PrecioPublicado {
   nombre: string;
   descripcion: string;
   idSubcategoriaServicio: number;
-  precioReferencia: number | null;
 }
 
 export interface CategoriaDeServicio {

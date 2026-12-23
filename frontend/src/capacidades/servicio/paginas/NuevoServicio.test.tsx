@@ -138,7 +138,8 @@ describe('Asistente de nuevo servicio', () => {
     expect(screen.getByText('foto-tuberias.jpg')).toBeVisible();
 
     await persona.click(screen.getByRole('button', { name: 'Siguiente' }));
-    await persona.click(await screen.findByRole('button', { name: 'Siguiente' }));
+    await persona.click(await screen.findByRole('radio', { name: /A convenir/ }));
+    await persona.click(screen.getByRole('button', { name: 'Siguiente' }));
 
     expect(await screen.findByText('1 foto lista para subir')).toBeVisible();
     await persona.click(screen.getByRole('button', { name: 'Publicar servicio' }));
@@ -184,7 +185,8 @@ describe('Asistente de nuevo servicio', () => {
       new File(['no-es-imagen'], 'foto.jpg', { type: 'image/jpeg' })
     );
     await persona.click(screen.getByRole('button', { name: 'Siguiente' }));
-    await persona.click(await screen.findByRole('button', { name: 'Siguiente' }));
+    await persona.click(await screen.findByRole('radio', { name: /A convenir/ }));
+    await persona.click(screen.getByRole('button', { name: 'Siguiente' }));
     await persona.click(await screen.findByRole('button', { name: 'Publicar servicio' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -194,27 +196,18 @@ describe('Asistente de nuevo servicio', () => {
     expect(screen.queryByText('¡Fotos subidas y servicio listo!')).not.toBeInTheDocument();
   });
 
-  it('rechaza un precio inválido y acepta el vacío como A convenir', async () => {
+  it('no asume una modalidad: exige elegirla antes de seguir', async () => {
     const persona = userEvent.setup();
     renderizarConProveedores(<App />, RUTA_NUEVO);
+    await llegarAlPrecio(persona);
 
-    await completarInformacion(persona);
-    await persona.click(screen.getByRole('button', { name: 'Siguiente' }));
-    await persona.type(await screen.findByLabelText('Descripción'), 'Reparo tuberías.');
     await persona.click(screen.getByRole('button', { name: 'Siguiente' }));
 
-    expect(await screen.findByLabelText('Precio de referencia')).toBeVisible();
-    expect(
-      screen.getByText('Si lo dejas vacío, en la búsqueda pública se mostrará como «A convenir».')
-    ).toBeVisible();
-
-    await persona.type(screen.getByLabelText('Precio de referencia'), '0');
-    await persona.click(screen.getByRole('button', { name: 'Siguiente' }));
-
-    expect(await screen.findByText('Si indicas un precio, debe ser mayor que cero.')).toBeVisible();
+    expect(await screen.findByText('Elegí cómo cobrás este servicio.')).toBeVisible();
     expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('Precio');
 
-    await persona.clear(screen.getByLabelText('Precio de referencia'));
+    await persona.click(screen.getByRole('radio', { name: /A convenir/ }));
+    expect(screen.queryByLabelText('Importe en córdobas')).not.toBeInTheDocument();
     await persona.click(screen.getByRole('button', { name: 'Siguiente' }));
 
     expect(await screen.findByRole('heading', { name: 'Revisión y confirmación' })).toBeVisible();
@@ -224,7 +217,50 @@ describe('Asistente de nuevo servicio', () => {
     expect(screen.getByText('Reparo tuberías.')).toBeVisible();
   });
 
-  it('crea un servicio inactivo y deja el precio vacío como nulo', async () => {
+  it('pide importe y unidad junto a su campo, y muestra cómo se va a leer', async () => {
+    const persona = userEvent.setup();
+    renderizarConProveedores(<App />, RUTA_NUEVO);
+    await llegarAlPrecio(persona);
+
+    await persona.click(screen.getByRole('radio', { name: /Desde/ }));
+    await persona.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+    expect(await screen.findByText('Escribí el importe en córdobas.')).toBeVisible();
+    expect(screen.getByLabelText('Importe mínimo en córdobas')).toBeInvalid();
+    expect(screen.getByText('Elegí por qué unidad cobrás.')).toBeVisible();
+    expect(screen.getByLabelText('Unidad')).toBeInvalid();
+
+    await persona.type(screen.getByLabelText('Importe mínimo en córdobas'), '900');
+    await persona.selectOptions(screen.getByLabelText('Unidad'), 'OTRA');
+    await persona.type(screen.getByLabelText('Nombre de la unidad'), 'persona');
+    expect(screen.getByText('Desde C$900 por persona', { ignore: 'strong' })).toBeVisible();
+    expect(screen.getByText(/Precio no negociable$/)).toBeVisible();
+
+    await persona.click(screen.getByRole('checkbox', { name: /negociable/ }));
+    expect(screen.getByText(/Precio negociable$/)).toBeVisible();
+  });
+
+  it('borra el nombre de la unidad y el importe cuando dejan de aplicar', async () => {
+    const persona = userEvent.setup();
+    renderizarConProveedores(<App />, RUTA_NUEVO);
+    await llegarAlPrecio(persona);
+
+    await persona.click(screen.getByRole('radio', { name: /Precio fijo/ }));
+    await persona.type(screen.getByLabelText('Importe en córdobas'), '900');
+    await persona.selectOptions(screen.getByLabelText('Unidad'), 'OTRA');
+    await persona.type(screen.getByLabelText('Nombre de la unidad'), 'persona');
+    await persona.selectOptions(screen.getByLabelText('Unidad'), 'HORA');
+    expect(screen.queryByLabelText('Nombre de la unidad')).not.toBeInTheDocument();
+    await persona.selectOptions(screen.getByLabelText('Unidad'), 'OTRA');
+    expect(screen.getByLabelText('Nombre de la unidad')).toHaveValue('');
+
+    await persona.click(screen.getByRole('radio', { name: /A convenir/ }));
+    await persona.click(screen.getByRole('radio', { name: /Precio fijo/ }));
+    expect(screen.getByLabelText('Importe en córdobas')).toHaveValue(null);
+    expect(screen.getByLabelText('Unidad')).toHaveValue('');
+  });
+
+  it('crea un servicio inactivo con su precio completo', async () => {
     const persona = userEvent.setup();
     const creado = servicioPropioDeEjemplo();
     api.responder('POST /api/prestador/servicios', { estado: 201, cuerpo: creado });
@@ -240,7 +276,11 @@ describe('Asistente de nuevo servicio', () => {
     );
     expect(screen.getByText('36/3000')).toBeVisible();
     await persona.click(screen.getByRole('button', { name: 'Siguiente' }));
-    await persona.click(await screen.findByRole('button', { name: 'Siguiente' }));
+    await persona.click(await screen.findByRole('radio', { name: /Desde/ }));
+    await persona.type(screen.getByLabelText('Importe mínimo en córdobas'), '499.99');
+    await persona.selectOptions(screen.getByLabelText('Unidad'), 'HORA');
+    await persona.click(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(await screen.findByText('Desde C$499.99 por hora')).toBeVisible();
     await persona.click(await screen.findByRole('button', { name: 'Publicar servicio' }));
 
     await waitFor(() => {
@@ -248,7 +288,12 @@ describe('Asistente de nuevo servicio', () => {
         nombre: 'Reparación de fugas',
         descripcion: 'Reparo tuberías y fugas en el hogar.',
         idSubcategoriaServicio: 1,
-        precioReferencia: null,
+        precioReferencia: 499.99,
+        moneda: 'NIO',
+        modalidadPrecio: 'DESDE',
+        unidadPrecio: 'HORA',
+        unidadPersonalizada: null,
+        precioNegociable: false,
       });
     });
 
@@ -285,4 +330,12 @@ async function completarInformacion(persona: ReturnType<typeof userEvent.setup>)
   });
   await persona.selectOptions(categoria, '1');
   await persona.selectOptions(screen.getByLabelText('Subcategoría'), '1');
+}
+
+async function llegarAlPrecio(persona: ReturnType<typeof userEvent.setup>) {
+  await completarInformacion(persona);
+  await persona.click(screen.getByRole('button', { name: 'Siguiente' }));
+  await persona.type(await screen.findByLabelText('Descripción'), 'Reparo tuberías.');
+  await persona.click(screen.getByRole('button', { name: 'Siguiente' }));
+  await screen.findByRole('group', { name: '¿Cómo cobrás este servicio?' });
 }

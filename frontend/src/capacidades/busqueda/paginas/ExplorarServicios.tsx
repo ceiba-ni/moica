@@ -17,10 +17,12 @@ import { RUTA_SERVICIOS } from '../../servicio';
 import { RUTA_SOLICITUDES } from '../../solicitud';
 import { ErrorDeApi } from '../../../comun/api';
 import { Boton, Entrada, IconoLupa, IconoPin, PieDePagina } from '../../../comun/componentes/ui';
+import { esTotalDelTrabajo } from '../../../comun/precio';
 import FiltrosPublicos from '../componentes/FiltrosPublicos';
 import TarjetaDeServicio from '../componentes/TarjetaDeServicio';
 import lista from '../componentes/tarjeta.module.css';
 import { useDepartamentosPublicos, useServiciosPublicos } from '../hooks/useBusquedaPublica';
+import { topeDePrecio } from '../presentacion';
 import type { FiltrosDeBusqueda } from '../tipos';
 import propios from './explorar.module.css';
 
@@ -57,12 +59,9 @@ function parametrosDesdeFiltros(filtros: FiltrosDeBusqueda): Record<string, stri
   if (filtros.idMunicipio !== '') {
     parametros.idMunicipio = filtros.idMunicipio;
   }
-  if (
-    filtros.precioMaximo &&
-    filtros.precioMaximo !== '' &&
-    filtros.precioMaximo !== 'cualquiera'
-  ) {
-    parametros.precioMaximo = filtros.precioMaximo;
+  const tope = topeDePrecio(filtros.precioMaximo);
+  if (tope !== null) {
+    parametros.precioMaximo = String(tope);
   }
   return parametros;
 }
@@ -89,23 +88,24 @@ export default function ExplorarServicios() {
     setBorrador(aplicados);
   }
 
+  // La API devuelve el listado completo, sin páginas, así que filtrar aquí no deja coincidencias
+  // fuera. Un mínimo, una tarifa o una referencia no prometen un total y A convenir no es cero.
+  const tope = topeDePrecio(aplicados.precioMaximo);
   const serviciosFiltrados = useMemo(() => {
     const todos = resultados.data ?? [];
-    if (
-      !aplicados.precioMaximo ||
-      aplicados.precioMaximo === '' ||
-      aplicados.precioMaximo === 'cualquiera'
-    ) {
-      return todos;
-    }
-    const tope = Number(aplicados.precioMaximo);
-    if (Number.isNaN(tope)) {
-      return todos;
-    }
-    return todos.filter(
-      (servicio) => servicio.precioReferencia !== null && Number(servicio.precioReferencia) <= tope
-    );
-  }, [resultados.data, aplicados.precioMaximo]);
+    return tope === null
+      ? todos
+      : todos.filter(
+          (servicio) =>
+            esTotalDelTrabajo(servicio) &&
+            servicio.precioReferencia !== null &&
+            servicio.precioReferencia <= tope
+        );
+  }, [resultados.data, tope]);
+  const sinTotalComparable =
+    tope === null
+      ? 0
+      : (resultados.data ?? []).filter((servicio) => !esTotalDelTrabajo(servicio)).length;
 
   function aplicar(siguientes?: FiltrosDeBusqueda) {
     const destino = siguientes ?? borrador;
@@ -135,6 +135,20 @@ export default function ExplorarServicios() {
         <main className={propios.principalExplorar}>
           <header className={propios.encabezadoDeResultados}>
             <h1 className={propios.tituloDeResultados}>Explorar servicios</h1>
+            {tope !== null && sinTotalComparable > 0 && (
+              <p className={propios.estado} role="status">
+                Fuera de la comparación:{' '}
+                {sinTotalComparable === 1 ? '1 servicio' : `${sinTotalComparable} servicios`} sin
+                precio fijo por trabajo (mínimos, tarifas, referencias o a convenir).{' '}
+                <button
+                  className={propios.reintentar}
+                  type="button"
+                  onClick={() => aplicar({ ...aplicados, precioMaximo: '' })}
+                >
+                  Quitar el tope
+                </button>
+              </p>
+            )}
           </header>
 
           {resultados.isPending && (

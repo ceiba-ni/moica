@@ -1,20 +1,17 @@
 import { IconoDeCategoria } from '../../../comun/componentes/ui';
+import { importeVisible } from '../../../comun/precio';
+import { topeDePrecio } from '../presentacion';
 import { useCategoriasPublicas, useDepartamentosPublicos } from '../hooks/useBusquedaPublica';
 import type { FiltrosDeBusqueda } from '../tipos';
 import propios from './filtros.module.css';
 
-const RANGOS_DE_PRECIO = [
-  { valor: 'cualquiera', etiqueta: 'Cualquiera' },
-  { valor: '200', etiqueta: 'Hasta C$200' },
-  { valor: '500', etiqueta: 'Hasta C$500' },
-  { valor: '1000', etiqueta: 'Hasta C$1.000' },
-] as const;
+const TOPES_DE_PRECIO = [200, 500, 1000];
 
 /**
  * Categorías y filtros del descubrimiento público.
  *
  * El texto de búsqueda vive en la barra superior. Aquí se elige oficio, zona y
- * un tope de precio. Las categorías salen del catálogo de la API: no hay lista
+ * un tope para el total. Las categorías salen del catálogo de la API: no hay lista
  * de respaldo en el cliente.
  */
 export default function FiltrosPublicos({
@@ -31,6 +28,12 @@ export default function FiltrosPublicos({
   const categorias = useCategoriasPublicas();
   const departamentos = useDepartamentosPublicos();
   const catalogo = categorias.data ?? [];
+  const tope = topeDePrecio(filtros.precioMaximo);
+  // Un enlace puede traer otro tope: se ofrece también para que la lista diga lo que se aplica.
+  const topes =
+    tope === null || TOPES_DE_PRECIO.includes(tope)
+      ? TOPES_DE_PRECIO
+      : [...TOPES_DE_PRECIO, tope].sort((a, b) => a - b);
 
   function elegirCategoria(idCategoria: string) {
     const siguientes: FiltrosDeBusqueda = {
@@ -137,25 +140,29 @@ export default function FiltrosPublicos({
 
         <div className={propios.campo}>
           <label className={propios.etiqueta} htmlFor="filtro-precio">
-            Precio
+            Total del trabajo
           </label>
           <select
             id="filtro-precio"
             className={propios.desplegable}
-            value={filtros.precioMaximo ?? 'cualquiera'}
+            value={tope ?? ''}
+            aria-describedby="pista-filtro-precio"
             onChange={(evento) => {
-              const valor = evento.target.value;
-              const siguientes = { ...filtros, precioMaximo: valor === 'cualquiera' ? '' : valor };
+              const siguientes = { ...filtros, precioMaximo: evento.target.value };
               onCambiar(siguientes);
               onAplicar(siguientes);
             }}
           >
-            {RANGOS_DE_PRECIO.map((rango) => (
-              <option key={rango.valor} value={rango.valor}>
-                {rango.etiqueta}
+            <option value="">Cualquiera</option>
+            {topes.map((valor) => (
+              <option key={valor} value={valor}>
+                Hasta {importeVisible(valor)}
               </option>
             ))}
           </select>
+          <p className={propios.pista} id="pista-filtro-precio">
+            Compara solo precios fijos por trabajo.
+          </p>
         </div>
 
         <button className={propios.quitar} type="button" onClick={onLimpiar}>

@@ -11,7 +11,9 @@ import {
   IconoPin,
   InsigniaVerificado,
   PieDePagina,
+  PrecioDeServicio,
 } from '../../../comun/componentes/ui';
+import { explicacionDelPrecio, negociacionVisible } from '../../../comun/precio';
 import { AccionDeSolicitud } from '../../solicitud';
 import InsigniaResponsable from '../componentes/InsigniaResponsable';
 import { useServicioPublico } from '../hooks/useBusquedaPublica';
@@ -20,7 +22,6 @@ import {
   etiquetaDeReputacion,
   nombreDelTipoPrestador,
   notaVisible,
-  precioEnTarjeta,
   SIN_CALIFICACIONES,
 } from '../presentacion';
 import { RUTA_EXPLORAR, rutaDePrestadorPublico } from '../rutas';
@@ -234,7 +235,7 @@ function GaleriaDeServicio({
 function FichaDeContratacion({ servicio }: { servicio: DetallePublicoDeServicio }) {
   const [guardado, setGuardado] = useState(false);
   const prestador = servicio.prestador;
-  const precio = precioEnTarjeta(servicio.precioReferencia);
+  const negociacion = negociacionVisible(servicio);
   const reputacion = servicio.reputacionPrestador;
   const nota = notaVisible(reputacion.promedio);
 
@@ -275,10 +276,9 @@ function FichaDeContratacion({ servicio }: { servicio: DetallePublicoDeServicio 
       </div>
 
       <div className={estilos.bloqueDePrecio}>
-        {precio.prefijo !== null ? (
-          <span className={estilos.etiquetaDesde}>{precio.prefijo}</span>
-        ) : null}
-        <p className={estilos.monto}>{precio.valor}</p>
+        <PrecioDeServicio precio={servicio} className={estilos.precio} />
+        <p className={estilos.subtitulo}>{explicacionDelPrecio(servicio)}</p>
+        {negociacion !== null && <p className={estilos.negociacion}>{negociacion}</p>}
       </div>
 
       <p className={estilos.subtitulo}>{servicio.nombreSubcategoria}</p>
