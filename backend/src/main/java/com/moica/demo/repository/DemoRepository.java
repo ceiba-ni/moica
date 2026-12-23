@@ -187,32 +187,76 @@ public class DemoRepository {
     return jdbc.queryForObject(
         """
         INSERT INTO servicio_publicado
-          (id_prestador, id_subcategoria_servicio, nombre, descripcion, precio_referencia, estado)
-        VALUES (?, ?, ?, ?, ?, 'ACTIVO') RETURNING id_servicio_publicado
+          (id_prestador, id_subcategoria_servicio, nombre, descripcion, precio_referencia,
+           modalidad_precio, unidad_precio, unidad_personalizada, precio_negociable, estado)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVO') RETURNING id_servicio_publicado
         """,
         Long.class,
         prestador,
         subcategoria,
         s.nombre(),
         s.descripcion(),
-        s.precio());
+        s.precio().importe(),
+        nombre(s.precio().modalidadIndicada()),
+        nombre(s.precio().unidad()),
+        s.precio().unidadPersonalizada(),
+        s.precio().negociableIndicado());
   }
 
+  /** El precio queda fuera: solo se clasifica una vez, con {@link #clasificarPrecio}. */
   public void sincronizarServicio(Long id, Servicio s) {
     jdbc.update(
         """
-        UPDATE servicio_publicado SET nombre = ?, descripcion = ?, precio_referencia = ?,
+        UPDATE servicio_publicado SET nombre = ?, descripcion = ?,
           estado = 'ACTIVO', fecha_actualizacion = CURRENT_TIMESTAMP
         WHERE id_servicio_publicado = ? AND
-          (nombre, descripcion, precio_referencia, estado) IS DISTINCT FROM (?, ?, ?, 'ACTIVO')
+          (nombre, descripcion, estado) IS DISTINCT FROM (?, ?, 'ACTIVO')
         """,
         s.nombre(),
         s.descripcion(),
-        s.precio(),
         id,
         s.nombre(),
-        s.descripcion(),
-        s.precio());
+        s.descripcion());
+  }
+
+  /**
+   * Da modalidad y unidad a un servicio sembrado antes de {@code V32}. Exige que siga sin modalidad
+   * y con el importe original: un precio editado o ya clasificado no se toca.
+   */
+  public void clasificarPrecio(Long id, Servicio s) {
+    jdbc.update(
+        """
+        UPDATE servicio_publicado SET modalidad_precio = ?, unidad_precio = ?,
+          unidad_personalizada = ?, precio_negociable = ?, fecha_actualizacion = CURRENT_TIMESTAMP
+        WHERE id_servicio_publicado = ? AND modalidad_precio IS NULL AND precio_referencia = ?
+        """,
+        nombre(s.precio().modalidadIndicada()),
+        nombre(s.precio().unidad()),
+        s.precio().unidadPersonalizada(),
+        s.precio().negociableIndicado(),
+        id,
+        s.precio().importe());
+  }
+
+  public boolean conservaElPrecioDeLaSemilla(Long id, Servicio s) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            """
+            SELECT (precio_referencia, modalidad_precio, unidad_precio, unidad_personalizada)
+              IS NOT DISTINCT FROM
+              (CAST(? AS numeric), CAST(? AS varchar), CAST(? AS varchar), CAST(? AS varchar))
+            FROM servicio_publicado WHERE id_servicio_publicado = ?
+            """,
+            Boolean.class,
+            s.precio().importe(),
+            nombre(s.precio().modalidadIndicada()),
+            nombre(s.precio().unidad()),
+            s.precio().unidadPersonalizada(),
+            id));
+  }
+
+  private static String nombre(Enum<?> valor) {
+    return valor == null ? null : valor.name();
   }
 
   public List<Long> imagenes(Long servicio, int orden) {

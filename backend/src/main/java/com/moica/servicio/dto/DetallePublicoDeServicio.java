@@ -3,15 +3,17 @@ package com.moica.servicio.dto;
 import com.moica.calificacion.dto.ReputacionPorRol;
 import com.moica.catalogo.dto.ClasificacionDeServicio;
 import com.moica.prestador.dto.DatosPublicosDePrestador;
+import com.moica.servicio.entity.ModalidadPrecio;
+import com.moica.servicio.entity.Moneda;
 import com.moica.servicio.entity.ServicioPublicado;
+import com.moica.servicio.entity.UnidadPrecio;
 import java.math.BigDecimal;
 import java.util.List;
 
 /**
  * Detalle público de un servicio visible.
  *
- * <p>{@code admiteContratacion} avisa si hoy se podría solicitar. No revela contactos. {@code
- * precioReferencia} nulo se presenta como «A convenir» en la interfaz, no en este campo.
+ * <p>{@code admiteContratacion} avisa si hoy se podría solicitar. No revela contactos.
  *
  * <p>{@code reputacionPrestador} es el agregado de quien publica el servicio, con su promedio, su
  * cantidad y su desglose por estrellas. No lleva comentarios ni identidades de quienes calificaron:
@@ -22,6 +24,11 @@ public record DetallePublicoDeServicio(
     String nombre,
     String descripcion,
     BigDecimal precioReferencia,
+    Moneda moneda,
+    ModalidadPrecio modalidadPrecio,
+    UnidadPrecio unidadPrecio,
+    String unidadPersonalizada,
+    Boolean precioNegociable,
     Short idCategoriaServicio,
     String nombreCategoria,
     Integer idSubcategoriaServicio,
@@ -45,7 +52,12 @@ public record DetallePublicoDeServicio(
         servicio.getIdServicioPublicado(),
         servicio.getNombre(),
         servicio.getDescripcion(),
-        servicio.getPrecioReferencia(),
+        servicio.getPrecio().importe(),
+        servicio.getPrecio().moneda(),
+        servicio.getPrecio().modalidad(),
+        servicio.getPrecio().unidad(),
+        servicio.getPrecio().unidadPersonalizada(),
+        servicio.getPrecio().negociable(),
         clasificacion.idCategoriaServicio(),
         clasificacion.nombreCategoria(),
         clasificacion.idSubcategoriaServicio(),

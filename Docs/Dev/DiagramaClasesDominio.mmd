@@ -160,10 +160,20 @@ classDiagram
         +Long id
         +String nombre
         +String descripcion
-        +BigDecimal precioReferencia
+        +PrecioDeServicio precio
         +EstadoServicio estado
         +actualizar()
         +cambiarEstado(EstadoServicio)
+    }
+
+    class PrecioDeServicio {
+        <<value object>>
+        +BigDecimal importe
+        +Moneda moneda
+        +ModalidadPrecio modalidad
+        +UnidadPrecio unidad
+        +String unidadPersonalizada
+        +Boolean negociable
     }
 
     class ImagenServicioPublicado {
@@ -334,6 +344,29 @@ classDiagram
         INACTIVO
     }
 
+    class Moneda {
+        <<enumeration>>
+        NIO
+    }
+
+    class ModalidadPrecio {
+        <<enumeration>>
+        FIJO
+        DESDE
+        A_CONVENIR
+        REFERENCIA
+    }
+
+    class UnidadPrecio {
+        <<enumeration>>
+        TRABAJO
+        HORA
+        DIA
+        UNIDAD
+        METRO_CUADRADO
+        OTRA
+    }
+
     class EstadoSolicitud {
         <<enumeration>>
         PENDIENTE
@@ -422,6 +455,7 @@ classDiagram
     Usuario "0..*" --> "0..*" PerfilPrestador : guarda
     CategoriaServicio "1" o-- "0..*" SubcategoriaServicio : agrupa
     SubcategoriaServicio "1" o-- "0..*" ServicioPublicado : clasifica
+    ServicioPublicado "1" *-- "1" PrecioDeServicio : cobra
     ServicioPublicado "1" *-- "0..*" ImagenServicioPublicado : ilustra
 
     %% ==========================================

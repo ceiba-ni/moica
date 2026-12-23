@@ -141,7 +141,7 @@ flowchart LR
 * **Monorepo unificado:** Frontend (`frontend/`), backend (`backend/`) y especificaciones (`Docs/`) conviven en el mismo árbol, sincronizando contratos y tipos de forma atómica.
 * **Mismo origen en producción (*Same-Origin*):** Nginx sirve la PWA y enruta `/api/*` hacia el backend en el mismo host. Erradica CORS en producción y habilita cookies de sesión `HttpOnly`, `SameSite=Lax` y `Secure`.
 * **Cloudflare R2 para almacenamiento de objetos:** Sin binarios en PostgreSQL. Dos buckets estrictamente segregados mediante compatibilidad S3: **Público** (imágenes con entrega directa) y **Privado** (expedientes de identidad sin acceso anónimo, servidos exclusivamente mediante URLs temporales prefirmadas de 5 minutos generadas con `S3Presigner`).
-* **Flyway para migraciones versionadas:** 16 scripts SQL versionados (`V10` a `V90`) ejecutados al arranque con validación estricta de Hibernate (`ddl-auto=validate`).
+* **Flyway para migraciones versionadas:** 18 scripts SQL versionados (`V10` a `V90`) ejecutados al arranque con validación estricta de Hibernate (`ddl-auto=validate`).
 * **Docker para construcción y empaquetado:** *Multi-stage builds* reproducibles sobre imágenes base ligeras (Eclipse Temurin JRE 21 y Nginx Alpine).
 
 ---
@@ -197,7 +197,7 @@ moica/
 │       │   ├── solicitud/         # Máquina de estados de contratación e historial
 │       │   ├── usuario/           # Cuentas, roles y estados disciplinarios
 │       │   └── verificacion/      # Expedientes documentales y validación de insignias
-│       └── main/resources/db/     # 16 migraciones Flyway versionadas (V10 a V90)
+│       └── main/resources/db/     # 18 migraciones Flyway versionadas (V10 a V90)
 ├── frontend/                      # Cliente PWA con React 19 y TypeScript
 │   ├── Dockerfile                 # Multi-stage build con Nginx Alpine de producción
 │   ├── package.json               # Dependencias npm y scripts de compilación
@@ -421,6 +421,11 @@ curl -X GET "http://localhost:8080/api/servicios?texto=laptops&idMunicipio=3"
     "nombre": "Diagnóstico y mantenimiento de laptops",
     "descripcion": "Revisión de fallas, limpieza interna y mantenimiento preventivo desde C$800. Repuestos y recuperación de información requieren presupuesto previo. Servicio ficticio para demostración.",
     "precioReferencia": 800.00,
+    "moneda": "NIO",
+    "modalidadPrecio": "DESDE",
+    "unidadPrecio": "TRABAJO",
+    "unidadPersonalizada": null,
+    "precioNegociable": false,
     "idCategoriaServicio": 3,
     "nombreCategoria": "Tecnología y servicios digitales",
     "idSubcategoriaServicio": 7,

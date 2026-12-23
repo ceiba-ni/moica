@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from '../../../App';
@@ -9,12 +10,20 @@ import {
   cuerpoDeError,
   detallePublicoDeServicioDeEjemplo,
   instalarApiFalsa,
+  precioDeEjemplo,
   reputacionVaciaDeEjemplo,
   servicioPublicoDeEjemplo,
   sesionDeEjemplo,
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
+import type { PrecioPublicado } from '../../../comun/precio';
 import { renderizarConProveedores } from '../../../pruebas/utilidades';
+
+/** La dirección que quedaría al copiar el enlace. */
+function Ubicacion() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="ubicacion">{pathname + search}</output>;
+}
 
 describe('Explorar servicios', () => {
   let api: ApiFalsa;
@@ -78,7 +87,9 @@ describe('Explorar servicios', () => {
         servicioPublicoDeEjemplo({
           idServicioPublicado: 11,
           nombre: 'Instalación eléctrica',
-          precioReferencia: 450,
+          modalidadPrecio: 'FIJO',
+          unidadPrecio: 'HORA',
+          precioReferencia: 499.99,
           nombreSubcategoria: 'Electricidad',
         }),
       ],
@@ -88,12 +99,117 @@ describe('Explorar servicios', () => {
 
     expect(await screen.findByRole('heading', { name: 'Reparación de fugas' })).toBeVisible();
     expect(screen.getByText('A convenir')).toBeVisible();
-    expect(screen.getByText('C$450')).toBeVisible();
+    expect(screen.getByText('C$499.99').parentElement).toHaveTextContent(/^C\$499\.99 por hora$/);
     expect(screen.getAllByText('Verificado').length).toBeGreaterThan(0);
     expect(screen.queryByText(/@moica\.test/)).not.toBeInTheDocument();
     expect(screen.queryByText(/correo/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/teléfono/i)).not.toBeInTheDocument();
   });
+
+  it('el tope compara solo totales y avisa lo que deja fuera', async () => {
+    const persona = userEvent.setup();
+    const publicado = (id: number, nombre: string, precio: Partial<PrecioPublicado>) =>
+      servicioPublicoDeEjemplo({
+        idServicioPublicado: id,
+        nombre,
+        ...precioDeEjemplo({ modalidadPrecio: 'FIJO', unidadPrecio: 'TRABAJO', ...precio }),
+      });
+    api.responder('GET /api/servicios', {
+      estado: 200,
+      cuerpo: [
+        publicado(1, 'Total justo', { precioReferencia: 500 }),
+        publicado(2, 'Total mayor', { precioReferencia: 500.01 }),
+        publicado(3, 'Tarifa por hora', { precioReferencia: 150, unidadPrecio: 'HORA' }),
+        publicado(4, 'Mínimo', { precioReferencia: 450, modalidadPrecio: 'DESDE' }),
+        publicado(5, 'Referencia', {
+          precioReferencia: 100,
+          modalidadPrecio: 'REFERENCIA',
+          unidadPrecio: null,
+          precioNegociable: null,
+        }),
+        servicioPublicoDeEjemplo({ idServicioPublicado: 6, nombre: 'Sin importe' }),
+      ],
+    });
+
+    renderizarConProveedores(<App />, '/explorar?precioMaximo=500');
+
+    expect(await screen.findByRole('heading', { name: 'Total justo' })).toBeVisible();
+    for (const fuera of ['Total mayor', 'Tarifa por hora', 'Mínimo', 'Referencia', 'Sin importe']) {
+      expect(screen.queryByRole('heading', { name: fuera })).not.toBeInTheDocument();
+    }
+    expect(screen.getByText(/Fuera de la comparación: 4 servicios sin precio fijo/)).toBeVisible();
+
+    await persona.click(screen.getByRole('button', { name: 'Quitar el tope' }));
+
+    expect(await screen.findByRole('heading', { name: 'Sin importe' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Tarifa por hora' })).toBeVisible();
+    expect(screen.queryByText(/Fuera de la comparación/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['300', '300', 'C$300'],
+    ['0.01', '0.01', 'C$0.01'],
+    ['499.90', '499.9', 'C$499.90'],
+    ['0500', '500', 'C$500'],
+    ['9999999999.99', '9999999999.99', 'C$9,999,999,999.99'],
+  ])('un enlace con precioMaximo=%s aplica lo que muestra', async (enlace, valor, texto) => {
+    const importe = Number(enlace);
+    api.responder('GET /api/servicios', {
+      estado: 200,
+      cuerpo: [
+        servicioPublicoDeEjemplo({
+          ...precioDeEjemplo({
+            modalidadPrecio: 'FIJO',
+            unidadPrecio: 'TRABAJO',
+            precioReferencia: importe,
+          }),
+          nombre: 'Justo en el tope',
+        }),
+      ],
+    });
+
+    renderizarConProveedores(<App />, `/explorar?precioMaximo=${enlace}`);
+
+    const selector = await screen.findByLabelText('Total del trabajo');
+    expect(selector).toHaveValue(valor);
+    expect(within(selector).getByRole('option', { selected: true })).toHaveTextContent(texto);
+    expect(await screen.findByRole('heading', { name: 'Justo en el tope' })).toBeVisible();
+    expect(screen.queryByText(/no es un importe válido/)).not.toBeInTheDocument();
+  });
+
+  it.each(['499.999', '0.001', '0x100', '1e3', '0', '-5', '10000000000', 'cualquiera'])(
+    'un enlace con precioMaximo=%s no filtra, lo avisa y conserva lo demás',
+    async (enlace) => {
+      const persona = userEvent.setup();
+      api.responder('GET /api/servicios?texto=pared&idMunicipio=1', {
+        estado: 200,
+        cuerpo: [servicioPublicoDeEjemplo({ nombre: 'Sin importe' })],
+      });
+
+      renderizarConProveedores(
+        <>
+          <App />
+          <Ubicacion />
+        </>,
+        `/explorar?texto=pared&precioMaximo=${enlace}&idMunicipio=1`
+      );
+
+      expect(
+        await screen.findByText(/no es un importe válido, así que no se aplicó/)
+      ).toBeVisible();
+      expect(screen.getByLabelText('Total del trabajo')).toHaveValue('');
+      expect(await screen.findByRole('heading', { name: 'Sin importe' })).toBeVisible();
+      expect(screen.getByLabelText('Buscar servicios')).toHaveValue('pared');
+      expect(screen.queryByText(/Fuera de la comparación/)).not.toBeInTheDocument();
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent(
+        '/explorar?texto=pared&idMunicipio=1'
+      );
+
+      await persona.selectOptions(screen.getByLabelText('Total del trabajo'), '500');
+      expect(screen.queryByText(/no es un importe válido/)).not.toBeInTheDocument();
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent('precioMaximo=500');
+    }
+  );
 
   it('lee el texto inicial desde la dirección y pide ese filtro', async () => {
     api.responder('GET /api/servicios?texto=fuga', { estado: 200, cuerpo: [] });

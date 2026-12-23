@@ -30,7 +30,7 @@ const RECORRIDOS = [
     titulo: 'Tu taller presta servicios de reparación',
     pasos: [
       'Creá tu perfil de prestador con el nombre de tu taller y tu municipio. Podés armarlo completo antes de que lo vea nadie.',
-      'Preparate el servicio: nombre, descripción y, si querés, un precio de referencia. Queda guardado sin publicarse.',
+      'Preparate el servicio: nombre, descripción y precio (fijo, desde un mínimo o a convenir). Queda guardado sin publicarse.',
       'Pedí la verificación básica. Cuando la aprueban, podés activar el servicio y empezar a recibir solicitudes.',
     ],
     accion: 'Convertite en prestador',

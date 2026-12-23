@@ -12,9 +12,12 @@ import {
   IconoX,
 } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
+import { negociacionVisible, precioVisible } from '../../../comun/precio';
 import { subirImagenDeServicio } from '../api';
 import {
+  CAMPOS_DE_PRECIO,
   esquemaDeServicio,
+  leerPrecio,
   type CamposDeServicio,
   type DatosValidadosDeServicio,
 } from '../esquemas';
@@ -24,9 +27,9 @@ import {
   useCreacionDeServicio,
 } from '../hooks/useServiciosPropios';
 import propios from '../paginas/servicios.module.css';
-import { precioPropio } from '../presentacion';
 import { RUTA_SERVICIOS } from '../rutas';
 import type { ServicioPropio } from '../tipos';
+import CamposDePrecio from './CamposDePrecio';
 import IndicadorDePasos, { type PasoDePublicacion } from './IndicadorDePasos';
 
 const MAXIMO_DE_DESCRIPCION = 3000;
@@ -40,7 +43,7 @@ const LARGO_DEL_EXTRACTO = 160;
  * campos sueltos.
  *
  * La categoría solo filtra el segundo selector; lo que se envía es la subcategoría.
- * El precio vacío viaja como nulo: «A convenir» es presentación, no un valor de la API.
+ * El precio completo vive en `CamposDePrecio`, igual para publicar y para editar.
  */
 export default function FormularioDeServicio({
   servicio,
@@ -79,6 +82,20 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
     };
   }, [urlsPrevia]);
 
+  const formulario = useForm<CamposDeServicio, unknown, DatosValidadosDeServicio>({
+    resolver: zodResolver(esquemaDeServicio),
+    mode: 'onBlur',
+    defaultValues: {
+      nombre: '',
+      descripcion: '',
+      idSubcategoriaServicio: '',
+      modalidadPrecio: '',
+      precioReferencia: '',
+      unidadPrecio: '',
+      unidadPersonalizada: '',
+      precioNegociable: false,
+    },
+  });
   const {
     register,
     handleSubmit,
@@ -87,21 +104,12 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
     trigger,
     control,
     formState: { errors },
-  } = useForm<CamposDeServicio, unknown, DatosValidadosDeServicio>({
-    resolver: zodResolver(esquemaDeServicio),
-    mode: 'onBlur',
-    defaultValues: {
-      nombre: '',
-      descripcion: '',
-      idSubcategoriaServicio: '',
-      precioReferencia: '',
-    },
-  });
+  } = formulario;
 
   const nombre = useWatch({ control, name: 'nombre' });
   const descripcion = useWatch({ control, name: 'descripcion' });
   const idSubcategoriaServicio = useWatch({ control, name: 'idSubcategoriaServicio' });
-  const precioReferencia = useWatch({ control, name: 'precioReferencia' });
+  const lecturaDelPrecio = leerPrecio(useWatch({ control }) as CamposDeServicio);
 
   const subcategorias = useMemo(() => {
     const lista = categorias.data ?? [];
@@ -157,34 +165,26 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
   }
 
   const publicar = handleSubmit((campos) => {
-    creacion.mutate(
-      {
-        nombre: campos.nombre,
-        descripcion: campos.descripcion,
-        idSubcategoriaServicio: campos.idSubcategoriaServicio,
-        precioReferencia: campos.precioReferencia,
-      },
-      {
-        onSuccess: async (creado) => {
-          if (fotos.length > 0) {
-            setSubiendoFotos(true);
-            let fallidas = 0;
-            for (const foto of fotos) {
-              try {
-                await subirImagenDeServicio(creado.idServicioPublicado, foto, '');
-              } catch {
-                // El servicio ya existe: una foto rechazada no lo bloquea, pero se avisa.
-                fallidas += 1;
-              }
+    creacion.mutate(campos, {
+      onSuccess: async (creado) => {
+        if (fotos.length > 0) {
+          setSubiendoFotos(true);
+          let fallidas = 0;
+          for (const foto of fotos) {
+            try {
+              await subirImagenDeServicio(creado.idServicioPublicado, foto, '');
+            } catch {
+              // El servicio ya existe: una foto rechazada no lo bloquea, pero se avisa.
+              fallidas += 1;
             }
-            setFotosFallidas(fallidas);
-            setSubiendoFotos(false);
           }
-          setServicioCreado(creado);
-        },
-        onError: anotarErrores,
-      }
-    );
+          setFotosFallidas(fallidas);
+          setSubiendoFotos(false);
+        }
+        setServicioCreado(creado);
+      },
+      onError: anotarErrores,
+    });
 
     function anotarErrores(fallo: Error) {
       if (!(fallo instanceof ErrorDeApi)) {
@@ -233,7 +233,7 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
       return trigger('descripcion');
     }
     if (paso === 3) {
-      return trigger('precioReferencia');
+      return trigger([...CAMPOS_DE_PRECIO]);
     }
     return true;
   }
@@ -254,7 +254,6 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
   const registroDeNombre = register('nombre');
   const registroDeDescripcion = register('descripcion');
   const registroDeSubcategoria = register('idSubcategoriaServicio');
-  const registroDePrecio = register('precioReferencia');
 
   return (
     <form className={propios.formularioAsistente} onSubmit={alEnviar} noValidate>
@@ -492,28 +491,8 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
 
       {paso === 3 && (
         <div className={propios.cuerpoDePaso}>
-          <h2 className={propios.tituloDePaso}>Precio de referencia</h2>
-          <div className={propios.campoAsistente}>
-            <label className={propios.etiquetaAsistente} htmlFor="precio-servicio">
-              Precio de referencia
-            </label>
-            <div className={propios.campoDePrecio}>
-              <Entrada
-                id="precio-servicio"
-                type="number"
-                inputMode="decimal"
-                min="0.01"
-                step="0.01"
-                icono={<span className={propios.prefijoMoneda}>C$</span>}
-                mensajeDeError={errors.precioReferencia?.message}
-                aria-describedby={errors.precioReferencia ? undefined : 'pista-precio-servicio'}
-                {...registroDePrecio}
-              />
-            </div>
-            <p className={propios.pistaAsistente} id="pista-precio-servicio">
-              Si lo dejas vacío, en la búsqueda pública se mostrará como «A convenir».
-            </p>
-          </div>
+          <h2 className={propios.tituloDePaso}>Precio</h2>
+          <CamposDePrecio formulario={formulario} />
         </div>
       )}
 
@@ -559,7 +538,14 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
             </div>
             <div className={propios.filaDeResumen}>
               <p className={propios.etiquetaDeResumen}>Precio</p>
-              <p className={propios.valorDeResumen}>{textoDePrecio(precioReferencia)}</p>
+              <p className={propios.valorDeResumen}>
+                {'precio' in lecturaDelPrecio ? precioVisible(lecturaDelPrecio.precio) : '—'}
+              </p>
+              {'precio' in lecturaDelPrecio && (
+                <p className={propios.pistaAsistente}>
+                  {negociacionVisible(lecturaDelPrecio.precio)}
+                </p>
+              )}
             </div>
             <div className={propios.filaDeResumen}>
               <p className={propios.etiquetaDeResumen}>Descripción</p>
@@ -631,6 +617,21 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
   const categorias = useCategoriasDeServicio();
   const actualizacion = useActualizacionDeServicio();
 
+  const formulario = useForm<CamposDeServicio, unknown, DatosValidadosDeServicio>({
+    resolver: zodResolver(esquemaDeServicio),
+    mode: 'onBlur',
+    defaultValues: {
+      nombre: servicio.nombre,
+      descripcion: servicio.descripcion,
+      idSubcategoriaServicio: String(servicio.idSubcategoriaServicio),
+      modalidadPrecio: servicio.modalidadPrecio,
+      precioReferencia: servicio.precioReferencia === null ? '' : String(servicio.precioReferencia),
+      unidadPrecio: servicio.unidadPrecio ?? '',
+      unidadPersonalizada: servicio.unidadPersonalizada ?? '',
+      precioNegociable:
+        servicio.modalidadPrecio !== 'A_CONVENIR' && servicio.precioNegociable === true,
+    },
+  });
   const {
     register,
     handleSubmit,
@@ -638,16 +639,7 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
     setValue,
     control,
     formState: { errors },
-  } = useForm<CamposDeServicio, unknown, DatosValidadosDeServicio>({
-    resolver: zodResolver(esquemaDeServicio),
-    mode: 'onBlur',
-    defaultValues: {
-      nombre: servicio.nombre,
-      descripcion: servicio.descripcion,
-      idSubcategoriaServicio: String(servicio.idSubcategoriaServicio),
-      precioReferencia: servicio.precioReferencia === null ? '' : String(servicio.precioReferencia),
-    },
-  });
+  } = formulario;
 
   const descripcion = useWatch({ control, name: 'descripcion' }) ?? '';
   const [idCategoria, setIdCategoria] = useState(String(servicio.idCategoriaServicio));
@@ -676,12 +668,7 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
     actualizacion.mutate(
       {
         idServicio: servicio.idServicioPublicado,
-        datos: {
-          nombre: campos.nombre,
-          descripcion: campos.descripcion,
-          idSubcategoriaServicio: campos.idSubcategoriaServicio,
-          precioReferencia: campos.precioReferencia,
-        },
+        datos: campos,
       },
       { onError: anotarErrores }
     );
@@ -704,7 +691,6 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
   const registroDeNombre = register('nombre');
   const registroDeDescripcion = register('descripcion');
   const registroDeSubcategoria = register('idSubcategoriaServicio');
-  const registroDePrecio = register('precioReferencia');
 
   return (
     <section className={propios.tarjetaDeEdicion} aria-labelledby="titulo-datos-del-servicio">
@@ -796,27 +782,14 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
           </div>
         </div>
 
-        <div className={propios.campoAsistente}>
-          <label className={propios.etiquetaAsistente} htmlFor="precio-servicio">
-            Precio orientativo
-          </label>
-          <div className={propios.campoDePrecio}>
-            <Entrada
-              id="precio-servicio"
-              type="number"
-              inputMode="decimal"
-              min="0.01"
-              step="0.01"
-              icono={<span className={propios.prefijoMoneda}>C$</span>}
-              mensajeDeError={errors.precioReferencia?.message}
-              aria-describedby={errors.precioReferencia ? undefined : 'pista-precio-servicio'}
-              {...registroDePrecio}
-            />
-          </div>
-          <p className={propios.pistaAsistente} id="pista-precio-servicio">
-            Si lo dejas vacío, en el descubrimiento se mostrará como «A convenir».
-          </p>
-        </div>
+        <CamposDePrecio
+          formulario={formulario}
+          importeAnterior={
+            servicio.modalidadPrecio === 'REFERENCIA'
+              ? (servicio.precioReferencia ?? undefined)
+              : undefined
+          }
+        />
 
         <div className={propios.campoAsistente}>
           <div className={propios.cabeceraDeDescripcion}>
@@ -856,27 +829,22 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
   );
 }
 
-function esCampoDelFormulario(
-  campo: string
-): campo is 'nombre' | 'descripcion' | 'idSubcategoriaServicio' | 'precioReferencia' {
-  return (
-    campo === 'nombre' ||
-    campo === 'descripcion' ||
-    campo === 'idSubcategoriaServicio' ||
-    campo === 'precioReferencia'
-  );
+const CAMPOS_DEL_FORMULARIO: readonly string[] = [
+  'nombre',
+  'descripcion',
+  'idSubcategoriaServicio',
+  ...CAMPOS_DE_PRECIO,
+];
+
+function esCampoDelFormulario(campo: string): campo is keyof CamposDeServicio {
+  return CAMPOS_DEL_FORMULARIO.includes(campo);
 }
 
-function pasoDeCampo(
-  campo: 'nombre' | 'descripcion' | 'idSubcategoriaServicio' | 'precioReferencia'
-): PasoDePublicacion {
+function pasoDeCampo(campo: keyof CamposDeServicio): PasoDePublicacion {
   if (campo === 'descripcion') {
     return 2;
   }
-  if (campo === 'precioReferencia') {
-    return 3;
-  }
-  return 1;
+  return campo === 'nombre' || campo === 'idSubcategoriaServicio' ? 1 : 3;
 }
 
 function textoOVacio(valor: string): string {
@@ -889,18 +857,6 @@ function textoDeCategoria(categoria: string | undefined, subcategoria: string | 
     return `${categoria} · ${subcategoria}`;
   }
   return subcategoria ?? categoria ?? '—';
-}
-
-function textoDePrecio(valor: string): string {
-  const recortado = valor.trim();
-  if (recortado === '') {
-    return precioPropio(null);
-  }
-  const numero = Number(recortado);
-  if (!Number.isFinite(numero) || numero <= 0) {
-    return recortado;
-  }
-  return precioPropio(numero);
 }
 
 function extracto(texto: string): string {

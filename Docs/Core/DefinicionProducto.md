@@ -278,11 +278,21 @@ Cada publicación representará un servicio concreto ofrecido por un prestador. 
 - Nombre del servicio.
 - Descripción.
 - Subcategoría principal.
-- Precio de referencia opcional.
+- Precio: fijo, desde un mínimo o a convenir.
 - Varias imágenes opcionales.
 - Estado de publicación.
 
-Si el prestador no indica un precio de referencia, la interfaz mostrará “A convenir”. Cuando corresponda, el precio podrá presentarse como una referencia o como un valor “desde”; no representará todavía una cotización final ni un pago dentro de Moica.
+El precio se publica en córdobas (NIO, C$), la única moneda, y dice qué significa el importe antes de solicitar:
+
+- **Fijo**: se cobra exactamente ese importe por la unidad indicada.
+- **Desde**: es un mínimo; el total puede ser mayor.
+- **A convenir**: no hay importe ni unidad, y se negocia por definición.
+
+La modalidad y la unidad son independientes. Fijo y Desde exigen un importe y una unidad: por trabajo, hora, día, unidad, metro cuadrado (m²) u otra que el prestador nombra en hasta 30 caracteres, siempre que no repita una de las anteriores. También indican si el precio es negociable; es un aviso y no limita ninguna acción. Por ejemplo: «C$250 por trabajo», «C$150 por hora», «Desde C$900 por persona». Los materiales y el transporte se aclaran en la descripción.
+
+Un importe publicado antes de que existieran las modalidades se muestra como «C$500 de referencia» hasta que el prestador diga qué significa. Moica no lo deduce. Ningún precio es una cotización final ni un pago dentro de Moica.
+
+En la búsqueda, el tope de precio compara solo totales: precios fijos por trabajo. Los mínimos, las tarifas por otra unidad, las referencias y los servicios a convenir quedan fuera de esa comparación, y la página lo avisa.
 
 La clasificación utilizará categorías generales y subcategorías. Cada servicio pertenecerá a una sola subcategoría principal, y cada subcategoría pertenecerá a una categoría general. Esta estructura permitirá búsquedas más precisas sin asignar múltiples categorías al mismo servicio durante el MVP.
 
@@ -620,7 +630,7 @@ Estas funciones podrán evaluarse para versiones futuras sin comprometer el alca
 18. Los documentos del expediente son privados: solo su propietario consulta los metadatos y solo un administrador con segundo factor verificado abre los archivos; la insignia es lo único público.
 19. Un prestador puede publicar múltiples servicios.
 20. Cada servicio pertenece a una subcategoría principal y puede incluir varias imágenes.
-21. El precio de referencia es opcional; su ausencia se presenta como “A convenir”.
+21. Un servicio se publica con precio fijo, desde un mínimo o a convenir. Los dos primeros exigen importe en córdobas y unidad; el tercero no lleva ninguno de los dos.
 22. Un servicio solo puede estar activo o inactivo, y nunca se elimina físicamente.
 23. Solo un servicio activo de un prestador disponible, con cuenta activa y con verificación básica vigente puede mostrarse públicamente y recibir nuevas solicitudes; activarlo exige esas mismas condiciones.
 24. Solo el prestador destinatario puede aceptar o rechazar una solicitud pendiente.

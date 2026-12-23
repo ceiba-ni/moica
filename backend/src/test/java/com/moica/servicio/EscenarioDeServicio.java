@@ -54,6 +54,8 @@ public abstract class EscenarioDeServicio extends EscenarioDeVerificacion {
       String nombre, Integer idSubcategoria, String precio) {
     Map<String, Object> cuerpo = solicitudDeServicio(nombre, idSubcategoria);
     cuerpo.put("precioReferencia", new java.math.BigDecimal(precio));
+    cuerpo.put("modalidadPrecio", "FIJO");
+    cuerpo.put("unidadPrecio", "TRABAJO");
     return cuerpo;
   }
 

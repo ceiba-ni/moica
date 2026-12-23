@@ -1,7 +1,9 @@
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { useSesionActual } from '../../auth';
-import { IconoChevronIzquierda } from '../../../comun/componentes/ui';
+import { useServicioPublico } from '../../busqueda';
+import { IconoChevronIzquierda, PrecioDeServicio } from '../../../comun/componentes/ui';
+import { explicacionDelPrecio, negociacionVisible } from '../../../comun/precio';
 import FormularioDeSolicitud from '../componentes/FormularioDeSolicitud';
 import { cuentaEstaActiva } from '../presentacion';
 import { rutaDeSolicitud } from '../rutas';
@@ -68,6 +70,7 @@ export default function NuevaSolicitud() {
             siguen ocultos hasta que acepte.
           </p>
         </header>
+        <PrecioDelServicio idServicio={identificador} />
         <FormularioDeSolicitud
           idServicioPublicado={identificador}
           alCrear={(idSolicitud) => navegar(rutaDeSolicitud(idSolicitud))}
@@ -80,5 +83,30 @@ export default function NuevaSolicitud() {
         </p>
       </article>
     </MarcoDeSolicitudes>
+  );
+}
+
+/** Qué se está pidiendo y a qué precio, a la vista mientras se escribe la solicitud. */
+function PrecioDelServicio({ idServicio }: { idServicio: number }) {
+  const { data: servicio, isError } = useServicioPublico(idServicio);
+
+  if (isError) {
+    return (
+      <p className={propios.explicacion} role="status">
+        No pudimos cargar el precio. Revisalo en el servicio antes de enviar.
+      </p>
+    );
+  }
+  if (servicio === undefined) {
+    return null;
+  }
+  return (
+    <section className={propios.precioDelServicio} aria-label="Precio publicado">
+      <p>{servicio.nombre}</p>
+      <PrecioDeServicio precio={servicio} />
+      <p className={propios.explicacion}>
+        {[explicacionDelPrecio(servicio), negociacionVisible(servicio)].filter(Boolean).join(' ')}
+      </p>
+    </section>
   );
 }
