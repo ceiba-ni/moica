@@ -13,7 +13,7 @@ Al repetir el recorrido apareció un segundo fallo de la spec (1 de 40): la anim
 - **Capacidad:** Navegación: enlaces de las páginas institucionales con sesión
 - **Requisito:** El panel es exclusivo de prestadores; una cuenta sin perfil va a `/explorar` (`PanelUsuario`, control «Solo prestadores» de la matriz)
 - **Issue:** #149
-- **PR:** pendiente
+- **PR:** #151
 - **Rama inicial:** fix/navegacion-e2e
 - **Decisión:** no aplica: no cambia el comportamiento del producto
 - **Base verificada:** 35dd325
