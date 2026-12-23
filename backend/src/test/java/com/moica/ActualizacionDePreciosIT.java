@@ -18,7 +18,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
  * Aplica {@code V32} fuera de orden sobre una base desechable que ya tiene el resto de las
- * migraciones, {@code V90} incluida, y servicios publicados con y sin importe.
+ * migraciones, {@code V60} y {@code V90} incluidas, servicios publicados con y sin importe y
+ * guardados de una cuenta.
  */
 class ActualizacionDePreciosIT {
 
@@ -72,7 +73,13 @@ class ActualizacionDePreciosIT {
         SELECT u.id_usuario, s.id_servicio_publicado, p.id_municipio_principal, 'Necesidad',
             'Lugar', 'PENDIENTE'
         FROM usuario u, servicio_publicado s, perfil_prestador p
-        WHERE u.nombre_completo = 'Cliente'
+        WHERE u.nombre_completo = 'Cliente';
+        INSERT INTO servicio_guardado (id_usuario, id_servicio_publicado)
+        SELECT id_usuario, id_servicio_publicado FROM usuario, servicio_publicado
+        WHERE nombre_completo = 'Cliente';
+        INSERT INTO prestador_guardado (id_usuario, id_prestador)
+        SELECT id_usuario, id_prestador FROM usuario, perfil_prestador
+        WHERE nombre_completo = 'Cliente'
         """);
     var antes = instantanea(jdbc);
 
@@ -106,6 +113,8 @@ class ActualizacionDePreciosIT {
                 + " FROM servicio_publicado ORDER BY 1"),
         jdbc.queryForList("SELECT * FROM imagen_servicio_publicado ORDER BY 1"),
         jdbc.queryForList("SELECT * FROM solicitud_servicio ORDER BY 1"),
+        jdbc.queryForList("SELECT * FROM servicio_guardado ORDER BY 1, 2"),
+        jdbc.queryForList("SELECT * FROM prestador_guardado ORDER BY 1, 2"),
         jdbc.queryForList("SELECT * FROM perfil_prestador ORDER BY 1"),
         jdbc.queryForList("SELECT * FROM usuario ORDER BY 1"));
   }

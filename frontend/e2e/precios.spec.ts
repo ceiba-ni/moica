@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   crearCuentaApi,
   crearPrestadorApi,
+  ejecutarSql,
   iniciarSesionEnPagina,
   type CuentaE2E,
   type ServicioE2E,
@@ -97,6 +98,110 @@ test.describe('Precio de un servicio', () => {
     const precio = page.getByRole('region', { name: 'Precio publicado' });
     await expect(precio).toContainText('C$150 por hora');
     await expect(precio).toContainText('el total depende de la cantidad');
+  });
+
+  test('Guardados lee el mismo precio en cada modalidad al guardar, recargar y quitar', async ({
+    browser,
+    page,
+  }) => {
+    const contextoPrestador = await browser.newContext();
+    const prestador = await contextoPrestador.newPage();
+    await iniciarSesionEnPagina(prestador, servicio);
+    await iniciarSesionEnPagina(page, cliente);
+    const detalle = `/explorar/servicios/${servicio.idServicio}`;
+    const enlace = page.getByRole('link', { name: servicio.nombreServicio });
+    const guardar = async () => {
+      await page.goto(detalle);
+      await page.getByRole('button', { name: 'Guardar servicio' }).click();
+      await expect(page.getByText('Guardado en tu cuenta.')).toBeVisible();
+    };
+    const seLee = async (precio: string) => {
+      for (const ruta of [detalle, '/guardados']) {
+        await page.goto(ruta);
+        await expect(
+          page.getByText(ruta === detalle ? precio : `${servicio.nombre} · ${precio}`, {
+            exact: true,
+          })
+        ).toBeVisible();
+      }
+    };
+
+    await guardar();
+    const formas: [string, RegExp, string?, string?, string?][] = [
+      ['C$499.99 por trabajo', /^Precio fijo/, '499.99', 'TRABAJO'],
+      ['Desde C$450 por trabajo', /^Desde/, '450', 'TRABAJO'],
+      ['C$150 por hora', /^Precio fijo/, '150', 'HORA'],
+      ['C$900 por persona', /^Precio fijo/, '900', 'OTRA', 'persona'],
+      ['A convenir', /^A convenir/],
+    ];
+    for (const [texto, modalidad, importe, unidad, personalizada] of formas) {
+      await editar(prestador, async () => {
+        await prestador.getByRole('radio', { name: modalidad }).check();
+        if (importe !== undefined && unidad !== undefined) {
+          await prestador.getByLabel(/^Importe/).fill(importe);
+          await prestador.getByLabel('Unidad', { exact: true }).selectOption(unidad);
+        }
+        if (personalizada !== undefined) {
+          await prestador.getByLabel('Nombre de la unidad').fill(personalizada);
+        }
+      });
+      await seLee(texto);
+    }
+
+    // Un importe anterior a V32: ningún cliente puede escribirlo ya.
+    await ejecutarSql(
+      `UPDATE servicio_publicado SET precio_referencia = 500, modalidad_precio = NULL, unidad_precio = NULL, unidad_personalizada = NULL, precio_negociable = NULL WHERE id_servicio_publicado = ${servicio.idServicio};`
+    );
+    await seLee('C$500 de referencia');
+
+    await page
+      .getByRole('button', { name: `Quitar ${servicio.nombreServicio} de guardados` })
+      .click();
+    await expect(page.getByText(/Todavía no guardaste servicios/)).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(/Todavía no guardaste servicios/)).toBeVisible();
+    await guardar();
+    await page.goto('/guardados');
+    await expect(enlace).toBeVisible();
+    await expect(page.getByText(`${servicio.nombre} · C$500 de referencia`)).toBeVisible();
+    await contextoPrestador.close();
+  });
+
+  test('«Otra» no admite «trabajo» y un enlace con un tope inexacto no filtra', async ({
+    page,
+  }) => {
+    await iniciarSesionEnPagina(page, servicio);
+    await page.goto(`/prestador/servicios/${servicio.idServicio}`);
+    await page.getByRole('radio', { name: /^Precio fijo/ }).check();
+    await page.getByLabel(/^Importe/).fill('499.99');
+    await page.getByLabel('Unidad', { exact: true }).selectOption('OTRA');
+    await page.getByLabel('Nombre de la unidad').fill(' TRABAJO ');
+    // Con Intro: al salir del campo aparece el error y corre el botón debajo del cursor.
+    await page.getByLabel('Nombre de la unidad').press('Enter');
+    await expect(page.getByText('Esa unidad ya está en la lista: elegila ahí.')).toBeVisible();
+
+    await editar(page, async () => {
+      await page.getByRole('radio', { name: /^Precio fijo/ }).check();
+      await page.getByLabel(/^Importe/).fill('500');
+      await page.getByLabel('Unidad', { exact: true }).selectOption('TRABAJO');
+    });
+    const busqueda = `/explorar?texto=${encodeURIComponent(servicio.nombreServicio)}`;
+    const tarjeta = page.getByRole('link', { name: servicio.nombreServicio });
+    const selector = page.getByLabel('Total del trabajo');
+    for (const inexacto of ['499.999', '0.001', '0x100']) {
+      await page.goto(`${busqueda}&precioMaximo=${inexacto}`);
+      await expect(page.getByText(/no es un importe válido, así que no se aplicó/)).toBeVisible();
+      await expect(selector).toHaveValue('');
+      await expect(page).not.toHaveURL(/precioMaximo/);
+      await expect(page).toHaveURL(/texto=/);
+      await expect(tarjeta).toBeVisible();
+    }
+
+    await page.goto(`${busqueda}&precioMaximo=499.99`);
+    await expect(selector).toHaveValue('499.99');
+    await expect(tarjeta).toBeHidden();
+    await page.goto(`${busqueda}&precioMaximo=500`);
+    await expect(tarjeta).toBeVisible();
   });
 
   /** Cambia el precio, guarda y recarga: lo que se ve después viene de la base. */

@@ -7,12 +7,14 @@ import {
   cuerpoDeError,
   detallePublicoDeServicioDeEjemplo,
   instalarApiFalsa,
+  precioDeEjemplo,
   prestadorPublicoDeEjemplo,
   reputacionDeEjemplo,
   servicioPublicoDeEjemplo,
   sesionDeEjemplo,
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
+import type { PrecioPublicado } from '../../../comun/precio';
 import { renderizarConProveedores } from '../../../pruebas/utilidades';
 
 const DETALLE = '/explorar/servicios/10';
@@ -247,6 +249,50 @@ describe('Guardados', () => {
     expect(screen.getByText('Quitaste Reparación de fugas de tus guardados.')).toBeVisible();
     await persona.click(screen.getByRole('tab', { name: 'Prestadores' }));
     expect(screen.getByRole('link', { name: 'Taller La Esperanza' })).toBeVisible();
+  });
+
+  it('muestra cada precio completo y lo conserva al quitar otro y al releer', async () => {
+    const persona = userEvent.setup();
+    const precios: [string, Partial<PrecioPublicado>][] = [
+      ['C$499.99 por trabajo', { precioReferencia: 499.99, unidadPrecio: 'TRABAJO' }],
+      [
+        'Desde C$450 por trabajo',
+        { precioReferencia: 450, modalidadPrecio: 'DESDE', unidadPrecio: 'TRABAJO' },
+      ],
+      ['C$150 por hora', { precioReferencia: 150, unidadPrecio: 'HORA' }],
+      [
+        'C$900 por persona',
+        { precioReferencia: 900, unidadPrecio: 'OTRA', unidadPersonalizada: 'persona' },
+      ],
+      ['A convenir', { modalidadPrecio: 'A_CONVENIR' }],
+      ['C$500 de referencia', { precioReferencia: 500, modalidadPrecio: 'REFERENCIA' }],
+    ];
+    const servicios = precios.map(([, precio], indice) => ({
+      idServicioPublicado: indice + 1,
+      servicio: servicioPublicoDeEjemplo({
+        idServicioPublicado: indice + 1,
+        nombre: `Servicio ${indice + 1}`,
+        ...precioDeEjemplo({ modalidadPrecio: 'FIJO', ...precio }),
+      }),
+    }));
+    lista({ servicios, prestadores: [] });
+    sinContenido('DELETE /api/guardados/servicios/1');
+    const { cliente } = renderizarConProveedores(<App />, '/guardados');
+
+    await screen.findByRole('link', { name: 'Servicio 1' });
+    for (const [texto] of precios) {
+      expect(screen.getByText(`Taller La Esperanza · ${texto}`)).toBeVisible();
+    }
+
+    lista({ servicios: servicios.slice(1), prestadores: [] });
+    await persona.click(screen.getByRole('button', { name: 'Quitar Servicio 1 de guardados' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: 'Servicio 1' })).not.toBeInTheDocument()
+    );
+    await cliente.refetchQueries();
+    for (const [texto] of precios.slice(1)) {
+      expect(screen.getByText(`Taller La Esperanza · ${texto}`)).toBeVisible();
+    }
   });
 
   it('un elemento retirado no muestra datos ni enlace y se puede quitar', async () => {
