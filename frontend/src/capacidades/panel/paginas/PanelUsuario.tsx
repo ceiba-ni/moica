@@ -44,6 +44,7 @@ import { ErrorDeApi } from '../../../comun/api';
 import formulario from '../../../comun/estilos/formulario.module.css';
 import { actividadReciente, inicialDe, primerNombreDe, tareasProximas } from '../presentacion';
 import { RUTA_PANEL } from '../rutas';
+import { RUTA_GUARDADOS } from '../../guardados/rutas';
 import estilos from './panel.module.css';
 
 /**
@@ -410,6 +411,15 @@ function MenuUsuarioAvatar({
               onClick={() => setAbierto(false)}
             >
               Mis solicitudes
+            </Link>
+          </li>
+          <li>
+            <Link
+              className={estilos.opcionDeSesion}
+              to={RUTA_GUARDADOS}
+              onClick={() => setAbierto(false)}
+            >
+              Guardados
             </Link>
           </li>
           <li>

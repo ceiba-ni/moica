@@ -95,7 +95,7 @@ describe('Detalle de servicio', () => {
     expect(screen.queryByText(/garantizadas/)).not.toBeInTheDocument();
     expect(screen.queryByText(/materiales incluidos/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Iniciar sesión para solicitar' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Guardar' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Iniciá sesión para guardar' })).toBeVisible();
     expect(screen.getByRole('contentinfo')).toBeVisible();
   });
 
@@ -272,22 +272,5 @@ describe('Detalle de servicio', () => {
       screen.queryByRole('link', { name: 'Iniciar sesión para solicitar' })
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Solicitar este servicio' })).not.toBeInTheDocument();
-  });
-
-  it('marca el servicio como guardado al pulsar el botón secundario', async () => {
-    const persona = userEvent.setup();
-    api.responder('GET /api/servicios/10', {
-      estado: 200,
-      cuerpo: detallePublicoDeServicioDeEjemplo(),
-    });
-
-    renderizarConProveedores(<App />, '/explorar/servicios/10');
-
-    await persona.click(await screen.findByRole('button', { name: 'Guardar' }));
-
-    expect(screen.getByRole('button', { name: 'Guardado' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
   });
 });

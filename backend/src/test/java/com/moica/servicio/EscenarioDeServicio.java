@@ -99,4 +99,34 @@ public abstract class EscenarioDeServicio extends EscenarioDeVerificacion {
                 .statusCode())
         .isEqualTo(HttpStatus.OK.value());
   }
+
+  protected NavegadorDePrueba prestadorVerificado(String correo, NavegadorDePrueba admin) {
+    NavegadorDePrueba persona = abrirNavegador();
+    registrar(persona, correo, CLAVE);
+    iniciarSesion(persona, correo, CLAVE);
+    assertThat(persona.post(RUTA_PERFIL, solicitudDePerfil()).statusCode())
+        .isEqualTo(HttpStatus.CREATED.value());
+
+    HttpResponse<String> envio = enviarExpediente(persona, "BASICA", cedula());
+    assertThat(envio.statusCode()).isEqualTo(HttpStatus.CREATED.value());
+    long solicitud = json(envio).get("idSolicitudVerificacion").asLong();
+    assertThat(admin.post(RUTA_REVISION + "/" + solicitud + "/toma", Map.of()).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
+    assertThat(admin.post(RUTA_REVISION + "/" + solicitud + "/aprobacion", Map.of()).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
+    return persona;
+  }
+
+  protected long publicarDesde(NavegadorDePrueba desde, String nombre) {
+    HttpResponse<String> creado =
+        desde.post(RUTA_SERVICIOS_PROPIOS, solicitudDeServicio(nombre, idSubcategoria("Plomería")));
+    assertThat(creado.statusCode()).isEqualTo(HttpStatus.CREATED.value());
+    long id = json(creado).get("idServicioPublicado").asLong();
+    assertThat(
+            desde
+                .put(RUTA_SERVICIOS_PROPIOS + "/" + id + "/estado", Map.of("estado", "ACTIVO"))
+                .statusCode())
+        .isEqualTo(HttpStatus.OK.value());
+    return id;
+  }
 }

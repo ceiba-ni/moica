@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type ReactNode, type SVGProps } from 'react';
+import { type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import logoHorizontal from '../../../assets/logos/moica-horizontal.png';
@@ -22,6 +22,7 @@ import {
 } from '../../../comun/componentes/ui';
 import { precioVisible } from '../../../comun/precio';
 import { RUTA_INICIO_SESION, RUTA_SEGURIDAD, useSesionActual } from '../../auth';
+import { BotonDeGuardar } from '../../guardados';
 import { RUTA_PRESTADOR } from '../../prestador';
 import { RUTA_MENSAJES } from '../../solicitud';
 import InsigniaResponsable from '../componentes/InsigniaResponsable';
@@ -193,7 +194,6 @@ function CabeceraDePerfil({ perfil }: { perfil: PerfilPublico }) {
   const { prestador, servicios, reputacionPrestador, admiteContratacion } = perfil;
   const estaVerificado = prestador.nivelVerificacion !== 'SIN_VERIFICAR';
   const navegar = useNavigate();
-  const [sigue, setSigue] = useState(false);
   const primerServicio = servicios[0];
   const puedeContactar = admiteContratacion && primerServicio !== undefined;
 
@@ -249,13 +249,7 @@ function CabeceraDePerfil({ perfil }: { perfil: PerfilPublico }) {
         >
           Contactar
         </Boton>
-        <Boton
-          variante="contorno"
-          aria-pressed={sigue}
-          onClick={() => setSigue((actual) => !actual)}
-        >
-          {sigue ? 'Siguiendo' : 'Seguir'}
-        </Boton>
+        <BotonDeGuardar tipo="prestador" id={prestador.idPrestador} />
       </div>
     </section>
   );

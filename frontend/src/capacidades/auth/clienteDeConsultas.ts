@@ -1,7 +1,7 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 
 import { ErrorDeApi } from './api';
-import { CLAVE_DE_SESION } from './cacheDeSesion';
+import { CLAVE_DE_SESION, fijarSesion } from './cacheDeSesion';
 
 const CODIGO_CREDENCIALES_INVALIDAS = 'CREDENCIALES_INVALIDAS';
 
@@ -36,7 +36,7 @@ export function crearClienteDeConsultas(): QueryClient {
     if (!cliente.getQueryData(CLAVE_DE_SESION)) {
       return;
     }
-    cliente.setQueryData(CLAVE_DE_SESION, null);
+    fijarSesion(cliente, null);
   };
 
   const cliente = new QueryClient({

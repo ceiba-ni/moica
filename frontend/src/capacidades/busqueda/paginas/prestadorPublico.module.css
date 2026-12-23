@@ -399,6 +399,7 @@
 
   .acciones {
     flex-direction: row;
+    align-items: flex-start;
   }
 
   .acciones button {

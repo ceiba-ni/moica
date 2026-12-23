@@ -9,7 +9,8 @@ verificación documental con `V30`. P5 abre servicios y catálogos de oficio con
 `V31`, que `V32` amplía con la modalidad del precio, y carga la taxonomía de demostración con `V90`. P6 abre el ciclo de
 solicitudes con `V40`, P7 suma sus mensajes con `V41` y P8 añade las calificaciones
 en `V42`. La cancelación por revocación básica se identifica desde `V43`. P9 abre el de moderación con
-`V50` y `V51`, y P10B añade `V52`.
+`V50` y `V51`, y P10B añade `V52`. Los guardados por cuenta abren su rango con
+`V60`.
 
 ## Reglas
 
@@ -48,6 +49,7 @@ Los rangos evitan que dos ramas elijan el mismo número de versión.
 | `V30`–`V39` | Verificación de prestadores, archivos privados, servicios y catálogos |
 | `V40`–`V49` | Solicitudes, mensajes y calificaciones |
 | `V50`–`V59` | Moderación, medidas e historial SCD2 |
+| `V60`–`V69` | Guardados y preferencias de la cuenta |
 | `V90`–`V99` | Catálogos y datos de demostración aprobados |
 
 No se crea una migración vacía para ocupar un número, ni se ocupa por
@@ -73,6 +75,7 @@ adelantado un rango que todavía no hace falta.
 | `V50__crear_casos_medidas_e_historial_scd2.sql` | P9 | Tablas `medida_administrativa`, `caso_moderacion` e `historial_caso`, todas con FK `RESTRICT`. El catálogo de medidas se crea vacío porque las otras dos lo referencian; gestionarlo y aplicarlo es P10B. Incluye `uq_caso_moderacion_solicitud_reportante` —un caso por participante y solicitud, y la que arbitra dos reportes simultáneos—, `ck_caso_moderacion_participantes`, `ck_caso_moderacion_cierre` —resultado, resolución y fecha van juntos—, `ck_caso_moderacion_fecha_fin_medida`, los dominios `EstadoCasoModeracion`, `ResultadoCasoModeracion`, `TipoActorHistorial`, `TipoEventoHistorial` y `EstadoCuenta` como `CHECK`, `uq_historial_caso_version`, `ck_historial_caso_numero_version`, `ck_historial_caso_vigencia`, `ck_historial_caso_actor`, `ck_historial_caso_detalle_cambio` y el índice único parcial `uq_historial_caso_version_actual` |
 | `V51__proteger_vigencias_scd2_con_exclusion_temporal.sql` | P9 | Extensión `btree_gist` idempotente y la restricción `ex_historial_caso_vigencia`, un `EXCLUDE USING GIST` sobre `id_caso_moderacion` y el intervalo semiabierto `[fecha_inicio_vigencia, fecha_fin_vigencia)`: dos versiones del mismo caso no pueden superponerse, y dos consecutivas sí pueden compartir el instante de transición |
 | `V52__exigir_una_sola_medida_vigente_por_cuenta.sql` | P10B | Índice único parcial `uq_caso_moderacion_medida_vigente_por_cuenta` sobre `caso_moderacion (id_reportado)` donde `id_medida_administrativa_actual` no es nulo: una sola medida vigente por cuenta (D-MOD-03). Sin tablas ni columnas nuevas |
+| `V60__crear_guardados_por_cuenta.sql` | #119 | Tablas `servicio_guardado` y `prestador_guardado`, con clave primaria compuesta por cuenta y elemento —sin duplicados— y FK `CASCADE`: son preferencias sin valor de evidencia |
 | `V90__cargar_taxonomia_de_demostracion.sql` | P5 | Tres categorías de demostración —hogar, belleza y tecnología— con tres subcategorías cada una. No es una taxonomía exhaustiva |
 
 ## Volver atrás de `V32`

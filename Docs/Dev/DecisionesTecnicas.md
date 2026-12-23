@@ -67,6 +67,7 @@ interfaz mejora la experiencia, pero no es un control de seguridad.
 | Acción | Visitante | Usuario autenticado | Regla adicional |
 |---|---:|---:|---|
 | Explorar servicios, perfiles públicos, categorías, insignias y reputación pública | Sí | Sí | Solo servicios activos de prestadores disponibles, con verificación básica vigente y cuenta `ACTIVA`. Los contactos permanecen ocultos. |
+| Guardar, quitar y consultar los servicios y prestadores propios | No | Sí | Solo la cuenta de la sesión, sin confirmar correo y también si está restringida. Solo se guarda lo visible públicamente. |
 | Crear o editar perfil, contactos, portafolio y servicios | No | Sí | Solo el propietario, con cuenta `ACTIVA`. Se puede preparar sin verificación. |
 | Activar un servicio | No | Sí | Solo el propietario, con cuenta `ACTIVA`, prestador disponible y al menos `VERIFICADO_BASICO`. |
 | Enviar un expediente de verificación | No | Sí | Solo el propietario del perfil, con cuenta `ACTIVA`. Una solicitud abierta por nivel; la profesional exige la básica vigente; pedir un nivel ya vigente responde 409. |
@@ -89,7 +90,7 @@ interfaz mejora la experiencia, pero no es un control de seguridad.
 | Estado | Puede | No puede |
 |---|---|---|
 | `ACTIVA` | Todo lo que autoricen su rol, la propiedad y el estado del recurso. | Nada adicional. |
-| `RESTRINGIDA_TEMPORAL` | Navegar, consultar su historial, gestionar su seguridad, cerrar sesión, cancelar solicitudes existentes, reportar y consultar sus reportes. | Crear o editar perfil, portafolio, servicios o contactos; pedir verificación; enviar, aceptar, rechazar o completar solicitudes; enviar mensajes; calificar. Su perfil y sus servicios dejan de aparecer en el descubrimiento. Conserva sus sesiones. |
+| `RESTRINGIDA_TEMPORAL` | Navegar, consultar su historial, gestionar su seguridad, cerrar sesión, cancelar solicitudes existentes, reportar y consultar sus reportes, y gestionar sus guardados. | Crear o editar perfil, portafolio, servicios o contactos; pedir verificación; enviar, aceptar, rechazar o completar solicitudes; enviar mensajes; calificar. Su perfil y sus servicios dejan de aparecer en el descubrimiento. Conserva sus sesiones. |
 | `SUSPENDIDA_TEMPORAL` | Ver, al intentar iniciar sesión, el aviso con la fecha de fin y el canal de soporte; navegar como visitante. | Iniciar sesión hasta `fechaFinEstadoCuenta`. Al aplicarse la medida se revocan todas sus sesiones. |
 | `SUSPENDIDA_PERMANENTE` | Ver el aviso y el canal de soporte; navegar como visitante. | Iniciar sesión. No hay reactivación automática: solo la revocación de la medida devuelve la cuenta a `ACTIVA`. |
 

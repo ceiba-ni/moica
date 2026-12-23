@@ -232,20 +232,6 @@ describe('Perfil público del prestador', () => {
     ).toBeInTheDocument();
   });
 
-  it('marca al prestador como seguido al pulsar el botón de contorno', async () => {
-    const persona = userEvent.setup();
-    api.responder(RUTA_PERFIL, { estado: 200, cuerpo: perfilPublicoDeEjemplo() });
-
-    renderizarConProveedores(<App />, '/explorar/prestadores/1');
-
-    await persona.click(await screen.findByRole('button', { name: 'Seguir' }));
-
-    expect(screen.getByRole('button', { name: 'Siguiendo' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
-  });
-
   it('contactar abre el detalle del primer servicio', async () => {
     const persona = userEvent.setup();
     api.responder(RUTA_PERFIL, { estado: 200, cuerpo: perfilPublicoDeEjemplo() });

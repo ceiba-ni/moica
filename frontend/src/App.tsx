@@ -26,6 +26,7 @@ import {
   RUTA_EXPLORAR,
   RUTA_PRESTADOR_PUBLICO,
 } from './capacidades/busqueda';
+import { Guardados, RUTA_GUARDADOS } from './capacidades/guardados';
 import {
   BandejaDeCasos,
   CatalogoDeMedidas,
@@ -159,6 +160,14 @@ export default function App() {
           element={
             <RutaProtegida>
               <EditarServicio />
+            </RutaProtegida>
+          }
+        />
+        <Route
+          path={RUTA_GUARDADOS}
+          element={
+            <RutaProtegida>
+              <Guardados />
             </RutaProtegida>
           }
         />

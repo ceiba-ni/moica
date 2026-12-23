@@ -1,6 +1,7 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 
 import { MOTIVO_SESION_VENCIDA } from './rutas';
+import type { SesionActual } from './tipos';
 
 /** Clave con la que React Query guarda la sesión en curso. */
 export const CLAVE_DE_SESION = ['auth', 'sesion'] as const;
@@ -50,6 +51,17 @@ export function olvidarDatosPrivados(cliente: QueryClient): void {
 }
 
 /**
+ * Publica quién está ahora.
+ *
+ * Antes cancela la consulta que hubiera en curso: salió con la identidad anterior y su respuesta,
+ * llegue cuando llegue, no puede deshacer este cambio.
+ */
+export function fijarSesion(cliente: QueryClient, sesion: SesionActual | null): void {
+  void cliente.cancelQueries({ queryKey: CLAVE_DE_SESION, exact: true });
+  cliente.setQueryData(CLAVE_DE_SESION, sesion);
+}
+
+/**
  * Da la sesión por terminada: no queda en memoria nada de la cuenta que la tenía.
  *
  * Quien la termina a propósito anota además **por qué**, pero no navega: de eso se encarga
@@ -63,7 +75,7 @@ export function olvidarSesion(
 ): void {
   motivosPendientes.set(cliente, motivo);
   olvidarDatosPrivados(cliente);
-  cliente.setQueryData(CLAVE_DE_SESION, null);
+  fijarSesion(cliente, null);
 }
 
 /**

@@ -9,7 +9,7 @@ import {
   obtenerSegundoFactor,
   verificarSegundoFactorDeLaSesion,
 } from '../api';
-import { CLAVE_DE_SESION, olvidarSesion } from '../cacheDeSesion';
+import { CLAVE_DE_SESION, fijarSesion, olvidarSesion } from '../cacheDeSesion';
 import { MOTIVO_CREDENCIALES_CAMBIADAS } from '../rutas';
 
 /**
@@ -88,7 +88,7 @@ export function useVerificacionDeSesion() {
   return useMutation({
     mutationFn: verificarSegundoFactorDeLaSesion,
     onSuccess: (sesion) => {
-      cliente.setQueryData(CLAVE_DE_SESION, sesion);
+      fijarSesion(cliente, sesion);
       navegar('/');
     },
     onError: (error) => {

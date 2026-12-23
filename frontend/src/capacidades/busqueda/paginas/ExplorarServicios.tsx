@@ -24,6 +24,7 @@ import lista from '../componentes/tarjeta.module.css';
 import { useDepartamentosPublicos, useServiciosPublicos } from '../hooks/useBusquedaPublica';
 import { topeDePrecio } from '../presentacion';
 import type { FiltrosDeBusqueda } from '../tipos';
+import { RUTA_GUARDADOS } from '../../guardados/rutas';
 import propios from './explorar.module.css';
 
 const FILTROS_VACIOS: FiltrosDeBusqueda = {
@@ -358,6 +359,15 @@ function MenuUsuarioAvatar({
               onClick={() => setAbierto(false)}
             >
               Mis solicitudes
+            </Link>
+          </li>
+          <li>
+            <Link
+              className={propios.opcionDeSesion}
+              to={RUTA_GUARDADOS}
+              onClick={() => setAbierto(false)}
+            >
+              Guardados
             </Link>
           </li>
           <li>

@@ -23,6 +23,7 @@ import com.moica.usuario.service.UsuarioService;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -128,10 +129,7 @@ public class DescubrimientoDeServiciosService {
   @Transactional(readOnly = true)
   public PerfilPublicoDePrestador perfilPublico(Long idPrestador) {
     DatosPublicosDePrestador prestador =
-        perfiles
-            .describirPerfilPublicable(idPrestador)
-            .filter(datos -> usuarios.esCuentaOperativa(datos.idPrestador()))
-            .orElseThrow(this::prestadorNoEncontrado);
+        prestadorVisible(idPrestador).orElseThrow(this::prestadorNoEncontrado);
 
     // El perfil y todas sus tarjetas son del mismo prestador, así que el
     // agregado se calcula una vez y se reparte.
@@ -153,6 +151,32 @@ public class DescubrimientoDeServiciosService {
         publicados,
         reputacion,
         solicitudes.trabajosCompletadosDe(idPrestador));
+  }
+
+  /** La tarjeta de un servicio solo mientras el público pueda verlo. */
+  @Transactional(readOnly = true)
+  public Optional<ResumenPublicoDeServicio> resumenVisible(Long idServicio) {
+    return servicios
+        .buscarPublicoPorId(idServicio)
+        .flatMap(
+            servicio ->
+                perfiles
+                    .describirPerfilPublicable(servicio.getIdPrestador())
+                    .map(
+                        prestador ->
+                            aResumen(
+                                servicio,
+                                prestador,
+                                reputaciones.reputacionDe(
+                                    servicio.getIdPrestador(), RolCalificado.PRESTADOR))));
+  }
+
+  /** El prestador solo mientras su perfil público exista, esté disponible o no. */
+  @Transactional(readOnly = true)
+  public Optional<DatosPublicosDePrestador> prestadorVisible(Long idPrestador) {
+    return perfiles
+        .describirPerfilPublicable(idPrestador)
+        .filter(datos -> usuarios.esCuentaOperativa(datos.idPrestador()));
   }
 
   private ResumenPublicoDeServicio aResumen(
