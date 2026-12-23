@@ -11,7 +11,7 @@ Causa: con sesiones sin estado, `SessionManagementFilter` no encuentra un contex
 - **Capacidad:** Seguridad transversal: protección CSRF de la sesión
 - **Requisito:** `Docs/Dev/ContratoDeApi.md`, «Proteccion CSRF»
 - **Issue:** no aplica: defecto transversal sin issue propio, detectado al integrar #142
-- **PR:** pendiente
+- **PR:** #148
 - **Rama inicial:** fix/estabilizacion-csrf
 - **Decisión:** no aplica: sin decisión técnica con identificador
 - **Base verificada:** 4e6a0f5
