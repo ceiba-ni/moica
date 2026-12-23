@@ -6,7 +6,7 @@
 - **Capacidad:** Saneamiento técnico del backend (solo pruebas; sin cambio de comportamiento)
 - **Requisito:** Criterios de aceptación del issue #150
 - **Issue:** #150
-- **PR:** pendiente
+- **PR:** #152
 - **Rama inicial:** fix/apis-obsoletas
 - **Decisión:** no aplica: renombre mecánico sin decisión de producto ni de arquitectura
 - **Base verificada:** c7ba230a6e5b214c62d8bb4499d68fdfe2fc3610
