@@ -2,8 +2,11 @@ package com.moica.auth.controller;
 
 import com.moica.auth.dto.SolicitudDeCambioDeClave;
 import com.moica.auth.seguridad.CookieDeSesion;
+import com.moica.auth.seguridad.RotacionDeTokenCsrf;
 import com.moica.auth.seguridad.UsuarioAutenticado;
 import com.moica.auth.service.AutenticacionService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -20,10 +23,13 @@ public class CredencialesController {
 
   private final AutenticacionService servicio;
   private final CookieDeSesion cookie;
+  private final RotacionDeTokenCsrf csrf;
 
-  public CredencialesController(AutenticacionService servicio, CookieDeSesion cookie) {
+  public CredencialesController(
+      AutenticacionService servicio, CookieDeSesion cookie, RotacionDeTokenCsrf csrf) {
     this.servicio = servicio;
     this.cookie = cookie;
+    this.csrf = csrf;
   }
 
   /**
@@ -36,12 +42,14 @@ public class CredencialesController {
   @PutMapping
   public ResponseEntity<Void> cambiar(
       @AuthenticationPrincipal UsuarioAutenticado sujeto,
-      @Valid @RequestBody SolicitudDeCambioDeClave solicitud) {
+      @Valid @RequestBody SolicitudDeCambioDeClave solicitud,
+      HttpServletRequest peticion,
+      HttpServletResponse respuesta) {
 
     servicio.cambiarClave(sujeto, solicitud);
+    csrf.rotar(peticion, respuesta);
+    respuesta.addHeader(HttpHeaders.SET_COOKIE, cookie.caducada().toString());
 
-    return ResponseEntity.noContent()
-        .header(HttpHeaders.SET_COOKIE, cookie.caducada().toString())
-        .build();
+    return ResponseEntity.noContent().build();
   }
 }

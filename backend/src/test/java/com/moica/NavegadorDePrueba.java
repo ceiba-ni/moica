@@ -40,6 +40,7 @@ public final class NavegadorDePrueba {
   private final CookieManager galletas = new CookieManager();
   private final HttpClient cliente;
   private Long cuentaDeclarada;
+  private String tokenDeclarado;
 
   public NavegadorDePrueba(int puerto, ObjectMapper mapeador) {
     this.base = "http://localhost:" + puerto;
@@ -236,6 +237,15 @@ public final class NavegadorDePrueba {
     return this;
   }
 
+  /**
+   * La petición siguiente envía esta cabecera CSRF en lugar de la que diga la cookie: es una
+   * pestaña que leyó el token antes de que otra respuesta llegara.
+   */
+  public NavegadorDePrueba conCabeceraCsrf(String token) {
+    this.tokenDeclarado = token;
+    return this;
+  }
+
   private HttpRequest.Builder constructor(String ruta) {
     HttpRequest.Builder constructor =
         HttpRequest.newBuilder(URI.create(base + ruta)).header("Content-Type", "application/json");
@@ -255,7 +265,10 @@ public final class NavegadorDePrueba {
 
   private HttpResponse<String> enviar(HttpRequest.Builder constructor, boolean conTokenCsrf) {
     if (conTokenCsrf) {
-      cookie(COOKIE_CSRF).ifPresent(token -> constructor.header(CABECERA_CSRF, token));
+      Optional.ofNullable(tokenDeclarado)
+          .or(() -> cookie(COOKIE_CSRF))
+          .ifPresent(token -> constructor.header(CABECERA_CSRF, token));
+      tokenDeclarado = null;
     }
     try {
       return cliente.send(constructor.build(), HttpResponse.BodyHandlers.ofString());

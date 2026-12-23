@@ -14,7 +14,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
 /**
@@ -28,7 +30,9 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
  *       SessionCreationPolicy#STATELESS}.
  *   <li>CSRF sigue activo. La configuración es la que Spring Security documenta para una SPA del
  *       mismo origen: el token viaja en la cookie {@code XSRF-TOKEN}, legible por JavaScript, y el
- *       navegador lo devuelve en la cabecera {@code X-XSRF-TOKEN} de toda operación mutable.
+ *       navegador lo devuelve en la cabecera {@code X-XSRF-TOKEN} de toda operación mutable. El
+ *       token es estable entre peticiones ordinarias y cambia solo cuando cambia la autenticación:
+ *       ver {@link RotacionDeTokenCsrf}.
  *   <li>No se abre CORS: en producción el frontend y la API comparten origen y en desarrollo lo
  *       resuelve el proxy de Vite.
  *   <li>Autorización por omisión cerrada: lo que no se declara exige una sesión plena. Añadir un
@@ -59,7 +63,7 @@ public class ConfiguracionDeSeguridad {
       SegundoFactorService segundoFactor,
       PuntoDeEntradaNoAutenticado puntoDeEntrada,
       ManejadorDeAccesoDenegado accesoDenegado,
-      PropiedadesDeSeguridad propiedades)
+      CsrfTokenRepository tokensCsrf)
       throws Exception {
 
     // El filtro se construye aquí y no se publica como bean: si lo fuera, Spring
@@ -69,8 +73,13 @@ public class ConfiguracionDeSeguridad {
 
     return http.csrf(
             csrf ->
-                csrf.csrfTokenRepository(repositorioDeTokenCsrf(propiedades))
-                    .csrfTokenRequestHandler(manejadorDeTokenCsrf()))
+                csrf.csrfTokenRepository(tokensCsrf)
+                    .csrfTokenRequestHandler(manejadorDeTokenCsrf())
+                    // Sin esto, cada petición autenticada cuenta como un inicio de sesión (no hay
+                    // contexto guardado entre peticiones) y rota el token, lo que deja sin valor el
+                    // que otra petición en vuelo acaba de leer. La rotación la piden los
+                    // controladores que de verdad cambian la autenticación.
+                    .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy()))
         .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         // Moica solo se autentica con su propia cookie de sesión: ni formulario
         // de Spring Security, ni autenticación básica, ni su cierre de sesión.
@@ -131,8 +140,8 @@ public class ConfiguracionDeSeguridad {
         .build();
   }
 
-  private static CookieCsrfTokenRepository repositorioDeTokenCsrf(
-      PropiedadesDeSeguridad propiedades) {
+  @Bean
+  public CsrfTokenRepository repositorioDeTokenCsrf(PropiedadesDeSeguridad propiedades) {
 
     // `withHttpOnlyFalse` es intencionado: el token CSRF debe poder leerlo el
     // JavaScript de Moica para devolverlo en la cabecera. Lo que nunca es
