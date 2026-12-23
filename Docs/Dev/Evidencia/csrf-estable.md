@@ -51,8 +51,10 @@ Causa: con sesiones sin estado, `SessionManagementFilter` no encuentra un contex
 
 ### C4 · Token rotado y atributos en la imagen de producción
 
-- **Tipo:** comando
-- **Localizador:** `node scripts/smoke-produccion.mjs` en `.`
+- **Tipo:** manual
+- **Pasos:**
+  1. Desde la raíz del repositorio, con Docker en marcha, ejecutar `node scripts/smoke-produccion.mjs`.
+  2. Comprobar que termina sin errores; crea y retira su propio proyecto Compose.
 - **Origen:** ejecutada
 - **Revisión probada:** f8d0cc1
 - **Entorno:** Windows, Docker, perfil `prod`, base desechable
