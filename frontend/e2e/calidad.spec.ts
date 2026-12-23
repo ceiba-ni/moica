@@ -19,6 +19,7 @@ test('audita accesibilidad crítica, PWA y overflow en los viewports finales', a
     '/sobre-moica',
     '/como-funciona',
     '/centro-de-ayuda',
+    '/seguridad-en-moica',
     '/para-empresas',
     '/convertite-en-prestador',
     '/registro',
@@ -50,6 +51,7 @@ test('audita accesibilidad crítica, PWA y overflow en los viewports finales', a
   for (const [ruta, nombre] of [
     ['/como-funciona', 'como-funciona'],
     ['/centro-de-ayuda', 'centro-de-ayuda'],
+    ['/seguridad-en-moica', 'seguridad-en-moica'],
   ] as const) {
     await page.goto(ruta);
     await evidenciaResponsive(page, nombre, testInfo);

@@ -109,6 +109,8 @@ try {
   check(login.status === 201, 'Login falla');
   const sessionCookie = login.headers.getSetCookie().find(value => value.startsWith('moica_sesion='));
   check(sessionCookie && /; HttpOnly/i.test(sessionCookie) && /; Secure/i.test(sessionCookie) && /; SameSite=Lax/i.test(sessionCookie), 'Atributos de cookie incorrectos');
+  const csrfCookie = login.headers.getSetCookie().find(value => value.startsWith('XSRF-TOKEN='));
+  check(csrfCookie && /; Secure/i.test(csrfCookie) && /; SameSite=Lax/i.test(csrfCookie) && !/; HttpOnly/i.test(csrfCookie), 'El login no roto el token CSRF con sus atributos');
   const savedSession = cookies.get('moica_sesion');
   check((await request('/api/auth/sesion')).status === 200, 'Sesion no valida');
   check((await request('/api/auth/sesion', { method: 'DELETE', csrf: false })).status === 403, 'Logout debe exigir CSRF');

@@ -1646,6 +1646,10 @@ curl -s -b galletas.txt -X POST http://localhost:8080/api/usuarios   -H "Content
 
 Sin el paso 2 la respuesta es `403`.
 
+El token se mantiene estable entre peticiones ordinarias, autenticadas o no: varias lecturas y mutaciones simultaneas usan el mismo. Se sustituye solo cuando cambia la autenticacion, en la respuesta correcta de estas operaciones: iniciar sesion (`POST /api/auth/sesion`), completar el segundo factor, confirmar su activacion, desactivarlo, cambiar la contraseña y cerrar sesion. Un intento fallido no lo cambia. Despues de una de ellas hay que volver a leer la cookie: el valor anterior responde `403`. Una mutacion enviada mientras una de esas transiciones esta en curso puede recibir ese `403`; con repetirla basta.
+
+El token no esta ligado a la fila `sesion`: es la comparacion cookie-cabecera de Spring Security. Que una sesion expire o se revoque desde fuera no lo cambia; el siguiente inicio de sesion si.
+
 ## Correo del registro
 
 El correo se guarda normalizado: sin espacios exteriores y en minusculas, igual que en el inicio de sesion. Un correo del dominio de nivel superior `.invalid` se rechaza con `400 VALIDACION` en `correoElectronico`: la RFC 2606 reserva ese dominio para direcciones que nunca reciben correo, y los datos de demostracion lo usan (`demo.moica.invalid`) justamente para que nadie pueda registrar esas cuentas antes que el cargador.
