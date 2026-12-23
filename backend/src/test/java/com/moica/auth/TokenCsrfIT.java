@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.moica.NavegadorDePrueba;
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -72,6 +74,34 @@ class TokenCsrfIT extends EscenarioDeSeguridad {
           .doesNotContain(HttpStatus.FORBIDDEN.value(), HttpStatus.UNAUTHORIZED.value());
     }
     assertThat(token()).isEqualTo(token);
+  }
+
+  @Test
+  void lasRespuestasEnVueloNoPisanElTokenNuevoDelCierreDeSesion() {
+    iniciarSesion(navegador);
+
+    try (var hilos = Executors.newFixedThreadPool(8)) {
+      List<CompletableFuture<HttpResponse<String>>> lecturas = lecturasEnParalelo(hilos);
+      HttpResponse<String> cierre = navegador.delete(RUTA_SESION);
+      lecturas.addAll(lecturasEnParalelo(hilos));
+
+      assertThat(cierre.statusCode()).isEqualTo(HttpStatus.NO_CONTENT.value());
+      // Unas llegan antes del cierre (200) y otras después (401); ninguna escribe el token.
+      assertThat(lecturas.stream().map(CompletableFuture::join))
+          .allSatisfy(lectura -> assertThat(cookiesCsrf(lectura)).isEmpty());
+      assertThat(cookiesCsrf(cierre))
+          .singleElement()
+          .satisfies(c -> assertThat(c).startsWith(COOKIE_CSRF + "=" + token() + ";"));
+    }
+    assertThat(iniciarSesion(navegador, CORREO, CLAVE).statusCode())
+        .isEqualTo(HttpStatus.CREATED.value());
+  }
+
+  private List<CompletableFuture<HttpResponse<String>>> lecturasEnParalelo(Executor hilos) {
+    return new ArrayList<>(
+        IntStream.range(0, 20)
+            .mapToObj(i -> CompletableFuture.supplyAsync(() -> navegador.get(RUTA_SESION), hilos))
+            .toList());
   }
 
   @Test
