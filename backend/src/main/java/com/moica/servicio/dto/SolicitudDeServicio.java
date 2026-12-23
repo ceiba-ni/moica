@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.regex.Pattern;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * Datos con los que se crea o se actualiza un servicio propio.
@@ -29,11 +30,11 @@ public record SolicitudDeServicio(
             fraction = 2,
             message = "El importe admite hasta 9999999999.99, con dos decimales como máximo.")
         BigDecimal precioReferencia,
-    Moneda moneda,
-    ModalidadPrecio modalidadPrecio,
-    UnidadPrecio unidadPrecio,
-    @Size(max = MAXIMO_DE_UNIDAD) String unidadPersonalizada,
-    Boolean precioNegociable) {
+    @JsonDeserialize(using = DatoEstricto.class) Moneda moneda,
+    @JsonDeserialize(using = DatoEstricto.class) ModalidadPrecio modalidadPrecio,
+    @JsonDeserialize(using = DatoEstricto.class) UnidadPrecio unidadPrecio,
+    @JsonDeserialize(using = DatoEstricto.class) @Size(max = MAXIMO_DE_UNIDAD) String unidadPersonalizada,
+    @JsonDeserialize(using = DatoEstricto.class) Boolean precioNegociable) {
 
   /** Alcanza para «sesión de noventa minutos» y cabe en una tarjeta de teléfono. */
   public static final int MAXIMO_DE_UNIDAD = 30;

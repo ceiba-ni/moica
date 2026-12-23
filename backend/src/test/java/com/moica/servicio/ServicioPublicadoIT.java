@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.moica.NavegadorDePrueba;
 import java.math.BigDecimal;
 import java.net.http.HttpResponse;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -137,6 +139,88 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
           .isEqualTo(HttpStatus.BAD_REQUEST.value());
     }
     assertThat(json(navegador.get(RUTA_SERVICIOS_PROPIOS))).isEmpty();
+  }
+
+  /** Jackson leería {@code 0} como el primer valor de un enum y {@code 2} como verdadero. */
+  @Test
+  void rechazaUnTipoContradictorioEnCadaDatoDelPrecioSinCambiarNada() {
+    Map<String, Object> valido = solicitudDeServicioConPrecio("Vigente", plomeria(), "500");
+    valido.put("unidadPrecio", "OTRA");
+    valido.put("unidadPersonalizada", "persona");
+    long id = idDe(navegador.post(RUTA_SERVICIOS_PROPIOS, valido));
+    String antes = filaDe(id);
+
+    Map<String, List<Object>> contradictorios =
+        Map.of(
+            "moneda", List.of(0, 1, "0", "", "nio", true, List.of("NIO"), Map.of()),
+            "modalidadPrecio", List.of(0, 1, "0", "", "fijo", false, List.of("FIJO"), Map.of()),
+            "unidadPrecio", List.of(0, 5, "5", "", "hora", true, List.of("OTRA"), Map.of()),
+            "unidadPersonalizada", List.of(5, 1.5, true, List.of("persona"), Map.of()),
+            "precioNegociable", List.of(0, 1, 2, 1.0, "true", "false", "", List.of(true), Map.of()),
+            "precioReferencia", List.of(true, "abc", List.of(600), Map.of()));
+    contradictorios.forEach(
+        (campo, valores) -> {
+          for (Object valor : valores) {
+            Map<String, Object> cuerpo = new HashMap<>(valido);
+            cuerpo.put("nombre", "Otro nombre");
+            cuerpo.put(campo, valor);
+            for (HttpResponse<String> respuesta :
+                List.of(
+                    navegador.post(RUTA_SERVICIOS_PROPIOS, cuerpo),
+                    navegador.put(rutaDe(id), cuerpo))) {
+              assertThat(respuesta.statusCode())
+                  .as("%s = %s", campo, valor)
+                  .isEqualTo(HttpStatus.BAD_REQUEST.value());
+              assertThat(codigoDeError(respuesta)).isEqualTo("SOLICITUD_INVALIDA");
+            }
+          }
+        });
+
+    assertThat(filaDe(id)).isEqualTo(antes);
+    assertThat(json(navegador.get(RUTA_SERVICIOS_PROPIOS))).hasSize(1);
+  }
+
+  @Test
+  void omitirONulificarUnDatoOpcionalSigueSiendoValido() {
+    Map<String, Object> cuerpo = solicitudDeServicioConPrecio("Mínimo", plomeria(), "500");
+    long id = idDe(navegador.post(RUTA_SERVICIOS_PROPIOS, cuerpo));
+    comprobarPrecioPropio(id, "500", "FIJO", "TRABAJO", null, false);
+
+    for (String campo : List.of("moneda", "unidadPersonalizada", "precioNegociable")) {
+      cuerpo.put(campo, null);
+    }
+    assertThat(navegador.put(rutaDe(id), cuerpo).statusCode()).isEqualTo(HttpStatus.OK.value());
+    comprobarPrecioPropio(id, "500", "FIJO", "TRABAJO", null, false);
+
+    // Un cliente anterior a V32 envía solo el importe, y pudo enviarlo como texto.
+    Map<String, Object> anterior = solicitudDeServicio("Renombrado", plomeria());
+    for (Object importe : List.of(500, "500.00")) {
+      anterior.put("precioReferencia", importe);
+      assertThat(navegador.put(rutaDe(id), anterior).statusCode()).isEqualTo(HttpStatus.OK.value());
+      comprobarPrecioPropio(id, "500", "FIJO", "TRABAJO", null, false);
+    }
+  }
+
+  @Test
+  void otraUnidadNoRepiteUnaDeLaListaPeroUnaFilaAnteriorSeSigueLeyendo() {
+    Map<String, Object> cuerpo = solicitudDeServicioConPrecio("X", plomeria(), "499.99");
+    cuerpo.put("unidadPrecio", "OTRA");
+    for (String nombre : List.of("trabajo", " TRABAJO ", "por trabajo", "Horas", "dia", "m²")) {
+      cuerpo.put("unidadPersonalizada", nombre);
+      comprobarErrorEn(navegador.post(RUTA_SERVICIOS_PROPIOS, cuerpo), "unidadPersonalizada");
+    }
+    cuerpo.put("unidadPersonalizada", "persona");
+    long id = idDe(navegador.post(RUTA_SERVICIOS_PROPIOS, cuerpo));
+
+    jdbc.update(
+        "UPDATE servicio_publicado SET unidad_personalizada = 'trabajo'"
+            + " WHERE id_servicio_publicado = ?",
+        id);
+    comprobarPrecioPropio(id, "499.99", "FIJO", "OTRA", "trabajo", false);
+    Map<String, Object> soloNombre = solicitudDeServicio("Renombrado", plomeria());
+    soloNombre.put("precioReferencia", new BigDecimal("499.99"));
+    assertThat(navegador.put(rutaDe(id), soloNombre).statusCode()).isEqualTo(HttpStatus.OK.value());
+    comprobarPrecioPropio(id, "499.99", "FIJO", "OTRA", "trabajo", false);
   }
 
   @Test
@@ -411,6 +495,13 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
 
   private static String texto(JsonNode nodo) {
     return nodo.isNull() ? null : nodo.asText();
+  }
+
+  private String filaDe(long id) {
+    return jdbc.queryForObject(
+        "SELECT s::text FROM servicio_publicado s WHERE id_servicio_publicado = ?",
+        String.class,
+        id);
   }
 
   private void comprobarErrorEn(HttpResponse<String> respuesta, String campo) {

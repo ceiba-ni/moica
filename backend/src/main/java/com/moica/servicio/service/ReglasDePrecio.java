@@ -60,6 +60,9 @@ final class ReglasDePrecio {
     if (esOtra && solicitud.unidadPersonalizada() == null) {
       throw error("unidadPersonalizada", "Escribí el nombre de la unidad.");
     }
+    if (esOtra && UnidadPrecio.equivalenteA(solicitud.unidadPersonalizada()).isPresent()) {
+      throw error("unidadPersonalizada", "Esa unidad ya está en la lista: elegila ahí.");
+    }
     if (!esOtra && solicitud.unidadPersonalizada() != null) {
       throw error("unidadPersonalizada", "Solo se escribe un nombre si la unidad es «Otra».");
     }

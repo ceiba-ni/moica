@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ReglasDePrecioTest {
 
@@ -31,6 +32,8 @@ class ReglasDePrecioTest {
         Arguments.of(solicitud("500", DESDE, null, null, null), "unidadPrecio"),
         Arguments.of(solicitud("500", FIJO, OTRA, " ", null), "unidadPersonalizada"),
         Arguments.of(solicitud("500", FIJO, HORA, "persona", null), "unidadPersonalizada"),
+        Arguments.of(solicitud("500", FIJO, OTRA, "trabajo", null), "unidadPersonalizada"),
+        Arguments.of(solicitud("500", DESDE, OTRA, "Por  HORA", null), "unidadPersonalizada"),
         Arguments.of(solicitud("500", A_CONVENIR, null, null, null), "precioReferencia"),
         Arguments.of(solicitud(null, A_CONVENIR, TRABAJO, null, null), "unidadPrecio"),
         Arguments.of(solicitud(null, A_CONVENIR, null, "persona", null), "unidadPersonalizada"),
@@ -51,6 +54,47 @@ class ReglasDePrecioTest {
 
     assertThat(error.getCodigo()).isEqualTo("VALIDACION");
     assertThat(error.getCampo()).isEqualTo(campo);
+  }
+
+  /** Los mismos nombres que comprueba la web en {@code comun/precio.test.ts}. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "trabajo",
+        "TRABAJO",
+        " Por  el trabajo ",
+        "tra\u200bbajo",
+        "Trabajos",
+        "trabajo completo",
+        "ｔｒａｂａｊｏ",
+        "hora(s)",
+        "Día",
+        "unidad",
+        "m²",
+        "Metros cuadrados"
+      })
+  void unNombreDeLaListaNoEsUnaUnidadPropia(String nombre) {
+    assertThat(UnidadPrecio.equivalenteA(nombre)).isPresent();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "persona",
+        "sesión",
+        "metro",
+        "medio día",
+        "hora y media",
+        "trabajador",
+        "m3",
+        "por"
+      })
+  void unNombrePropioSeConserva(String nombre) {
+    assertThat(UnidadPrecio.equivalenteA(nombre)).isEmpty();
+    assertThat(
+            ReglasDePrecio.resolver(solicitud("500", FIJO, OTRA, nombre, null), null)
+                .unidadPersonalizada())
+        .isEqualTo(nombre);
   }
 
   @Test
