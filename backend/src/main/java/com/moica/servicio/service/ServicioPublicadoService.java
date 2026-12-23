@@ -88,7 +88,7 @@ public class ServicioPublicadoService {
             clasificacion.idSubcategoriaServicio(),
             solicitud.nombre(),
             solicitud.descripcion(),
-            solicitud.precioReferencia());
+            ReglasDePrecio.resolver(solicitud, null));
 
     return aDatos(servicios.save(servicio));
   }
@@ -107,7 +107,7 @@ public class ServicioPublicadoService {
         clasificacion.idSubcategoriaServicio(),
         solicitud.nombre(),
         solicitud.descripcion(),
-        solicitud.precioReferencia());
+        ReglasDePrecio.resolver(solicitud, servicio.getPrecio()));
 
     return aDatos(servicio);
   }

@@ -3,7 +3,10 @@ package com.moica.servicio.dto;
 import com.moica.calificacion.dto.ReputacionPorRol;
 import com.moica.catalogo.dto.ClasificacionDeServicio;
 import com.moica.prestador.dto.DatosPublicosDePrestador;
+import com.moica.servicio.entity.ModalidadPrecio;
+import com.moica.servicio.entity.Moneda;
 import com.moica.servicio.entity.ServicioPublicado;
+import com.moica.servicio.entity.UnidadPrecio;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -19,6 +22,11 @@ public record ResumenPublicoDeServicio(
     String nombre,
     String descripcion,
     BigDecimal precioReferencia,
+    Moneda moneda,
+    ModalidadPrecio modalidadPrecio,
+    UnidadPrecio unidadPrecio,
+    String unidadPersonalizada,
+    Boolean precioNegociable,
     Short idCategoriaServicio,
     String nombreCategoria,
     Integer idSubcategoriaServicio,
@@ -37,7 +45,12 @@ public record ResumenPublicoDeServicio(
         servicio.getIdServicioPublicado(),
         servicio.getNombre(),
         servicio.getDescripcion(),
-        servicio.getPrecioReferencia(),
+        servicio.getPrecio().importe(),
+        servicio.getPrecio().moneda(),
+        servicio.getPrecio().modalidad(),
+        servicio.getPrecio().unidad(),
+        servicio.getPrecio().unidadPersonalizada(),
+        servicio.getPrecio().negociable(),
         clasificacion.idCategoriaServicio(),
         clasificacion.nombreCategoria(),
         clasificacion.idSubcategoriaServicio(),
