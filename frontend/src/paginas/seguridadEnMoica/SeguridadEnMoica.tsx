@@ -202,8 +202,8 @@ function Regla({ titulo, tipo, children }: { titulo: string; tipo?: string; chil
     <div className={estilos.regla}>
       <h3 className={estilos.termino}>{titulo}</h3>
       {tipo ? (
-        <p>
-          <span className={estilos.quien}>{tipo}</span>
+        <p className={estilos.definicion}>
+          <em>{tipo}</em>
         </p>
       ) : null}
       <p className={estilos.definicion}>{children}</p>
