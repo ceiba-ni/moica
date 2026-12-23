@@ -63,3 +63,23 @@ Al repetir el recorrido apareció un segundo fallo de la spec (1 de 40): la anim
 - **Entorno:** el de C1, con volumen de base recién creado
 - **Resultado observado:** 23 de 23.
 - **Evidencia:** En una pasada anterior sobre una base ya usada, `marketplace.spec.ts` falló porque encontró dos servicios con el mismo nombre; con base vacía pasa.
+
+### C5 · Los dos recorridos sobre la base con los precios de #147
+
+- **Tipo:** comando
+- **Localizador:** `npx playwright test paginas-institucionales -g "con sesión" --repeat-each=20 --retries=0` en `frontend`
+- **Origen:** ejecutada
+- **Revisión probada:** ab5380a
+- **Entorno:** el de C1, con `develop` c7ba230 integrado por merge y las imágenes reconstruidas
+- **Resultado observado:** 40 de 40, 20 por caso, sin reintentos.
+- **Evidencia:** #147 cambia `crearPrestadorApi` (modalidad `FIJO`, unidad `TRABAJO`) y una frase de «Para empresas»; destinos y contenido definitivo se mantienen. Las ejecuciones de C2 y C3 quedan como registro de la base anterior.
+
+### C6 · Suite E2E completa sobre la base con los precios de #147
+
+- **Tipo:** comando
+- **Localizador:** `npx playwright test --retries=0` en `frontend`
+- **Origen:** ejecutada
+- **Revisión probada:** ab5380a
+- **Entorno:** el de C5, con volumen de base recién creado
+- **Resultado observado:** 31 de 31, sin reintentos.
+- **Evidencia:** Incluye `precios.spec.ts` y `seguridad-publica.spec.ts`, llegadas con `develop`. Formato, lint y typecheck del frontend en verde en la misma revisión.
