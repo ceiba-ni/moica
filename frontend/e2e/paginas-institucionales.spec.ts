@@ -1,12 +1,16 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-import { crearCuentaApi, iniciarSesionEnPagina } from './support';
+import { crearCuentaApi, crearPrestadorApi, iniciarSesionEnPagina } from './support';
 
 const TITULO_EMPRESAS = 'Contratá o ofrecé servicios con la misma cuenta';
 const TITULO_PRESTADOR = 'Convertite en prestador';
 
 test.describe('«Para empresas» y «Convertite en prestador»', () => {
+  // `.revelar` mueve 2.5rem lo que entra por scroll: el clic podía calcularse sobre la posición
+  // anterior y caer fuera del enlace. La app ya apaga esa animación con movimiento reducido.
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
   test('se abren desde el encabezado, el pie, por dirección y tras recargar', async ({ page }) => {
     await page.goto('/');
     const navegacion = page.getByRole('navigation', { name: 'Navegación principal' });
@@ -65,18 +69,41 @@ test.describe('«Para empresas» y «Convertite en prestador»', () => {
     await expect(page.getByRole('button', { name: 'Registrarme' })).toBeVisible();
   });
 
-  test('con sesión llevan al perfil y al panel sin pedir otra cuenta', async ({ page }) => {
+  // `/panel` se ve un instante aunque la cuenta no sea prestadora: el contenido se comprueba
+  // antes que la dirección, porque solo aparece cuando el perfil ya se resolvió (#149).
+  test('con sesión sin perfil de prestador llevan a crearlo y a explorar', async ({ page }) => {
     const cuenta = await crearCuentaApi('institucional');
     await iniciarSesionEnPagina(page, cuenta);
 
     await page.goto('/convertite-en-prestador');
     await page.getByRole('link', { name: 'Ir a mi perfil de prestador' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Crea tu perfil' })).toBeVisible();
     await expect(page).toHaveURL(/\/prestador$/);
-    await expect(page.getByRole('heading', { name: 'Tu perfil de prestador' })).toBeVisible();
 
     await page.goto('/para-empresas');
     await expect(page.getByRole('link', { name: 'Creá tu cuenta' })).toHaveCount(0);
     await page.getByRole('link', { name: 'Ir a mi panel' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Explorar servicios' })).toBeVisible();
+    await expect(page).toHaveURL(/\/explorar$/);
+  });
+
+  test('con sesión de prestador llevan a su perfil y a su panel', async ({ page }) => {
+    const cuenta = await crearPrestadorApi('institucional', false);
+    await iniciarSesionEnPagina(page, cuenta);
+
+    await page.goto('/convertite-en-prestador');
+    await page.getByRole('link', { name: 'Ir a mi perfil de prestador' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Tu perfil de prestador' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Crea tu perfil' })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/prestador$/);
+
+    await page.goto('/para-empresas');
+    await expect(page.getByRole('link', { name: 'Creá tu cuenta' })).toHaveCount(0);
+    await page.getByRole('link', { name: 'Ir a mi panel' }).click();
+    await expect(
+      page.getByText('Este es el resumen de tu actividad como prestador.')
+    ).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Métricas clave' })).toBeVisible();
     await expect(page).toHaveURL(/\/panel$/);
   });
 
