@@ -240,6 +240,23 @@ describe('Asistente de nuevo servicio', () => {
     expect(screen.getByText(/Precio negociable$/)).toBeVisible();
   });
 
+  it('«Otra» con el nombre de una unidad de la lista no avanza ni se previsualiza', async () => {
+    const persona = userEvent.setup();
+    renderizarConProveedores(<App />, RUTA_NUEVO);
+    await llegarAlPrecio(persona);
+
+    await persona.click(screen.getByRole('radio', { name: /Precio fijo/ }));
+    await persona.type(screen.getByLabelText('Importe en córdobas'), '499.99');
+    await persona.selectOptions(screen.getByLabelText('Unidad'), 'OTRA');
+    await persona.type(screen.getByLabelText('Nombre de la unidad'), 'Trabajo');
+    expect(screen.queryByText(/C\$499\.99 por/)).not.toBeInTheDocument();
+    await persona.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+    expect(await screen.findByText('Esa unidad ya está en la lista: elegila ahí.')).toBeVisible();
+    expect(screen.getByLabelText('Nombre de la unidad')).toBeInvalid();
+    expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('Precio');
+  });
+
   it('borra el nombre de la unidad y el importe cuando dejan de aplicar', async () => {
     const persona = userEvent.setup();
     renderizarConProveedores(<App />, RUTA_NUEVO);

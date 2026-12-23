@@ -51,6 +51,16 @@ describe('leerPrecio', () => {
     expect(leerPrecio({ ...otra, unidadPersonalizada: 'a'.repeat(30) })).toHaveProperty('precio');
   });
 
+  it('no deja escribir a mano una unidad de la lista', () => {
+    const otra = { ...campos, unidadPrecio: 'OTRA' } as const;
+    for (const unidadPersonalizada of ['trabajo', ' TRABAJO ', 'por trabajo', 'Día', 'm²']) {
+      expect(leerPrecio({ ...otra, unidadPersonalizada })).toEqual({
+        errores: { unidadPersonalizada: 'Esa unidad ya está en la lista: elegila ahí.' },
+      });
+    }
+    expect(leerPrecio({ ...otra, unidadPersonalizada: 'persona' })).toHaveProperty('precio');
+  });
+
   it('no arrastra datos que la modalidad o la unidad no usan', () => {
     const sobrantes = { ...campos, unidadPersonalizada: 'persona', precioNegociable: true };
     expect(leerPrecio(sobrantes)).toHaveProperty('precio.unidadPersonalizada', null);

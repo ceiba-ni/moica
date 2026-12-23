@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from '../../../App';
@@ -17,6 +18,12 @@ import {
 } from '../../../pruebas/apiFalsa';
 import type { PrecioPublicado } from '../../../comun/precio';
 import { renderizarConProveedores } from '../../../pruebas/utilidades';
+
+/** La dirección que quedaría al copiar el enlace. */
+function Ubicacion() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="ubicacion">{pathname + search}</output>;
+}
 
 describe('Explorar servicios', () => {
   let api: ApiFalsa;
@@ -140,16 +147,69 @@ describe('Explorar servicios', () => {
   });
 
   it.each([
-    ['300', '300'],
-    ['cualquiera', ''],
-    ['-5', ''],
-  ])('un enlace con precioMaximo=%s deja el selector en «%s»', async (enlace, elegido) => {
-    api.responder('GET /api/servicios', { estado: 200, cuerpo: [servicioPublicoDeEjemplo()] });
+    ['300', '300', 'C$300'],
+    ['0.01', '0.01', 'C$0.01'],
+    ['499.90', '499.9', 'C$499.90'],
+    ['0500', '500', 'C$500'],
+    ['9999999999.99', '9999999999.99', 'C$9,999,999,999.99'],
+  ])('un enlace con precioMaximo=%s aplica lo que muestra', async (enlace, valor, texto) => {
+    const importe = Number(enlace);
+    api.responder('GET /api/servicios', {
+      estado: 200,
+      cuerpo: [
+        servicioPublicoDeEjemplo({
+          ...precioDeEjemplo({
+            modalidadPrecio: 'FIJO',
+            unidadPrecio: 'TRABAJO',
+            precioReferencia: importe,
+          }),
+          nombre: 'Justo en el tope',
+        }),
+      ],
+    });
 
     renderizarConProveedores(<App />, `/explorar?precioMaximo=${enlace}`);
 
-    expect(await screen.findByLabelText('Total del trabajo')).toHaveValue(elegido);
+    const selector = await screen.findByLabelText('Total del trabajo');
+    expect(selector).toHaveValue(valor);
+    expect(within(selector).getByRole('option', { selected: true })).toHaveTextContent(texto);
+    expect(await screen.findByRole('heading', { name: 'Justo en el tope' })).toBeVisible();
+    expect(screen.queryByText(/no es un importe válido/)).not.toBeInTheDocument();
   });
+
+  it.each(['499.999', '0.001', '0x100', '1e3', '0', '-5', '10000000000', 'cualquiera'])(
+    'un enlace con precioMaximo=%s no filtra, lo avisa y conserva lo demás',
+    async (enlace) => {
+      const persona = userEvent.setup();
+      api.responder('GET /api/servicios?texto=pared&idMunicipio=1', {
+        estado: 200,
+        cuerpo: [servicioPublicoDeEjemplo({ nombre: 'Sin importe' })],
+      });
+
+      renderizarConProveedores(
+        <>
+          <App />
+          <Ubicacion />
+        </>,
+        `/explorar?texto=pared&precioMaximo=${enlace}&idMunicipio=1`
+      );
+
+      expect(
+        await screen.findByText(/no es un importe válido, así que no se aplicó/)
+      ).toBeVisible();
+      expect(screen.getByLabelText('Total del trabajo')).toHaveValue('');
+      expect(await screen.findByRole('heading', { name: 'Sin importe' })).toBeVisible();
+      expect(screen.getByLabelText('Buscar servicios')).toHaveValue('pared');
+      expect(screen.queryByText(/Fuera de la comparación/)).not.toBeInTheDocument();
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent(
+        '/explorar?texto=pared&idMunicipio=1'
+      );
+
+      await persona.selectOptions(screen.getByLabelText('Total del trabajo'), '500');
+      expect(screen.queryByText(/no es un importe válido/)).not.toBeInTheDocument();
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent('precioMaximo=500');
+    }
+  );
 
   it('lee el texto inicial desde la dirección y pide ese filtro', async () => {
     api.responder('GET /api/servicios?texto=fuga', { estado: 200, cuerpo: [] });

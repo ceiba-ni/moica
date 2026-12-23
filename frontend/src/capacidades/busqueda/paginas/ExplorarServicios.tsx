@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type SVGProps } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 
 import logoHorizontal from '../../../assets/logos/moica-horizontal.png';
 import logoIcono from '../../../assets/logos/moica-icono.svg';
@@ -41,7 +41,7 @@ function filtrosDesdeParametros(params: URLSearchParams): FiltrosDeBusqueda {
     idCategoria: params.get('idCategoria') ?? '',
     idSubcategoria: params.get('idSubcategoria') ?? '',
     idMunicipio: params.get('idMunicipio') ?? '',
-    precioMaximo: params.get('precioMaximo') ?? '',
+    precioMaximo: String(topeDePrecio(params.get('precioMaximo') ?? '') ?? ''),
   };
 }
 
@@ -103,6 +103,17 @@ export default function ExplorarServicios() {
             servicio.precioReferencia <= tope
         );
   }, [resultados.data, tope]);
+  // Un tope que no se puede comparar sale de la dirección, que así dice lo que se aplica. El aviso
+  // viaja con esa entrada del historial y se va con la próxima búsqueda.
+  const topeInvalido = tope === null && (parametros.get('precioMaximo') ?? '') !== '';
+  const topeDescartado = useLocation().state?.topeDescartado === true;
+  useEffect(() => {
+    if (topeInvalido) {
+      const limpios = new URLSearchParams(serialDeUrl);
+      limpios.delete('precioMaximo');
+      setParametros(limpios, { replace: true, state: { topeDescartado: true } });
+    }
+  }, [topeInvalido, serialDeUrl, setParametros]);
   const sinTotalComparable =
     tope === null
       ? 0
@@ -136,6 +147,11 @@ export default function ExplorarServicios() {
         <main className={propios.principalExplorar}>
           <header className={propios.encabezadoDeResultados}>
             <h1 className={propios.tituloDeResultados}>Explorar servicios</h1>
+            {topeDescartado && (
+              <p className={propios.estado} role="status">
+                El precio máximo del enlace no es un importe válido, así que no se aplicó.
+              </p>
+            )}
             {tope !== null && sinTotalComparable > 0 && (
               <p className={propios.estado} role="status">
                 Fuera de la comparación:{' '}

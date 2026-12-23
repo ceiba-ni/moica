@@ -4,6 +4,7 @@ import {
   importeVisible,
   MAXIMO_DE_UNIDAD,
   MODALIDADES_DE_PRECIO,
+  unidadEquivalente,
   UNIDADES_DE_PRECIO,
   type PrecioPublicado,
 } from '../../comun/precio';
@@ -72,6 +73,8 @@ export function leerPrecio(
     errores.unidadPersonalizada = 'Escribí el nombre de la unidad.';
   } else if (unidadPrecio === 'OTRA' && unidad.length > MAXIMO_DE_UNIDAD) {
     errores.unidadPersonalizada = `El nombre no puede pasar de ${MAXIMO_DE_UNIDAD} caracteres.`;
+  } else if (unidadPrecio === 'OTRA' && unidadEquivalente(unidad) !== null) {
+    errores.unidadPersonalizada = 'Esa unidad ya está en la lista: elegila ahí.';
   }
   if (Object.keys(errores).length > 0 || !unidadPrecio) {
     return { errores };

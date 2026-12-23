@@ -34,13 +34,70 @@ export interface PrecioPublicado {
 
 const SIMBOLOS: Record<PrecioPublicado['moneda'], string> = { NIO: 'C$' };
 
-const NOMBRES_DE_UNIDAD: Record<Exclude<UnidadPrecio, 'OTRA'>, string> = {
+type UnidadDeLaLista = Exclude<UnidadPrecio, 'OTRA'>;
+
+const NOMBRES_DE_UNIDAD: Record<UnidadDeLaLista, string> = {
   TRABAJO: 'trabajo',
   HORA: 'hora',
   DIA: 'día',
   UNIDAD: 'unidad',
   METRO_CUADRADO: 'm²',
 };
+
+/** Las mismas listas que `UnidadPrecio.equivalenteA` en la API. */
+const EQUIVALENTES: Record<UnidadDeLaLista, string[]> = {
+  TRABAJO: ['trabajo', 'trabajos'],
+  HORA: ['hora', 'horas', 'h', 'hr', 'hrs'],
+  DIA: ['dia', 'dias'],
+  UNIDAD: ['unidad', 'unidades', 'ud', 'uds', 'und', 'unds'],
+  METRO_CUADRADO: [
+    'm2',
+    'mt2',
+    'mts2',
+    'metro2',
+    'metros2',
+    'mcuadrado',
+    'metrocuadrado',
+    'metroscuadrados',
+  ],
+};
+const ANTES = ['por', 'cada', 'el', 'la', 'un', 'una', 'al', 'x', '1'];
+const DESPUES = ['completo', 'completa', 'entero', 'entera', 'total'];
+
+/**
+ * La unidad de la lista que ya dice ese nombre, o `null` si es propio, como «persona».
+ *
+ * No mira mayúsculas, tildes, espacios, plural ni artículos: «por trabajo» escrito a mano se
+ * leería igual que el total por trabajo y sin embargo sería una tarifa.
+ */
+export function unidadEquivalente(nombre: string): UnidadDeLaLista | null {
+  const palabras = nombre
+    .normalize('NFKD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((palabra) => palabra !== '');
+  while (palabras.length > 1 && ANTES.includes(palabras[0] ?? '')) {
+    palabras.shift();
+  }
+  while (palabras.length > 1 && DESPUES.includes(palabras.at(-1) ?? '')) {
+    palabras.pop();
+  }
+  const junto = palabras.join('');
+  const unidades = Object.keys(EQUIVALENTES) as UnidadDeLaLista[];
+  return unidades.find((unidad) => EQUIVALENTES[unidad].includes(junto)) ?? null;
+}
+
+/**
+ * Un importe escrito con decimales exactos, entre 0.01 y 9999999999.99, o `null`.
+ *
+ * Mira el texto y no el número ya convertido: `Number` acepta `0x100` y mostrar `499.999` lo
+ * redondea, así que se leería un importe distinto del que se compara.
+ */
+export function leerImporte(escrito: string): number | null {
+  const importe = /^\d{1,10}(\.\d{1,2})?$/.test(escrito) ? Number(escrito) : 0;
+  return importe > 0 ? importe : null;
+}
 
 /** «C$500», «C$499.99» o «C$1,000»: los centavos aparecen solo si existen. */
 export function importeVisible(importe: number, moneda: PrecioPublicado['moneda'] = 'NIO'): string {
@@ -53,7 +110,9 @@ export function importeVisible(importe: number, moneda: PrecioPublicado['moneda'
 
 function nombreDeUnidad(precio: PrecioPublicado): string {
   if (precio.unidadPrecio === null || precio.unidadPrecio === 'OTRA') {
-    return precio.unidadPersonalizada ?? '';
+    const propia = precio.unidadPersonalizada ?? '';
+    // Ya no se puede guardar, pero una fila anterior no debe pasar por la unidad de la lista.
+    return unidadEquivalente(propia) === null ? propia : `«${propia}» (unidad propia)`;
   }
   return NOMBRES_DE_UNIDAD[precio.unidadPrecio];
 }

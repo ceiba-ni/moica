@@ -4,8 +4,10 @@ import {
   esTotalDelTrabajo,
   explicacionDelPrecio,
   importeVisible,
+  leerImporte,
   negociacionVisible,
   precioVisible,
+  unidadEquivalente,
   type PrecioPublicado,
 } from './precio';
 
@@ -64,6 +66,73 @@ describe('precio de un servicio', () => {
     [9999999999.99, 'C$9,999,999,999.99'],
   ])('conserva los centavos de %s', (importe, texto) => {
     expect(importeVisible(importe)).toBe(texto);
+  });
+
+  it.each([
+    'trabajo',
+    'TRABAJO',
+    ' Por  el trabajo ',
+    'tra\u200bbajo',
+    'Trabajos',
+    'trabajo completo',
+    'ｔｒａｂａｊｏ',
+    'hora(s)',
+    'Día',
+    'unidad',
+    'm²',
+    'Metros cuadrados',
+  ])('«%s» ya es una unidad de la lista', (nombre) => {
+    expect(unidadEquivalente(nombre)).not.toBeNull();
+  });
+
+  it.each(['persona', 'sesión', 'metro', 'medio día', 'hora y media', 'trabajador', 'm3', 'por'])(
+    '«%s» es un nombre propio',
+    (nombre) => {
+      expect(unidadEquivalente(nombre)).toBeNull();
+    }
+  );
+
+  it('una fila anterior con un nombre de la lista no se lee como el total', () => {
+    const ambiguo = precio({
+      precioReferencia: 499.99,
+      unidadPrecio: 'OTRA',
+      unidadPersonalizada: 'trabajo',
+    });
+    expect(precioVisible(ambiguo)).toBe('C$499.99 por «trabajo» (unidad propia)');
+    expect(precioVisible(ambiguo)).not.toBe(precioVisible(precio({ precioReferencia: 499.99 })));
+    expect(esTotalDelTrabajo(ambiguo)).toBe(false);
+  });
+
+  it.each([
+    ['0.01', 0.01],
+    ['500', 500],
+    ['500.0', 500],
+    ['499.99', 499.99],
+    ['9999999999.99', 9999999999.99],
+  ])('lee el importe exacto «%s»', (escrito, importe) => {
+    expect(leerImporte(escrito)).toBe(importe);
+  });
+
+  it.each([
+    '',
+    '0',
+    '0.00',
+    '0.001',
+    '499.999',
+    '10000000000',
+    '9999999999.991',
+    '0x100',
+    '1e3',
+    '-5',
+    '+5',
+    ' 500',
+    '500.',
+    '.5',
+    '1,000',
+    'Infinity',
+    '٥٠٠',
+  ])('no redondea ni adivina «%s»', (escrito) => {
+    expect(leerImporte(escrito)).toBeNull();
   });
 
   it('solo un fijo por trabajo es un total', () => {

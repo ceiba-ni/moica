@@ -4,6 +4,7 @@
  * El precio se lee igual en toda la aplicación: vive en `comun/precio`.
  */
 
+import { leerImporte } from '../../comun/precio';
 import type { ReputacionPorRol } from './tipos';
 
 /**
@@ -104,6 +105,5 @@ export function porcentajeDeSatisfaccion(reputacion: ReputacionPorRol): number |
 
 /** El tope que trae la dirección, o `null` si no es un importe con el que se pueda comparar. */
 export function topeDePrecio(precioMaximo: string | undefined): number | null {
-  const tope = Number(precioMaximo);
-  return Number.isFinite(tope) && tope > 0 ? tope : null;
+  return leerImporte(precioMaximo ?? '');
 }
