@@ -9,6 +9,7 @@ import com.moica.comun.error.ErrorDeAplicacion;
 import com.moica.portafolio.service.TrabajoPortafolioService;
 import com.moica.prestador.dto.DatosPublicosDePrestador;
 import com.moica.prestador.entity.EstadoDisponibilidad;
+import com.moica.prestador.service.MedioContactoService;
 import com.moica.prestador.service.PerfilPrestadorService;
 import com.moica.servicio.dto.DatosDeImagenDeServicio;
 import com.moica.servicio.dto.DetallePublicoDeServicio;
@@ -55,6 +56,7 @@ public class DescubrimientoDeServiciosService {
   private final UsuarioService usuarios;
   private final ReputacionService reputaciones;
   private final SolicitudServicioService solicitudes;
+  private final MedioContactoService contactos;
 
   public DescubrimientoDeServiciosService(
       ServicioPublicadoRepository servicios,
@@ -64,7 +66,8 @@ public class DescubrimientoDeServiciosService {
       TrabajoPortafolioService portafolio,
       UsuarioService usuarios,
       ReputacionService reputaciones,
-      SolicitudServicioService solicitudes) {
+      SolicitudServicioService solicitudes,
+      MedioContactoService contactos) {
     this.servicios = servicios;
     this.imagenes = imagenes;
     this.perfiles = perfiles;
@@ -73,6 +76,7 @@ public class DescubrimientoDeServiciosService {
     this.usuarios = usuarios;
     this.reputaciones = reputaciones;
     this.solicitudes = solicitudes;
+    this.contactos = contactos;
   }
 
   /** Listado público combinando texto, categoría o subcategoría y municipio. */
@@ -150,7 +154,10 @@ public class DescubrimientoDeServiciosService {
         portafolio.listarPublicos(idPrestador),
         publicados,
         reputacion,
-        solicitudes.trabajosCompletadosDe(idPrestador));
+        solicitudes.trabajosCompletadosDe(idPrestador),
+        perfiles.publicaSusContactos(idPrestador)
+            ? contactos.revelarContactosDe(idPrestador)
+            : null);
   }
 
   /** La tarjeta de un servicio solo mientras el público pueda verlo. */

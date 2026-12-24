@@ -110,11 +110,10 @@ public class MedioContactoService {
    * Los contactos de un prestador, en su orden de visualización, para revelarlos a un tercero
    * autorizado.
    *
-   * <p>No lleva sesión a propósito: **no autoriza nada**. Es la capacidad que atiende la solicitud
-   * quien comprueba antes que quien pregunta es el cliente participante y que la solicitud llegó a
-   * estar aceptada; aquí solo se entregan las entradas ya decididas. Por eso no hay ningún endpoint
-   * que lo exponga directamente: llamar a este método sin esa comprobación previa sería revelar
-   * contactos de cualquier prestador.
+   * <p>No lleva sesión a propósito: **no autoriza nada**. Quien lo llama ya comprobó una de las dos
+   * vías: el cliente participante de una solicitud contratada, o un perfil público visible cuyo
+   * prestador eligió mostrarlos siempre. Llamarlo sin esa comprobación sería revelar contactos de
+   * cualquier prestador.
    */
   @Transactional(readOnly = true)
   public List<ContactoRevelado> revelarContactosDe(Long idPrestador) {

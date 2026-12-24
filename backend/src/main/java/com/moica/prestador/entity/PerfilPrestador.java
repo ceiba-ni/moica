@@ -58,6 +58,10 @@ public class PerfilPrestador {
   @Column(name = "nivel_verificacion", nullable = false, length = 30)
   private NivelVerificacionPrestador nivelVerificacion;
 
+  @Enumerated(EnumType.STRING)
+  @Column(name = "visibilidad_contactos", nullable = false, length = 30)
+  private VisibilidadContactos visibilidadContactos;
+
   @Column(name = "fecha_creacion", nullable = false, updatable = false)
   private OffsetDateTime fechaCreacion;
 
@@ -87,6 +91,7 @@ public class PerfilPrestador {
     this.descripcionCobertura = descripcionCobertura;
     this.disponibilidad = EstadoDisponibilidad.DISPONIBLE;
     this.nivelVerificacion = NivelVerificacionPrestador.SIN_VERIFICAR;
+    this.visibilidadContactos = VisibilidadContactos.TRAS_CONTRATAR;
   }
 
   /** Sustituye los datos editables del perfil. La disponibilidad y la imagen van aparte. */
@@ -105,6 +110,10 @@ public class PerfilPrestador {
 
   public void cambiarDisponibilidad(EstadoDisponibilidad disponibilidad) {
     this.disponibilidad = disponibilidad;
+  }
+
+  public void cambiarVisibilidadContactos(VisibilidadContactos visibilidadContactos) {
+    this.visibilidadContactos = visibilidadContactos;
   }
 
   /**
@@ -173,6 +182,10 @@ public class PerfilPrestador {
 
   public NivelVerificacionPrestador getNivelVerificacion() {
     return nivelVerificacion;
+  }
+
+  public VisibilidadContactos getVisibilidadContactos() {
+    return visibilidadContactos;
   }
 
   public OffsetDateTime getFechaCreacion() {

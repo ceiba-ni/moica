@@ -4,6 +4,7 @@ import com.moica.auth.seguridad.UsuarioAutenticado;
 import com.moica.prestador.dto.DatosDePerfilPrestador;
 import com.moica.prestador.dto.SolicitudDeDisponibilidad;
 import com.moica.prestador.dto.SolicitudDePerfilPrestador;
+import com.moica.prestador.dto.SolicitudDeVisibilidadContactos;
 import com.moica.prestador.service.ImagenDePerfilService;
 import com.moica.prestador.service.PerfilPrestadorService;
 import jakarta.validation.Valid;
@@ -71,6 +72,14 @@ public class PerfilPrestadorController {
       @AuthenticationPrincipal UsuarioAutenticado sujeto,
       @Valid @RequestBody SolicitudDeDisponibilidad solicitud) {
     return servicio.cambiarDisponibilidad(sujeto, solicitud);
+  }
+
+  /** Elige si los medios externos se muestran siempre o solo tras contratar. */
+  @PutMapping("/visibilidad-contactos")
+  public DatosDePerfilPrestador cambiarVisibilidadContactos(
+      @AuthenticationPrincipal UsuarioAutenticado sujeto,
+      @Valid @RequestBody SolicitudDeVisibilidadContactos solicitud) {
+    return servicio.cambiarVisibilidadContactos(sujeto, solicitud);
   }
 
   /** Sube o sustituye la imagen de perfil. El archivo viaja en la parte {@code archivo}. */

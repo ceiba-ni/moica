@@ -5,6 +5,7 @@ import com.moica.prestador.entity.EstadoDisponibilidad;
 import com.moica.prestador.entity.NivelVerificacionPrestador;
 import com.moica.prestador.entity.PerfilPrestador;
 import com.moica.prestador.entity.TipoPrestador;
+import com.moica.prestador.entity.VisibilidadContactos;
 import java.time.OffsetDateTime;
 
 /**
@@ -24,6 +25,7 @@ public record DatosDePerfilPrestador(
     String descripcionCobertura,
     EstadoDisponibilidad disponibilidad,
     NivelVerificacionPrestador nivelVerificacion,
+    VisibilidadContactos visibilidadContactos,
     OffsetDateTime fechaCreacion,
     OffsetDateTime fechaActualizacion) {
 
@@ -48,6 +50,7 @@ public record DatosDePerfilPrestador(
         perfil.getDescripcionCobertura(),
         perfil.getDisponibilidad(),
         perfil.getNivelVerificacion(),
+        perfil.getVisibilidadContactos(),
         perfil.getFechaCreacion(),
         perfil.getFechaActualizacion());
   }

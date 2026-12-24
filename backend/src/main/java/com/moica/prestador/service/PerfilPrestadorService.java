@@ -10,8 +10,10 @@ import com.moica.prestador.dto.DatosPublicosDePrestador;
 import com.moica.prestador.dto.ResumenDePerfilPrestador;
 import com.moica.prestador.dto.SolicitudDeDisponibilidad;
 import com.moica.prestador.dto.SolicitudDePerfilPrestador;
+import com.moica.prestador.dto.SolicitudDeVisibilidadContactos;
 import com.moica.prestador.entity.NivelVerificacionPrestador;
 import com.moica.prestador.entity.PerfilPrestador;
+import com.moica.prestador.entity.VisibilidadContactos;
 import com.moica.prestador.repository.PerfilPrestadorRepository;
 import com.moica.usuario.entity.EstadoCuenta;
 import java.util.Optional;
@@ -130,6 +132,31 @@ public class PerfilPrestadorService {
     perfil.cambiarDisponibilidad(solicitud.disponibilidad());
 
     return DatosDePerfilPrestador.de(perfil, ubicacionDe(perfil));
+  }
+
+  /** Decide si los medios externos salen en el perfil público o solo tras contratar. */
+  @Transactional
+  public DatosDePerfilPrestador cambiarVisibilidadContactos(
+      UsuarioAutenticado sujeto, SolicitudDeVisibilidadContactos solicitud) {
+    exigirCuentaActiva(sujeto);
+
+    PerfilPrestador perfil = bloquear(sujeto.idUsuario());
+    perfil.cambiarVisibilidadContactos(solicitud.visibilidad());
+
+    return DatosDePerfilPrestador.de(perfil, ubicacionDe(perfil));
+  }
+
+  /**
+   * Si el prestador eligió publicar sus medios externos.
+   *
+   * <p>No dice si el perfil es visible: eso lo comprueba antes quien arma la superficie pública.
+   */
+  @Transactional(readOnly = true)
+  public boolean publicaSusContactos(Long idPrestador) {
+    return repositorio
+        .findById(idPrestador)
+        .filter(perfil -> perfil.getVisibilidadContactos() == VisibilidadContactos.SIEMPRE)
+        .isPresent();
   }
 
   /**
