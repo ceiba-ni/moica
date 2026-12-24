@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
 
 import logoHorizontal from '../assets/logos/moica-horizontal.png';
+import { useAccesoPrincipal } from '../capacidades/accesoPrincipal';
 import { RUTA_ADMIN } from '../capacidades/admin';
 import {
   RUTA_INICIO_SESION,
@@ -13,7 +14,6 @@ import {
   useSesionActual,
 } from '../capacidades/auth';
 import { RUTA_EXPLORAR } from '../capacidades/busqueda';
-import { RUTA_PANEL } from '../capacidades/panel';
 import { RUTA_PRESTADOR } from '../capacidades/prestador';
 import { RUTA_SERVICIOS } from '../capacidades/servicio';
 import { RUTA_SOLICITUDES } from '../capacidades/solicitud';
@@ -41,6 +41,7 @@ export function EncabezadoDeInicio() {
   const cierre = useCierreSesion();
   const avisoDeCierre = mensajeDeCierreFallido(cierre.error);
   const pendienteDeSegundoFactor = sesion.data?.sesion.pendienteDeSegundoFactor === true;
+  const { enlace: acceso } = useAccesoPrincipal();
 
   return (
     <>
@@ -87,9 +88,11 @@ export function EncabezadoDeInicio() {
       {sesion.data?.usuario && !pendienteDeSegundoFactor ? (
         <p className={estilos.bannerDePanel}>
           Bienvenido de nuevo, {primerNombreDe(sesion.data.usuario.nombreCompleto)}.{' '}
-          <Link className={estilos.enlaceDePanel} to={RUTA_PANEL}>
-            Ir a tu Panel principal →
-          </Link>
+          {acceso && (
+            <Link className={estilos.enlaceDePanel} to={acceso.destino}>
+              {acceso.texto} →
+            </Link>
+          )}
         </p>
       ) : null}
       {pendienteDeSegundoFactor && (
@@ -135,6 +138,7 @@ function AccionesConSesion({
 }) {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const primerNombre = primerNombreDe(nombreCompleto);
+  const { enlace: acceso } = useAccesoPrincipal();
 
   return (
     <div className={estilos.menuDeSesion}>
@@ -157,11 +161,13 @@ function AccionesConSesion({
             </li>
           ) : (
             <>
-              <li>
-                <Link className={estilos.opcionDeSesion} to={RUTA_PANEL}>
-                  Panel principal
-                </Link>
-              </li>
+              {acceso && (
+                <li>
+                  <Link className={estilos.opcionDeSesion} to={acceso.destino}>
+                    {acceso.texto}
+                  </Link>
+                </li>
+              )}
               <li>
                 <Link className={estilos.opcionDeSesion} to={RUTA_PRESTADOR}>
                   Mi perfil de prestador

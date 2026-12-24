@@ -1,18 +1,10 @@
 import { BarraLateral } from '../../../comun/componentes/ui';
-import { RUTA_PRESTADOR } from '../../prestador';
 import CambioDeClave from '../componentes/CambioDeClave';
 import PestaniasDeConfiguracion from '../componentes/PestaniasDeConfiguracion';
 import SegundoFactorDeLaCuenta from '../componentes/SegundoFactorDeLaCuenta';
 import { useSesionActual } from '../hooks/useSesionActual';
-import { RUTA_SEGURIDAD } from '../rutas';
+import { useDestinosDeBarra } from '../../destinosDeBarra';
 import estilos from './seguridad.module.css';
-
-const DESTINOS_DE_BARRA = {
-  inicio: '/panel',
-  mensajes: '/mensajes',
-  perfil: RUTA_PRESTADOR,
-  configuracion: RUTA_SEGURIDAD,
-};
 
 /**
  * Seguridad de la cuenta: contraseña y segundo factor.
@@ -21,13 +13,14 @@ const DESTINOS_DE_BARRA = {
  * es lo que permite que un fallo al consultar el segundo factor no impida cambiar la contraseña.
  */
 export default function SeguridadCuenta() {
+  const destinos = useDestinosDeBarra();
   const sesion = useSesionActual();
   const usuario = sesion.data?.usuario;
 
   return (
     <div className={estilos.pagina}>
       <div className={estilos.barraLateral}>
-        <BarraLateral itemActivo="configuracion" destinos={DESTINOS_DE_BARRA} />
+        <BarraLateral itemActivo="configuracion" destinos={destinos} />
       </div>
       <main className={estilos.principal}>
         <div className={estilos.columna}>

@@ -10,15 +10,8 @@ import Disponibilidad from '../componentes/Disponibilidad';
 import FormularioDePerfil from '../componentes/FormularioDePerfil';
 import ImagenDePerfil from '../componentes/ImagenDePerfil';
 import { usePerfilPrestador } from '../hooks/usePerfilPrestador';
-import { RUTA_PRESTADOR } from '../rutas';
+import { useDestinosDeBarra } from '../../destinosDeBarra';
 import propios from './prestador.module.css';
-
-const DESTINOS_DE_BARRA = {
-  inicio: '/panel',
-  mensajes: '/mensajes',
-  perfil: RUTA_PRESTADOR,
-  configuracion: '/seguridad',
-};
 
 /**
  * Perfil de prestador: crearlo y administrarlo.
@@ -109,10 +102,11 @@ export default function PerfilPrestador() {
 }
 
 function MarcoDePagina({ children }: { children: ReactNode }) {
+  const destinos = useDestinosDeBarra();
   return (
     <div className={propios.pagina}>
       <div className={propios.barraLateral}>
-        <BarraLateral itemActivo="perfil" destinos={DESTINOS_DE_BARRA} />
+        <BarraLateral itemActivo="perfil" destinos={destinos} />
       </div>
       <main className={propios.principal}>
         <div className={propios.contenido}>{children}</div>

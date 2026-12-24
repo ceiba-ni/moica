@@ -69,42 +69,133 @@ test.describe('«Para empresas» y «Convertite en prestador»', () => {
     await expect(page.getByRole('button', { name: 'Registrarme' })).toBeVisible();
   });
 
-  // `/panel` se ve un instante aunque la cuenta no sea prestadora: el contenido se comprueba
-  // antes que la dirección, porque solo aparece cuando el perfil ya se resolvió (#149).
-  test('con sesión sin perfil de prestador llevan a crearlo y a explorar', async ({ page }) => {
+  // El destino se comprueba en el `href` y en el historial de direcciones: un paso previo por
+  // `/panel` seguido de redirección no puede quedar oculto tras el contenido final.
+  test('sin sesión el cierre ofrece crear la cuenta, directo al registro', async ({ page }) => {
+    await page.goto('/para-empresas');
+    const cierre = page.getByRole('region', { name: 'Empezá con una cuenta' });
+    await expect(
+      cierre.getByText('El registro es el mismo para contratar y para ofrecer.')
+    ).toBeVisible();
+    const enlace = cierre.getByRole('link', { name: 'Creá tu cuenta' });
+    await expect(enlace).toHaveAttribute('href', '/registro');
+    await enlace.click();
+    await expect(page.getByRole('button', { name: 'Registrarme' })).toBeVisible();
+    await expect(page).toHaveURL(/\/registro$/);
+  });
+
+  test('con sesión sin perfil de prestador llevan a crearlo y directo a explorar', async ({
+    page,
+  }) => {
     const cuenta = await crearCuentaApi('institucional');
     await iniciarSesionEnPagina(page, cuenta);
+    await expect(page.getByRole('link', { name: 'Explorar servicios →' })).toHaveAttribute(
+      'href',
+      '/explorar'
+    );
+    await page.getByRole('button', { name: /^Hola,/ }).click();
+    await expect(
+      page.getByRole('link', { name: 'Explorar servicios', exact: true })
+    ).toHaveAttribute('href', '/explorar');
+    await expect(page.getByRole('link', { name: /panel/i })).toHaveCount(0);
 
     await page.goto('/convertite-en-prestador');
     await page.getByRole('link', { name: 'Ir a mi perfil de prestador' }).first().click();
     await expect(page.getByRole('heading', { name: 'Crea tu perfil' })).toBeVisible();
     await expect(page).toHaveURL(/\/prestador$/);
+    await expect(page.getByRole('link', { name: 'Inicio', exact: true })).toHaveAttribute(
+      'href',
+      '/explorar'
+    );
 
     await page.goto('/para-empresas');
-    await expect(page.getByRole('link', { name: 'Creá tu cuenta' })).toHaveCount(0);
-    await page.getByRole('link', { name: 'Ir a mi panel' }).click();
+    const cierre = page.getByRole('region', { name: 'Ya tenés tu cuenta' });
+    const enlace = cierre.getByRole('link', { name: 'Explorar servicios' });
+    await expect(enlace).toHaveAttribute('href', '/explorar');
+    await expect(cierre.getByText(/Explorá los servicios publicados/)).toBeVisible();
+    await expect(cierre.getByRole('link')).toHaveCount(1);
+    await expect(page.getByRole('link', { name: /Creá tu cuenta|panel/i })).toHaveCount(0);
+
+    const visitadas: string[] = [];
+    page.on('framenavigated', (marco) => visitadas.push(new URL(marco.url()).pathname));
+    await enlace.click();
     await expect(page.getByRole('heading', { level: 1, name: 'Explorar servicios' })).toBeVisible();
     await expect(page).toHaveURL(/\/explorar$/);
+    expect(visitadas).toEqual(['/explorar']);
   });
 
   test('con sesión de prestador llevan a su perfil y a su panel', async ({ page }) => {
     const cuenta = await crearPrestadorApi('institucional', false);
     await iniciarSesionEnPagina(page, cuenta);
+    await expect(page.getByRole('link', { name: 'Ir a mi panel →' })).toHaveAttribute(
+      'href',
+      '/panel'
+    );
+    await page.getByRole('button', { name: /^Hola,/ }).click();
+    await expect(page.getByRole('link', { name: 'Ir a mi panel', exact: true })).toHaveAttribute(
+      'href',
+      '/panel'
+    );
 
     await page.goto('/convertite-en-prestador');
     await page.getByRole('link', { name: 'Ir a mi perfil de prestador' }).first().click();
     await expect(page.getByRole('heading', { name: 'Tu perfil de prestador' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Crea tu perfil' })).toHaveCount(0);
     await expect(page).toHaveURL(/\/prestador$/);
+    await expect(page.getByRole('link', { name: 'Inicio', exact: true })).toHaveAttribute(
+      'href',
+      '/panel'
+    );
 
     await page.goto('/para-empresas');
+    const cierre = page.getByRole('region', { name: 'Ya tenés tu cuenta' });
+    await expect(cierre.getByText(/gestionás tu actividad como prestador/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Creá tu cuenta' })).toHaveCount(0);
-    await page.getByRole('link', { name: 'Ir a mi panel' }).click();
+    const enlace = cierre.getByRole('link', { name: 'Ir a mi panel' });
+    await expect(enlace).toHaveAttribute('href', '/panel');
+    await enlace.click();
     await expect(
       page.getByText('Este es el resumen de tu actividad como prestador.')
     ).toBeVisible();
     await expect(page.getByRole('region', { name: 'Métricas clave' })).toBeVisible();
     await expect(page).toHaveURL(/\/panel$/);
+  });
+
+  test('el acceso sigue a la sesión y al perfil: crear perfil, salir y cambiar de cuenta', async ({
+    page,
+  }) => {
+    const cuenta = await crearCuentaApi('transicion');
+    await iniciarSesionEnPagina(page, cuenta);
+    await page.goto('/para-empresas');
+    const cierre = page.getByRole('region', { name: /tu cuenta|una cuenta/ });
+    await expect(cierre.getByRole('link', { name: 'Explorar servicios' })).toBeVisible();
+
+    // Sin recargar la aplicación: el perfil recién creado cambia el acceso.
+    await page.goto('/prestador');
+    await page.getByLabel('Nombre público').fill('Taller Transición');
+    await page.getByLabel('Presentación').fill('Perfil creado durante la prueba.');
+    await page.getByLabel('Municipio principal').selectOption({ index: 1 });
+    await page.getByLabel('Cobertura').fill('Managua');
+    await page.getByRole('button', { name: 'Crear perfil' }).click();
+    await expect(page.getByRole('heading', { name: 'Tu perfil de prestador' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Inicio', exact: true })).toHaveAttribute(
+      'href',
+      '/panel'
+    );
+
+    await page.goto('/para-empresas');
+    await expect(cierre.getByRole('link', { name: 'Ir a mi panel' })).toBeVisible();
+
+    await page.getByRole('button', { name: /^Hola,/ }).click();
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+    await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+    await page.goto('/para-empresas');
+    await expect(cierre.getByRole('link', { name: 'Creá tu cuenta' })).toBeVisible();
+
+    await iniciarSesionEnPagina(page, await crearCuentaApi('transicion-cliente'));
+    await page.goto('/para-empresas');
+    await expect(cierre.getByRole('link', { name: 'Explorar servicios' })).toBeVisible();
+    await expect(cierre.getByRole('link', { name: 'Ir a mi panel' })).toHaveCount(0);
   });
 
   test('conservan las acciones sin desbordar ni violar axe en los tres tamaños', async ({

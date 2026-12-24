@@ -142,9 +142,9 @@ describe('estado de acceso en la pantalla de inicio', () => {
     expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Regístrate' })).not.toBeInTheDocument();
     expect(screen.getByText(/Bienvenido de nuevo, Erving/)).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Ir a tu Panel principal →' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Explorar servicios →' })).toHaveAttribute(
       'href',
-      '/panel'
+      '/explorar'
     );
 
     await persona.click(screen.getByRole('button', { name: 'Hola, Erving' }));
@@ -388,7 +388,10 @@ describe('estado de acceso en la pantalla de inicio', () => {
 
     await persona.click(await screen.findByRole('button', { name: 'Hola, Erving' }));
 
-    expect(screen.getByRole('link', { name: 'Panel principal' })).toHaveAttribute('href', '/panel');
+    expect(await screen.findByRole('link', { name: 'Explorar servicios' })).toHaveAttribute(
+      'href',
+      '/explorar'
+    );
     expect(screen.getByRole('link', { name: 'Mi perfil de prestador' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Mis servicios' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Mis solicitudes' })).toBeVisible();
@@ -407,9 +410,8 @@ describe('estado de acceso en la pantalla de inicio', () => {
     await persona.click(await screen.findByRole('button', { name: 'Hola, Erving' }));
 
     expect(screen.getByRole('link', { name: 'Verificar segundo factor' })).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'Panel principal' })).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: 'Ir a tu Panel principal →' })
+      screen.queryByRole('link', { name: /Explorar servicios|Ir a mi panel/ })
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Mis servicios' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Mis solicitudes' })).not.toBeInTheDocument();

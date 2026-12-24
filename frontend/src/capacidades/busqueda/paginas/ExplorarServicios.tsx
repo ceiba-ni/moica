@@ -11,7 +11,7 @@ import {
   useCierreSesion,
   useSesionActual,
 } from '../../auth';
-import { RUTA_PANEL } from '../../panel';
+import { useAccesoPrincipal } from '../../accesoPrincipal';
 import { RUTA_PRESTADOR } from '../../prestador';
 import { RUTA_SERVICIOS } from '../../servicio';
 import { RUTA_SOLICITUDES } from '../../solicitud';
@@ -308,6 +308,7 @@ function MenuUsuarioAvatar({
   inicial: string;
 }) {
   const [abierto, setAbierto] = useState(false);
+  const { estado, enlace } = useAccesoPrincipal();
   const cierre = useCierreSesion();
   const avisoDeCierre = mensajeDeCierreFallido(cierre.error);
   const contenedorRef = useRef<HTMLDivElement>(null);
@@ -341,15 +342,17 @@ function MenuUsuarioAvatar({
 
       {abierto && (
         <ul className={propios.panelDeSesion} role="menu">
-          <li>
-            <Link
-              className={propios.opcionDeSesion}
-              to={RUTA_PANEL}
-              onClick={() => setAbierto(false)}
-            >
-              Panel principal
-            </Link>
-          </li>
+          {estado === 'prestador' && enlace && (
+            <li>
+              <Link
+                className={propios.opcionDeSesion}
+                to={enlace.destino}
+                onClick={() => setAbierto(false)}
+              >
+                {enlace.texto}
+              </Link>
+            </li>
+          )}
           <li>
             <Link
               className={propios.opcionDeSesion}

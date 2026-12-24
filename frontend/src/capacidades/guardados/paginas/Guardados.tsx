@@ -9,7 +9,7 @@ import {
   rutaDeDetalleDeServicio,
   rutaDePrestadorPublico,
 } from '../../busqueda/rutas';
-import { DESTINOS_DE_BARRA } from '../../destinosDeBarra';
+import { useDestinosDeBarra } from '../../destinosDeBarra';
 import SesionSinConfirmar from '../componentes/SesionSinConfirmar';
 import { useCambioDeGuardado, useGuardados } from '../hooks/useGuardados';
 import type { ListaDeGuardados, TipoDeGuardado } from '../tipos';
@@ -41,10 +41,11 @@ export default function Guardados() {
 }
 
 function Marco({ children }: { children: ReactNode }) {
+  const destinos = useDestinosDeBarra();
   return (
     <div className={estilos.pagina}>
       <div className={estilos.barraLateral}>
-        <BarraLateral destinos={DESTINOS_DE_BARRA} />
+        <BarraLateral destinos={destinos} />
       </div>
       <div className={estilos.envoltorio}>
         <main className={estilos.principal}>
