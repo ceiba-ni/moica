@@ -55,9 +55,14 @@ las fichas son fuentes de reglas.
 | D-DEP-01 | El despliegue usa imágenes Docker y mismo origen: Nginx sirve el frontend y hace de proxy de `/api`. El proveedor elegido fue Railway (`Docs/Dev/DespliegueProduccion.md`). |
 | D-VER-01 | La verificación pertenece al perfil de prestador, con los niveles `SIN_VERIFICAR`, `VERIFICADO_BASICO` y `PROFESIONAL_VERIFICADO`. La básica habilita la visibilidad pública y la activación de servicios; la profesional es posterior y opcional. |
 | D-VER-02 | La revisión del expediente es manual, por un administrador con TOTP. OCR, biometría, prueba de vida y proveedores externos de verificación quedan fuera del MVP. |
-| D-VER-03 | Una insignia confirma una revisión documental, no la calidad futura del trabajo. Una solicitud rechazada puede volver a presentarse. Revocar la básica oculta el perfil, bloquea nuevas contrataciones y cancela en la misma transacción solo las solicitudes de servicio recibidas pendientes. Las aceptadas siguen su curso. Recuperar la básica no reabre las canceladas. Revocar solo la profesional conserva la básica y todas las solicitudes. Crear, aceptar y revocar bloquean primero el perfil. La revocación bloquea las pendientes por identificador ascendente. El historial conserva administrador, instante y motivo. La marca `porRevocacionBasica` distingue el origen incluso si el administrador es cliente y permite ocultar su identidad en esa entrada. La observación queda en el expediente. |
+| D-VER-03 | Una insignia confirma una revisión documental, no la calidad futura del trabajo. Una solicitud rechazada puede volver a presentarse. Revocar la básica oculta el perfil, bloquea nuevas contrataciones y cancela en la misma transacción solo las solicitudes de servicio recibidas pendientes. Las contratadas siguen su curso. Recuperar la básica no reabre las canceladas. Revocar solo la profesional conserva la básica y todas las solicitudes. Crear, contratar y revocar bloquean primero el perfil y después la solicitud. La revocación bloquea las pendientes por identificador ascendente. El historial conserva administrador, instante y motivo. La marca `porRevocacionBasica` distingue el origen incluso si el administrador es cliente y permite ocultar su identidad en esa entrada. La observación queda en el expediente. |
 | D-PRE-01 | El precio de un servicio separa importe, moneda (`NIO`), modalidad, unidad y preferencia de negociación (`V32`, #116). La base guarda solo `FIJO` o `DESDE`. Sin modalidad ni importe es `A_CONVENIR`; sin modalidad pero con importe es `REFERENCIA`, un precio anterior a `V32` cuyo significado nadie declaró. Una `REFERENCIA` no se convierte sola ni se puede crear: se conserva intacta o el prestador elige otra modalidad. El tope de la búsqueda compara solo `FIJO` por `TRABAJO`; por eso `OTRA` no admite un nombre equivalente a una unidad de la lista. El texto del precio sale de un único lugar, `frontend/src/comun/precio.ts`. |
-| D-CON-01 | Los contactos externos del prestador permanecen ocultos hasta que la solicitud llega a `ACEPTADA`, y solo los ve el cliente. Cambiar esta regla exige actualizar antes la definición funcional. |
+| D-CON-01 | El prestador elige una visibilidad para todos sus contactos externos (`perfil_prestador.visibilidad_contactos`, `V24`, #144). `TRAS_CONTRATAR`, por defecto y también para los perfiles anteriores, los muestra solo al cliente de una solicitud que llegó a `ACEPTADA`. `SIEMPRE` los agrega a `GET /api/prestadores/{id}` mientras el perfil sea público, y a ninguna otra superficie. Autorizar el chat antes de contratar no los revela. |
+| D-NEG-01 | `estado_actual` conserva su dominio: `PENDIENTE` es sin contratar y `ACEPTADA`, contratada (#144). Oferta, petición de contacto y acuerdo viven en tablas propias (`V45`), porque son decisiones independientes: ninguna de ellas, salvo aceptar la última oferta, cambia el estado. |
+| D-NEG-02 | `oferta_solicitud` guarda una sola fila por solicitud y un número de revisión. Aceptar, rechazar y proponer envían la revisión que la persona vio; si ya no es la última responden 409 `OFERTA_DESACTUALIZADA`. Repetir una acción ya aplicada por la misma persona devuelve el mismo resultado, para que perder la respuesta no duplique ni falle. |
+| D-NEG-03 | `acuerdo_servicio` es inmutable, con un disparador que rechaza `UPDATE` y `DELETE`. El acuerdo 1 se inserta en la misma transacción que el paso a `ACEPTADA`. `numero` deja lugar a los ajustes posteriores a contratar sin tocar los anteriores. Las contratadas antes de `V45` no reciben un acuerdo inventado. |
+| D-NEG-04 | La solicitud guarda el precio que vio el cliente (`V44`) y crearla exige enviarlo en `precioVisto`. Se comparan importe con centavos, moneda, modalidad, unidad y preferencia; cualquier diferencia responde 409 `PRECIO_CAMBIADO`. La clasificación del servicio no participa. |
+| D-NEG-05 | Entre dos ofertas seguidas del mismo autor sin respuesta hay una espera (`MOICA_NEGOCIACION_ESPERA_ENTRE_OFERTAS`, 30 segundos por defecto). Tras rechazar un contacto, quien lo pidió solo puede insistir con una revisión posterior de la oferta. Son los dos límites contra la insistencia; no hay máximo de rondas. |
 
 ## 3. Matriz de permisos
 
@@ -66,21 +71,27 @@ interfaz mejora la experiencia, pero no es un control de seguridad.
 
 | Acción | Visitante | Usuario autenticado | Regla adicional |
 |---|---:|---:|---|
-| Explorar servicios, perfiles públicos, categorías, insignias y reputación pública | Sí | Sí | Solo servicios activos de prestadores disponibles, con verificación básica vigente y cuenta `ACTIVA`. Los contactos permanecen ocultos. |
+| Explorar servicios, perfiles públicos, categorías, insignias y reputación pública | Sí | Sí | Solo servicios activos de prestadores disponibles, con verificación básica vigente y cuenta `ACTIVA`. Los contactos solo aparecen en el perfil público de quien eligió `SIEMPRE`. |
 | Guardar, quitar y consultar los servicios y prestadores propios | No | Sí | Solo la cuenta de la sesión, sin confirmar correo y también si está restringida. Solo se guarda lo visible públicamente. |
 | Crear o editar perfil, contactos, portafolio y servicios | No | Sí | Solo el propietario, con cuenta `ACTIVA`. Se puede preparar sin verificación. |
 | Activar un servicio | No | Sí | Solo el propietario, con cuenta `ACTIVA`, prestador disponible y al menos `VERIFICADO_BASICO`. |
 | Enviar un expediente de verificación | No | Sí | Solo el propietario del perfil, con cuenta `ACTIVA`. Una solicitud abierta por nivel; la profesional exige la básica vigente; pedir un nivel ya vigente responde 409. |
 | Consultar las solicitudes de verificación propias | No | Sí | Solo el propietario y solo metadatos: el archivo no se le entrega. |
 | Revisar verificaciones y abrir documentos privados | No | No | Solo administrador con TOTP verificado. Aprobar o rechazar exige haber tomado la solicitud; revocar, no. |
-| Enviar una solicitud de servicio | No | Sí | Cuenta `ACTIVA` de ambas partes, servicio ajeno y activo, prestador disponible y verificado, municipio habilitado. |
-| Aceptar, rechazar o completar | No | Sí | Cuenta `ACTIVA`; solo el prestador destinatario y con una transición válida. Aceptar exige además la verificación básica vigente. |
+| Enviar una solicitud de servicio | No | Sí | Cuenta `ACTIVA` de ambas partes, servicio ajeno y activo, prestador disponible y verificado, municipio habilitado y el precio publicado que vio. |
+| Enviar o cambiar una oferta | No | Sí | Cuenta `ACTIVA`; solo los participantes y en `PENDIENTE`. La primera es del prestador destinatario. |
+| Aceptar una oferta (contratar) | No | Sí | Solo la parte que no la propuso, sobre la última revisión vigente y con horario futuro. Ambas cuentas `ACTIVA` y verificación básica vigente. |
+| Rechazar una oferta | No | Sí | Cuenta `ACTIVA`; solo la parte que no la propuso. La solicitud sigue abierta. |
+| Pedir conversar antes de contratar | No | Sí | Cuenta `ACTIVA`; solo los participantes y en `PENDIENTE`. Una petición abierta por solicitud. |
+| Autorizar o rechazar esa petición | No | Sí | Cuenta `ACTIVA`; solo la parte que no la hizo. |
+| Rechazar la solicitud o completarla | No | Sí | Cuenta `ACTIVA`; solo el prestador destinatario y con una transición válida. |
 | Cancelar manualmente | No | Sí | En `PENDIENTE`, solo el cliente y sin motivo. La cancelación automática de D-VER-03 no concede permisos de cancelación al administrador. En `ACEPTADA`, cualquiera de las dos partes y con motivo. También se permite a una cuenta restringida. |
-| Leer o enviar mensajes | No | Sí | Solo los participantes. Lectura si la solicitud llegó a aceptarse; envío solo en `ACEPTADA` y con cuenta `ACTIVA`. |
-| Ver los contactos del prestador | No | Sí | Solo el cliente, si la solicitud llegó a aceptarse, y siempre en su versión vigente. |
+| Leer o enviar mensajes | No | Sí | Solo los participantes. Lectura si se contrató o se autorizó el contacto; envío solo mientras la solicitud siga abierta (`PENDIENTE` autorizada o `ACEPTADA`) y con cuenta `ACTIVA`. |
+| Ver los contactos del prestador en una solicitud | No | Sí | Solo el cliente, si se contrató, y siempre en su versión vigente. |
+| Elegir la visibilidad de los contactos | No | Sí | Solo el propietario del perfil, con cuenta `ACTIVA`. |
 | Calificar | No | Sí | Cuenta `ACTIVA`, solicitud `COMPLETADA` y una vez por parte. |
 | Consultar la reputación como cliente | No | Sí | Solo el prestador destinatario de una solicitud de esa persona. |
-| Reportar | No | Sí | Un participante, sobre una solicitud que llegó a `ACEPTADA`, una vez por solicitud. También se permite a una cuenta restringida. |
+| Reportar | No | Sí | Un participante, en cualquier estado de la solicitud y una vez por solicitud. También se permite a una cuenta restringida. |
 | Consultar casos de moderación y sus mensajes | No | No | Solo administrador con TOTP verificado. |
 | Iniciar la revisión, cerrar, aplicar o revocar medidas y gestionar apelaciones | No | No | Solo el administrador responsable asignado al caso. Aplicar exige un caso `CERRADO` como `PROCEDENTE`, una medida habilitada y confirmar la sustitución si ya hay otra vigente. |
 | Gestionar el catálogo de medidas | No | No | Solo administrador con TOTP verificado. |
@@ -90,7 +101,7 @@ interfaz mejora la experiencia, pero no es un control de seguridad.
 | Estado | Puede | No puede |
 |---|---|---|
 | `ACTIVA` | Todo lo que autoricen su rol, la propiedad y el estado del recurso. | Nada adicional. |
-| `RESTRINGIDA_TEMPORAL` | Navegar, consultar su historial, gestionar su seguridad, cerrar sesión, cancelar solicitudes existentes, reportar y consultar sus reportes, y gestionar sus guardados. | Crear o editar perfil, portafolio, servicios o contactos; pedir verificación; enviar, aceptar, rechazar o completar solicitudes; enviar mensajes; calificar. Su perfil y sus servicios dejan de aparecer en el descubrimiento. Conserva sus sesiones. |
+| `RESTRINGIDA_TEMPORAL` | Navegar, consultar su historial, gestionar su seguridad, cerrar sesión, cancelar solicitudes existentes, reportar y consultar sus reportes, y gestionar sus guardados. | Crear o editar perfil, portafolio, servicios o contactos; pedir verificación; enviar, rechazar o completar solicitudes; ofertar, responder ofertas, contratar o responder peticiones de contacto; enviar mensajes; calificar. La otra parte tampoco puede contratar con ella. Su perfil y sus servicios dejan de aparecer en el descubrimiento. Conserva sus sesiones. |
 | `SUSPENDIDA_TEMPORAL` | Ver, al intentar iniciar sesión, el aviso con la fecha de fin y el canal de soporte; navegar como visitante. | Iniciar sesión hasta `fechaFinEstadoCuenta`. Al aplicarse la medida se revocan todas sus sesiones. |
 | `SUSPENDIDA_PERMANENTE` | Ver el aviso y el canal de soporte; navegar como visitante. | Iniciar sesión. No hay reactivación automática: solo la revocación de la medida devuelve la cuenta a `ACTIVA`. |
 

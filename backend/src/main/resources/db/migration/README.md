@@ -8,7 +8,8 @@ de territorio, perfiles y portafolio con `V20`–`V23` y P4V abre el de
 verificación documental con `V30`. P5 abre servicios y catálogos de oficio con
 `V31`, que `V32` amplía con la modalidad del precio, y carga la taxonomía de demostración con `V90`. P6 abre el ciclo de
 solicitudes con `V40`, P7 suma sus mensajes con `V41` y P8 añade las calificaciones
-en `V42`. La cancelación por revocación básica se identifica desde `V43`. P9 abre el de moderación con
+en `V42`. La cancelación por revocación básica se identifica desde `V43`. La
+negociación llega con `V24`, `V44` y `V45`. P9 abre el de moderación con
 `V50` y `V51`, y P10B añade `V52`. Los guardados por cuenta abren su rango con
 `V60`.
 
@@ -65,6 +66,7 @@ adelantado un rango que todavía no hace falta.
 | `V21__crear_perfil_prestador_y_contactos.sql` | P4 | Tablas `perfil_prestador` (especialización 0..1 de `usuario`) y `medio_contacto_prestador`, con sus dominios e índice por prestador |
 | `V22__crear_trabajos_de_portafolio.sql` | P4 | Tablas `trabajo_portafolio` e `imagen_trabajo_portafolio` con sus índices por prestador y por trabajo |
 | `V23__cargar_managua_y_sus_municipios.sql` | P4 | Departamento de Managua habilitado y sus nueve municipios |
+| `V24__agregar_visibilidad_de_contactos_del_prestador.sql` | #144 | `perfil_prestador.visibilidad_contactos`, dominio `TRAS_CONTRATAR`/`SIEMPRE`. Todos los perfiles existentes quedan en `TRAS_CONTRATAR` |
 | `V30__crear_solicitudes_y_documentos_de_verificacion.sql` | P4V | Tablas `solicitud_verificacion_prestador` y `documento_verificacion_prestador`, el índice parcial `uq_solicitud_verificacion_abierta` y los índices por prestador, por estado y por solicitud |
 | `V31__crear_categorias_y_servicios_publicados.sql` | P5 | Tablas `categoria_servicio`, `subcategoria_servicio`, `servicio_publicado` e `imagen_servicio_publicado`, con dominio `ACTIVO`/`INACTIVO`, precio opcional `numeric(12,2)` y los índices de propiedad, listado y filtros públicos |
 | `V32__distinguir_modalidad_unidad_y_moneda_del_precio.sql` | #116 | Agrega a `servicio_publicado` `moneda` (`NIO`), `modalidad_precio` (`FIJO`/`DESDE`), `unidad_precio`, `unidad_personalizada` y `precio_negociable`, con sus `CHECK` y la coherencia entre ellos. No reescribe filas: sin modalidad, un importe nulo sigue siendo «A convenir» y uno presente sigue siendo una referencia. Ver «Volver atrás de `V32`» |
@@ -72,6 +74,8 @@ adelantado un rango que todavía no hace falta.
 | `V41__crear_mensajes_de_solicitud.sql` | P7 | Tabla `mensaje_solicitud`, con FK `RESTRICT` hacia `solicitud_servicio` y `usuario`, la restricción `ck_mensaje_solicitud_contenido` que rechaza un mensaje en blanco y el índice `ix_mensaje_solicitud_id_solicitud` para leer el hilo en orden estable. Sin tabla `conversacion` |
 | `V42__crear_calificaciones_de_usuario.sql` | P8 | Tabla `calificacion_usuario`, con FK `RESTRICT` hacia `solicitud_servicio` y dos veces hacia `usuario`, las restricciones `uq_calificacion_usuario_solicitud_calificador` y `uq_calificacion_usuario_solicitud_calificado` —una calificación emitida y una recibida por participante y solicitud—, `ck_calificacion_usuario_participantes`, `ck_calificacion_usuario_puntuacion` (1 a 5), el dominio `CLIENTE`/`PRESTADOR` y el índice `ix_calificacion_usuario_calificado_rol` que resuelve la reputación por persona y rol. Sin tabla `reputacion` |
 | `V43__identificar_cancelaciones_por_revocacion_basica.sql` | #81 | `cambio_estado_solicitud.por_revocacion_basica` distingue las cancelaciones automáticas. Por defecto es falso para preservar el historial. Si es verdadero, exige el paso de pendiente a cancelada con motivo. |
+| `V44__conservar_el_precio_visto_en_cada_solicitud.sql` | #144 | Agrega a `solicitud_servicio` el precio que vio el cliente (`precio_visto`, `moneda_vista`, `modalidad_vista`, `unidad_vista`, `unidad_personalizada_vista`, `negociable_visto`), con la misma coherencia que `V32`. Las solicitudes anteriores quedan con `moneda_vista` nula: precio no registrado |
+| `V45__crear_ofertas_peticiones_de_contacto_y_acuerdos.sql` | #144 | Tablas `oferta_solicitud` (una por solicitud, con revisión), `peticion_contacto` (índice único parcial `uq_peticion_contacto_abierta`) y `acuerdo_servicio` (único por solicitud y número, autor y aceptante distintos, inmutable por `tr_acuerdo_servicio_inmutable`). No crea filas para solicitudes anteriores |
 | `V50__crear_casos_medidas_e_historial_scd2.sql` | P9 | Tablas `medida_administrativa`, `caso_moderacion` e `historial_caso`, todas con FK `RESTRICT`. El catálogo de medidas se crea vacío porque las otras dos lo referencian; gestionarlo y aplicarlo es P10B. Incluye `uq_caso_moderacion_solicitud_reportante` —un caso por participante y solicitud, y la que arbitra dos reportes simultáneos—, `ck_caso_moderacion_participantes`, `ck_caso_moderacion_cierre` —resultado, resolución y fecha van juntos—, `ck_caso_moderacion_fecha_fin_medida`, los dominios `EstadoCasoModeracion`, `ResultadoCasoModeracion`, `TipoActorHistorial`, `TipoEventoHistorial` y `EstadoCuenta` como `CHECK`, `uq_historial_caso_version`, `ck_historial_caso_numero_version`, `ck_historial_caso_vigencia`, `ck_historial_caso_actor`, `ck_historial_caso_detalle_cambio` y el índice único parcial `uq_historial_caso_version_actual` |
 | `V51__proteger_vigencias_scd2_con_exclusion_temporal.sql` | P9 | Extensión `btree_gist` idempotente y la restricción `ex_historial_caso_vigencia`, un `EXCLUDE USING GIST` sobre `id_caso_moderacion` y el intervalo semiabierto `[fecha_inicio_vigencia, fecha_fin_vigencia)`: dos versiones del mismo caso no pueden superponerse, y dos consecutivas sí pueden compartir el instante de transición |
 | `V52__exigir_una_sola_medida_vigente_por_cuenta.sql` | P10B | Índice único parcial `uq_caso_moderacion_medida_vigente_por_cuenta` sobre `caso_moderacion (id_reportado)` donde `id_medida_administrativa_actual` no es nulo: una sola medida vigente por cuenta (D-MOD-03). Sin tablas ni columnas nuevas |
@@ -123,3 +127,30 @@ PostgreSQL retira las restricciones junto con las columnas. Para volver a esta v
 con todo, se restaura el respaldo en una base nueva con `pg_restore`; arrancar sin
 restaurar aplica `V32` de nuevo y deja los importes como referencia. En producción no se
 ejecuta: se corrige con una migración nueva.
+
+## Volver atrás de `V24`, `V44` y `V45`
+
+Las tres solo agregan: no reescriben ninguna fila anterior. Pasa lo mismo que con `V32`:
+el código previo no arranca mientras figuren en el historial, porque `V90` es mayor.
+
+Retirarlas **borra las ofertas, las autorizaciones y los acuerdos** escritos desde
+entonces, que solo se recuperan del respaldo. Las solicitudes contratadas en ese tiempo
+seguirían en `ACEPTADA`, sin sus condiciones, y los chats autorizados antes de contratar
+quedarían inaccesibles. Por eso, con acuerdos reales, lo correcto es corregir hacia
+adelante. En un entorno de prueba, con los mismos pasos previos que `V32`:
+
+```sql
+BEGIN;
+DROP TABLE acuerdo_servicio, peticion_contacto, oferta_solicitud;
+DROP FUNCTION impedir_cambios_en_acuerdo_servicio();
+ALTER TABLE solicitud_servicio
+    DROP COLUMN precio_visto,
+    DROP COLUMN moneda_vista,
+    DROP COLUMN modalidad_vista,
+    DROP COLUMN unidad_vista,
+    DROP COLUMN unidad_personalizada_vista,
+    DROP COLUMN negociable_visto;
+ALTER TABLE perfil_prestador DROP COLUMN visibilidad_contactos;
+DELETE FROM flyway_schema_history WHERE version IN ('24', '44', '45');
+COMMIT;
+```
