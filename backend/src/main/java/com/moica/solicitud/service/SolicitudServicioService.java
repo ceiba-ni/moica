@@ -7,20 +7,31 @@ import com.moica.comun.error.ErrorDeAplicacion;
 import com.moica.prestador.dto.CondicionDePublicacion;
 import com.moica.prestador.dto.ResumenDePerfilPrestador;
 import com.moica.prestador.service.PerfilPrestadorService;
+import com.moica.servicio.dto.DatosDePrecio;
 import com.moica.servicio.dto.ReferenciaDeServicio;
 import com.moica.servicio.entity.EstadoServicio;
 import com.moica.servicio.service.ServicioPublicadoService;
+import com.moica.solicitud.dto.DatosDeAcuerdo;
 import com.moica.solicitud.dto.DatosDeCambioEstadoSolicitud;
+import com.moica.solicitud.dto.DatosDeOferta;
+import com.moica.solicitud.dto.DatosDePeticionContacto;
 import com.moica.solicitud.dto.DatosDeSolicitudServicio;
 import com.moica.solicitud.dto.ParticipacionEnSolicitud;
 import com.moica.solicitud.dto.ResumenDeSolicitudServicio;
 import com.moica.solicitud.dto.SolicitudDeCancelacion;
 import com.moica.solicitud.dto.SolicitudDeContratacion;
+import com.moica.solicitud.entity.AcuerdoServicio;
 import com.moica.solicitud.entity.CambioEstadoSolicitud;
+import com.moica.solicitud.entity.EstadoPeticionContacto;
 import com.moica.solicitud.entity.EstadoSolicitud;
+import com.moica.solicitud.entity.OfertaSolicitud;
 import com.moica.solicitud.entity.SolicitudServicio;
+import com.moica.solicitud.repository.AcuerdoServicioRepository;
 import com.moica.solicitud.repository.CambioEstadoSolicitudRepository;
+import com.moica.solicitud.repository.OfertaSolicitudRepository;
+import com.moica.solicitud.repository.PeticionContactoRepository;
 import com.moica.solicitud.repository.SolicitudServicioRepository;
+import com.moica.solicitud.repository.SolicitudServicioRepository.PartesDeSolicitud;
 import com.moica.usuario.entity.EstadoCuenta;
 import com.moica.usuario.service.UsuarioService;
 import java.time.OffsetDateTime;
@@ -38,15 +49,20 @@ import org.springframework.transaction.annotation.Transactional;
  * bloquean la fila para que dos acciones simultáneas no dejen estado e historial divergentes.
  *
  * <p>Solo los dos participantes leen la solicitud. Un tercero recibe 404, igual que en el resto de
- * recursos propios. Aceptar habilita el hilo de mensajes y la revelación de contactos, pero ni los
- * mensajes ni los contactos viajan en estos DTO: viven en su propia superficie autorizada, que
- * atiende la capacidad {@code chat}.
+ * recursos propios. Ni los mensajes ni los contactos viajan en estos DTO: viven en su propia
+ * superficie autorizada, que atiende la capacidad {@code chat}.
+ *
+ * <p>Ofertar, autorizar el contacto y contratar viven en {@link NegociacionDeSolicitudService}, que
+ * comparte el bloqueo de la fila, el registro de transiciones y el detalle de esta clase.
  */
 @Service
 public class SolicitudServicioService {
 
   private final SolicitudServicioRepository solicitudes;
   private final CambioEstadoSolicitudRepository cambios;
+  private final OfertaSolicitudRepository ofertas;
+  private final PeticionContactoRepository peticiones;
+  private final AcuerdoServicioRepository acuerdos;
   private final ServicioPublicadoService servicios;
   private final PerfilPrestadorService perfiles;
   private final CatalogoTerritorialService catalogo;
@@ -55,12 +71,18 @@ public class SolicitudServicioService {
   public SolicitudServicioService(
       SolicitudServicioRepository solicitudes,
       CambioEstadoSolicitudRepository cambios,
+      OfertaSolicitudRepository ofertas,
+      PeticionContactoRepository peticiones,
+      AcuerdoServicioRepository acuerdos,
       ServicioPublicadoService servicios,
       PerfilPrestadorService perfiles,
       CatalogoTerritorialService catalogo,
       UsuarioService usuarios) {
     this.solicitudes = solicitudes;
     this.cambios = cambios;
+    this.ofertas = ofertas;
+    this.peticiones = peticiones;
+    this.acuerdos = acuerdos;
     this.servicios = servicios;
     this.perfiles = perfiles;
     this.catalogo = catalogo;
@@ -68,10 +90,13 @@ public class SolicitudServicioService {
   }
 
   /**
-   * Envía una solicitud a un servicio ajeno.
+   * Envía una solicitud a un servicio ajeno y conserva el precio publicado en ese momento.
+   *
+   * <p>Si el precio que la persona tenía a la vista ya no es el publicado, no crea nada: primero
+   * tiene que ver las condiciones nuevas.
    *
    * @throws ErrorDeAplicacion si la cuenta no está activa, el servicio no admite contratación, el
-   *     municipio no está disponible o el servicio es propio
+   *     municipio no está disponible, el servicio es propio o cambió el precio
    */
   @Transactional
   public DatosDeSolicitudServicio crear(UsuarioAutenticado sujeto, SolicitudDeContratacion pedido) {
@@ -112,6 +137,13 @@ public class SolicitudServicioService {
           "Ese prestador no está disponible para nuevas solicitudes.");
     }
 
+    if (!pedido.precioVisto().describe(servicio.precio())) {
+      throw new ErrorDeAplicacion(
+          HttpStatus.CONFLICT,
+          "PRECIO_CAMBIADO",
+          "El precio de este servicio cambió. Revisá las condiciones nuevas antes de enviar.");
+    }
+
     UbicacionDeMunicipio municipio = municipioDisponible(pedido.idMunicipio());
     OffsetDateTime instante = OffsetDateTime.now();
 
@@ -124,12 +156,13 @@ public class SolicitudServicioService {
                 pedido.descripcionNecesidad(),
                 pedido.indicacionUbicacion(),
                 pedido.fechaPreferida(),
+                servicio.precio(),
                 instante));
     cambios.save(
         CambioEstadoSolicitud.inicial(
             solicitud.getIdSolicitudServicio(), sujeto.idUsuario(), instante));
 
-    return detalleDe(solicitud);
+    return detalleDe(solicitud, sujeto.idUsuario());
   }
 
   /** Las solicitudes que la cuenta envió como cliente, de la más reciente a la más antigua. */
@@ -178,40 +211,14 @@ public class SolicitudServicioService {
    */
   @Transactional(readOnly = true)
   public DatosDeSolicitudServicio consultar(UsuarioAutenticado sujeto, Long idSolicitudServicio) {
-    return detalleDe(solicitudVisible(sujeto, idSolicitudServicio));
-  }
-
-  /**
-   * El prestador destinatario acepta una solicitud {@code PENDIENTE}.
-   *
-   * <p>Exige cuenta {@code ACTIVA} y la verificación básica vigente, leída con el perfil bloqueado.
-   * El perfil puede faltar si un cliente intenta aceptar. La solicitud decide primero el 404 de un
-   * tercero o el 409 por actor o estado, sin cargar la entidad antes de bloquearla.
-   */
-  @Transactional
-  public DatosDeSolicitudServicio aceptar(UsuarioAutenticado sujeto, Long idSolicitudServicio) {
-    exigirCuentaActiva(
-        sujeto, "Tu cuenta está restringida y por ahora no puede aceptar solicitudes.");
-    var condicion = perfiles.bloquearParaContratacion(sujeto.idUsuario());
-    SolicitudServicio solicitud = solicitudBloqueada(sujeto, idSolicitudServicio);
-    exigirPrestador(sujeto, solicitud);
-    if (solicitud.getEstadoActual() != EstadoSolicitud.PENDIENTE) {
-      throw transicionNoPermitida();
-    }
-    if (!condicion.orElseThrow(this::noEncontrada).tieneVerificacionBasica()) {
-      throw new ErrorDeAplicacion(
-          HttpStatus.CONFLICT,
-          "VERIFICACION_BASICA_REQUERIDA",
-          "Necesitas la verificación básica vigente para aceptar solicitudes.");
-    }
-    return transicionar(
-        solicitud, sujeto, EstadoSolicitud.PENDIENTE, EstadoSolicitud.ACEPTADA, null);
+    return detalleDe(solicitudVisible(sujeto, idSolicitudServicio), sujeto.idUsuario());
   }
 
   /**
    * El prestador destinatario rechaza una solicitud {@code PENDIENTE}.
    *
-   * <p>Exige cuenta {@code ACTIVA}.
+   * <p>Exige cuenta {@code ACTIVA}. Cierra el caso entero, haya o no oferta: rechazar solo la
+   * oferta o solo el contacto son acciones de {@link NegociacionDeSolicitudService}.
    */
   @Transactional
   public DatosDeSolicitudServicio rechazar(UsuarioAutenticado sujeto, Long idSolicitudServicio) {
@@ -257,7 +264,7 @@ public class SolicitudServicioService {
    * <p>Existe para el expediente administrativo de un caso de moderación: quien revisa no participa
    * en la solicitud reportada y, sin embargo, necesita verla para decidir. Devuelve exactamente el
    * mismo DTO que ven los dos participantes, ni un campo más: no lleva correos, contactos ni datos
-   * de cuenta.
+   * de cuenta. Con él ve también la oferta y el acuerdo, si existen.
    *
    * <p><b>No autoriza.</b> Quien lo invoca ya comprobó rol administrativo y segundo factor, y el
    * caso que ampara la lectura. Por eso no recibe sujeto: pedírselo sugeriría que decide con él, y
@@ -267,7 +274,8 @@ public class SolicitudServicioService {
    */
   @Transactional(readOnly = true)
   public DatosDeSolicitudServicio detalleParaModeracion(Long idSolicitudServicio) {
-    return detalleDe(solicitudes.findById(idSolicitudServicio).orElseThrow(this::noEncontrada));
+    return detalleDe(
+        solicitudes.findById(idSolicitudServicio).orElseThrow(this::noEncontrada), null);
   }
 
   /**
@@ -321,7 +329,7 @@ public class SolicitudServicioService {
       EstadoSolicitud destino,
       String motivo) {
     registrarTransicion(solicitud, sujeto, origen, destino, motivo, OffsetDateTime.now(), false);
-    return detalleDe(solicitud);
+    return detalleDe(solicitud, sujeto.idUsuario());
   }
 
   /** Solo desde la revocación autorizada, con el perfil bloqueado en la misma transacción. */
@@ -344,7 +352,7 @@ public class SolicitudServicioService {
     }
   }
 
-  private void registrarTransicion(
+  void registrarTransicion(
       SolicitudServicio solicitud,
       UsuarioAutenticado sujeto,
       EstadoSolicitud origen,
@@ -377,8 +385,27 @@ public class SolicitudServicioService {
     return solicitud;
   }
 
-  private SolicitudServicio solicitudBloqueada(
-      UsuarioAutenticado sujeto, Long idSolicitudServicio) {
+  /**
+   * El prestador destinatario, sin cargar la solicitud en el contexto de persistencia.
+   *
+   * <p>Contratar bloquea el perfil antes que la solicitud, así que necesita saber de quién es el
+   * perfil primero. Cargar aquí la entidad dejaría obsoleta la lectura posterior al bloqueo.
+   */
+  Long idPrestadorDe(UsuarioAutenticado sujeto, Long idSolicitudServicio) {
+    PartesDeSolicitud partes =
+        solicitudes.buscarPartes(idSolicitudServicio).orElseThrow(this::noEncontrada);
+    Long idPrestador =
+        servicios
+            .referenciar(partes.idServicioPublicado())
+            .map(ReferenciaDeServicio::idPrestador)
+            .orElseThrow(this::noEncontrada);
+    if (!sujeto.idUsuario().equals(partes.idCliente()) && !sujeto.idUsuario().equals(idPrestador)) {
+      throw noEncontrada();
+    }
+    return idPrestador;
+  }
+
+  SolicitudServicio solicitudBloqueada(UsuarioAutenticado sujeto, Long idSolicitudServicio) {
     SolicitudServicio solicitud =
         solicitudes.bloquearPorId(idSolicitudServicio).orElseThrow(this::noEncontrada);
     if (!esParticipante(sujeto, solicitud)) {
@@ -387,13 +414,15 @@ public class SolicitudServicioService {
     return solicitud;
   }
 
-  private ParticipacionEnSolicitud participacionDe(SolicitudServicio solicitud) {
+  ParticipacionEnSolicitud participacionDe(SolicitudServicio solicitud) {
     return new ParticipacionEnSolicitud(
         solicitud.getIdSolicitudServicio(),
         solicitud.getIdCliente(),
         servicioDe(solicitud).idPrestador(),
         solicitud.getEstadoActual(),
-        llegoAAceptada(solicitud));
+        llegoAAceptada(solicitud),
+        peticiones.existsByIdSolicitudServicioAndEstado(
+            solicitud.getIdSolicitudServicio(), EstadoPeticionContacto.AUTORIZADA));
   }
 
   private boolean llegoAAceptada(SolicitudServicio solicitud) {
@@ -438,17 +467,22 @@ public class SolicitudServicioService {
         usuarios.obtener(solicitud.getIdCliente()).nombreCompleto(),
         prestador.idPrestador(),
         prestador.nombrePublico(),
-        municipioDe(solicitud).nombreMunicipio());
+        municipioDe(solicitud).nombreMunicipio(),
+        participacionDe(solicitud).tieneChat(),
+        ofertas.findById(solicitud.getIdSolicitudServicio()).map(DatosDeOferta::de).orElse(null));
   }
 
-  private DatosDeSolicitudServicio detalleDe(SolicitudServicio solicitud) {
+  /**
+   * @param idEspectador el participante que consulta, o nulo si quien mira es la moderación
+   */
+  DatosDeSolicitudServicio detalleDe(SolicitudServicio solicitud, Long idEspectador) {
+    Long idSolicitud = solicitud.getIdSolicitudServicio();
     ReferenciaDeServicio servicio = servicioDe(solicitud);
     ResumenDePerfilPrestador prestador = prestadorDe(servicio.idPrestador());
     UbicacionDeMunicipio municipio = municipioDe(solicitud);
     List<DatosDeCambioEstadoSolicitud> historial =
         cambios
-            .findByIdSolicitudServicioOrderByFechaCambioAscIdCambioEstadoSolicitudAsc(
-                solicitud.getIdSolicitudServicio())
+            .findByIdSolicitudServicioOrderByFechaCambioAscIdCambioEstadoSolicitudAsc(idSolicitud)
             .stream()
             .map(
                 cambio ->
@@ -458,15 +492,71 @@ public class SolicitudServicioService {
                             ? null
                             : usuarios.obtener(cambio.getIdActor()).nombreCompleto()))
             .toList();
-    return DatosDeSolicitudServicio.de(
-        solicitud,
+    ParticipacionEnSolicitud participacion = participacionDe(solicitud);
+    DatosDePrecio precioVisto =
+        solicitud.getPrecioVisto() == null ? null : DatosDePrecio.de(solicitud.getPrecioVisto());
+    return new DatosDeSolicitudServicio(
+        idSolicitud,
+        solicitud.getIdServicioPublicado(),
         servicio.nombre(),
+        solicitud.getIdCliente(),
         usuarios.obtener(solicitud.getIdCliente()).nombreCompleto(),
         prestador.idPrestador(),
         prestador.nombrePublico(),
+        solicitud.getIdMunicipio(),
         municipio.nombreMunicipio(),
         municipio.nombreDepartamento(),
+        solicitud.getDescripcionNecesidad(),
+        solicitud.getIndicacionUbicacion(),
+        solicitud.getFechaPreferida(),
+        solicitud.getEstadoActual(),
+        solicitud.getFechaCreacion(),
+        solicitud.getFechaActualizacion(),
+        precioVisto,
+        DatosDePrecio.de(servicio.precio()),
+        precioVisto != null && !precioVisto.describe(servicio.precio()),
+        ofertas.findById(idSolicitud).map(DatosDeOferta::de).orElse(null),
+        acuerdos
+            .findByIdSolicitudServicioAndNumero(idSolicitud, AcuerdoServicio.PRIMERO)
+            .map(DatosDeAcuerdo::de)
+            .orElse(null),
+        peticiones
+            .findFirstByIdSolicitudServicioOrderByIdPeticionContactoDesc(idSolicitud)
+            .map(DatosDePeticionContacto::de)
+            .orElse(null),
+        idEspectador != null && puedePedirContacto(participacion, idEspectador),
+        participacion.tieneChat(),
+        participacion.admiteMensajesNuevos(),
         historial);
+  }
+
+  /**
+   * Si esa persona puede pedir conversar antes de contratar.
+   *
+   * <p>Un rechazo cierra la puerta solo a quien lo recibió, y solo hasta que haya una revisión de
+   * la oferta posterior. Una revisión siempre trae condiciones distintas, así que es un cambio
+   * real.
+   */
+  boolean puedePedirContacto(ParticipacionEnSolicitud participacion, Long idUsuario) {
+    if (participacion.estadoActual() != EstadoSolicitud.PENDIENTE
+        || participacion.contactoAutorizado()
+        || peticiones.existsByIdSolicitudServicioAndEstado(
+            participacion.idSolicitudServicio(), EstadoPeticionContacto.PENDIENTE)) {
+      return false;
+    }
+    return peticiones
+        .findFirstByIdSolicitudServicioAndIdSolicitanteOrderByIdPeticionContactoDesc(
+            participacion.idSolicitudServicio(), idUsuario)
+        .map(
+            rechazada ->
+                rechazada.getRevisionAlResponder()
+                    < revisionVigente(participacion.idSolicitudServicio()))
+        .orElse(true);
+  }
+
+  /** La última revisión de la oferta, 0 si nadie ofertó. */
+  int revisionVigente(Long idSolicitudServicio) {
+    return ofertas.findById(idSolicitudServicio).map(OfertaSolicitud::getRevision).orElse(0);
   }
 
   private ReferenciaDeServicio servicioDe(SolicitudServicio solicitud) {
@@ -510,7 +600,7 @@ public class SolicitudServicioService {
                     "El municipio elegido no está disponible en Moica."));
   }
 
-  private static void exigirCuentaActiva(UsuarioAutenticado sujeto, String mensaje) {
+  static void exigirCuentaActiva(UsuarioAutenticado sujeto, String mensaje) {
     if (sujeto.estadoCuenta() != EstadoCuenta.ACTIVA) {
       throw new ErrorDeAplicacion(HttpStatus.FORBIDDEN, "CUENTA_RESTRINGIDA", mensaje);
     }
@@ -521,7 +611,7 @@ public class SolicitudServicioService {
         HttpStatus.NOT_FOUND, "RECURSO_NO_ENCONTRADO", "Esa solicitud no existe.");
   }
 
-  private static ErrorDeAplicacion transicionNoPermitida() {
+  static ErrorDeAplicacion transicionNoPermitida() {
     return new ErrorDeAplicacion(
         HttpStatus.CONFLICT, "TRANSICION_NO_PERMITIDA", "Esa solicitud ya no admite esta acción.");
   }

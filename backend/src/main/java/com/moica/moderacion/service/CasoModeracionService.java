@@ -35,12 +35,13 @@ import org.springframework.transaction.annotation.Transactional;
  *       siquiera que la solicitud exista.
  *   <li><b>El reportado sale de la solicitud, nunca del cuerpo.</b> Quien reporta es la sesión y el
  *       reportado es la contraparte; no hay forma de formular un reporte contra otra persona.
- *   <li>Solo se reporta desde una solicitud que <em>llegó</em> a estar aceptada. Da igual dónde
- *       terminara: completada o cancelada después de aceptarse siguen admitiendo el reporte, porque
- *       el trato existió. Pendiente, rechazada y cancelada desde pendiente no.
+ *   <li>Se reporta desde que la solicitud existe, en cualquier estado: no hace falta chat, oferta
+ *       ni contrato. Un caso abusivo puede llegar en el propio envío.
  *   <li>Cada participante abre como máximo un caso por solicitud. La comprobación previa cubre el
  *       caso normal y {@code uq_caso_moderacion_solicitud_reportante} decide la carrera entre dos
  *       envíos simultáneos. Con las dos partes, una solicitud admite hasta dos casos: uno por lado.
+ *       Esa unicidad es del reporte. Una discrepancia de cierre (#146) debe guardarse aparte: un
+ *       reporte previo no puede impedirla.
  *   <li>Una cuenta {@code RESTRINGIDA_TEMPORAL} conserva el reporte. Es lo contrario que calificar:
  *       reportar es la vía por la que alguien pide ayuda, y quitársela justo a quien ya arrastra
  *       una restricción la dejaría sin recurso frente a la contraparte. Las suspendidas no llegan
@@ -88,10 +89,6 @@ public class CasoModeracionService {
   /**
    * A quién puede reportar la sesión, si la solicitud lo admite y qué presentó si ya reportó.
    *
-   * <p>Se consulta en cualquier estado de la solicitud: en una que nunca se aceptó la respuesta
-   * dice que no es reportable y que no puede reportar, que es exactamente lo que la interfaz
-   * necesita para no ofrecer una acción falsa.
-   *
    * <p>Devuelve el caso propio y solo el propio. El que la contraparte haya presentado sobre la
    * misma solicitud no aparece por ningún lado, ni siquiera como indicio de que existe.
    *
@@ -111,10 +108,9 @@ public class CasoModeracionService {
 
     return new EstadoDeReporte(
         idSolicitudServicio,
-        participacion.llegoAAceptada(),
         idReportado,
         nombreReportado,
-        participacion.llegoAAceptada() && propio.isEmpty(),
+        propio.isEmpty(),
         propio.map(caso -> DatosDeCasoModeracion.de(caso, nombreReportado)).orElse(null));
   }
 
@@ -126,14 +122,12 @@ public class CasoModeracionService {
    * foránea. Por eso la transacción es una sola y el caso se vacía a la base antes de construir la
    * versión, que necesita su identificador.
    *
-   * <p>No bloquea la fila de la solicitud. Haber llegado a {@code ACEPTADA} es una condición que
-   * una vez cierta ya no deja de serlo, así que ninguna transición simultánea puede invalidarla
-   * bajo los pies de esta transacción. Lo que sí necesita arbitrarse es que dos envíos de la misma
-   * persona no dejen dos casos, y de eso se encarga la unicidad de la base.
+   * <p>No bloquea la fila de la solicitud: reportar no depende de su estado. Lo que sí necesita
+   * arbitrarse es que dos envíos de la misma persona no dejen dos casos, y de eso se encarga la
+   * unicidad de la base.
    *
-   * @throws ErrorDeAplicacion 404 si el sujeto no participa; 409 {@code SOLICITUD_NO_REPORTABLE} si
-   *     la solicitud nunca llegó a aceptarse, o {@code REPORTE_DUPLICADO} si esta persona ya abrió
-   *     su caso
+   * @throws ErrorDeAplicacion 404 si el sujeto no participa; 409 {@code REPORTE_DUPLICADO} si esta
+   *     persona ya abrió su caso
    */
   @Transactional
   public DatosDeCasoModeracion reportar(
@@ -142,12 +136,6 @@ public class CasoModeracionService {
     ParticipacionEnSolicitud participacion =
         solicitudes.participacionDe(sujeto, idSolicitudServicio);
 
-    if (!participacion.llegoAAceptada()) {
-      throw new ErrorDeAplicacion(
-          HttpStatus.CONFLICT,
-          "SOLICITUD_NO_REPORTABLE",
-          "Solo puedes reportar desde una solicitud que llegó a estar aceptada.");
-    }
     if (casos.existsByIdSolicitudServicioAndIdReportante(idSolicitudServicio, sujeto.idUsuario())) {
       throw yaReportada();
     }

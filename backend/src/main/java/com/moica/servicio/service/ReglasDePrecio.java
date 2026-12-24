@@ -13,7 +13,7 @@ import com.moica.servicio.entity.UnidadPrecio;
  * <p>Un dato que falta y no cambia nada se acepta; uno que contradice a otro se rechaza en su campo
  * en vez de descartarse en silencio.
  */
-final class ReglasDePrecio {
+public final class ReglasDePrecio {
 
   private ReglasDePrecio() {}
 
@@ -53,19 +53,7 @@ final class ReglasDePrecio {
     if (solicitud.precioReferencia() == null) {
       throw error("precioReferencia", "Escribí el importe en córdobas.");
     }
-    if (solicitud.unidadPrecio() == null) {
-      throw error("unidadPrecio", "Elegí por qué unidad cobrás.");
-    }
-    boolean esOtra = solicitud.unidadPrecio() == UnidadPrecio.OTRA;
-    if (esOtra && solicitud.unidadPersonalizada() == null) {
-      throw error("unidadPersonalizada", "Escribí el nombre de la unidad.");
-    }
-    if (esOtra && UnidadPrecio.equivalenteA(solicitud.unidadPersonalizada()).isPresent()) {
-      throw error("unidadPersonalizada", "Esa unidad ya está en la lista: elegila ahí.");
-    }
-    if (!esOtra && solicitud.unidadPersonalizada() != null) {
-      throw error("unidadPersonalizada", "Solo se escribe un nombre si la unidad es «Otra».");
-    }
+    exigirUnidad(solicitud.unidadPrecio(), solicitud.unidadPersonalizada());
     return new PrecioDeServicio(
         solicitud.precioReferencia(),
         Moneda.NIO,
@@ -73,6 +61,23 @@ final class ReglasDePrecio {
         solicitud.unidadPrecio(),
         solicitud.unidadPersonalizada(),
         Boolean.TRUE.equals(solicitud.precioNegociable()));
+  }
+
+  /** La unidad con la que se cobra un importe, publicado u ofertado. */
+  public static void exigirUnidad(UnidadPrecio unidad, String personalizada) {
+    if (unidad == null) {
+      throw error("unidadPrecio", "Elegí por qué unidad cobrás.");
+    }
+    boolean esOtra = unidad == UnidadPrecio.OTRA;
+    if (esOtra && personalizada == null) {
+      throw error("unidadPersonalizada", "Escribí el nombre de la unidad.");
+    }
+    if (esOtra && UnidadPrecio.equivalenteA(personalizada).isPresent()) {
+      throw error("unidadPersonalizada", "Esa unidad ya está en la lista: elegila ahí.");
+    }
+    if (!esOtra && personalizada != null) {
+      throw error("unidadPersonalizada", "Solo se escribe un nombre si la unidad es «Otra».");
+    }
   }
 
   private static PrecioDeServicio aConvenir(SolicitudDeServicio solicitud) {

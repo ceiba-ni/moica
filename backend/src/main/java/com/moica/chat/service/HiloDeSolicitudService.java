@@ -19,7 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * El hilo de mensajes de una solicitud aceptada.
+ * El hilo de mensajes de una solicitud.
  *
  * <p>No hay entidad {@code Conversacion}: el hilo es la solicitud. Por eso este servicio no decide
  * por su cuenta quién participa ni en qué estado está el compromiso: se lo pregunta a {@link
@@ -30,8 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  *   <li>Un tercero recibe 404, igual que en el resto de recursos propios: no puede confirmar
  *       siquiera que el hilo exista.
- *   <li>El hilo existe desde que la solicitud fue aceptada **alguna vez**. Una cancelación desde
- *       {@code PENDIENTE} nunca lo abre; una posterior a la aceptación lo deja en solo lectura.
+ *   <li>El hilo existe desde que la contraparte autorizó el contacto o desde que se contrató. Es el
+ *       mismo antes y después: contratar conserva lo conversado. Cerrar la solicitud lo deja en
+ *       solo lectura.
  *   <li>El remitente sale siempre de la sesión. El cuerpo de la petición no lo lleva.
  * </ul>
  */
@@ -54,12 +55,11 @@ public class HiloDeSolicitudService {
   /**
    * El hilo completo, en orden cronológico, para cualquiera de los dos participantes.
    *
-   * <p>Se lee igual esté la solicitud {@code ACEPTADA}, {@code CANCELADA} tras aceptarse o {@code
-   * COMPLETADA}: lo que cambia en esos dos últimos casos es que ya no se puede escribir. Una cuenta
-   * restringida conserva esta lectura.
+   * <p>Se lee igual con la solicitud abierta o cerrada: lo que cambia al cerrarse es que ya no se
+   * puede escribir. Una cuenta restringida conserva esta lectura.
    *
    * @throws ErrorDeAplicacion 404 si el sujeto no participa; 409 {@code CHAT_NO_HABILITADO} si la
-   *     solicitud nunca llegó a aceptarse
+   *     nadie autorizó el contacto ni se contrató
    */
   @Transactional(readOnly = true)
   public List<DatosDeMensajeSolicitud> listarMensajes(
@@ -82,9 +82,8 @@ public class HiloDeSolicitudService {
    *
    * <p>Devuelve exactamente lo mismo que ven los dos participantes. Se distingue de {@link
    * #listarMensajes} en que no exige participación —quien revisa un caso no participa en la
-   * solicitud reportada— y en que no exige que el hilo esté habilitado: un caso solo puede nacer de
-   * una solicitud que llegó a aceptarse, así que el hilo existe, y si estuviera vacío la respuesta
-   * vacía es la información correcta.
+   * solicitud reportada— y en que no exige que el hilo esté habilitado: se puede reportar sin haber
+   * conversado, y entonces la respuesta vacía es la información correcta.
    *
    * <p><b>No autoriza.</b> Quien lo invoca ya comprobó rol administrativo, segundo factor y que el
    * caso que ampara la lectura existe. No recibe sujeto a propósito: pedírselo sugeriría que decide
@@ -103,7 +102,7 @@ public class HiloDeSolicitudService {
   }
 
   /**
-   * Agrega un mensaje al hilo de una solicitud {@code ACEPTADA}.
+   * Agrega un mensaje al hilo mientras la solicitud siga abierta.
    *
    * <p>La solicitud se bloquea antes de comprobar su estado y no se suelta hasta que la transacción
    * termina, así que este envío y una cancelación o una finalización simultáneas se ponen en cola:
@@ -144,11 +143,11 @@ public class HiloDeSolicitudService {
   }
 
   private static void exigirHiloHabilitado(ParticipacionEnSolicitud participacion) {
-    if (!participacion.llegoAAceptada()) {
+    if (!participacion.tieneChat()) {
       throw new ErrorDeAplicacion(
           HttpStatus.CONFLICT,
           "CHAT_NO_HABILITADO",
-          "El chat se habilita cuando el prestador acepta la solicitud.");
+          "El chat se habilita cuando la otra persona autoriza el contacto o al contratar.");
     }
   }
 

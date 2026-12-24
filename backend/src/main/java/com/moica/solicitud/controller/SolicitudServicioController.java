@@ -21,8 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Ciclo de las solicitudes de servicio de la sesión.
  *
- * <p>Las acciones son explícitas —aceptar, rechazar, cancelar, completar— y no un cambio genérico
- * de estado. Un recurso ajeno responde 404. No hay borrado.
+ * <p>Las acciones son explícitas —rechazar, cancelar, completar— y no un cambio genérico de estado.
+ * Un recurso ajeno responde 404. No hay borrado.
  */
 @RestController
 @RequestMapping("/api/solicitudes")
@@ -57,12 +57,6 @@ public class SolicitudServicioController {
   public DatosDeSolicitudServicio consultar(
       @AuthenticationPrincipal UsuarioAutenticado sujeto, @PathVariable Long idSolicitudServicio) {
     return solicitudes.consultar(sujeto, idSolicitudServicio);
-  }
-
-  @PostMapping("/{idSolicitudServicio}/aceptacion")
-  public DatosDeSolicitudServicio aceptar(
-      @AuthenticationPrincipal UsuarioAutenticado sujeto, @PathVariable Long idSolicitudServicio) {
-    return solicitudes.aceptar(sujeto, idSolicitudServicio);
   }
 
   @PostMapping("/{idSolicitudServicio}/rechazo")

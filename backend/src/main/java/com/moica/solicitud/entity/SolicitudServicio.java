@@ -1,6 +1,9 @@
 package com.moica.solicitud.entity;
 
+import com.moica.servicio.entity.PrecioDeServicio;
+import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -49,6 +52,28 @@ public class SolicitudServicio {
   @Column(name = "fecha_preferida", updatable = false)
   private LocalDate fechaPreferida;
 
+  /** El precio publicado al enviar. Nulo si la solicitud es anterior a {@code V44}. */
+  @Embedded
+  @AttributeOverride(
+      name = "importe",
+      column = @Column(name = "precio_visto", precision = 12, scale = 2, updatable = false))
+  @AttributeOverride(
+      name = "moneda",
+      column = @Column(name = "moneda_vista", length = 3, updatable = false))
+  @AttributeOverride(
+      name = "modalidadIndicada",
+      column = @Column(name = "modalidad_vista", length = 30, updatable = false))
+  @AttributeOverride(
+      name = "unidad",
+      column = @Column(name = "unidad_vista", length = 30, updatable = false))
+  @AttributeOverride(
+      name = "unidadPersonalizada",
+      column = @Column(name = "unidad_personalizada_vista", length = 30, updatable = false))
+  @AttributeOverride(
+      name = "negociableIndicado",
+      column = @Column(name = "negociable_visto", updatable = false))
+  private PrecioDeServicio precioVisto;
+
   @Enumerated(EnumType.STRING)
   @Column(name = "estado_actual", nullable = false, length = 30)
   private EstadoSolicitud estadoActual;
@@ -73,6 +98,7 @@ public class SolicitudServicio {
       String descripcionNecesidad,
       String indicacionUbicacion,
       LocalDate fechaPreferida,
+      PrecioDeServicio precioVisto,
       OffsetDateTime instante) {
     this.idCliente = idCliente;
     this.idServicioPublicado = idServicioPublicado;
@@ -80,6 +106,7 @@ public class SolicitudServicio {
     this.descripcionNecesidad = descripcionNecesidad;
     this.indicacionUbicacion = indicacionUbicacion;
     this.fechaPreferida = fechaPreferida;
+    this.precioVisto = precioVisto;
     this.estadoActual = EstadoSolicitud.PENDIENTE;
     this.fechaCreacion = instante;
     this.fechaActualizacion = instante;
@@ -117,6 +144,10 @@ public class SolicitudServicio {
 
   public LocalDate getFechaPreferida() {
     return fechaPreferida;
+  }
+
+  public PrecioDeServicio getPrecioVisto() {
+    return precioVisto;
   }
 
   public EstadoSolicitud getEstadoActual() {
