@@ -34,24 +34,24 @@ export default function SeguridadEnMoica() {
               Seguridad en Moica
             </h1>
             <p className={base.entradilla}>
-              Antes de solicitar un servicio o de aceptarlo, revisá qué ve la otra persona, qué
-              comprueba Moica y qué te toca cuidar.
+              Antes de solicitar un servicio o de aceptar una oferta, revisá qué ve la otra persona,
+              qué comprueba Moica y qué te toca cuidar.
             </p>
           </div>
           <div className={estilos.aviso}>
             <h2 className={estilos.termino}>¿Quién puede ver mi contacto?</h2>
             <p>
-              Los contactos que un prestador guarda en su perfil no son públicos.{' '}
-              <strong>Solo los ve el cliente de una solicitud que ese prestador aceptó.</strong> El
-              prestador no recibe contactos externos del cliente.
+              Cada prestador elige quién ve los medios de contacto de su perfil.{' '}
+              <strong>De entrada, solo quien lo contrata;</strong> si quiere, puede mostrarlos en su
+              perfil público. El prestador no recibe contactos externos del cliente.
             </p>
           </div>
           <nav aria-label="Temas de seguridad" className={estilos.selector}>
             <a className={estilos.opcion} href="#antes-de-solicitar">
               Antes de solicitar
             </a>
-            <a className={estilos.opcion} href="#al-aceptar">
-              Al aceptar
+            <a className={estilos.opcion} href="#al-contratar">
+              Antes y después de contratar
             </a>
             <a className={estilos.opcion} href="#si-algo-sale-mal">
               Si algo sale mal
@@ -80,21 +80,22 @@ export default function SeguridadEnMoica() {
           <p className={estilos.aviso}>
             <strong>Una insignia no garantiza la calidad del trabajo.</strong> Acredita que se
             revisaron documentos en un momento determinado. Mirá la experiencia, el portafolio y las
-            calificaciones; cuando el prestador acepte, acordá por el chat el alcance, el precio y
-            las condiciones antes de empezar. Moica no cobra ni procesa pagos.
+            calificaciones; antes de aceptar una oferta leé bien el precio, qué incluye y el
+            horario. Moica no cobra ni procesa pagos.
           </p>
         </Apartado>
 
-        <Apartado id="al-aceptar" antetitulo="Privacidad" titulo="Al aceptar">
+        <Apartado id="al-contratar" antetitulo="Privacidad" titulo="Antes y después de contratar">
           <div className={estilos.reglas}>
-            <Regla titulo="Con la solicitud pendiente">
-              No hay chat y los contactos del prestador no se muestran. El prestador sí lee la
-              necesidad y la ubicación que escribió el cliente, para decidir.
+            <Regla titulo="Antes de contratar">
+              El prestador lee la necesidad y la ubicación que escribió el cliente, para poder
+              ofertar. El chat se abre solo si uno lo pide y el otro lo autoriza: eso no contrata
+              nada ni muestra teléfonos o correos.
             </Regla>
-            <Regla titulo="Cuando el prestador acepta">
-              Se habilita el chat entre ambos y el cliente de esa solicitud ve los contactos
-              vigentes del prestador, incluso los que cambie después. Los sigue viendo si la
-              solicitud se completa o se cancela.
+            <Regla titulo="Al contratar">
+              Contrata quien acepta la última oferta de la otra persona. Queda abierto el chat y el
+              cliente ve los contactos vigentes del prestador, incluso los que cambie después. Los
+              sigue viendo si la solicitud se completa o se cancela.
             </Regla>
             <Regla titulo="No se intercambian teléfonos">
               Moica no entrega al prestador los contactos externos del cliente. Para escribirle
@@ -102,18 +103,18 @@ export default function SeguridadEnMoica() {
             </Regla>
           </div>
           <p className={estilos.aviso}>
-            <strong>Recomendación.</strong> Tu perfil público, tus servicios y tu portafolio no son
-            el lugar para un teléfono que solo querés dar a quien aceptés: guardalo en tus medios de
-            contacto. Moica no comprueba a dónde llevan esos contactos.
+            <strong>Recomendación.</strong> Si solo querés dar tu teléfono a quien te contrate, no
+            lo escribás en tu presentación, tus servicios ni tu portafolio: guardalo en tus medios
+            de contacto y dejá la opción «Solo quien me contrata». Moica no comprueba a dónde llevan
+            esos contactos.
           </p>
         </Apartado>
 
         <Apartado id="si-algo-sale-mal" antetitulo="Reportes" titulo="Si algo sale mal">
           <div className={estilos.reglas}>
             <Regla titulo="Quién puede reportar">
-              Cada participante puede reportar a la otra persona una vez por solicitud que llegó a
-              aceptarse, incluso después de completarse o cancelarse. Una solicitud que nunca se
-              aceptó no permite reportar.
+              Cada participante puede reportar a la otra persona una vez por solicitud, en cualquier
+              momento: no hace falta haber conversado, recibido una oferta ni contratado.
             </Regla>
             <Regla titulo="Dónde se hace">
               Entrá a{' '}

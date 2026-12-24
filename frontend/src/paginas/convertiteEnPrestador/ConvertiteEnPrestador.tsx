@@ -31,7 +31,7 @@ const PASOS = [
     revisa:
       'Que tu perfil tenga la verificación básica y esté marcado como disponible. Si falta una de las dos cosas, Moica no deja activarlo.',
     siguiente:
-      'Con el servicio activo aparece en el catálogo y podés recibir solicitudes. Cada una la aceptás o la rechazás vos.',
+      'Con el servicio activo aparece en el catálogo y podés recibir solicitudes. A cada una le respondés con tu oferta o la rechazás.',
   },
 ] as const;
 

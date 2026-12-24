@@ -46,8 +46,8 @@ export default function ComoFunciona() {
             </a>
           </nav>
           <p className={estilos.aviso}>
-            <strong>Enviar una solicitud no es contratar.</strong> El trato empieza cuando el
-            prestador acepta; antes no hay chat, contactos ni compromiso.
+            <strong>Enviar una solicitud no es contratar.</strong> Se contrata cuando uno de los dos
+            acepta la última oferta del otro; pedir precio o conversar no compromete a nadie.
           </p>
         </section>
 
@@ -74,11 +74,11 @@ export default function ComoFunciona() {
           <dl className={estilos.reglas}>
             <Regla
               termino="¿Cuándo se habilita el chat?"
-              definicion="Cuando el prestador acepta la solicitud. Solo participan el cliente y el prestador, y solo hay mensajes de texto. Al completarse o cancelarse queda en solo lectura."
+              definicion="Al contratar o antes, si uno lo pide y el otro lo autoriza. Solo participan el cliente y el prestador, y solo hay mensajes de texto. Al completarse o cancelarse queda en solo lectura."
             />
             <Regla
               termino="¿Quién ve los contactos?"
-              definicion="Solo el cliente, y solo cuando la solicitud llegó a aceptarse. El prestador nunca ve los contactos externos del cliente."
+              definicion="El cliente, cuando contrata. El prestador puede elegir mostrarlos también en su perfil público. El prestador nunca ve los contactos externos del cliente."
             />
             <Regla
               termino="¿Cuándo se puede calificar?"
