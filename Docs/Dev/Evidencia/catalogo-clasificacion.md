@@ -9,7 +9,7 @@ Cada servicio tiene una categoría principal con subcategoría y, si quiere, una
 - **Capacidad:** Clasificación, publicación y descubrimiento de servicios
 - **Requisito:** #114, alcance de #64
 - **Issue:** #114
-- **PR:** pendiente
+- **PR:** #155
 - **Rama inicial:** feature/catalogo-clasificacion
 - **Decisión:** D-CAT-01
 - **Base verificada:** b3d7534
