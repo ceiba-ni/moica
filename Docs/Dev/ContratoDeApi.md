@@ -731,6 +731,21 @@ Contratar habilita el hilo de mensajes y la revelacion de contactos, pero ningun
 de los dos viaja en estos cuerpos: viven en su propia superficie autorizada, la
 de la seccion siguiente.
 
+### Puntos de integracion
+
+- **Ajustes posteriores (#145).** El acuerdo 1 se lee de `acuerdo_servicio` por
+  `(id_solicitud_servicio, numero)` y no se modifica. Un ajuste aceptado agrega el
+  numero siguiente. Una contratada anterior a `V45` no tiene acuerdo: `acuerdo` es
+  `null` y no se reconstruye.
+- **Cierre y discrepancias (#146).** Los instantes disponibles son `fechaServicio`,
+  `fechaPropuesta` y `fechaAceptacion` del acuerdo, y el historial de la solicitud.
+  Un reporte de conducta admite un caso por persona y solicitud, tambien antes de
+  contratar. Una discrepancia sobre el trabajo debe registrarse aparte de ese cupo:
+  quien ya reporto no puede quedarse sin esa via.
+- **Avisos (#122).** Los hechos que podrian avisarse son oferta nueva, oferta
+  rechazada, contacto pedido, autorizado o rechazado, y contratacion. Hoy no se
+  emite ninguno: cada parte los ve al consultar la solicitud.
+
 ## Chat y contactos de una solicitud
 
 El hilo es la solicitud: no hay recurso `conversacion` ni identificador de hilo.
