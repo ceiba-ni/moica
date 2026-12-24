@@ -101,13 +101,42 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
   });
   const {
     register,
+    getFieldState,
+    getValues,
     handleSubmit,
     setError,
+    setFocus,
     setValue,
     trigger,
     control,
     formState: { errors },
   } = formulario;
+
+  // Sin esto el foco se queda en el botón que se acaba de usar, o se pierde en el documento:
+  // cada paso nuevo lo recibe en su título, o en el campo que rechazó el servidor.
+  const tituloRef = useRef<HTMLHeadingElement>(null);
+  const exitoRef = useRef<HTMLDivElement>(null);
+  const falloRef = useRef<HTMLParagraphElement>(null);
+  const pasoEnfocado = useRef<PasoDePublicacion>(1);
+  useEffect(() => {
+    if (pasoEnfocado.current === paso) {
+      return;
+    }
+    pasoEnfocado.current = paso;
+    const rechazado = (Object.keys(getValues()) as (keyof CamposDeServicio)[]).find(
+      (campo) => pasoDeCampo(campo) === paso && getFieldState(campo).invalid
+    );
+    if (rechazado === undefined) {
+      tituloRef.current?.focus();
+    } else {
+      setFocus(rechazado);
+    }
+  }, [paso, getFieldState, getValues, setFocus]);
+  useEffect(() => {
+    if (servicioCreado !== null) {
+      exitoRef.current?.focus();
+    }
+  }, [servicioCreado]);
 
   const nombre = useWatch({ control, name: 'nombre' });
   const descripcion = useWatch({ control, name: 'descripcion' });
@@ -217,6 +246,12 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
   const mensajeGeneral =
     fallo instanceof ErrorDeApi && fallo.errores.length === 0 ? fallo.message : null;
 
+  useEffect(() => {
+    if (mensajeGeneral !== null) {
+      falloRef.current?.focus();
+    }
+  }, [mensajeGeneral]);
+
   async function avanzar() {
     const valido = await pasoActualEsValido();
     if (!valido) {
@@ -231,16 +266,27 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
 
   async function pasoActualEsValido(): Promise<boolean> {
     if (paso === 1) {
+      // Sin catálogo no hay clasificación que elegir: lo que falta es reintentar.
+      if (categorias.data === undefined) {
+        document.querySelector<HTMLElement>('#aviso-de-catalogo button')?.focus();
+        return false;
+      }
       const categoriaValida = idCategoria !== '';
       setErrorDeCategoria(categoriaValida ? undefined : 'Elige una categoría.');
-      const camposOk = await trigger(['nombre', 'idSubcategoriaServicio']);
-      return camposOk && categoriaValida;
+      const nombreOk = await trigger('nombre', { shouldFocus: true });
+      const subcategoriaOk = await trigger('idSubcategoriaServicio', {
+        shouldFocus: nombreOk && categoriaValida,
+      });
+      if (nombreOk && !categoriaValida) {
+        document.getElementById('categoria-servicio')?.focus();
+      }
+      return nombreOk && categoriaValida && subcategoriaOk;
     }
     if (paso === 2) {
-      return trigger('descripcion');
+      return trigger('descripcion', { shouldFocus: true });
     }
     if (paso === 3) {
-      return trigger([...CAMPOS_DE_PRECIO]);
+      return trigger([...CAMPOS_DE_PRECIO], { shouldFocus: true });
     }
     return true;
   }
@@ -267,14 +313,22 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
       <IndicadorDePasos pasoActual={paso} />
 
       {mensajeGeneral !== null && (
-        <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
+        <p
+          ref={falloRef}
+          tabIndex={-1}
+          className={`${estilos.aviso} ${estilos.avisoDeError}`}
+          role="alert"
+        >
           {mensajeGeneral}
         </p>
       )}
 
       {paso === 1 && (
         <div className={propios.cuerpoDePaso}>
-          <h2 className={propios.tituloDePaso}>Información básica</h2>
+          <h2 ref={tituloRef} tabIndex={-1} className={propios.tituloDePaso}>
+            Información básica
+          </h2>
+          <AvisoDeCatalogo categorias={categorias} />
           <div className={propios.campoAsistente}>
             <label className={propios.etiquetaAsistente} htmlFor="nombre-servicio">
               Título del servicio
@@ -315,7 +369,7 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
                     setValue('idCategoriaSecundaria', '');
                   }
                 }}
-                disabled={categorias.isPending}
+                disabled={categorias.data === undefined}
               >
                 <option value="">Elige una categoría</option>
                 {(categorias.data ?? []).map((categoria) => (
@@ -347,7 +401,7 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
                 aria-describedby={
                   errors.idSubcategoriaServicio ? 'error-subcategoria-servicio' : undefined
                 }
-                disabled={idCategoria === ''}
+                disabled={idCategoria === '' || categorias.data === undefined}
                 {...registroDeSubcategoria}
               >
                 <option value="">Elige una subcategoría</option>
@@ -372,13 +426,16 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
             idPrincipal={idCategoria}
             error={errors.idCategoriaSecundaria?.message}
             registro={register('idCategoriaSecundaria')}
+            deshabilitado={categorias.data === undefined}
           />
         </div>
       )}
 
       {paso === 2 && (
         <div className={propios.cuerpoDePaso}>
-          <h2 className={propios.tituloDePaso}>Detalles</h2>
+          <h2 ref={tituloRef} tabIndex={-1} className={propios.tituloDePaso}>
+            Detalles
+          </h2>
           <div className={propios.campoAsistente}>
             <div className={propios.cabeceraDeDescripcion}>
               <label className={propios.etiquetaAsistente} htmlFor="descripcion-servicio">
@@ -507,17 +564,21 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
 
       {paso === 3 && (
         <div className={propios.cuerpoDePaso}>
-          <h2 className={propios.tituloDePaso}>Precio</h2>
+          <h2 ref={tituloRef} tabIndex={-1} className={propios.tituloDePaso}>
+            Precio
+          </h2>
           <CamposDePrecio formulario={formulario} />
         </div>
       )}
 
       {paso === 4 && (
         <div className={propios.cuerpoDePaso}>
-          <h2 className={propios.tituloDePaso}>Revisión y confirmación</h2>
+          <h2 ref={tituloRef} tabIndex={-1} className={propios.tituloDePaso}>
+            Revisión y confirmación
+          </h2>
 
           {servicioCreado !== null && (
-            <div className={propios.avisoExito} role="status">
+            <div ref={exitoRef} tabIndex={-1} className={propios.avisoExito} role="status">
               <IconoCheckCirculo className={propios.iconoExito} />
               <div>
                 <p className={propios.tituloExito}>
@@ -526,8 +587,8 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
                     : '¡Servicio listo para publicarse!'}
                 </p>
                 <p className={propios.detalleExito}>
-                  Tu servicio «{servicioCreado.nombre}» ha sido registrado. Haz clic en Publicar
-                  servicio para acceder a su administración.
+                  Tu servicio «{servicioCreado.nombre}» quedó guardado como inactivo. Entrá en
+                  «Administrar servicio» para revisarlo y activarlo.
                 </p>
               </div>
             </div>
@@ -636,7 +697,7 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
             type="button"
             onClick={() => alCrear?.(servicioCreado)}
           >
-            Publicar servicio
+            Administrar servicio
           </Boton>
         )}
       </div>
@@ -668,6 +729,7 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
     register,
     handleSubmit,
     setError,
+    setFocus,
     setValue,
     control,
     formState: { errors },
@@ -696,6 +758,18 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
   }, [categorias.isSuccess, servicio, setValue]);
 
   const enviar = handleSubmit((campos) => {
+    // Los identificadores guardados sobreviven aunque su opción no esté en pantalla: solo se
+    // envían si el catálogo cargado los muestra.
+    if (categorias.data === undefined) {
+      return;
+    }
+    const oculto = campoDeClasificacionOculto(categorias.data, idCategoria, campos);
+    if (oculto !== null) {
+      setError(oculto, { message: 'Esa opción ya no está disponible: elegí otra.' });
+      setFocus(oculto);
+      return;
+    }
+
     actualizacion.mutate(
       {
         idServicio: servicio.idServicioPublicado,
@@ -708,7 +782,7 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
       if (fallo instanceof ErrorDeApi) {
         fallo.errores.forEach((error) => {
           if (esCampoDelFormulario(error.campo)) {
-            setError(error.campo, { message: error.mensaje });
+            setError(error.campo, { message: error.mensaje }, { shouldFocus: true });
           }
         });
       }
@@ -740,6 +814,8 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
           Los cambios se guardaron.
         </p>
       )}
+
+      <AvisoDeCatalogo categorias={categorias} />
 
       <form className={propios.formularioDeEdicion} onSubmit={enviar} noValidate>
         <div className={propios.campoAsistente}>
@@ -773,8 +849,11 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
                   setValue('idCategoriaSecundaria', '');
                 }
               }}
-              disabled={categorias.isPending}
+              disabled={categorias.data === undefined}
             >
+              {categorias.data?.every(
+                (categoria) => String(categoria.idCategoriaServicio) !== idCategoria
+              ) && <option value={idCategoria}>Elige una categoría</option>}
               {(categorias.data ?? []).map((categoria) => (
                 <option key={categoria.idCategoriaServicio} value={categoria.idCategoriaServicio}>
                   {categoria.nombre}
@@ -798,6 +877,7 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
                 errors.idSubcategoriaServicio ? 'error-subcategoria-servicio' : undefined
               }
               {...registroDeSubcategoria}
+              disabled={categorias.data === undefined}
             >
               <option value="">Elige una subcategoría</option>
               {subcategorias.map((subcategoria) => (
@@ -822,6 +902,7 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
           idPrincipal={idCategoria}
           error={errors.idCategoriaSecundaria?.message}
           registro={register('idCategoriaSecundaria')}
+          deshabilitado={categorias.data === undefined}
         />
 
         <CamposDePrecio
@@ -862,7 +943,11 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
         </div>
 
         <div className={propios.accionesALaDerecha}>
-          <Boton variante="primario" type="submit" disabled={actualizacion.isPending}>
+          <Boton
+            variante="primario"
+            type="submit"
+            disabled={actualizacion.isPending || categorias.data === undefined}
+          >
             {actualizacion.isPending ? 'Guardando…' : 'Guardar cambios generales'}
           </Boton>
         </div>
@@ -895,11 +980,13 @@ function SelectorDeCategoriaSecundaria({
   idPrincipal,
   error,
   registro,
+  deshabilitado,
 }: {
   categorias: CategoriaDeServicio[];
   idPrincipal: string;
   error: string | undefined;
   registro: UseFormRegisterReturn;
+  deshabilitado: boolean;
 }) {
   return (
     <div className={propios.campoAsistente}>
@@ -912,6 +999,7 @@ function SelectorDeCategoriaSecundaria({
         aria-invalid={error !== undefined}
         aria-describedby="pista-categoria-secundaria"
         {...registro}
+        disabled={deshabilitado}
       >
         <option value="">Ninguna</option>
         {categorias
@@ -930,6 +1018,76 @@ function SelectorDeCategoriaSecundaria({
       </p>
     </div>
   );
+}
+
+/**
+ * Fallo al cargar el catálogo, con reintento. El resto del formulario no se desmonta, así que
+ * el borrador se conserva.
+ */
+function AvisoDeCatalogo({
+  categorias,
+}: {
+  categorias: ReturnType<typeof useCategoriasDeServicio>;
+}) {
+  const reintentado = useRef(false);
+  const hayCatalogo = categorias.data !== undefined;
+
+  // El botón desaparece al recuperarse: el foco sigue en lo que ahora se puede elegir.
+  useEffect(() => {
+    if (hayCatalogo && reintentado.current) {
+      reintentado.current = false;
+      document.getElementById('categoria-servicio')?.focus();
+    }
+  }, [hayCatalogo]);
+
+  if (hayCatalogo || categorias.errorUpdateCount === 0) {
+    return null;
+  }
+
+  return (
+    <div className={`${estilos.aviso} ${estilos.avisoDeError}`} id="aviso-de-catalogo" role="alert">
+      <p>
+        No pudimos cargar las categorías. Lo que escribiste sigue acá: reintentá para elegir la
+        clasificación.
+      </p>
+      {/* `aria-disabled` y no `disabled`: el botón conserva el foco mientras reintenta. */}
+      <Boton
+        variante="contorno"
+        aria-disabled={categorias.isFetching}
+        onClick={() => {
+          if (!categorias.isFetching) {
+            reintentado.current = true;
+            void categorias.refetch();
+          }
+        }}
+      >
+        {categorias.isFetching ? 'Reintentando…' : 'Reintentar'}
+      </Boton>
+    </div>
+  );
+}
+
+function campoDeClasificacionOculto(
+  categorias: CategoriaDeServicio[],
+  idPrincipal: string,
+  { idSubcategoriaServicio, idCategoriaSecundaria }: DatosValidadosDeServicio
+): 'idSubcategoriaServicio' | 'idCategoriaSecundaria' | null {
+  const esLa = (id: string) => (categoria: CategoriaDeServicio) =>
+    String(categoria.idCategoriaServicio) === id;
+  const subcategoriaVisible = categorias
+    .find(esLa(idPrincipal))
+    ?.subcategorias.some(
+      (subcategoria) =>
+        String(subcategoria.idSubcategoriaServicio) === String(idSubcategoriaServicio)
+    );
+  if (!subcategoriaVisible) {
+    return 'idSubcategoriaServicio';
+  }
+  const secundaria = String(idCategoriaSecundaria ?? '');
+  if (secundaria !== '' && (secundaria === idPrincipal || !categorias.some(esLa(secundaria)))) {
+    return 'idCategoriaSecundaria';
+  }
+  return null;
 }
 
 function textoOVacio(valor: string): string {

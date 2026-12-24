@@ -149,7 +149,7 @@ describe('Asistente de nuevo servicio', () => {
     });
 
     expect(await screen.findByText('¡Fotos subidas y servicio listo!')).toBeVisible();
-    await persona.click(screen.getByRole('button', { name: 'Publicar servicio' }));
+    await persona.click(screen.getByRole('button', { name: 'Administrar servicio' }));
 
     expect(await screen.findByRole('heading', { name: 'Reparación de fugas' })).toBeVisible();
     expect(
@@ -316,7 +316,7 @@ describe('Asistente de nuevo servicio', () => {
     });
 
     expect(await screen.findByText('¡Servicio listo para publicarse!')).toBeVisible();
-    await persona.click(screen.getByRole('button', { name: 'Publicar servicio' }));
+    await persona.click(screen.getByRole('button', { name: 'Administrar servicio' }));
 
     expect(await screen.findByRole('heading', { name: 'Reparación de fugas' })).toBeVisible();
     expect(
