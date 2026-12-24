@@ -20,7 +20,7 @@ Mientras se resuelve la sesión o el perfil no se ofrece ningún enlace; si la c
 - **Capacidad:** Navegación: acceso principal según sesión y perfil de prestador
 - **Requisito:** Criterios de aceptación de #153
 - **Issue:** #153
-- **PR:** pendiente
+- **PR:** #154
 - **Rama inicial:** fix/acceso-panel-perfil
 - **Decisión:** no aplica: decisión de producto registrada en el issue #153 (23/12/2026)
 - **Base verificada:** b3d7534
