@@ -9,7 +9,7 @@ Se contrata solo cuando la contraparte acepta la última oferta vigente. Convers
 - **Capacidad:** Negociación y contratación de una solicitud
 - **Requisito:** `DefinicionProducto.md` §7 a §9 y §11; issue #144
 - **Issue:** #144
-- **PR:** pendiente
+- **PR:** #156
 - **Rama inicial:** feature/ofertas-contacto
 - **Decisión:** D-NEG-01, D-NEG-02, D-NEG-03, D-NEG-04, D-NEG-05, D-CON-01, D-VER-03
 - **Base verificada:** b3d75340de2e57e0cd166f987958caa04601adf2
