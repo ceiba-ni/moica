@@ -8,7 +8,10 @@ import java.net.http.HttpResponse;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -20,11 +23,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
+import tools.jackson.databind.JsonNode;
 
 /**
- * Qué pasa cuando dos acciones tocan la misma solicitud a la vez.
+ * Qué pasa cuando dos acciones tocan a la vez la misma solicitud, el servicio que se pide o los
+ * contactos del prestador.
  *
  * <p>Sin bloquear la fila, aceptar y cancelar podrían leer el mismo {@code PENDIENTE} y dejar dos
  * transiciones incompatibles. Aquí el orden lo fija la prueba reteniendo la solicitud con {@code
@@ -207,16 +213,247 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
     }
   }
 
+  // --- El servicio cambia mientras alguien lo solicita ----------------------
+
+  @ParameterizedTest
+  @CsvSource({
+    "precioReferencia, 1000.00",
+    "precioReferencia, 800.01",
+    "modalidadPrecio, DESDE",
+    "unidadPrecio, HORA",
+    "precioNegociable, true"
+  })
+  @Timeout(180)
+  void unaSolicitudQueEsperoNoSeCreaConUnPrecioYaCambiado(String campo, String valor)
+      throws Exception {
+    publicarA800();
+
+    HttpResponse<String> respuesta =
+        solicitarMientras(
+            () -> assertThat(editarServicio(Map.of(campo, valor)).statusCode()).isEqualTo(200));
+
+    assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
+    assertThat(codigoDeError(respuesta)).isEqualTo("PRECIO_CAMBIADO");
+    assertThat(solicitudesEnBase()).isOne();
+  }
+
+  @Test
+  @Timeout(180)
+  void unaSolicitudQueEsperoNoEntraEnUnServicioYaInactivo() throws Exception {
+    HttpResponse<String> respuesta =
+        solicitarMientras(
+            () -> assertThat(desactivar(idServicio).statusCode()).isEqualTo(HttpStatus.OK.value()));
+
+    assertThat(codigoDeError(respuesta)).isEqualTo("SERVICIO_INACTIVO");
+    assertThat(solicitudesEnBase()).isOne();
+  }
+
+  @Test
+  @Timeout(180)
+  void reclasificarORenombrarMientrasSeSolicitaNoAvisaDeUnCambioDePrecio() throws Exception {
+    publicarA800();
+
+    HttpResponse<String> respuesta =
+        solicitarMientras(
+            () ->
+                assertThat(
+                        editarServicio(
+                                Map.of(
+                                    "nombre",
+                                    "Fugas y desagües",
+                                    "idSubcategoriaServicio",
+                                    idSubcategoria("Electricidad")))
+                            .statusCode())
+                    .isEqualTo(HttpStatus.OK.value()));
+
+    assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CREATED.value());
+    JsonNode creada = json(respuesta);
+    assertThat(creada.get("nombreServicio").asString()).isEqualTo("Fugas y desagües");
+    assertThat(creada.get("precioCambio").asBoolean()).isFalse();
+  }
+
+  @Test
+  @Timeout(180)
+  void unaEdicionEsperaALaSolicitudEnCursoYLaReferenciaSeConserva() throws Exception {
+    publicarA800();
+    Map<String, Object> pedido = pedidoDeSolicitud(idServicio);
+    Future<HttpResponse<String>> creacion;
+    Future<HttpResponse<String>> edicion;
+    Future<HttpResponse<String>> activacion;
+
+    // La solicitud ya comparó el precio y solo le falta insertarse.
+    Connection retencion = retenerTabla("solicitud_servicio IN SHARE MODE");
+    try {
+      creacion = enCola(() -> cliente.post(RUTA_SOLICITUDES, pedido));
+      esperarAQueSeBloqueen(1);
+      edicion = enCola(() -> editarServicio(Map.of("precioReferencia", "1000.00")));
+      esperarAQueSeBloqueen(2);
+      // Activar pide perfil y servicio en el mismo orden: espera, no se cruza.
+      activacion = enCola(() -> activar(idServicio));
+      esperarAQueSeBloqueen(3);
+    } finally {
+      soltar(retencion);
+    }
+
+    assertThat(creacion.get().statusCode()).isEqualTo(HttpStatus.CREATED.value());
+    assertThat(edicion.get().statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(activacion.get().statusCode()).isEqualTo(HttpStatus.OK.value());
+    JsonNode creada = json(creacion.get());
+    assertThat(creada.get("precioCambio").asBoolean()).isFalse();
+    JsonNode despues =
+        json(cliente.get(RUTA_SOLICITUDES + "/" + creada.get("idSolicitudServicio").asLong()));
+    assertThat(despues.get("precioVisto").get("precioReferencia").decimalValue())
+        .isEqualByComparingTo("800");
+    assertThat(despues.get("precioVigente").get("precioReferencia").decimalValue())
+        .isEqualByComparingTo("1000");
+    assertThat(despues.get("precioCambio").asBoolean()).isTrue();
+  }
+
+  @Test
+  @Timeout(180)
+  void unaAceptacionQueEsperoGuardaYRespondeElServicioVigente() throws Exception {
+    publicarA800();
+    Future<HttpResponse<String>> aceptacion;
+
+    Connection retencion = retenerElPerfil();
+    try {
+      aceptacion = enCola(() -> aceptar(cliente, idSolicitud, 1));
+      esperarAQueSeBloqueen(1);
+      assertThat(
+              editarServicio(Map.of("nombre", "Fugas y desagües", "precioReferencia", "1000.00"))
+                  .statusCode())
+          .isEqualTo(HttpStatus.OK.value());
+    } finally {
+      soltar(retencion);
+    }
+
+    JsonNode contratada = json(aceptacion.get());
+    assertThat(contratada.get("acuerdo").get("nombreServicio").asString())
+        .isEqualTo("Fugas y desagües");
+    assertThat(contratada.get("precioVigente").get("precioReferencia").decimalValue())
+        .isEqualByComparingTo("1000");
+  }
+
+  // --- El prestador protege sus contactos mientras alguien mira su perfil ---
+
+  @ParameterizedTest
+  @ValueSource(strings = {"PREFERENCIA", "VERIFICACION", "CUENTA"})
+  @Timeout(180)
+  void unPerfilQueYaSeEstabaLeyendoNoPublicaContactosProtegidosDespues(String proteccion)
+      throws Exception {
+    assertThat(elegirVisibilidad("SIEMPRE").statusCode()).isEqualTo(HttpStatus.OK.value());
+    agregarContacto("8888-0001");
+    String perfil = RUTA_PRESTADORES_PUBLICOS + "/" + idDe(CORREO);
+    NavegadorDePrueba visitante = abrirNavegador();
+    assertThat(visitante.get(perfil).body()).contains("8888-0001");
+    Future<HttpResponse<String>> lectura;
+
+    // El perfil ya se leyó como público y la petición espera al listar los servicios.
+    Connection retencion = retenerTabla("servicio_publicado IN ACCESS EXCLUSIVE MODE");
+    try {
+      lectura = enCola(() -> visitante.get(perfil));
+      esperarAQueSeBloqueen(1);
+      switch (proteccion) {
+        case "PREFERENCIA" ->
+            assertThat(elegirVisibilidad("TRAS_CONTRATAR").statusCode())
+                .isEqualTo(HttpStatus.OK.value());
+        case "VERIFICACION" ->
+            jdbc.update("UPDATE perfil_prestador SET nivel_verificacion = 'SIN_VERIFICAR'");
+        default -> restringirCuenta(CORREO);
+      }
+      // Por SQL: una cuenta restringida ya no puede editar sus medios.
+      jdbc.update(
+          """
+          INSERT INTO medio_contacto_prestador (id_prestador, contenido, orden_visualizacion)
+          VALUES (?, '8888-0002', 1)
+          """,
+          idDe(CORREO));
+    } finally {
+      soltar(retencion);
+    }
+
+    assertThat(lectura.get().statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(lectura.get().body()).doesNotContain("8888-000");
+    assertThat(json(lectura.get()).get("contactos").isNull()).isTrue();
+    assertThat(visitante.get(perfil).body()).doesNotContain("8888-000");
+  }
+
+  private HttpResponse<String> elegirVisibilidad(String visibilidad) {
+    return navegador.put(
+        "/api/prestador/visibilidad-contactos", Map.of("visibilidad", visibilidad));
+  }
+
+  private void agregarContacto(String contenido) {
+    assertThat(
+            navegador.post("/api/prestador/contactos", Map.of("contenido", contenido)).statusCode())
+        .isEqualTo(HttpStatus.CREATED.value());
+  }
+
+  private void publicarA800() {
+    assertThat(editarServicio(Map.of()).statusCode()).isEqualTo(HttpStatus.OK.value());
+  }
+
+  /** Reparación de fugas a C$800 fijos por trabajo, con los cambios que pida la prueba. */
+  private HttpResponse<String> editarServicio(Map<String, Object> cambios) {
+    Map<String, Object> cuerpo =
+        new HashMap<>(
+            solicitudDeServicioConPrecio(
+                "Reparación de fugas", idSubcategoria("Plomería"), "800.00"));
+    cuerpo.put("moneda", "NIO");
+    cuerpo.put("precioNegociable", false);
+    cuerpo.putAll(cambios);
+    cuerpo.computeIfPresent("precioReferencia", (campo, v) -> new BigDecimal(v.toString()));
+    cuerpo.computeIfPresent("precioNegociable", (campo, v) -> Boolean.valueOf(v.toString()));
+    return navegador.put(RUTA_SERVICIOS_PROPIOS + "/" + idServicio, cuerpo);
+  }
+
+  /** El cliente ya envió el precio que veía y espera por el perfil mientras ocurre el cambio. */
+  private HttpResponse<String> solicitarMientras(Runnable cambio) throws Exception {
+    Map<String, Object> pedido = pedidoDeSolicitud(idServicio);
+    Future<HttpResponse<String>> creacion;
+    Connection retencion = retenerElPerfil();
+    try {
+      creacion = enCola(() -> cliente.post(RUTA_SOLICITUDES, pedido));
+      esperarAQueSeBloqueen(1);
+      cambio.run();
+    } finally {
+      soltar(retencion);
+    }
+    return creacion.get();
+  }
+
+  private int solicitudesEnBase() {
+    return Objects.requireNonNull(
+        jdbc.queryForObject("SELECT count(*) FROM solicitud_servicio", Integer.class));
+  }
+
+  private Connection retenerElPerfil() throws SQLException {
+    return retener(
+        "SELECT id_prestador FROM perfil_prestador WHERE id_prestador = ? FOR UPDATE",
+        idDe(CORREO));
+  }
+
+  private Connection retenerTabla(String tablaYModo) throws SQLException {
+    Connection conexion = Objects.requireNonNull(jdbc.getDataSource()).getConnection();
+    try {
+      conexion.setAutoCommit(false);
+      try (Statement retencion = conexion.createStatement()) {
+        retencion.execute("LOCK TABLE " + tablaYModo);
+      }
+      return conexion;
+    } catch (SQLException | RuntimeException fallo) {
+      conexion.close();
+      throw fallo;
+    }
+  }
+
   private HttpResponse<String> competirConRevocacion(
       boolean revocaPrimero, Callable<HttpResponse<String>> accion) throws Exception {
     NavegadorDePrueba admin = administradora(CORREO_OTRO_ADMIN);
     Callable<HttpResponse<String>> revocar = () -> revocarBasica(admin);
     Future<HttpResponse<String>> primera;
     Future<HttpResponse<String>> segunda;
-    Connection retencion =
-        retener(
-            "SELECT id_prestador FROM perfil_prestador WHERE id_prestador = ? FOR UPDATE",
-            idDe(CORREO));
+    Connection retencion = retenerElPerfil();
     try {
       primera = enCola(revocaPrimero ? revocar : accion);
       esperarAQueSeBloqueen(1);

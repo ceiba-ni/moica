@@ -8,6 +8,7 @@ import com.moica.chat.EscenarioDeChat;
 import java.math.BigDecimal;
 import java.net.http.HttpResponse;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -490,6 +491,18 @@ class NegociacionDeSolicitudIT extends EscenarioDeChat {
     assertThat(json(visitante.get(perfil)).get("contactos").isNull()).isTrue();
 
     assertThat(elegirVisibilidad("SIEMPRE").statusCode()).isEqualTo(200);
+    // Publicarlos y no tener ninguno no es lo mismo que tenerlos privados.
+    NavegadorDePrueba sinContactos =
+        prestadorVerificado("sin@moica.test", administradora(CORREO_OTRO_ADMIN));
+    assertThat(
+            sinContactos
+                .put("/api/prestador/visibilidad-contactos", Map.of("visibilidad", "SIEMPRE"))
+                .statusCode())
+        .isEqualTo(200);
+    JsonNode vacios =
+        json(visitante.get(RUTA_PRESTADORES_PUBLICOS + "/" + idDeCuenta("sin@moica.test")))
+            .get("contactos");
+    assertThat(vacios.isArray() && vacios.isEmpty()).isTrue();
     for (NavegadorDePrueba quien : new NavegadorDePrueba[] {visitante, tercero, cliente}) {
       assertThat(quien.get(perfil).body()).contains("8888-8888");
     }
@@ -505,6 +518,84 @@ class NegociacionDeSolicitudIT extends EscenarioDeChat {
     contratar(navegador, cliente, id);
     assertThat(leerContactos(cliente, id).body()).contains("8888-8888");
     assertThat(visitante.get(perfil).body()).doesNotContain("8888-8888");
+  }
+
+  @Test
+  void loQueNoSeVeNoEsUnaOfertaNuevaNiPermiteInsistirConElContacto() {
+    long id = solicitudPendiente();
+    // Los caracteres que unen un emoji también son invisibles y se guardan intactos.
+    String alcance = "Visita de la familia \uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67";
+    ofertar(navegador, id, conAlcance(0, alcance));
+    pedirContacto(navegador, id);
+    responderContacto(cliente, id, "rechazo");
+    JsonNode rechazada = detalle(cliente, id).get("oferta");
+    assertThat(rechazada.get("alcance").asString()).isEqualTo(alcance);
+    dejarPasarLaEspera();
+
+    for (String disfrazado :
+        List.of(alcance + "\u200B", "Vi\u00ADsita" + alcance.substring(6), alcance + "\uFE0F")) {
+      assertThat(codigoDeError(ofertar(navegador, id, conAlcance(1, disfrazado))))
+          .isEqualTo("OFERTA_SIN_CAMBIOS");
+    }
+    assertThat(detalle(cliente, id).get("oferta").get("revision").asInt()).isOne();
+    assertThat(codigoDeError(pedirContacto(navegador, id))).isEqualTo("CONTACTO_RECHAZADO");
+    assertThat(detalle(cliente, id).get("puedePedirContacto").asBoolean()).isTrue();
+
+    // Un centavo, un minuto o una palabra sí son otra oferta, y conservan la espera entre ellas.
+    Map<String, Object> unCentavo = conAlcance(1, alcance);
+    unCentavo.put("importe", new BigDecimal("800.01"));
+    Map<String, Object> unMinuto = new HashMap<>(unCentavo);
+    unMinuto.put("revisionVista", 2);
+    unMinuto.put("fechaServicio", HORARIO.plusMinutes(1).toString());
+    Map<String, Object> unaPalabra = new HashMap<>(unMinuto);
+    unaPalabra.put("revisionVista", 3);
+    unaPalabra.put("alcance", alcance + " y sellado");
+    for (Map<String, Object> distinta : List.of(unCentavo, unMinuto, unaPalabra)) {
+      assertThat(ofertar(navegador, id, distinta).statusCode()).isEqualTo(200);
+      Map<String, Object> seguida = new HashMap<>(distinta);
+      seguida.put("revisionVista", (int) distinta.get("revisionVista") + 1);
+      seguida.put("importe", new BigDecimal("900.00"));
+      assertThat(codigoDeError(ofertar(navegador, id, seguida))).isEqualTo("OFERTAS_MUY_SEGUIDAS");
+      dejarPasarLaEspera();
+    }
+    assertThat(pedirContacto(navegador, id).statusCode()).isEqualTo(200);
+  }
+
+  @Test
+  void unAlcanceQueNoSeVeEsUnAlcanceVacio() {
+    HttpResponse<String> respuesta =
+        ofertar(navegador, solicitudPendiente(), conAlcance(0, " \u200B\u2800\uFE0F "));
+
+    assertThat(respuesta.statusCode()).isEqualTo(400);
+    assertThat(respuesta.body()).contains("Escribí qué incluye el trabajo.");
+  }
+
+  @Test
+  void unTotalEnormeSaleComoTextoConTodasSusCifras() {
+    long id = solicitudPendiente();
+    Map<String, Object> enorme = oferta(0, "9999999999.99");
+    enorme.put("unidadPrecio", "METRO_CUADRADO");
+    enorme.put("cantidad", new BigDecimal("1234567.89"));
+
+    JsonNode ofertada = json(ofertar(navegador, id, enorme)).get("oferta").get("total");
+    JsonNode acordada = json(aceptar(cliente, id, 1)).get("acuerdo").get("total");
+
+    assertThat(List.of(ofertada, acordada))
+        .allSatisfy(
+            total -> {
+              assertThat(total.isString()).isTrue();
+              assertThat(total.asString()).isEqualTo("12345678899987654.32");
+            });
+  }
+
+  private Map<String, Object> conAlcance(int revisionVista, String alcance) {
+    Map<String, Object> cuerpo = oferta(revisionVista, "800.00");
+    cuerpo.put("alcance", alcance);
+    return cuerpo;
+  }
+
+  private void dejarPasarLaEspera() {
+    jdbc.update("UPDATE oferta_solicitud SET fecha_propuesta = fecha_propuesta - INTERVAL '1 day'");
   }
 
   private HttpResponse<String> elegirVisibilidad(String visibilidad) {
