@@ -51,8 +51,8 @@ export default function NegociacionDeSolicitud({
         <>
           <CondicionesDeOferta condiciones={solicitud.acuerdo} />
           <p className={propios.explicacion}>
-            Acordado el {fechaVisible(solicitud.acuerdo.fechaAceptacion)}. Estas condiciones no
-            cambian aunque cambie el anuncio.
+            Estas condiciones no cambian aunque cambie el anuncio. Acordado el{' '}
+            {fechaVisible(solicitud.acuerdo.fechaAceptacion)}
           </p>
         </>
       )}
