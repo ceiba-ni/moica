@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 import { useAccesoPrincipal } from '../../capacidades/accesoPrincipal';
 import { RUTA_EXPLORAR } from '../../capacidades/busqueda';
-import { Boton, PieDePagina } from '../../comun/componentes/ui';
+import { Boton, PieDePagina, TextoEnEspera } from '../../comun/componentes/ui';
 import { RUTA_CONVERTITE_EN_PRESTADOR } from '../../comun/rutas';
 import { EncabezadoDeInicio } from '../EncabezadoDeInicio';
 import cierre from '../sobreMoica/SeccionInvitacion.module.css';
@@ -84,7 +84,8 @@ const CIERRES = {
  */
 export default function ParaEmpresas() {
   const acceso = useAccesoPrincipal();
-  const contenido = acceso.estado && CIERRES[acceso.estado];
+  const contenido = acceso.mostrado && CIERRES[acceso.mostrado];
+  const pendiente = acceso.control?.pendiente ?? false;
 
   // Se llega desde el pie de página: sin esto la página abriría por el final.
   useEffect(() => {
@@ -152,19 +153,30 @@ export default function ParaEmpresas() {
         <section className={base.seccion} aria-labelledby="titulo-cierre-empresas">
           <div className={`${cierre.panel} ${base.revelar}`}>
             <h2 id="titulo-cierre-empresas" className={cierre.titulo}>
-              {contenido?.titulo ?? 'Tu siguiente paso'}
+              <TextoEnEspera pendiente={pendiente} enEspera="Tu siguiente paso">
+                {contenido?.titulo ?? 'Tu siguiente paso'}
+              </TextoEnEspera>
             </h2>
             {contenido ? (
-              <p className={cierre.texto}>{contenido.texto}</p>
+              <p className={cierre.texto}>
+                <TextoEnEspera
+                  pendiente={pendiente}
+                  enEspera={<span role="status">Comprobando tu cuenta…</span>}
+                >
+                  {contenido.texto}
+                </TextoEnEspera>
+              </p>
             ) : (
               <p className={cierre.texto} role={acceso.fallo ? 'alert' : 'status'}>
                 {acceso.fallo ? 'No pudimos comprobar tu cuenta.' : 'Comprobando tu cuenta…'}
               </p>
             )}
             <div className={cierre.acciones}>
-              {acceso.enlace && (
-                <Boton to={acceso.enlace.destino} forma="pildora" className={cierre.accion}>
-                  {acceso.enlace.texto}
+              {acceso.enlace && acceso.control && (
+                <Boton to={acceso.control} forma="pildora" className={cierre.accion}>
+                  <TextoEnEspera pendiente={pendiente} enEspera="Cargando…">
+                    {acceso.enlace.texto}
+                  </TextoEnEspera>
                 </Boton>
               )}
               {acceso.fallo && (

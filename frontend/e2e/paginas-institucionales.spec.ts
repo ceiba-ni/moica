@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { crearCuentaApi, crearPrestadorApi, iniciarSesionEnPagina } from './support';
 
@@ -319,5 +319,101 @@ test.describe('acceso principal en estados transitorios', () => {
     await page.unrouteAll();
     await cierre.getByRole('button', { name: 'Reintentar' }).click();
     await expect(cierre.getByRole('link', { name: 'Ir a mi panel' })).toBeVisible();
+  });
+});
+
+/** Latencia simulada de la revalidación: es la condición que se prueba, no una espera. */
+async function demorar(page: Page, ruta: string, milisegundos: number) {
+  await page.route(`**${ruta}`, async (peticion) => {
+    await new Promise((resolver) => setTimeout(resolver, milisegundos));
+    await peticion.fallback();
+  });
+}
+
+/**
+ * Vuelve a la ventana y hace clic enseguida donde ya estaba el control, como una persona: sin
+ * esperar a que el localizador vuelva a encontrarlo.
+ */
+async function volverYPulsar(page: Page, control: Locator) {
+  await control.scrollIntoViewIfNeeded();
+  const caja = (await control.boundingBox())!;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.mouse.click(caja.x + caja.width / 2, caja.y + caja.height / 2);
+}
+
+test.describe('clic al recuperar el foco', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' }, serviceWorkers: 'block' });
+
+  for (const milisegundos of [40, 200, 800]) {
+    test(`llega a su destino con ${milisegundos} ms de revalidación`, async ({ page }) => {
+      await iniciarSesionEnPagina(page, await crearPrestadorApi('foco', false));
+      await demorar(page, '/api/auth/sesion', milisegundos);
+      const cierre = page.getByRole('region', { name: /tu cuenta|siguiente paso/ });
+      const inicio = page
+        .getByRole('navigation', { name: 'Navegación principal' })
+        .getByRole('link', { name: 'Inicio', exact: true });
+      const panel = page.getByRole('heading', { level: 1, name: /¡Hola/ });
+
+      for (const [ruta, control] of [
+        ['/para-empresas', cierre.getByRole('link', { name: 'Ir a mi panel' })],
+        ['/', page.getByRole('link', { name: 'Ir a mi panel →' })],
+        ['/mensajes', inicio],
+        ['/guardados', inicio],
+        ['/seguridad', inicio],
+      ] as const) {
+        await page.goto(ruta);
+        await volverYPulsar(page, control);
+        await expect(page, `desde ${ruta}`).toHaveURL(/\/panel$/);
+        await expect(panel).toBeVisible();
+      }
+    });
+
+    test(`lleva a explorar a quien contrata con ${milisegundos} ms`, async ({ page }) => {
+      await iniciarSesionEnPagina(page, await crearCuentaApi('foco-cliente'));
+      await demorar(page, '/api/auth/sesion', milisegundos);
+      const cierre = page.getByRole('region', { name: /tu cuenta|siguiente paso/ });
+
+      for (const [ruta, control] of [
+        ['/para-empresas', cierre.getByRole('link', { name: 'Explorar servicios' })],
+        [
+          '/mensajes',
+          page
+            .getByRole('navigation', { name: 'Navegación principal' })
+            .getByRole('link', { name: 'Inicio', exact: true }),
+        ],
+      ] as const) {
+        await page.goto(ruta);
+        await volverYPulsar(page, control);
+        await expect(page, `desde ${ruta}`).toHaveURL(/\/explorar$/);
+        await expect(page.getByRole('heading', { name: 'Explorar servicios' })).toBeVisible();
+      }
+    });
+  }
+
+  test('el clic se descarta si al volver hay otra cuenta o la sesión falla', async ({
+    page,
+    context,
+  }) => {
+    await iniciarSesionEnPagina(page, await crearPrestadorApi('foco-otra', false));
+    await page.goto('/para-empresas');
+    const cierre = page.getByRole('region', { name: /tu cuenta|siguiente paso/ });
+    const panel = cierre.getByRole('link', { name: 'Ir a mi panel' });
+    await expect(panel).toBeVisible();
+
+    const otra = await context.newPage();
+    await context.clearCookies();
+    await iniciarSesionEnPagina(otra, await crearCuentaApi('foco-otra-cliente'));
+
+    await volverYPulsar(page, panel);
+    const explorar = cierre.getByRole('link', { name: 'Explorar servicios' });
+    await expect(explorar).toBeVisible();
+    await expect(page).toHaveURL(/\/para-empresas$/);
+
+    await page.route('**/api/auth/sesion', (peticion) =>
+      peticion.fulfill({ status: 500, json: {} })
+    );
+    await volverYPulsar(page, explorar);
+    await expect(cierre.getByRole('alert')).toBeVisible();
+    await expect(page).toHaveURL(/\/para-empresas$/);
   });
 });

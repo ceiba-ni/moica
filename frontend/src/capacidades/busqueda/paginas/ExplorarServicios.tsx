@@ -16,7 +16,15 @@ import { RUTA_PRESTADOR } from '../../prestador';
 import { RUTA_SERVICIOS } from '../../servicio';
 import { RUTA_SOLICITUDES } from '../../solicitud';
 import { ErrorDeApi } from '../../../comun/api';
-import { Boton, Entrada, IconoLupa, IconoPin, PieDePagina } from '../../../comun/componentes/ui';
+import {
+  Boton,
+  EnlaceDiferible,
+  Entrada,
+  IconoLupa,
+  IconoPin,
+  PieDePagina,
+  TextoEnEspera,
+} from '../../../comun/componentes/ui';
 import { esTotalDelTrabajo } from '../../../comun/precio';
 import FiltrosPublicos from '../componentes/FiltrosPublicos';
 import TarjetaDeServicio from '../componentes/TarjetaDeServicio';
@@ -308,7 +316,7 @@ function MenuUsuarioAvatar({
   inicial: string;
 }) {
   const [abierto, setAbierto] = useState(false);
-  const { estado, enlace } = useAccesoPrincipal();
+  const { mostrado, enlace, control } = useAccesoPrincipal();
   const cierre = useCierreSesion();
   const avisoDeCierre = mensajeDeCierreFallido(cierre.error);
   const contenedorRef = useRef<HTMLDivElement>(null);
@@ -342,15 +350,17 @@ function MenuUsuarioAvatar({
 
       {abierto && (
         <ul className={propios.panelDeSesion} role="menu">
-          {estado === 'prestador' && enlace && (
+          {mostrado === 'prestador' && enlace && control && (
             <li>
-              <Link
+              <EnlaceDiferible
+                {...control}
                 className={propios.opcionDeSesion}
-                to={enlace.destino}
                 onClick={() => setAbierto(false)}
               >
-                {enlace.texto}
-              </Link>
+                <TextoEnEspera pendiente={control.pendiente} enEspera="Cargando…">
+                  {enlace.texto}
+                </TextoEnEspera>
+              </EnlaceDiferible>
             </li>
           )}
           <li>

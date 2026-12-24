@@ -5,6 +5,7 @@ import {
   type IdentificadorDeItemDeBarraLateral,
 } from './iconosDeBarraLateral';
 import estilos from './BarraLateral.module.css';
+import { EnlaceDiferible, type AccesoDiferible } from './EnlaceDiferible';
 
 export type { IdentificadorDeItemDeBarraLateral };
 
@@ -24,7 +25,7 @@ const ITEMS: Array<{
 type PropiedadesDeBarraLateral = {
   itemActivo?: IdentificadorDeItemDeBarraLateral;
   tieneMensajesSinLeer?: boolean;
-  destinos?: Partial<Record<IdentificadorDeItemDeBarraLateral, string>>;
+  destinos?: Partial<Record<IdentificadorDeItemDeBarraLateral, string | AccesoDiferible>>;
 };
 
 /**
@@ -66,7 +67,7 @@ function ItemDeBarra({
 }: {
   id: IdentificadorDeItemDeBarraLateral;
   etiqueta: string;
-  destino: string | undefined;
+  destino: string | AccesoDiferible | undefined;
   marcado: boolean;
   tieneAviso: boolean;
 }) {
@@ -119,23 +120,26 @@ function ItemEnlace({
 }: {
   id: IdentificadorDeItemDeBarraLateral;
   etiqueta: string;
-  destino: string;
+  destino: string | AccesoDiferible;
   marcado: boolean;
   tieneAviso: boolean;
 }) {
-  const coincidencia = useMatch({ path: destino, end: true });
+  const ruta = typeof destino === 'string' ? destino : destino.destino;
+  const coincidencia = useMatch({ path: ruta, end: true });
   const activo = marcado || coincidencia !== null;
+  const atributos = {
+    'aria-label': nombreAccesible(etiqueta, tieneAviso),
+    className: unirClases(estilos.control, activo ? estilos.controlActivo : undefined),
+    children: <ContenidoDeItem id={id} tieneAviso={tieneAviso} />,
+  };
 
   return (
     <li className={unirClases(estilos.item, activo ? estilos.itemActivo : undefined)}>
-      <NavLink
-        to={destino}
-        end
-        aria-label={nombreAccesible(etiqueta, tieneAviso)}
-        className={unirClases(estilos.control, activo ? estilos.controlActivo : undefined)}
-      >
-        <ContenidoDeItem id={id} tieneAviso={tieneAviso} />
-      </NavLink>
+      {typeof destino === 'string' ? (
+        <NavLink to={destino} end {...atributos} />
+      ) : (
+        <EnlaceDiferible {...destino} {...atributos} aria-current={activo ? 'page' : undefined} />
+      )}
     </li>
   );
 }
