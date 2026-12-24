@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { crearCuentaApi, crearPrestadorApi, iniciarSesionEnPagina } from './support';
 
@@ -234,5 +234,90 @@ test.describe('«Para empresas» y «Convertite en prestador»', () => {
         });
       }
     }
+  });
+});
+
+/** Retiene las peticiones a una ruta; al soltarlas responden de verdad o con el estado indicado. */
+async function retener(page: Page, ruta: string) {
+  let soltar: (estado?: number) => void = () => {};
+  const compuerta = new Promise<number | undefined>((resolver) => (soltar = resolver));
+  await page.route(`**${ruta}`, async (peticion) => {
+    const estado = await compuerta;
+    if (estado === undefined) await peticion.fallback();
+    else await peticion.fulfill({ status: estado, json: {} });
+  });
+  return soltar;
+}
+
+test.describe('acceso principal en estados transitorios', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' }, serviceWorkers: 'block' });
+
+  test('«Inicio» no lleva a ningún sitio mientras el perfil está pendiente o fallido', async ({
+    page,
+  }) => {
+    await iniciarSesionEnPagina(page, await crearCuentaApi('inicio-pendiente'));
+    const barra = page.getByRole('navigation', { name: 'Navegación principal' });
+    const enlace = barra.getByRole('link', { name: 'Inicio', exact: true });
+    const boton = barra.getByRole('button', { name: 'Inicio', exact: true });
+
+    for (const ruta of ['/mensajes', '/guardados', '/seguridad']) {
+      await page.unrouteAll();
+      const soltar = await retener(page, '/api/prestador/perfil');
+      await page.goto(ruta);
+      for (const fase of ['pendiente', 'fallido']) {
+        if (fase === 'fallido') {
+          const respuesta = page.waitForResponse('**/api/prestador/perfil');
+          soltar(500);
+          await respuesta;
+        }
+        await boton.click();
+        await expect(enlace, `${ruta} con el perfil ${fase}`).toHaveCount(0);
+        await expect(barra.getByRole('link', { name: 'Mensajes' })).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(`${ruta}$`));
+      }
+    }
+  });
+
+  test('otra cuenta en otra pestaña: al volver no se ofrece el panel anterior', async ({
+    page,
+    context,
+  }) => {
+    await iniciarSesionEnPagina(page, await crearPrestadorApi('otra-pestana', false));
+    await page.goto('/para-empresas');
+    const cierre = page.getByRole('region', { name: /tu cuenta|siguiente paso/ });
+    await expect(cierre.getByRole('link', { name: 'Ir a mi panel' })).toBeVisible();
+
+    const otra = await context.newPage();
+    await context.clearCookies();
+    await iniciarSesionEnPagina(otra, await crearCuentaApi('otra-pestana-cliente'));
+
+    const soltar = await retener(page, '/api/auth/sesion');
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(cierre.getByRole('status')).toHaveText('Comprobando tu cuenta…');
+    await expect(page.getByRole('link', { name: /panel/i })).toHaveCount(0);
+
+    soltar();
+    await expect(cierre.getByRole('link', { name: 'Explorar servicios' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /panel/i })).toHaveCount(0);
+  });
+
+  test('un fallo al revalidar con datos en caché avisa, no decide y permite reintentar', async ({
+    page,
+  }) => {
+    await iniciarSesionEnPagina(page, await crearPrestadorApi('revalida-fallo', false));
+    await page.goto('/para-empresas');
+    const cierre = page.getByRole('region', { name: /tu cuenta|siguiente paso/ });
+    await expect(cierre.getByRole('link', { name: 'Ir a mi panel' })).toBeVisible();
+
+    await page.route('**/api/auth/sesion', (peticion) =>
+      peticion.fulfill({ status: 500, json: {} })
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(cierre.getByRole('alert')).toHaveText('No pudimos comprobar tu cuenta.');
+    await expect(page.getByRole('link', { name: /panel/i })).toHaveCount(0);
+
+    await page.unrouteAll();
+    await cierre.getByRole('button', { name: 'Reintentar' }).click();
+    await expect(cierre.getByRole('link', { name: 'Ir a mi panel' })).toBeVisible();
   });
 });

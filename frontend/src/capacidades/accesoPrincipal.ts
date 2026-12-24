@@ -15,24 +15,32 @@ const ACCESOS = {
   prestador: { texto: 'Ir a mi panel', destino: RUTA_PANEL },
 } as const;
 
+function confirmada(consulta: { data: unknown; isFetching: boolean; isError: boolean }) {
+  return consulta.data !== undefined && !consulta.isFetching && !consulta.isError;
+}
+
 /**
  * El acceso principal según la sesión y el perfil de prestador efectivos.
  *
  * Mientras no se sepa cuál corresponde no hay `estado` ni `enlace`: ofrecer uno sería adivinar.
- * `fallo` distingue «no se pudo averiguar» de «todavía cargando».
+ * Lo que React Query conserva mientras revalida o tras fallar es lo último que se supo, no una
+ * identidad ni un perfil confirmados, y tampoco decide. `fallo` distingue «no se pudo averiguar»
+ * de «todavía cargando».
  */
 export function useAccesoPrincipal() {
   const sesion = useSesionActual();
   const completa = sesion.data?.sesion.pendienteDeSegundoFactor === false;
   const perfil = usePerfilPrestador({ enabled: completa });
+  const sesionConfirmada = confirmada(sesion);
 
   let estado: keyof typeof ACCESOS | undefined;
-  if (sesion.data === null) estado = 'sin-sesion';
-  else if (sesion.data && !completa) estado = 'segundo-factor';
-  else if (completa && perfil.data !== undefined)
-    estado = perfil.data === null ? 'cliente' : 'prestador';
+  if (sesionConfirmada) {
+    if (sesion.data === null) estado = 'sin-sesion';
+    else if (!completa) estado = 'segundo-factor';
+    else if (confirmada(perfil)) estado = perfil.data === null ? 'cliente' : 'prestador';
+  }
 
-  const consulta = sesion.data === undefined ? sesion : perfil;
+  const consulta = sesionConfirmada ? perfil : sesion;
 
   return {
     estado,

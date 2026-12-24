@@ -5,13 +5,15 @@ import { RUTA_PANEL } from './panel/rutas';
 import { RUTA_PRESTADOR } from './prestador/rutas';
 import { RUTA_MENSAJES } from './solicitud/rutas';
 
-/** Destinos de la barra lateral. «Inicio» evita pasar por el panel a quien no es prestador. */
+/**
+ * Destinos de la barra lateral. «Inicio» solo enlaza cuando se sabe a dónde: sin perfil ni sesión
+ * confirmados queda sin destino, para no ofrecer un panel que quizá no corresponda.
+ */
 export function useDestinosDeBarra() {
   const { estado } = useAccesoPrincipal();
 
   return {
-    // Sin resolver se deja el panel: su propia ruta ya sabe a dónde mandar a cada quien.
-    inicio: estado === 'cliente' ? RUTA_EXPLORAR : RUTA_PANEL,
+    inicio: estado === 'prestador' ? RUTA_PANEL : estado === 'cliente' ? RUTA_EXPLORAR : undefined,
     mensajes: RUTA_MENSAJES,
     perfil: RUTA_PRESTADOR,
     configuracion: RUTA_SEGURIDAD,
