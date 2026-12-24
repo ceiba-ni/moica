@@ -1,0 +1,13 @@
+.espera {
+  position: relative;
+  display: inline-block;
+}
+
+.oculto {
+  opacity: 0;
+}
+
+.encima {
+  position: absolute;
+  inset: 0;
+}

@@ -9,7 +9,7 @@ import {
   rutaDeDetalleDeServicio,
   rutaDePrestadorPublico,
 } from '../../busqueda/rutas';
-import { DESTINOS_DE_BARRA } from '../../destinosDeBarra';
+import { useDestinosDeBarra } from '../../destinosDeBarra';
 import SesionSinConfirmar from '../componentes/SesionSinConfirmar';
 import { useCambioDeGuardado, useGuardados } from '../hooks/useGuardados';
 import type { ListaDeGuardados, TipoDeGuardado } from '../tipos';
@@ -27,24 +27,26 @@ export default function Guardados() {
   const sesion = useSesionActual();
   const idUsuario = sesion.data?.usuario.idUsuario;
 
-  // Sin identidad confirmada no queda en pantalla nada de la cuenta: ni listas ni avisos.
-  if (sesion.isFetching || sesion.isError) {
-    return (
-      <Marco>
+  // Sin identidad confirmada no queda en pantalla nada de la cuenta: ni listas ni avisos. El marco
+  // no se desmonta, para que un clic en la barra no se pierda mientras se confirma.
+  return (
+    <Marco>
+      {sesion.isFetching || sesion.isError ? (
         <SesionSinConfirmar sesion={sesion} />
-      </Marco>
-    );
-  }
-
-  // La clave descarta avisos y estado privado en cuanto cambia la cuenta.
-  return <ListaPrivada key={idUsuario} idUsuario={idUsuario} />;
+      ) : (
+        // La clave descarta avisos y estado privado en cuanto cambia la cuenta.
+        <ListaPrivada key={idUsuario} idUsuario={idUsuario} />
+      )}
+    </Marco>
+  );
 }
 
 function Marco({ children }: { children: ReactNode }) {
+  const destinos = useDestinosDeBarra();
   return (
     <div className={estilos.pagina}>
       <div className={estilos.barraLateral}>
-        <BarraLateral destinos={DESTINOS_DE_BARRA} />
+        <BarraLateral destinos={destinos} />
       </div>
       <div className={estilos.envoltorio}>
         <main className={estilos.principal}>
@@ -86,7 +88,7 @@ function ListaPrivada({ idUsuario }: { idUsuario: number | undefined }) {
       lista.data.prestadores.some((item) => item.prestador === undefined));
 
   return (
-    <Marco>
+    <>
       <p className={estilos.nota}>Solo vos ves esta lista.</p>
 
       <div className={estilos.pestanias} role="tablist" aria-label="Tipo de guardado">
@@ -150,7 +152,7 @@ function ListaPrivada({ idUsuario }: { idUsuario: number | undefined }) {
           )
         )}
       </div>
-    </Marco>
+    </>
   );
 }
 
