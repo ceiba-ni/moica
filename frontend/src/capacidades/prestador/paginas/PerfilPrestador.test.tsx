@@ -402,6 +402,8 @@ describe('Perfil de prestador', () => {
 
     expect(await screen.findByText('Cargando tu perfil…')).toBeVisible();
     expect(screen.queryByDisplayValue('Taller de Ana')).not.toBeInTheDocument();
-    expect(cliente.getQueryData(['prestador', 'perfil'])).toBeUndefined();
+    expect(JSON.stringify(cliente.getQueriesData({ queryKey: ['prestador'] }))).not.toContain(
+      'Taller de Ana'
+    );
   });
 });

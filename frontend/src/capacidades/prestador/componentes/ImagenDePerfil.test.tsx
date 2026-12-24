@@ -11,6 +11,7 @@ import {
   cuerpoDeError,
   instalarApiFalsa,
   perfilDeEjemplo,
+  sesionDeEjemplo,
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
 import { renderizarConProveedores } from '../../../pruebas/utilidades';
@@ -59,6 +60,7 @@ describe('Previsualización de la imagen de perfil', () => {
     api = instalarApiFalsa();
     document.cookie = 'XSRF-TOKEN=token-de-prueba';
     api.responder(`GET ${RUTA_PERFIL}`, { estado: 200, cuerpo: perfilDeEjemplo() });
+    api.responder('GET /api/auth/sesion', { estado: 200, cuerpo: sesionDeEjemplo() });
 
     // Una carga que se deja colgada no debe quedar noventa segundos esperando
     // después de que la prueba termine; diez es la misma espera con la que ya

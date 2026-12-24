@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
 
 import { Boton } from '../../../comun/componentes/ui';
@@ -35,7 +35,8 @@ export default function RutaProtegida({ children }: { children: ReactNode }) {
     return <Navigate to={RUTA_VERIFICACION_SEGUNDO_FACTOR} replace />;
   }
 
-  return <>{children}</>;
+  // Otra cuenta estrena la pantalla: lo que se dejó a medio escribir era de la anterior.
+  return <Fragment key={sesion.data.usuario.idUsuario}>{children}</Fragment>;
 }
 
 /**

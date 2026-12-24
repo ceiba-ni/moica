@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ErrorDeApi } from '../../../comun/api';
+import { useIdUsuario } from '../../auth/hooks/useSesionActual';
 import { enviarReporte, obtenerEstadoDeReporte } from '../api';
 import type { ReporteAPresentar } from '../tipos';
 
-export function claveDeReporte(idSolicitud: number) {
-  return ['solicitud', 'reporte', idSolicitud] as const;
+export function claveDeReporte(idSolicitud: number, idUsuario: number | undefined) {
+  return ['solicitud', 'reporte', idSolicitud, idUsuario] as const;
 }
 
 /**
@@ -15,9 +16,11 @@ export function claveDeReporte(idSolicitud: number) {
  * ya invalida la clave.
  */
 export function useReporte(idSolicitud: number) {
+  const idUsuario = useIdUsuario();
   return useQuery({
-    queryKey: claveDeReporte(idSolicitud),
+    queryKey: claveDeReporte(idSolicitud, idUsuario),
     queryFn: () => obtenerEstadoDeReporte(idSolicitud),
+    enabled: idUsuario !== undefined,
     retry: false,
     staleTime: 5 * 60_000,
   });
@@ -34,9 +37,10 @@ export function useReporte(idSolicitud: number) {
  * formulario que ya no puede funcionar hasta que venciera `staleTime`.
  */
 export function useEnvioDeReporte(idSolicitud: number) {
+  const idUsuario = useIdUsuario();
   const cliente = useQueryClient();
   const volverAPedirElEstado = () =>
-    void cliente.invalidateQueries({ queryKey: claveDeReporte(idSolicitud) });
+    void cliente.invalidateQueries({ queryKey: claveDeReporte(idSolicitud, idUsuario) });
 
   return useMutation({
     mutationFn: (reporte: ReporteAPresentar) => enviarReporte(idSolicitud, reporte),

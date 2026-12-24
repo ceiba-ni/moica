@@ -40,14 +40,37 @@ function esConsultaDeSesion(clave: QueryKey): boolean {
   );
 }
 
+/** Cuántas veces se olvidó lo privado. Lo que se pidió antes de la última ya no tiene dueño aquí. */
+const olvidos = new WeakMap<QueryClient, number>();
+
 /**
  * Descarta toda la respuesta privada que quede en memoria, sin tocar la sesión.
  *
  * Se usa al entrar: aunque la salida anterior debió limpiarlo todo, quien empieza una sesión no
  * puede heredar nada de la anterior por un camino que no se previó.
+ *
+ * Retirar una consulta cancela también la que estuviera en vuelo. Una mutación no se puede
+ * cancelar: se olvida su resultado y, si todavía no respondió, {@link seguirLaSesion} lo descarta.
  */
 export function olvidarDatosPrivados(cliente: QueryClient): void {
+  olvidos.set(cliente, (olvidos.get(cliente) ?? 0) + 1);
   cliente.removeQueries({ predicate: (consulta) => !esConsultaDeSesion(consulta.queryKey) });
+  cliente.getMutationCache().clear();
+}
+
+/**
+ * Anota quién está ahora y devuelve cómo saber, más tarde, si sigue siendo la misma sesión.
+ *
+ * Releer la sesión de la misma persona no la cambia. Salir y volver a entrar sí, aunque sea con la
+ * misma cuenta: ya se olvidó todo lo anterior.
+ */
+export function seguirLaSesion(cliente: QueryClient): () => boolean {
+  const quien = () => cliente.getQueryData<SesionActual | null>(CLAVE_DE_SESION)?.usuario.idUsuario;
+  const antes = { quien: quien(), olvidos: olvidos.get(cliente) };
+  return () =>
+    olvidos.get(cliente) === antes.olvidos &&
+    // Sin nadie al empezar no hay a quién perder: enterarse de quién está no es un cambio.
+    (antes.quien === undefined || quien() === antes.quien);
 }
 
 /**

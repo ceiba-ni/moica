@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useIdUsuario } from '../../auth/hooks/useSesionActual';
 import {
   actualizarPerfil,
   cambiarDisponibilidad,
@@ -20,17 +21,21 @@ import type { PerfilPrestador } from '../tipos';
  * general de `cacheDeSesion` descarta estas claves como cualquier otra privada.
  */
 
-/** Clave con la que React Query guarda el perfil propio. */
-export const CLAVE_DE_PERFIL = ['prestador', 'perfil'] as const;
+/** Clave con la que React Query guarda el perfil propio de una cuenta. */
+export function claveDePerfil(idUsuario: number | undefined) {
+  return ['prestador', 'perfil', idUsuario] as const;
+}
 
 /** Clave del catálogo territorial. */
 export const CLAVE_DE_CATALOGO = ['catalogo', 'departamentos'] as const;
 
 /** El perfil propio; `data` vale `null` mientras la cuenta no lo haya creado. */
 export function usePerfilPrestador() {
+  const idUsuario = useIdUsuario();
   return useQuery({
-    queryKey: CLAVE_DE_PERFIL,
+    queryKey: claveDePerfil(idUsuario),
     queryFn: obtenerPerfil,
+    enabled: idUsuario !== undefined,
     retry: false,
     staleTime: 60_000,
   });
@@ -89,6 +94,7 @@ export function useEliminacionDeImagenDePerfil() {
 
 /** Deja el perfil que devolvió la API como estado vigente de la consulta. */
 function useGuardarPerfil() {
+  const idUsuario = useIdUsuario();
   const cliente = useQueryClient();
-  return (perfil: PerfilPrestador) => cliente.setQueryData(CLAVE_DE_PERFIL, perfil);
+  return (perfil: PerfilPrestador) => cliente.setQueryData(claveDePerfil(idUsuario), perfil);
 }

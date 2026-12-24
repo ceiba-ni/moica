@@ -1,9 +1,74 @@
-import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  type Mutation,
+  type MutationOptions,
+  type MutationState,
+} from '@tanstack/react-query';
 
 import { ErrorDeApi } from './api';
-import { CLAVE_DE_SESION, fijarSesion } from './cacheDeSesion';
+import { CLAVE_DE_SESION, fijarSesion, seguirLaSesion } from './cacheDeSesion';
 
 const CODIGO_CREDENCIALES_INVALIDAS = 'CREDENCIALES_INVALIDAS';
+
+/**
+ * Marca la única mutación cuyo resultado vale aunque la sesión cambie mientras tanto: entrar, que
+ * es precisamente lo que la cambia.
+ */
+export const ABRE_SESION = { abreSesion: true } as const;
+
+/**
+ * Las mutaciones de Moica, con la segunda regla transversal: **lo que pidió una sesión no alcanza a
+ * la siguiente**.
+ *
+ * React Query cancela las consultas retiradas, pero ejecuta el `onSuccess` de una mutación aunque
+ * su pantalla ya no exista. Una respuesta lenta escribiría el detalle, la ubicación o el acuerdo de
+ * una cuenta en la caché de otra, y un 401 tardío cerraría una sesión que no es la suya. Aquí el
+ * resultado, bueno o malo, se cambia por un error neutro antes de llegar a ningún efecto.
+ *
+ * Está en la caché y no en cada hook para que una mutación nueva no tenga que acordarse.
+ *
+ * El servidor pudo completar la operación: descartar la respuesta no la deshace, y quien la pidió
+ * la verá al volver a entrar.
+ */
+class MutacionesDeLaSesion extends MutationCache {
+  override build<TData, TError, TVariables, TOnMutateResult>(
+    cliente: QueryClient,
+    opciones: MutationOptions<TData, TError, TVariables, TOnMutateResult>,
+    estado?: MutationState<TData, TError, TVariables, TOnMutateResult>
+  ): Mutation<TData, TError, TVariables, TOnMutateResult> {
+    const { mutationFn: pedir, meta } = opciones;
+    if (!pedir || meta === ABRE_SESION) {
+      return super.build(cliente, opciones, estado);
+    }
+
+    const sigueSiendoLaMisma = seguirLaSesion(cliente);
+    return super.build(
+      cliente,
+      {
+        ...opciones,
+        mutationFn: async (variables, contexto) => {
+          const respuesta = pedir(variables, contexto);
+          await Promise.allSettled([respuesta]);
+          if (!sigueSiendoLaMisma()) {
+            throw sesionCambiada();
+          }
+          return respuesta;
+        },
+      },
+      estado
+    );
+  }
+}
+
+function sesionCambiada(): ErrorDeApi {
+  return new ErrorDeApi(
+    0,
+    'SESION_CAMBIADA',
+    'Tu sesión cambió antes de recibir la respuesta. Revisá cómo quedó antes de repetirlo.'
+  );
+}
 
 /**
  * El cliente de React Query de Moica, con la única regla transversal que tiene el estado remoto:
@@ -41,7 +106,7 @@ export function crearClienteDeConsultas(): QueryClient {
 
   const cliente = new QueryClient({
     queryCache: new QueryCache({ onError: olvidarLaSesionQueElServidorYaNoReconoce }),
-    mutationCache: new MutationCache({ onError: olvidarLaSesionQueElServidorYaNoReconoce }),
+    mutationCache: new MutacionesDeLaSesion({ onError: olvidarLaSesionQueElServidorYaNoReconoce }),
     defaultOptions: {
       queries: {
         // La capa HTTP explica el fallo offline; no dejamos la pantalla pausada.
