@@ -39,7 +39,11 @@ public record OfertaAProponer(
 
   public OfertaAProponer {
     unidadPersonalizada = SolicitudDeServicio.unaLinea(unidadPersonalizada);
-    alcance = alcance == null ? null : alcance.strip();
+    // Un alcance que no se ve no dice qué incluye: se rechaza igual que uno vacío.
+    alcance =
+        alcance == null || CondicionesDeServicio.comoSeLee(alcance).isEmpty()
+            ? ""
+            : alcance.strip();
   }
 
   public CondicionesDeServicio condiciones() {

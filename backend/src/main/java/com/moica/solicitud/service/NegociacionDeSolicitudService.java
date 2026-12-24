@@ -103,7 +103,7 @@ public class NegociacionDeSolicitudService {
     if (anterior.isPresent()) {
       OfertaSolicitud oferta = anterior.get();
       boolean esPropia = oferta.getIdAutor().equals(sujeto.idUsuario());
-      boolean sinCambios = oferta.getCondiciones().equals(condiciones);
+      boolean sinCambios = oferta.getCondiciones().dicenLoMismoQue(condiciones);
       if (esPropia && sinCambios && pedido.revisionVista() == revision - 1) {
         return solicitudes.detalleDe(solicitud, sujeto.idUsuario());
       }
