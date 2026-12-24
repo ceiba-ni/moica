@@ -1,4 +1,4 @@
-import type { AnchorHTMLAttributes, ReactNode } from 'react';
+import type { AnchorHTMLAttributes, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { useHref, useLinkClickHandler } from 'react-router';
 
 import estilos from './EnlaceDiferible.module.css';
@@ -12,6 +12,10 @@ export type AccesoDiferible = {
 };
 
 type Propiedades = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'role'> & AccesoDiferible;
+
+function conModificador(evento: MouseEvent | KeyboardEvent) {
+  return evento.ctrlKey || evento.shiftKey || evento.metaKey || evento.altKey;
+}
 
 /**
  * Enlace que no desaparece mientras se revalida: es el mismo nodo, así que un clic que empezó sobre
@@ -28,7 +32,8 @@ export function EnlaceDiferible({ destino, pendiente, alActivar, onClick, ...res
       role={pendiente ? 'button' : undefined}
       tabIndex={pendiente ? 0 : undefined}
       onClick={(evento) => {
-        if (alActivar()) {
+        // Con modificador u otro botón no es «ir aquí»: se deja al navegador y no se recuerda.
+        if (evento.button === 0 && !conModificador(evento) && alActivar()) {
           evento.preventDefault();
           return;
         }
@@ -36,7 +41,8 @@ export function EnlaceDiferible({ destino, pendiente, alActivar, onClick, ...res
         navegarAlDestino(evento);
       }}
       onKeyDown={(evento) => {
-        if (pendiente && (evento.key === 'Enter' || evento.key === ' ')) {
+        const activa = evento.key === 'Enter' || evento.key === ' ';
+        if (pendiente && activa && !conModificador(evento)) {
           evento.preventDefault();
           alActivar();
         }

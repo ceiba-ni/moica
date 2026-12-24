@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation, useNavigationType } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -93,6 +93,9 @@ describe('un clic hecho mientras se revalida la sesión', () => {
   async function esperarA(texto: () => void) {
     await waitFor(texto);
     await waitFor(() => expect(screen.queryByText('Cargando…')).not.toBeInTheDocument());
+    // La navegación diferida corre después de pintar lo confirmado: sin vaciar la cola, «no
+    // navegó» se cumpliría antes de que pudiera navegar.
+    await act(() => new Promise<void>((resolver) => setTimeout(resolver)));
   }
 
   it('navega al panel cuando se confirman la misma cuenta y su perfil', async () => {
@@ -289,4 +292,75 @@ describe('un clic hecho mientras se revalida la sesión', () => {
     );
     expect(ubicacion()).toBe('PUSH /guardados');
   });
+
+  /** Abrir en otra pestaña o ventana, descargar o el botón central: nada de eso es «ir». */
+  const GESTOS_MODIFICADOS = [
+    { gesto: 'Ctrl+clic', init: { ctrlKey: true }, tecla: 'Control' },
+    { gesto: 'Shift+clic', init: { shiftKey: true }, tecla: 'Shift' },
+    { gesto: 'Meta+clic', init: { metaKey: true }, tecla: 'Meta' },
+    { gesto: 'Alt+clic', init: { altKey: true }, tecla: 'Alt' },
+    { gesto: 'el botón central', init: { button: 1 }, tecla: null },
+  ];
+
+  it.each(GESTOS_MODIFICADOS)(
+    'pendiente, $gesto no navega al confirmar ni revive un clic anterior',
+    async ({ init, tecla }) => {
+      const persona = userEvent.setup();
+      const { control, soltar } = await volverConElAccesoALaVista();
+
+      await persona.click(control);
+      if (tecla) {
+        await persona.keyboard(`{${tecla}>}`);
+        await persona.click(control);
+        await persona.keyboard(`{/${tecla}}`);
+      } else {
+        await persona.pointer({ keys: '[MouseMiddle]', target: control });
+      }
+      fireEvent.click(control, init);
+      soltar();
+
+      await esperarA(() => expect(control).toHaveAttribute('href', '/panel'));
+      expect(ubicacion()).toBe('POP /para-empresas');
+    }
+  );
+
+  it.each(GESTOS_MODIFICADOS)(
+    'confirmado, $gesto queda en manos del navegador',
+    async ({ init }) => {
+      montar('/para-empresas');
+      const control = await waitFor(() =>
+        within(cierre()).getByRole('link', { name: 'Ir a mi panel' })
+      );
+
+      expect(fireEvent.click(control, init)).toBe(true);
+      expect(ubicacion()).toBe('POP /para-empresas');
+    }
+  );
+
+  it('confirmado, el clic ordinario navega en la misma pestaña', async () => {
+    const persona = userEvent.setup();
+    montar('/para-empresas');
+    const control = await waitFor(() =>
+      within(cierre()).getByRole('link', { name: 'Ir a mi panel' })
+    );
+
+    await persona.click(control);
+
+    await waitFor(() => expect(ubicacion()).toBe('PUSH /panel'));
+  });
+
+  it.each(['Control', 'Shift', 'Meta', 'Alt'])(
+    'pendiente, Enter o espacio con %s no dejan intención',
+    async (tecla) => {
+      const persona = userEvent.setup();
+      const { control, soltar } = await volverConElAccesoALaVista();
+
+      control.focus();
+      await persona.keyboard(`{Enter}{${tecla}>}{Enter} {/${tecla}}`);
+      soltar();
+
+      await esperarA(() => expect(control).toHaveAttribute('href', '/panel'));
+      expect(ubicacion()).toBe('POP /para-empresas');
+    }
+  );
 });
