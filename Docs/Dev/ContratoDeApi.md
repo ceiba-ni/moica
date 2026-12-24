@@ -484,6 +484,8 @@ calificaciones. Solo viaja la cifra, sin clientes ni solicitudes.
 reserva para quien contrate y una lista —quiza vacia— si eligio `SIEMPRE`. Ni el
 listado, ni el detalle de un servicio, ni los guardados lo llevan. Cambiar la
 preferencia a `TRAS_CONTRATAR` lo devuelve a `null` en la siguiente lectura.
+Preferencia, cuenta, verificacion y medios se leen en una sola consulta: una
+lectura que ya estaba en curso tampoco entrega medios posteriores al cambio.
 
 `admiteContratacion` avisa si hoy se podria solicitar. Es falso cuando el
 prestador no esta disponible. Solicitar vive en `/api/solicitudes`; este campo
@@ -575,6 +577,10 @@ El cuerpo `SolicitudDeContratacion`:
 `PRECIO_CAMBIADO` y no crea nada. `800` y `800.00` son el mismo importe. Lo que
 se guarda es el precio publicado, no el texto recibido.
 
+Si el prestador edita o desactiva el servicio a la vez, una operacion espera a la
+otra. Si termina antes la edicion, crear responde 409; si termina antes la
+solicitud, conserva el precio visto y el detalle muestra ambos.
+
 Rechazos al crear:
 
 | Situacion | HTTP | Codigo |
@@ -649,6 +655,15 @@ La respuesta y el detalle llevan `oferta`: esos datos mas `revision`, `idAutor`,
 otra unidad, y `null` si es una tarifa sin cantidad. Solo existe la ultima
 revision: las anteriores no se consultan.
 
+`total` viaja como texto decimal (`"12345678899987654.32"`), en `oferta` y en
+`acuerdo`: importe por cantidad puede tener mas cifras de las que conserva un
+numero de JavaScript. `importe` y `cantidad` siguen siendo numeros.
+
+Dos ofertas son la misma si no se leeria diferencia entre ellas. Un centavo, un
+minuto o una letra cuentan. No cuentan los caracteres que no se ven (como
+`U+200B`), los espacios repetidos ni la forma de codificar una tilde. El alcance
+se guarda como se escribio, y uno sin nada visible se rechaza como vacio.
+
 `/oferta/rechazo` y `/aceptacion` reciben `{ "revision": n }`, la que la persona
 vio. Aceptar cambia el estado a `ACEPTADA`, escribe el historial e inserta el
 acuerdo 1 en una sola transaccion. `acuerdo` lleva las condiciones aceptadas,
@@ -664,7 +679,7 @@ las contratadas antes de `V45`.
 | La revision enviada no es la ultima | 409 | `OFERTA_DESACTUALIZADA` |
 | Aceptar o rechazar la oferta propia | 409 | `OFERTA_PROPIA` |
 | Aceptar una oferta rechazada o con el horario ya pasado | 409 | `OFERTA_NO_VIGENTE` |
-| Proponer exactamente las condiciones vigentes | 409 | `OFERTA_SIN_CAMBIOS` |
+| Proponer las condiciones de la ultima oferta, o una diferencia que no se ve | 409 | `OFERTA_SIN_CAMBIOS` |
 | Cambiar la oferta propia antes de la espera configurada | 429 | `OFERTAS_MUY_SEGUIDAS` |
 | Contratar sin la básica vigente del prestador | 409 | `VERIFICACION_BASICA_REQUERIDA` |
 | Contratar cuando la otra cuenta no esta `ACTIVA` | 409 | `CONTRAPARTE_NO_DISPONIBLE` |
