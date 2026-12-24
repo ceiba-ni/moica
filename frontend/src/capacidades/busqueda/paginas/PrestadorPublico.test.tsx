@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from '../../../App';
 import {
+  contactoReveladoDeEjemplo,
   cuerpoDeError,
   detallePublicoDeServicioDeEjemplo,
   instalarApiFalsa,
@@ -28,6 +29,7 @@ function perfilPublicoDeEjemplo(
     admiteContratacion: true,
     reputacionPrestador,
     trabajosCompletados: 2,
+    contactos: null,
   };
 }
 
@@ -59,6 +61,26 @@ describe('Perfil público del prestador', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Ese perfil no existe.');
     expect(screen.queryByText('Cargando el perfil…')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Volver a explorar' })).toBeVisible();
+  });
+
+  it('muestra los medios de contacto solo si el prestador eligió publicarlos', async () => {
+    api.responder(RUTA_PERFIL, { estado: 200, cuerpo: perfilPublicoDeEjemplo() });
+    const { unmount } = renderizarConProveedores(<App />, '/explorar/prestadores/1');
+    expect(await screen.findByRole('heading', { name: 'Reseñas de clientes' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Medios de contacto' })).not.toBeInTheDocument();
+    unmount();
+
+    api.responder(RUTA_PERFIL, {
+      estado: 200,
+      cuerpo: {
+        ...perfilPublicoDeEjemplo(),
+        contactos: [contactoReveladoDeEjemplo(1, 'https://ejemplo.test/taller', 0)],
+      },
+    });
+    renderizarConProveedores(<App />, '/explorar/prestadores/1');
+    const seccion = await screen.findByRole('region', { name: 'Medios de contacto' });
+    expect(seccion).toHaveTextContent('https://ejemplo.test/taller');
+    expect(seccion.querySelectorAll('a')).toHaveLength(0);
   });
 
   it('muestra el error y permite reintentar', async () => {

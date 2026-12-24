@@ -241,6 +241,44 @@ describe('Perfil de prestador', () => {
     expect(await screen.findByText('WhatsApp 8888-8888')).toBeVisible();
   });
 
+  it('los contactos son privados por defecto y se pueden publicar', async () => {
+    const persona = userEvent.setup();
+    conPerfil();
+    renderizarConProveedores(<App />, '/prestador');
+
+    expect(await screen.findByRole('radio', { name: /Solo quien me contrata/ })).toBeChecked();
+    const publicos = screen.getByRole('radio', { name: /Cualquiera que vea mi perfil/ });
+
+    const cambiado = perfilDeEjemplo({ visibilidadContactos: 'SIEMPRE' });
+    api.responder('PUT /api/prestador/visibilidad-contactos', { estado: 200, cuerpo: cambiado });
+    api.responder('GET /api/prestador/perfil', { estado: 200, cuerpo: cambiado });
+    await persona.click(publicos);
+
+    await waitFor(() =>
+      expect(api.ultima('PUT /api/prestador/visibilidad-contactos')?.cuerpo).toEqual({
+        visibilidad: 'SIEMPRE',
+      })
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: /Cualquiera que vea mi perfil/ })).toBeChecked()
+    );
+  });
+
+  it('si no se pudo guardar la visibilidad, sigue marcada la que vale', async () => {
+    const persona = userEvent.setup();
+    conPerfil();
+    api.responder('PUT /api/prestador/visibilidad-contactos', {
+      estado: 500,
+      cuerpo: cuerpoDeError(500, 'ERROR_INTERNO', 'Algo falló en Moica.'),
+    });
+    renderizarConProveedores(<App />, '/prestador');
+
+    await persona.click(await screen.findByRole('radio', { name: /Cualquiera que vea mi perfil/ }));
+
+    expect(await screen.findByText('Algo falló en Moica.')).toBeVisible();
+    expect(screen.getByRole('radio', { name: /Solo quien me contrata/ })).toBeChecked();
+  });
+
   it('reordena los contactos enviando la lista completa', async () => {
     const persona = userEvent.setup();
     conPerfil();

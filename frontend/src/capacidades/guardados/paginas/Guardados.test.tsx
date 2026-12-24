@@ -167,6 +167,7 @@ describe('Guardados', () => {
           admiteContratacion: true,
           reputacionPrestador: reputacionDeEjemplo(),
           trabajosCompletados: 0,
+          contactos: null,
         },
       });
       sinContenido(`PUT ${ruta}`);

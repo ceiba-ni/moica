@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   actualizarPerfil,
   cambiarDisponibilidad,
+  cambiarVisibilidadDeContactos,
   crearPerfil,
   eliminarImagenDePerfil,
   obtenerCatalogoTerritorial,
@@ -61,6 +62,19 @@ export function useActualizacionDePerfil() {
 export function useDisponibilidad() {
   const guardar = useGuardarPerfil();
   return useMutation({ mutationFn: cambiarDisponibilidad, onSuccess: guardar });
+}
+
+/** Al cambiarla se descarta el perfil público guardado: no debe seguir mostrando los contactos. */
+export function useVisibilidadDeContactos() {
+  const cliente = useQueryClient();
+  const guardar = useGuardarPerfil();
+  return useMutation({
+    mutationFn: cambiarVisibilidadDeContactos,
+    onSuccess: (perfil) => {
+      guardar(perfil);
+      cliente.removeQueries({ queryKey: ['busqueda', 'prestador'] });
+    },
+  });
 }
 
 export function useSubidaDeImagenDePerfil() {

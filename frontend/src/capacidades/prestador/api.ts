@@ -11,6 +11,7 @@ import type {
   EstadoDisponibilidad,
   MedioContacto,
   PerfilPrestador,
+  VisibilidadContactos,
 } from './tipos';
 
 /** Llamadas a la API del perfil de prestador, sus contactos y el catálogo territorial. */
@@ -19,6 +20,7 @@ const RUTA_PERFIL = '/api/prestador/perfil';
 const RUTA_DISPONIBILIDAD = '/api/prestador/disponibilidad';
 const RUTA_IMAGEN = '/api/prestador/perfil/imagen';
 const RUTA_CONTACTOS = '/api/prestador/contactos';
+const RUTA_VISIBILIDAD = '/api/prestador/visibilidad-contactos';
 const RUTA_CATALOGO = '/api/catalogos/departamentos';
 
 /** Departamentos habilitados con sus municipios, para el selector del formulario. */
@@ -57,6 +59,13 @@ export function cambiarDisponibilidad(
   disponibilidad: EstadoDisponibilidad
 ): Promise<PerfilPrestador> {
   return enviarJson('PUT', RUTA_DISPONIBILIDAD, { disponibilidad });
+}
+
+/** Elige si los medios externos son públicos o solo para quien contrató. */
+export function cambiarVisibilidadDeContactos(
+  visibilidad: VisibilidadContactos
+): Promise<PerfilPrestador> {
+  return enviarJson('PUT', RUTA_VISIBILIDAD, { visibilidad });
 }
 
 /** Sube o sustituye la imagen de perfil. El backend valida formato, firma y tamaño. */

@@ -96,7 +96,7 @@ export default function PerfilPrestador() {
             <Disponibilidad perfil={datos} />
           </section>
           <Verificacion />
-          <Contactos />
+          <Contactos perfil={datos} />
           <Portafolio />
         </>
       )}

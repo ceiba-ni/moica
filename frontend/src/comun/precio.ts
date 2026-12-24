@@ -18,6 +18,16 @@ export const UNIDADES_DE_PRECIO = [
 ] as const;
 export type UnidadPrecio = (typeof UNIDADES_DE_PRECIO)[number];
 
+/** Las unidades como se ofrecen en un selector, al publicar y al ofertar. */
+export const UNIDADES_PARA_ELEGIR = [
+  { valor: 'TRABAJO', etiqueta: 'Por trabajo' },
+  { valor: 'HORA', etiqueta: 'Por hora' },
+  { valor: 'DIA', etiqueta: 'Por día' },
+  { valor: 'UNIDAD', etiqueta: 'Por unidad' },
+  { valor: 'METRO_CUADRADO', etiqueta: 'Por metro cuadrado (m²)' },
+  { valor: 'OTRA', etiqueta: 'Otra' },
+] as const;
+
 /** El mismo tope que la API y la columna `unidad_personalizada`. */
 export const MAXIMO_DE_UNIDAD = 30;
 
@@ -30,6 +40,23 @@ export interface PrecioPublicado {
   unidadPersonalizada: string | null;
   /** `null` en una `REFERENCIA`: nadie lo indicó. */
   precioNegociable: boolean | null;
+}
+
+/** Solo los datos del precio, para guardar qué tenía delante quien envía una solicitud. */
+export function soloPrecio(origen: PrecioPublicado): PrecioPublicado {
+  return {
+    precioReferencia: origen.precioReferencia,
+    moneda: origen.moneda,
+    modalidadPrecio: origen.modalidadPrecio,
+    unidadPrecio: origen.unidadPrecio,
+    unidadPersonalizada: origen.unidadPersonalizada,
+    precioNegociable: origen.precioNegociable,
+  };
+}
+
+/** C$800 fijo, desde C$800 y C$800 por hora no son el mismo precio. */
+export function esElMismoPrecio(uno: PrecioPublicado, otro: PrecioPublicado): boolean {
+  return JSON.stringify(soloPrecio(uno)) === JSON.stringify(soloPrecio(otro));
 }
 
 const SIMBOLOS: Record<PrecioPublicado['moneda'], string> = { NIO: 'C$' };

@@ -14,7 +14,8 @@ import {
   useOrdenDeContactos,
 } from '../hooks/useContactos';
 import propios from '../paginas/prestador.module.css';
-import type { MedioContacto } from '../tipos';
+import type { MedioContacto, PerfilPrestador } from '../tipos';
+import VisibilidadDeContactos from './VisibilidadDeContactos';
 
 /**
  * Los medios de contacto del perfil: agregarlos, editarlos, ordenarlos y quitarlos.
@@ -23,7 +24,7 @@ import type { MedioContacto } from '../tipos';
  * clasifica por plataforma. Para reordenar hay botones de subir y bajar en lugar de arrastrar: se
  * usan con teclado sin depender de ninguna librería.
  */
-export default function Contactos() {
+export default function Contactos({ perfil }: { perfil: PerfilPrestador }) {
   const contactos = useContactos(true);
   const creacion = useCreacionDeContacto();
   const eliminacion = useEliminacionDeContacto();
@@ -60,8 +61,10 @@ export default function Contactos() {
         Medios de contacto
       </h2>
       <p className={propios.explicacion}>
-        Solo tú los ves. Se muestran a un cliente cuando aceptas su solicitud de servicio.
+        Un teléfono, un correo o un enlace para que te encuentren fuera de Moica.
       </p>
+
+      <VisibilidadDeContactos perfil={perfil} />
 
       {mensajeDeError !== null && (
         <p className={`${propios.aviso} ${propios.avisoDeError}`} role="alert">
