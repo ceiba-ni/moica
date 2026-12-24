@@ -103,34 +103,38 @@ public class SolicitudServicioService {
     exigirCuentaActiva(
         sujeto, "Tu cuenta está restringida y por ahora no puede enviar solicitudes.");
 
-    ReferenciaDeServicio servicio =
+    Long idPrestador =
         servicios
-            .referenciar(pedido.idServicioPublicado())
-            .orElseThrow(
-                () ->
-                    new ErrorDeAplicacion(
-                        HttpStatus.NOT_FOUND, "RECURSO_NO_ENCONTRADO", "Ese servicio no existe."));
+            .idPrestadorDe(pedido.idServicioPublicado())
+            .orElseThrow(SolicitudServicioService::servicioInexistente);
 
-    if (servicio.idPrestador().equals(sujeto.idUsuario())) {
+    if (idPrestador.equals(sujeto.idUsuario())) {
       throw new ErrorDeAplicacion(
           HttpStatus.CONFLICT,
           "SERVICIO_PROPIO",
           "No puedes solicitar un servicio publicado por tu propia cuenta.");
     }
+
+    // Primero el perfil y después el servicio, y todo lo que decide se lee tras los dos bloqueos:
+    // el precio que se compara es el que se guarda y el que se responde.
+    CondicionDePublicacion condicion =
+        perfiles.bloquearParaContratacion(idPrestador).orElseThrow(this::noEncontrada);
+    ReferenciaDeServicio servicio =
+        servicios
+            .bloquearParaSolicitar(pedido.idServicioPublicado())
+            .orElseThrow(SolicitudServicioService::servicioInexistente);
+
     if (servicio.estado() != EstadoServicio.ACTIVO) {
       throw new ErrorDeAplicacion(
           HttpStatus.CONFLICT, "SERVICIO_INACTIVO", "Ese servicio no admite solicitudes ahora.");
     }
-
-    CondicionDePublicacion condicion =
-        perfiles.bloquearParaContratacion(servicio.idPrestador()).orElseThrow(this::noEncontrada);
     if (!condicion.tieneVerificacionBasica()) {
       throw new ErrorDeAplicacion(
           HttpStatus.CONFLICT,
           "VERIFICACION_BASICA_REQUERIDA",
           "Ese prestador todavía no tiene la verificación básica.");
     }
-    if (!condicion.estaDisponible() || !usuarios.esCuentaOperativa(servicio.idPrestador())) {
+    if (!condicion.estaDisponible() || !usuarios.esCuentaOperativa(idPrestador)) {
       throw new ErrorDeAplicacion(
           HttpStatus.CONFLICT,
           "PRESTADOR_NO_DISPONIBLE",
@@ -386,19 +390,16 @@ public class SolicitudServicioService {
   }
 
   /**
-   * El prestador destinatario, sin cargar la solicitud en el contexto de persistencia.
+   * El prestador destinatario, sin cargar la solicitud ni el servicio en la transacción.
    *
    * <p>Contratar bloquea el perfil antes que la solicitud, así que necesita saber de quién es el
-   * perfil primero. Cargar aquí la entidad dejaría obsoleta la lectura posterior al bloqueo.
+   * perfil primero. Cargar aquí una entidad dejaría obsoleta su lectura posterior al bloqueo.
    */
   Long idPrestadorDe(UsuarioAutenticado sujeto, Long idSolicitudServicio) {
     PartesDeSolicitud partes =
         solicitudes.buscarPartes(idSolicitudServicio).orElseThrow(this::noEncontrada);
     Long idPrestador =
-        servicios
-            .referenciar(partes.idServicioPublicado())
-            .map(ReferenciaDeServicio::idPrestador)
-            .orElseThrow(this::noEncontrada);
+        servicios.idPrestadorDe(partes.idServicioPublicado()).orElseThrow(this::noEncontrada);
     if (!sujeto.idUsuario().equals(partes.idCliente()) && !sujeto.idUsuario().equals(idPrestador)) {
       throw noEncontrada();
     }
@@ -609,6 +610,11 @@ public class SolicitudServicioService {
   private ErrorDeAplicacion noEncontrada() {
     return new ErrorDeAplicacion(
         HttpStatus.NOT_FOUND, "RECURSO_NO_ENCONTRADO", "Esa solicitud no existe.");
+  }
+
+  private static ErrorDeAplicacion servicioInexistente() {
+    return new ErrorDeAplicacion(
+        HttpStatus.NOT_FOUND, "RECURSO_NO_ENCONTRADO", "Ese servicio no existe.");
   }
 
   static ErrorDeAplicacion transicionNoPermitida() {

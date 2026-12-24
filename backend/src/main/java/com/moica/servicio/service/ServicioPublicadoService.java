@@ -25,6 +25,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -239,6 +240,29 @@ public class ServicioPublicadoService {
   @Transactional(readOnly = true)
   public Optional<ReferenciaDeServicio> referenciar(Long idServicioPublicado) {
     return servicios.findById(idServicioPublicado).map(ReferenciaDeServicio::de);
+  }
+
+  /**
+   * De quién es un servicio, sin dejarlo cargado en la transacción.
+   *
+   * <p>Contratar y solicitar bloquean el perfil antes que nada y para eso necesitan saber cuál es.
+   * Cargar aquí la entidad dejaría obsoleto todo lo que se lea de ella después de la espera.
+   */
+  @Transactional(readOnly = true)
+  public Optional<Long> idPrestadorDe(Long idServicioPublicado) {
+    return servicios.buscarIdPrestador(idServicioPublicado);
+  }
+
+  /**
+   * Las condiciones vigentes de un servicio, que nadie puede editar hasta que termine la
+   * transacción de quien llama.
+   *
+   * <p>Debe invocarse con el perfil del prestador ya bloqueado y sin haber cargado antes el
+   * servicio: el orden es siempre perfil y después servicio, el mismo que sigue activar.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Optional<ReferenciaDeServicio> bloquearParaSolicitar(Long idServicioPublicado) {
+    return servicios.bloquearParaLeer(idServicioPublicado).map(ReferenciaDeServicio::de);
   }
 
   /** Identificadores de los servicios de un prestador, para armar su bandeja de recibidas. */
