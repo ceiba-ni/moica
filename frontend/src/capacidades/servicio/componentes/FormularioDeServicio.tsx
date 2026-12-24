@@ -610,12 +610,19 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
             {servicioCreado !== null ? 'Mis servicios' : 'Atrás'}
           </Boton>
         )}
+        {/* Cada acción es un botón distinto: si React reutilizara el nodo, el clic en
+            «Siguiente» llegaría a un botón ya convertido en `submit` y publicaría solo. */}
         {paso < 4 ? (
-          <Boton variante="primario" onClick={() => void avanzar()}>
+          <Boton key="siguiente" variante="primario" onClick={() => void avanzar()}>
             Siguiente
           </Boton>
         ) : servicioCreado === null ? (
-          <Boton variante="primario" type="submit" disabled={creacion.isPending || subiendoFotos}>
+          <Boton
+            key="publicar"
+            variante="primario"
+            type="submit"
+            disabled={creacion.isPending || subiendoFotos}
+          >
             {subiendoFotos
               ? 'Subiendo fotos…'
               : creacion.isPending
@@ -623,7 +630,12 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
                 : 'Publicar servicio'}
           </Boton>
         ) : (
-          <Boton variante="primario" type="button" onClick={() => alCrear?.(servicioCreado)}>
+          <Boton
+            key="administrar"
+            variante="primario"
+            type="button"
+            onClick={() => alCrear?.(servicioCreado)}
+          >
             Publicar servicio
           </Boton>
         )}
