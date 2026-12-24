@@ -48,7 +48,7 @@ class DescubrimientoIT extends EscenarioDeServicio {
     iniciarSesion(sinVerificar, "sinver@moica.test", CLAVE);
     sinVerificar.post(RUTA_PERFIL, solicitudDePerfil());
     sinVerificar.post(
-        RUTA_SERVICIOS_PROPIOS, solicitudDeServicio("Privado", idSubcategoria("Plomería")));
+        RUTA_SERVICIOS_PROPIOS, solicitudDeServicio("Privado", idSubcategoria("Fontanería")));
 
     NavegadorDePrueba restringido = prestadorVerificado("restringido@moica.test", admin);
     long idRestringido = publicarDesde(restringido, "Restringido");
@@ -103,7 +103,9 @@ class DescubrimientoIT extends EscenarioDeServicio {
     JsonNode porCategoria =
         json(
             visitante.get(
-                RUTA_SERVICIOS_PUBLICOS + "?idCategoria=" + idCategoria("Hogar y mantenimiento")));
+                RUTA_SERVICIOS_PUBLICOS
+                    + "?idCategoria="
+                    + idCategoria("Construcción y reparaciones")));
     assertThat(porCategoria.size()).isEqualTo(3);
 
     JsonNode porSubcategoria =
@@ -117,10 +119,36 @@ class DescubrimientoIT extends EscenarioDeServicio {
             visitante.get(
                 RUTA_SERVICIOS_PUBLICOS
                     + "?texto=destape&idSubcategoria="
-                    + idSubcategoria("Plomería")
+                    + idSubcategoria("Fontanería")
                     + "&idMunicipio="
                     + idMunicipioManagua()));
     assertThat(nombresDe(combinado)).containsExactly("Destape de lavadero");
+  }
+
+  @Test
+  void laSecundariaApareceEnAmbasCategoriasUnaSolaVezYNoCuentaComoSubcategoria() {
+    aprobarBasica(administradora(CORREO_ADMIN));
+    Short eventos = idCategoria("Eventos");
+    Map<String, Object> solicitud =
+        solicitudDeServicio("Fotografía de bodas", idSubcategoria("Fontanería"));
+    solicitud.put("idCategoriaSecundaria", eventos);
+    long id = idDe(navegador.post(RUTA_SERVICIOS_PROPIOS, solicitud));
+    assertThat(activar(id).statusCode()).isEqualTo(HttpStatus.OK.value());
+
+    NavegadorDePrueba visitante = abrirNavegador();
+    for (Short categoria : new Short[] {idCategoria("Construcción y reparaciones"), eventos}) {
+      assertThat(
+              nombresDe(json(visitante.get(RUTA_SERVICIOS_PUBLICOS + "?idCategoria=" + categoria))))
+          .containsExactly("Fotografía de bodas");
+    }
+    Integer deEventos =
+        jdbc.queryForObject(
+            "SELECT id_subcategoria_servicio FROM subcategoria_servicio"
+                + " WHERE id_categoria_servicio = ? AND nombre = 'Otros'",
+            Integer.class,
+            eventos);
+    assertThat(json(visitante.get(RUTA_SERVICIOS_PUBLICOS + "?idSubcategoria=" + deEventos)))
+        .isEmpty();
   }
 
   @Test
@@ -242,7 +270,7 @@ class DescubrimientoIT extends EscenarioDeServicio {
     HttpResponse<String> propia = abrirNavegador().get(RUTA_SERVICIOS_PROPIOS);
     HttpResponse<String> mutable =
         abrirNavegador()
-            .post(RUTA_SERVICIOS_PROPIOS, solicitudDeServicio("X", idSubcategoria("Plomería")));
+            .post(RUTA_SERVICIOS_PROPIOS, solicitudDeServicio("X", idSubcategoria("Fontanería")));
 
     assertThat(propia.statusCode()).isEqualTo(HttpStatus.UNAUTHORIZED.value());
     assertThat(mutable.statusCode()).isEqualTo(HttpStatus.UNAUTHORIZED.value());

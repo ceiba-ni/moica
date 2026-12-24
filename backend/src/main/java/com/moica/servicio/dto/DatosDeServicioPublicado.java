@@ -26,6 +26,8 @@ public record DatosDeServicioPublicado(
     String nombreCategoria,
     Integer idSubcategoriaServicio,
     String nombreSubcategoria,
+    Short idCategoriaSecundaria,
+    String nombreCategoriaSecundaria,
     List<DatosDeImagenDeServicio> imagenes,
     OffsetDateTime fechaCreacion,
     OffsetDateTime fechaActualizacion) {
@@ -53,6 +55,8 @@ public record DatosDeServicioPublicado(
         clasificacion.nombreCategoria(),
         clasificacion.idSubcategoriaServicio(),
         clasificacion.nombreSubcategoria(),
+        clasificacion.idCategoriaSecundaria(),
+        clasificacion.nombreCategoriaSecundaria(),
         imagenes,
         servicio.getFechaCreacion(),
         servicio.getFechaActualizacion());

@@ -30,8 +30,8 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
     assertThat(cuerpo.get("nombre").asString()).isEqualTo("Destape de cañería");
     assertThat(cuerpo.get("estado").asString()).isEqualTo("INACTIVO");
     assertThat(cuerpo.get("precioReferencia").isNull()).isTrue();
-    assertThat(cuerpo.get("nombreCategoria").asString()).isEqualTo("Hogar y mantenimiento");
-    assertThat(cuerpo.get("nombreSubcategoria").asString()).isEqualTo("Plomería");
+    assertThat(cuerpo.get("nombreCategoria").asString()).isEqualTo("Construcción y reparaciones");
+    assertThat(cuerpo.get("nombreSubcategoria").asString()).isEqualTo("Fontanería");
     assertThat(estadoEnBase(cuerpo.get("idServicioPublicado").asLong())).isEqualTo("INACTIVO");
   }
 
@@ -74,6 +74,44 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
     assertThat(codigoDeError(respuesta)).isEqualTo("SUBCATEGORIA_NO_DISPONIBLE");
+  }
+
+  @Test
+  void anadeCambiaYRetiraLaCategoriaSecundaria() {
+    Short eventos = idCategoria("Eventos");
+    Map<String, Object> solicitud = solicitudDeServicio("Bodas", idSubcategoria("Fontanería"));
+    solicitud.put("idCategoriaSecundaria", eventos);
+
+    JsonNode creado = json(navegador.post(RUTA_SERVICIOS_PROPIOS, solicitud));
+    String ruta = RUTA_SERVICIOS_PROPIOS + "/" + creado.get("idServicioPublicado").asLong();
+    assertThat(creado.get("nombreCategoriaSecundaria").asString()).isEqualTo("Eventos");
+
+    solicitud.put("idCategoriaSecundaria", idCategoria("Mascotas"));
+    assertThat(json(navegador.put(ruta, solicitud)).get("nombreCategoriaSecundaria").asString())
+        .isEqualTo("Mascotas");
+
+    solicitud.remove("idCategoriaSecundaria");
+    assertThat(json(navegador.put(ruta, solicitud)).get("idCategoriaSecundaria").isNull()).isTrue();
+  }
+
+  @Test
+  void rechazaUnaSecundariaRepetidaOInexistenteSinCambiarElServicio() {
+    long id = idDe(crearServicio("Original"));
+    Map<String, Object> solicitud = solicitudDeServicio("Otro", idSubcategoria("Electricidad"));
+
+    solicitud.put("idCategoriaSecundaria", idCategoria("Construcción y reparaciones"));
+    HttpResponse<String> repetida = navegador.put(RUTA_SERVICIOS_PROPIOS + "/" + id, solicitud);
+    assertThat(repetida.statusCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(codigoDeError(repetida)).isEqualTo("CATEGORIA_SECUNDARIA_REPETIDA");
+
+    solicitud.put("idCategoriaSecundaria", 9999);
+    HttpResponse<String> inexistente = navegador.post(RUTA_SERVICIOS_PROPIOS, solicitud);
+    assertThat(inexistente.statusCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(codigoDeError(inexistente)).isEqualTo("CATEGORIA_SECUNDARIA_NO_DISPONIBLE");
+
+    JsonNode propios = json(navegador.get(RUTA_SERVICIOS_PROPIOS));
+    assertThat(propios).hasSize(1);
+    assertThat(propios.get(0).get("nombre").asString()).isEqualTo("Original");
   }
 
   @Test
@@ -287,11 +325,11 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
     HttpResponse<String> cero =
         navegador.post(
             RUTA_SERVICIOS_PROPIOS,
-            solicitudDeServicioConPrecio("Cero", idSubcategoria("Plomería"), "0"));
+            solicitudDeServicioConPrecio("Cero", idSubcategoria("Fontanería"), "0"));
     HttpResponse<String> negativo =
         navegador.post(
             RUTA_SERVICIOS_PROPIOS,
-            solicitudDeServicioConPrecio("Negativo", idSubcategoria("Plomería"), "-1"));
+            solicitudDeServicioConPrecio("Negativo", idSubcategoria("Fontanería"), "-1"));
 
     assertThat(cero.statusCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
     assertThat(codigoDeError(cero)).isEqualTo("VALIDACION");
@@ -377,7 +415,7 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
     HttpResponse<String> edicion =
         otra.put(
             RUTA_SERVICIOS_PROPIOS + "/" + id,
-            solicitudDeServicioConPrecio("Hack", idSubcategoria("Plomería"), "1"));
+            solicitudDeServicioConPrecio("Hack", idSubcategoria("Fontanería"), "1"));
     HttpResponse<String> estado =
         otra.put(RUTA_SERVICIOS_PROPIOS + "/" + id + "/estado", Map.of("estado", "ACTIVO"));
 
@@ -396,7 +434,7 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
 
     HttpResponse<String> respuesta =
         sinPerfil.post(
-            RUTA_SERVICIOS_PROPIOS, solicitudDeServicio("X", idSubcategoria("Plomería")));
+            RUTA_SERVICIOS_PROPIOS, solicitudDeServicio("X", idSubcategoria("Fontanería")));
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.NOT_FOUND.value());
     assertThat(codigoDeError(respuesta)).isEqualTo("PERFIL_NO_ENCONTRADO");
@@ -410,7 +448,7 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
     HttpResponse<String> lectura = navegador.get(RUTA_SERVICIOS_PROPIOS);
     HttpResponse<String> creacion =
         navegador.post(
-            RUTA_SERVICIOS_PROPIOS, solicitudDeServicio("Nuevo", idSubcategoria("Plomería")));
+            RUTA_SERVICIOS_PROPIOS, solicitudDeServicio("Nuevo", idSubcategoria("Fontanería")));
 
     assertThat(lectura.statusCode()).isEqualTo(HttpStatus.OK.value());
     assertThat(json(lectura)).hasSize(1);
@@ -419,7 +457,7 @@ class ServicioPublicadoIT extends EscenarioDeServicio {
   }
 
   private Integer plomeria() {
-    return idSubcategoria("Plomería");
+    return idSubcategoria("Fontanería");
   }
 
   private static String rutaDe(long id) {

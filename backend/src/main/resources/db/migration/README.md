@@ -10,7 +10,7 @@ verificación documental con `V30`. P5 abre servicios y catálogos de oficio con
 solicitudes con `V40`, P7 suma sus mensajes con `V41` y P8 añade las calificaciones
 en `V42`. La cancelación por revocación básica se identifica desde `V43`. P9 abre el de moderación con
 `V50` y `V51`, y P10B añade `V52`. Los guardados por cuenta abren su rango con
-`V60`.
+`V60`. El catálogo aprobado y la categoría secundaria llegan con `V33` y `V91` (#114).
 
 ## Reglas
 
@@ -68,6 +68,7 @@ adelantado un rango que todavía no hace falta.
 | `V30__crear_solicitudes_y_documentos_de_verificacion.sql` | P4V | Tablas `solicitud_verificacion_prestador` y `documento_verificacion_prestador`, el índice parcial `uq_solicitud_verificacion_abierta` y los índices por prestador, por estado y por solicitud |
 | `V31__crear_categorias_y_servicios_publicados.sql` | P5 | Tablas `categoria_servicio`, `subcategoria_servicio`, `servicio_publicado` e `imagen_servicio_publicado`, con dominio `ACTIVO`/`INACTIVO`, precio opcional `numeric(12,2)` y los índices de propiedad, listado y filtros públicos |
 | `V32__distinguir_modalidad_unidad_y_moneda_del_precio.sql` | #116 | Agrega a `servicio_publicado` `moneda` (`NIO`), `modalidad_precio` (`FIJO`/`DESDE`), `unidad_precio`, `unidad_personalizada` y `precio_negociable`, con sus `CHECK` y la coherencia entre ellos. No reescribe filas: sin modalidad, un importe nulo sigue siendo «A convenir» y uno presente sigue siendo una referencia. Ver «Volver atrás de `V32`» |
+| `V33__agregar_categoria_secundaria_del_servicio.sql` | #114 | `servicio_publicado.id_categoria_secundaria` opcional, con FK `RESTRICT` e índice. No reescribe filas |
 | `V40__crear_solicitudes_e_historial_de_estados.sql` | P6 | Tablas `solicitud_servicio` y `cambio_estado_solicitud`, dominio `PENDIENTE`/`ACEPTADA`/`RECHAZADA`/`CANCELADA`/`COMPLETADA`, transición inicial con `estado_anterior` nulo e índices de bandeja, propiedad, estado e historial |
 | `V41__crear_mensajes_de_solicitud.sql` | P7 | Tabla `mensaje_solicitud`, con FK `RESTRICT` hacia `solicitud_servicio` y `usuario`, la restricción `ck_mensaje_solicitud_contenido` que rechaza un mensaje en blanco y el índice `ix_mensaje_solicitud_id_solicitud` para leer el hilo en orden estable. Sin tabla `conversacion` |
 | `V42__crear_calificaciones_de_usuario.sql` | P8 | Tabla `calificacion_usuario`, con FK `RESTRICT` hacia `solicitud_servicio` y dos veces hacia `usuario`, las restricciones `uq_calificacion_usuario_solicitud_calificador` y `uq_calificacion_usuario_solicitud_calificado` —una calificación emitida y una recibida por participante y solicitud—, `ck_calificacion_usuario_participantes`, `ck_calificacion_usuario_puntuacion` (1 a 5), el dominio `CLIENTE`/`PRESTADOR` y el índice `ix_calificacion_usuario_calificado_rol` que resuelve la reputación por persona y rol. Sin tabla `reputacion` |
@@ -77,6 +78,13 @@ adelantado un rango que todavía no hace falta.
 | `V52__exigir_una_sola_medida_vigente_por_cuenta.sql` | P10B | Índice único parcial `uq_caso_moderacion_medida_vigente_por_cuenta` sobre `caso_moderacion (id_reportado)` donde `id_medida_administrativa_actual` no es nulo: una sola medida vigente por cuenta (D-MOD-03). Sin tablas ni columnas nuevas |
 | `V60__crear_guardados_por_cuenta.sql` | #119 | Tablas `servicio_guardado` y `prestador_guardado`, con clave primaria compuesta por cuenta y elemento —sin duplicados— y FK `CASCADE`: son preferencias sin valor de evidencia |
 | `V90__cargar_taxonomia_de_demostracion.sql` | P5 | Tres categorías de demostración —hogar, belleza y tecnología— con tres subcategorías cada una. No es una taxonomía exhaustiva |
+| `V91__ampliar_catalogo_de_servicios.sql` | #114 | Renombra y mueve lo que cargó `V90` sin cambiar identificadores y completa 11 categorías con 61 subcategorías |
+
+## Volver atrás de `V33` y `V91`
+
+Como con `V32`, el código anterior no arranca sobre una base que ya las aplicó. En un
+entorno de prueba se restaura el respaldo previo; en producción se corrige con una
+migración nueva. `V91` no modifica `servicio_publicado`.
 
 ## Volver atrás de `V32`
 

@@ -143,6 +143,7 @@ class ReglasDePrecioTest {
         "Nombre",
         "Descripción",
         1,
+        null,
         importe == null ? null : new BigDecimal(importe),
         null,
         modalidad,

@@ -9,27 +9,28 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import tools.jackson.databind.JsonNode;
 
-/** El catálogo de categorías de demostración, público y determinista. */
+/** El catálogo de categorías, público y determinista. */
 class CatalogoDeServiciosIT extends EscenarioDePrestador {
 
   private static final String RUTA = "/api/catalogos/categorias";
 
   @Test
-  void entregaTresCategoriasConSusSubcategoriasSinSesion() {
+  void entregaElCatalogoAprobadoSinSesionConOtrosAlFinal() {
     HttpResponse<String> respuesta = abrirNavegador().get(RUTA);
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
     JsonNode categorias = json(respuesta);
-    assertThat(nombresDe(categorias))
-        .containsExactly(
-            "Belleza y cuidado personal",
-            "Hogar y mantenimiento",
-            "Tecnología y servicios digitales");
-
-    JsonNode hogar = categoria(categorias, "Hogar y mantenimiento");
-    assertThat(nombresDe(hogar.get("subcategorias")))
-        .containsExactly("Carpintería", "Electricidad", "Plomería");
-    assertThat(hogar.get("descripcion").asString()).contains("no exhaustiva");
+    assertThat(categorias).hasSize(11);
+    int opciones = 0;
+    for (JsonNode categoria : categorias) {
+      JsonNode subcategorias = categoria.get("subcategorias");
+      opciones += subcategorias.size();
+      assertThat(subcategorias.get(subcategorias.size() - 1).get("nombre").asString())
+          .isEqualTo("Otros");
+    }
+    assertThat(opciones).isEqualTo(61);
+    assertThat(nombresDe(categoria(categorias, "Mascotas").get("subcategorias")))
+        .containsExactly("Adiestramiento", "Cuido y paseos", "Higiene y estética", "Otros");
   }
 
   @Test

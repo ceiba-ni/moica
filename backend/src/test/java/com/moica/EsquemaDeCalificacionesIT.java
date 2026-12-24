@@ -318,7 +318,7 @@ class EsquemaDeCalificacionesIT extends PruebaDeIntegracionConPostgres {
         SELECT s.id_subcategoria_servicio
         FROM subcategoria_servicio s
         JOIN categoria_servicio c ON c.id_categoria_servicio = s.id_categoria_servicio
-        WHERE c.nombre = 'Hogar y mantenimiento' AND s.nombre = 'Plomería'
+        WHERE c.nombre = 'Construcción y reparaciones' AND s.nombre = 'Fontanería'
         """,
         Integer.class);
   }

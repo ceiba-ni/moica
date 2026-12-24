@@ -28,7 +28,7 @@ public abstract class EscenarioDeServicio extends EscenarioDeVerificacion {
         SELECT s.id_subcategoria_servicio
         FROM subcategoria_servicio s
         JOIN categoria_servicio c ON c.id_categoria_servicio = s.id_categoria_servicio
-        WHERE s.nombre = ? AND c.nombre = 'Hogar y mantenimiento'
+        WHERE s.nombre = ? AND c.nombre = 'Construcción y reparaciones'
         """,
         Integer.class,
         nombre);
@@ -60,7 +60,7 @@ public abstract class EscenarioDeServicio extends EscenarioDeVerificacion {
   }
 
   protected HttpResponse<String> crearServicio(String nombre) {
-    return crearServicio(navegador, nombre, idSubcategoria("Plomería"));
+    return crearServicio(navegador, nombre, idSubcategoria("Fontanería"));
   }
 
   protected HttpResponse<String> crearServicio(
@@ -119,7 +119,8 @@ public abstract class EscenarioDeServicio extends EscenarioDeVerificacion {
 
   protected long publicarDesde(NavegadorDePrueba desde, String nombre) {
     HttpResponse<String> creado =
-        desde.post(RUTA_SERVICIOS_PROPIOS, solicitudDeServicio(nombre, idSubcategoria("Plomería")));
+        desde.post(
+            RUTA_SERVICIOS_PROPIOS, solicitudDeServicio(nombre, idSubcategoria("Fontanería")));
     assertThat(creado.statusCode()).isEqualTo(HttpStatus.CREATED.value());
     long id = json(creado).get("idServicioPublicado").asLong();
     assertThat(
