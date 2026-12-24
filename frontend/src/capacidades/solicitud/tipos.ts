@@ -15,14 +15,17 @@ export interface CambioEstadoSolicitud {
 
 export type EstadoOferta = 'VIGENTE' | 'RECHAZADA' | 'ACEPTADA';
 
-/** Precio, alcance y horario. `total` es nulo si es una tarifa sin cantidad. */
+/**
+ * Precio, alcance y horario. `total` es nulo si es una tarifa sin cantidad, y un texto decimal si
+ * existe: importe por cantidad puede tener más cifras de las que un `number` conserva.
+ */
 export interface CondicionesDeServicio {
   importe: number;
   moneda: 'NIO';
   unidadPrecio: UnidadPrecio;
   unidadPersonalizada: string | null;
   cantidad: number | null;
-  total: number | null;
+  total: string | null;
   alcance: string;
   fechaServicio: string;
 }

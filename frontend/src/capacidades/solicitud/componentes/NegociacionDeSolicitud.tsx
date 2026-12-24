@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 
 import { Boton } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
-import { precioVisible } from '../../../comun/precio';
+import { precioVisible, textosDelCambio } from '../../../comun/precio';
 import { useSesionActual } from '../../auth';
 import { aceptarOferta, enviarOferta, rechazarOferta } from '../api';
 import { useNegociacion } from '../hooks/useSolicitudes';
@@ -82,6 +82,8 @@ function SinContratar({ solicitud }: { solicitud: DatosDeSolicitudServicio }) {
   const puedeResponder = oferta !== null && oferta.estado === 'VIGENTE' && !esPropia;
   const puedeOfertar = oferta !== null || idUsuario === solicitud.idPrestador;
 
+  const cambioDePrecio = cambioDelPublicado(solicitud);
+
   function abrir(tipo: Paso['tipo']) {
     negociacion.reset();
     setPaso({ tipo, revision });
@@ -142,8 +144,8 @@ function SinContratar({ solicitud }: { solicitud: DatosDeSolicitudServicio }) {
           advertencia={
             <>
               {horarioVisible(oferta.fechaServicio)}: {precioDeCondiciones(oferta)}.{' '}
-              {solicitud.precioCambio && solicitud.precioVisto !== null
-                ? `Al enviar el caso el precio publicado era ${precioVisible(solicitud.precioVisto)} y ahora es ${precioVisible(solicitud.precioVigente)}. `
+              {cambioDePrecio !== null
+                ? `Al enviar el caso el precio publicado era ${cambioDePrecio.antes} y ahora es ${cambioDePrecio.ahora}. `
                 : ''}
               Al aceptar queda contratado: se abre el chat y el cliente ve los medios de contacto
               del prestador.
@@ -217,8 +219,18 @@ function SinContratar({ solicitud }: { solicitud: DatosDeSolicitudServicio }) {
   );
 }
 
+/** Qué cambió en el anuncio desde que se envió el caso, o `null` si nada o no se sabe. */
+function cambioDelPublicado({
+  precioCambio,
+  precioVisto,
+  precioVigente,
+}: DatosDeSolicitudServicio) {
+  return precioCambio && precioVisto !== null ? textosDelCambio(precioVisto, precioVigente) : null;
+}
+
 /** El precio que tenía el cliente delante y, si cambió, el publicado ahora. */
 function PreciosDelCaso({ solicitud }: { solicitud: DatosDeSolicitudServicio }) {
+  const cambio = cambioDelPublicado(solicitud);
   return (
     <dl className={propios.preciosDelCaso}>
       <div className={propios.datoDeInfo}>
@@ -226,13 +238,13 @@ function PreciosDelCaso({ solicitud }: { solicitud: DatosDeSolicitudServicio }) 
         <dd className={propios.valorDeDato}>
           {solicitud.precioVisto === null
             ? 'No quedó registrado'
-            : precioVisible(solicitud.precioVisto)}
+            : (cambio?.antes ?? precioVisible(solicitud.precioVisto))}
         </dd>
       </div>
-      {solicitud.precioCambio ? (
+      {cambio !== null ? (
         <div className={propios.datoDeInfo}>
           <dt className={propios.etiquetaDeDato}>Precio publicado ahora</dt>
-          <dd className={propios.valorDeDato}>{precioVisible(solicitud.precioVigente)}</dd>
+          <dd className={propios.valorDeDato}>{cambio.ahora}</dd>
         </div>
       ) : null}
     </dl>

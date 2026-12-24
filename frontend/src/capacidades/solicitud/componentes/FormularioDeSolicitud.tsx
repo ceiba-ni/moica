@@ -8,7 +8,7 @@ import { claseDeEntrada } from '../../../comun/estilos/estilosDeFormulario';
 import estilos from '../../../comun/estilos/formulario.module.css';
 import {
   esElMismoPrecio,
-  precioVisible,
+  textosDelCambio,
   soloPrecio,
   type PrecioPublicado,
 } from '../../../comun/precio';
@@ -58,6 +58,8 @@ export default function FormularioDeSolicitud({
     },
   });
 
+  const cambio = textosDelCambio(precioRevisado, precio);
+
   const enviar = handleSubmit((campos) => {
     if (cambioElPrecio) {
       return;
@@ -102,8 +104,8 @@ export default function FormularioDeSolicitud({
       {cambioElPrecio ? (
         <div className={estilos.aviso} role="alert">
           <p>
-            El precio cambió: era <strong>{precioVisible(precioRevisado)}</strong> y ahora es{' '}
-            <strong>{precioVisible(precio)}</strong>. Lo que escribiste sigue aquí.
+            El precio cambió: era <strong>{cambio.antes}</strong> y ahora es{' '}
+            <strong>{cambio.ahora}</strong>. Lo que escribiste sigue aquí.
           </p>
           <button
             className={estilos.enlaceDeTexto}

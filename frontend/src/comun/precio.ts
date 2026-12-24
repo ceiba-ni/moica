@@ -126,13 +126,20 @@ export function leerImporte(escrito: string): number | null {
   return importe > 0 ? importe : null;
 }
 
-/** «C$500», «C$499.99» o «C$1,000»: los centavos aparecen solo si existen. */
-export function importeVisible(importe: number, moneda: PrecioPublicado['moneda'] = 'NIO'): string {
-  const cifra = importe.toLocaleString('es-NI', {
-    minimumFractionDigits: Number.isInteger(importe) ? 0 : 2,
-    maximumFractionDigits: 2,
-  });
-  return `${SIMBOLOS[moneda]}${cifra}`;
+/**
+ * «C$500», «C$499.99» o «C$1,000»: los centavos aparecen solo si existen.
+ *
+ * Un total llega como texto decimal, porque puede tener más cifras de las que un `number` conserva:
+ * se muestra tal cual, sin convertirlo.
+ */
+export function importeVisible(
+  importe: number | string,
+  moneda: PrecioPublicado['moneda'] = 'NIO'
+): string {
+  const exacto = typeof importe === 'number' ? importe.toFixed(2) : importe;
+  const [entero = '0', centavos = '00'] = exacto.split('.');
+  const cifra = BigInt(entero).toLocaleString('es-NI');
+  return `${SIMBOLOS[moneda]}${cifra}${centavos === '00' ? '' : `.${centavos}`}`;
 }
 
 function nombreDeUnidad(precio: PrecioPublicado): string {
@@ -192,6 +199,24 @@ export function negociacionVisible(precio: PrecioPublicado): string | null {
     return null;
   }
   return precio.precioNegociable ? 'Precio negociable' : 'Precio no negociable';
+}
+
+/**
+ * El precio de antes y el de ahora, escritos para que se note qué cambió.
+ *
+ * Si cambió la preferencia de negociar se dice en los dos: con el mismo importe, «C$800 por
+ * trabajo» se leería dos veces igual.
+ */
+export function textosDelCambio(
+  antes: PrecioPublicado,
+  ahora: PrecioPublicado
+): { antes: string; ahora: string } {
+  if (antes.precioNegociable === ahora.precioNegociable) {
+    return { antes: precioVisible(antes), ahora: precioVisible(ahora) };
+  }
+  const conPreferencia = (precio: PrecioPublicado) =>
+    `${precioVisible(precio)} (${negociacionVisible(precio)?.toLowerCase() ?? 'sin indicar si se negocia'})`;
+  return { antes: conPreferencia(antes), ahora: conPreferencia(ahora) };
 }
 
 /** Solo un precio fijo por trabajo se puede comparar con un presupuesto total. */

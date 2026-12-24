@@ -538,7 +538,7 @@ function condicionesDeEjemplo() {
     unidadPrecio: 'TRABAJO' as UnidadPrecio,
     unidadPersonalizada: null as string | null,
     cantidad: null as number | null,
-    total: 750 as number | null,
+    total: '750.00' as string | null,
     alcance: 'Cambiar el sifón y sellar la fuga.',
     // Con otro desfase a propósito: la pantalla siempre lo muestra en hora de Nicaragua.
     fechaServicio: '2099-01-20T15:00:00Z',

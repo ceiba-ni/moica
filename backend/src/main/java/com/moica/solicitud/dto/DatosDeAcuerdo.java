@@ -1,5 +1,6 @@
 package com.moica.solicitud.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.moica.servicio.entity.Moneda;
 import com.moica.servicio.entity.UnidadPrecio;
 import com.moica.solicitud.entity.AcuerdoServicio;
@@ -22,7 +23,7 @@ public record DatosDeAcuerdo(
     UnidadPrecio unidadPrecio,
     String unidadPersonalizada,
     BigDecimal cantidad,
-    BigDecimal total,
+    @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal total,
     String alcance,
     OffsetDateTime fechaServicio,
     OffsetDateTime fechaPropuesta,

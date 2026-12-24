@@ -1,5 +1,6 @@
 package com.moica.solicitud.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.moica.servicio.entity.Moneda;
 import com.moica.servicio.entity.UnidadPrecio;
 import com.moica.solicitud.entity.CondicionesDeServicio;
@@ -12,6 +13,7 @@ import java.time.OffsetDateTime;
  * La última revisión de la oferta de una solicitud.
  *
  * <p>{@code total} es nulo cuando el importe es una tarifa sin cantidad: no hay total que prometer.
+ * Viaja como texto porque puede tener más cifras de las que un número de JavaScript conserva.
  */
 public record DatosDeOferta(
     int revision,
@@ -22,7 +24,7 @@ public record DatosDeOferta(
     UnidadPrecio unidadPrecio,
     String unidadPersonalizada,
     BigDecimal cantidad,
-    BigDecimal total,
+    @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal total,
     String alcance,
     OffsetDateTime fechaServicio,
     OffsetDateTime fechaPropuesta,

@@ -137,7 +137,10 @@ describe('presentación de una oferta', () => {
     expect(resumenDeOferta(conOferta({}), 1)).toMatch(/^Tu oferta, sin respuesta: C\$750/);
     expect(resumenDeOferta(conOferta({ estado: 'RECHAZADA' }), 2)).toMatch(/^Oferta rechazada/);
     expect(
-      resumenDeOferta(conOferta({ unidadPrecio: 'HORA', importe: 200, cantidad: 3, total: 600 }), 2)
+      resumenDeOferta(
+        conOferta({ unidadPrecio: 'HORA', importe: 200, cantidad: 3, total: '600.00' }),
+        2
+      )
     ).toMatch(/C\$200 por hora \(total C\$600\)/);
   });
 

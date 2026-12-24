@@ -171,6 +171,36 @@ describe('Nueva solicitud', () => {
     );
   });
 
+  it('si solo cambió la preferencia de negociar, la muestra antes de enviar', async () => {
+    const persona = userEvent.setup();
+    const conPreferencia = (precioNegociable: boolean) => ({
+      estado: 200,
+      cuerpo: detallePublicoDeServicioDeEjemplo(
+        precioDeEjemplo({
+          modalidadPrecio: 'FIJO',
+          precioReferencia: 800,
+          unidadPrecio: 'TRABAJO',
+          precioNegociable,
+        })
+      ),
+    });
+    api.responder('GET /api/servicios/10', conPreferencia(false));
+    api.responder('POST /api/solicitudes', {
+      estado: 409,
+      cuerpo: cuerpoDeError(409, 'PRECIO_CAMBIADO', 'El precio de este servicio cambió.'),
+    });
+    renderizarConProveedores(<App />, '/explorar/servicios/10/solicitar');
+    await persona.type(await screen.findByLabelText('Qué necesitas'), 'Una visita.');
+    await persona.selectOptions(screen.getByLabelText('Municipio'), '3');
+    await persona.type(screen.getByLabelText('Dirección, sector o referencia'), 'Portón verde');
+    api.responder('GET /api/servicios/10', conPreferencia(true));
+    await persona.click(screen.getByRole('button', { name: 'Enviar solicitud' }));
+
+    expect(await screen.findByText(/El precio cambió/)).toHaveTextContent(
+      'era C$800 por trabajo (precio no negociable) y ahora es C$800 por trabajo (precio negociable)'
+    );
+  });
+
   it('muestra el error de negocio del backend', async () => {
     const persona = userEvent.setup();
     api.responder('POST /api/solicitudes', {

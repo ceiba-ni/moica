@@ -7,6 +7,7 @@ import {
   leerImporte,
   negociacionVisible,
   precioVisible,
+  textosDelCambio,
   unidadEquivalente,
   type PrecioPublicado,
 } from './precio';
@@ -64,6 +65,8 @@ describe('precio de un servicio', () => {
     [499.9, 'C$499.90'],
     [1000, 'C$1,000'],
     [9999999999.99, 'C$9,999,999,999.99'],
+    ['12345678899987654.32', 'C$12,345,678,899,987,654.32'],
+    ['600.00', 'C$600'],
   ])('conserva los centavos de %s', (importe, texto) => {
     expect(importeVisible(importe)).toBe(texto);
   });
@@ -133,6 +136,22 @@ describe('precio de un servicio', () => {
     '٥٠٠',
   ])('no redondea ni adivina «%s»', (escrito) => {
     expect(leerImporte(escrito)).toBeNull();
+  });
+
+  it('un cambio que solo toca la negociación también se nota', () => {
+    const cerrado = precio({ precioReferencia: 800, precioNegociable: false });
+
+    expect(textosDelCambio(cerrado, { ...cerrado, precioNegociable: true })).toEqual({
+      antes: 'C$800 por trabajo (precio no negociable)',
+      ahora: 'C$800 por trabajo (precio negociable)',
+    });
+    expect(textosDelCambio({ ...cerrado, precioNegociable: null }, cerrado).antes).toBe(
+      'C$800 por trabajo (sin indicar si se negocia)'
+    );
+    expect(textosDelCambio(cerrado, { ...cerrado, precioReferencia: 900 })).toEqual({
+      antes: 'C$800 por trabajo',
+      ahora: 'C$900 por trabajo',
+    });
   });
 
   it('solo un fijo por trabajo es un total', () => {

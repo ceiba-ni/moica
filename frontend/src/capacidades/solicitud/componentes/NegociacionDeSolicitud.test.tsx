@@ -183,6 +183,43 @@ describe('Negociar y contratar una solicitud', () => {
     expect(screen.getByRole('button', { name: 'Cancelar con motivo' })).toBeVisible();
   });
 
+  it('si solo cambió la preferencia de negociar, se ve antes de contratar', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, {
+      oferta: ofertaDeEjemplo(),
+      precioVisto: { ...fijo(800), precioNegociable: false },
+      precioVigente: { ...fijo(800), precioNegociable: true },
+      precioCambio: true,
+    });
+
+    await persona.click(await screen.findByRole('button', { name: 'Aceptar oferta' }));
+
+    const [antes, ahora] = [
+      'C$800 por trabajo (precio no negociable)',
+      'C$800 por trabajo (precio negociable)',
+    ];
+    expect(screen.getByText(antes)).toBeVisible();
+    expect(screen.getByText(ahora)).toBeVisible();
+    expect(
+      screen.getByRole('group', { name: '¿Contratar con estas condiciones?' })
+    ).toHaveTextContent(`era ${antes} y ahora es ${ahora}`);
+  });
+
+  it('un total enorme se lee completo, con sus centavos', async () => {
+    abrirComo(ID_CLIENTE, {
+      oferta: ofertaDeEjemplo({
+        unidadPrecio: 'METRO_CUADRADO',
+        importe: 9999999999.99,
+        cantidad: 1234567.89,
+        total: '12345678899987654.32',
+      }),
+    });
+
+    expect(
+      await screen.findByText('C$12,345,678,899,987,654.32 por una cantidad de 1234567.89')
+    ).toBeVisible();
+  });
+
   it('si la oferta cambia mientras decide, descarta la confirmación y muestra la nueva', async () => {
     const persona = userEvent.setup();
     abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
@@ -195,7 +232,7 @@ describe('Negociar y contratar una solicitud', () => {
     api.responder(DETALLE, {
       estado: 200,
       cuerpo: solicitudDeServicioDeEjemplo({
-        oferta: ofertaDeEjemplo({ revision: 2, importe: 900, total: 900 }),
+        oferta: ofertaDeEjemplo({ revision: 2, importe: 900, total: '900.00' }),
       }),
     });
     await persona.click(screen.getByRole('button', { name: 'Sí, contratar' }));
