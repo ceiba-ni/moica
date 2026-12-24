@@ -12,9 +12,11 @@
 
 Aplica al cierre de «Para empresas», al banner y menú del encabezado, al menú de «Explorar» (solo muestra el panel a prestadores) y a «Inicio» de la barra lateral. La decisión vive en `frontend/src/capacidades/accesoPrincipal.ts`. No cambian permisos, rutas ni API.
 
-Solo deciden una sesión y un perfil confirmados: mientras se consultan, se revalidan o tras un fallo, lo que queda en caché no ofrece ningún enlace. «Para empresas» muestra la carga o el aviso con «Reintentar», el encabezado omite el acceso e «Inicio» de la barra lateral queda sin destino. El cuarto estado no estaba en la decisión del issue: con el segundo factor pendiente el perfil no se puede consultar, y se reutiliza la acción que ya ofrecía el menú.
+Solo deciden una sesión y un perfil confirmados: mientras se consultan, se revalidan o tras un fallo, lo que queda en caché no ofrece ningún enlace. En la primera consulta y tras un fallo, «Para empresas» muestra la carga o el aviso con «Reintentar», el encabezado omite el acceso e «Inicio» de la barra lateral queda sin destino.
 
-La primera versión (`2afb697`) decidía con datos en caché y dejaba «Inicio» en `/panel` sin perfil conocido; la auditoría del PR lo marcó como bloqueo y C6 a C9 cubren la corrección.
+Al revalidar (por ejemplo, al volver a la ventana) el control no se desmonta: queda en su sitio sin `href`, como botón con «Cargando…», y recuerda el clic o la tecla. Navega solo si se confirman la misma cuenta y su perfil, con el destino vigente. Lo descarta otra cuenta, la sesión perdida o con segundo factor nuevo, un fallo, otra ruta, otra pulsación o tecla y el desmontaje. El cuarto estado no estaba en la decisión del issue: con el segundo factor pendiente el perfil no se puede consultar, y se reutiliza la acción que ya ofrecía el menú.
+
+La primera versión (`2afb697`) decidía con datos en caché y dejaba «Inicio» en `/panel` sin perfil conocido; la auditoría del PR lo marcó como bloqueo y C6 a C9 cubren la corrección. En `ec7bdcd` el control desaparecía al revalidar y se perdía el primer clic al volver a la ventana ([revisión del PR](https://github.com/ceiba-ni/moica/pull/154#issuecomment-8019009439)); C10 a C13 cubren ese arreglo.
 
 ## Ficha
 
@@ -121,9 +123,51 @@ La primera versión (`2afb697`) decidía con datos en caché y dejaba «Inicio»
 - **Resultado observado:** Antes seguía «Ir a mi panel»; ahora se ve la carga o el aviso con «Reintentar». Sin desborde y sin hallazgos de axe en el cierre.
 - **Evidencia:** Comparativa adjunta al PR.
 
+### C10 · La pérdida del clic se reproduce en el navegador
+
+- **Tipo:** comando
+- **Localizador:** `npx playwright test paginas-institucionales -g "clic al recuperar"` en `frontend`
+- **Origen:** ejecutada
+- **Revisión probada:** ec7bdcd
+- **Entorno:** Windows, Chromium, backend real, proyecto Compose `moica-e2e-153` en el puerto 18153
+- **Resultado observado:** Los 6 recorridos con 40, 200 y 800 ms fallan: tras el foco y el clic en el mismo punto, la dirección sigue en `/para-empresas`. Las 16 unitarias nuevas de entonces también fallan. Las pruebas se escribieron antes del arreglo y se corrieron contra el frontend sin modificar.
+- **Evidencia:** El clic usa las coordenadas previas al foco, sin esperar a que el localizador reaparezca. El foco se simula con un evento; no es un cambio de ventana real.
+
+### C11 · Clic y teclado durante la revalidación
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/accesoPrincipal.gesto.test.tsx`
+- **Origen:** ejecutada
+- **Revisión probada:** b89f877
+- **Resultado observado:** 17 de 17 en la suite completa, que pasa 629 de 629. Formato, lint, typecheck y build en verde. Las pruebas de C2 y C6 pasan sin cambiar sus aserciones.
+- **Evidencia:** Cubre CTA, banner e «Inicio» (con Guardados), Enter y espacio, gesto repetido, cambio de cuenta, segundo factor, 401, 500, perfil perdido o fallido y otra navegación.
+
+### C12 · Recorridos de foco con backend real y repetidos
+
+- **Tipo:** comando
+- **Localizador:** `npx playwright test paginas-institucionales -g "clic al recuperar|estados transitorios" --repeat-each=20 --retries=0` en `frontend`
+- **Origen:** ejecutada
+- **Revisión probada:** 8a56e33
+- **Entorno:** el de C10, volumen recién creado
+- **Resultado observado:** 200 de 200 (10 recorridos, 20 veces cada uno). Antes, la suite E2E completa 43 de 43 sin reintentos.
+- **Evidencia:** La latencia de 40, 200 y 800 ms es la condición probada. El commit posterior solo añade una prueba unitaria.
+
+### C13 · El control pendiente no se mueve
+
+- **Tipo:** manual
+- **Pasos:**
+  1. Con una cuenta prestadora sintética, retener la sesión y recuperar el foco en el cierre de «Para empresas» y en el banner.
+  2. A 375, 768 y 1280 px, comparar la caja del control antes y durante, medir desborde y ejecutar axe sobre cada zona.
+- **Origen:** ejecutada
+- **Revisión probada:** 8a56e33
+- **Resultado observado:** La caja es idéntica en los seis casos, sin desborde y sin hallazgos de axe en la zona medida.
+- **Evidencia:** Comparativa capturada en local; se adjunta al PR al publicar.
+
 ## Residuales fuera de esta entrega
 
 - axe marca `region` en el banner de bienvenida con sesión (previo).
 - «Convertite en prestador» ofrece «Creá tu cuenta» mientras carga la sesión (previo).
 - Si falla la consulta de sesión, el encabezado ofrece «Regístrate» (previo).
 - `obtenerPerfil` trata cualquier 404 como «sin perfil», también uno de otra causa (previo).
+- Si la revalidación no responde, el clic queda en espera hasta que haya respuesta, otra acción o se salga de la pantalla (no hay límite de tiempo propio).
+- En `/guardados` la barra ya no se reemplaza al confirmar la sesión; el contenido privado se sigue desmontando.
