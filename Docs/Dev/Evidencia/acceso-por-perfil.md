@@ -14,9 +14,9 @@ Aplica al cierre de «Para empresas», al banner y menú del encabezado, al men�
 
 Solo deciden una sesión y un perfil confirmados: mientras se consultan, se revalidan o tras un fallo, lo que queda en caché no ofrece ningún enlace. En la primera consulta y tras un fallo, «Para empresas» muestra la carga o el aviso con «Reintentar», el encabezado omite el acceso e «Inicio» de la barra lateral queda sin destino.
 
-Al revalidar (por ejemplo, al volver a la ventana) el control no se desmonta: queda en su sitio sin `href`, como botón con «Cargando…», y recuerda el clic o la tecla. Navega solo si se confirman la misma cuenta y su perfil, con el destino vigente. Lo descarta otra cuenta, la sesión perdida o con segundo factor nuevo, un fallo, otra ruta, otra pulsación o tecla y el desmontaje. El cuarto estado no estaba en la decisión del issue: con el segundo factor pendiente el perfil no se puede consultar, y se reutiliza la acción que ya ofrecía el menú.
+Al revalidar (por ejemplo, al volver a la ventana) el control no se desmonta: queda en su sitio sin `href`, como botón con «Cargando…», y recuerda el clic primario o Enter/espacio, sin modificadores. Ctrl, Shift, Meta, Alt y el botón central no se recuerdan; con el enlace confirmado hacen lo que haga el navegador. Navega solo si se confirman la misma cuenta y su perfil, con el destino vigente. Lo descarta otra cuenta, la sesión perdida o con segundo factor nuevo, un fallo, otra ruta, otra pulsación o tecla y el desmontaje. El cuarto estado no estaba en la decisión del issue: con el segundo factor pendiente el perfil no se puede consultar, y se reutiliza la acción que ya ofrecía el menú.
 
-La primera versión (`2afb697`) decidía con datos en caché y dejaba «Inicio» en `/panel` sin perfil conocido; la auditoría del PR lo marcó como bloqueo y C6 a C9 cubren la corrección. En `ec7bdcd` el control desaparecía al revalidar y se perdía el primer clic al volver a la ventana ([revisión del PR](https://github.com/ceiba-ni/moica/pull/154#issuecomment-8019009439)); C10 a C13 cubren ese arreglo.
+La primera versión (`2afb697`) decidía con datos en caché y dejaba «Inicio» en `/panel` sin perfil conocido; la auditoría del PR lo marcó como bloqueo y C6 a C9 cubren la corrección. En `ec7bdcd` el control desaparecía al revalidar y se perdía el primer clic al volver a la ventana ([revisión del PR](https://github.com/ceiba-ni/moica/pull/154#issuecomment-8019009439)); C10 a C13 cubren ese arreglo. En `c0a463c` un Ctrl+clic o Shift+clic pendiente terminaba navegando en la pestaña actual; C14 cubre la corrección.
 
 ## Ficha
 
@@ -162,6 +162,15 @@ La primera versión (`2afb697`) decidía con datos en caché y dejaba «Inicio»
 - **Revisión probada:** 8a56e33
 - **Resultado observado:** La caja es idéntica en los seis casos, sin desborde y sin hallazgos de axe en la zona medida.
 - **Evidencia:** Comparativa capturada en local; se adjunta al PR al publicar.
+
+### C14 · Los gestos modificados no se convierten en navegación diferida
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/accesoPrincipal.gesto.test.tsx`
+- **Origen:** ejecutada
+- **Revisión probada:** 79b1f1d
+- **Resultado observado:** Antes del arreglo fallan 9 (Ctrl, Shift, Meta, Alt y botón central pendientes; Enter/espacio con modificador). Después, 32 de 32; los archivos afectados, 400 de 400. Formato, lint, typecheck, build y `git diff --check` en verde. En Chromium con API simulada, confirmado: Ctrl, Shift y botón central abren otra pestaña sin mover la original; pendiente: ningún gesto modificado navega ni abre nada, y el clic ordinario llega a `/panel`.
+- **Evidencia:** Las comprobaciones de «no navega» ahora vacían la cola antes de afirmar; sin eso las negativas pasaban también sin el arreglo. La suite completa y el E2E de C11 y C12 son de revisiones anteriores y no se repitieron; queda el CI al publicar. El aspecto no cambia, así que C13 sigue valiendo.
 
 ## Residuales fuera de esta entrega
 
