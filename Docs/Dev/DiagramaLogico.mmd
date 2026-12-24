@@ -184,6 +184,7 @@ erDiagram
         bigint idServicioPublicado PK
         bigint idPrestador FK
         integer idSubcategoriaServicio FK
+        smallint idCategoriaSecundaria FK "opcional"
         varchar nombre
         text descripcion
         numeric precioReferencia "opcional numeric(12,2)"
@@ -331,6 +332,7 @@ erDiagram
 
     CategoriaServicio ||--o{ SubcategoriaServicio : categoriaSubcategoriasServicio
     SubcategoriaServicio ||--o{ ServicioPublicado : subcategoriaServiciosPublicados
+    CategoriaServicio |o--o{ ServicioPublicado : categoriaSecundariaServicios
     PerfilPrestador ||--o{ ServicioPublicado : prestadorServiciosPublicados
     ServicioPublicado ||--o{ ImagenServicioPublicado : servicioPublicadoImagenes
 

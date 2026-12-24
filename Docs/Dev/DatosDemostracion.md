@@ -3,7 +3,7 @@
 El bootstrap explícito `com.moica.demo.BootstrapDeDemo` prepara contenido ficticio
 para `/explorar`, sus filtros, los detalles y los perfiles públicos. No es una
 funcionalidad nueva del dominio. No añade endpoints, dependencias ni cambios de
-esquema. V90 permanece exclusivamente como taxonomía; no existe V91 para estos datos.
+esquema. Las migraciones `V90` y `V91` cargan exclusivamente el catálogo, no estos datos.
 
 ## Activación y alcance
 
@@ -69,15 +69,15 @@ par categoría/subcategoría por nombre; nunca se asumen identificadores numéri
 
 | Prestador ficticio | Municipio | Insignia | Servicios y precio |
 |---|---|---|---|
-| Julio Mendoza · Soluciones del Hogar | Managua | PROFESIONAL_VERIFICADO | Plomería: fugas y grifería, desde C$450 por trabajo; electricidad: luminarias y tomacorrientes, desde C$650 por trabajo |
+| Julio Mendoza · Soluciones del Hogar | Managua | PROFESIONAL_VERIFICADO | Fontanería: fugas y grifería, desde C$450 por trabajo; electricidad: luminarias y tomacorrientes, desde C$650 por trabajo |
 | Maderas del Patio | Ciudad Sandino | VERIFICADO_BASICO | Carpintería: muebles a medida y reparaciones, A convenir |
 | Camila Ríos · Belleza a Domicilio | Managua | VERIFICADO_BASICO | Maquillaje social, desde C$900 por persona; manicura semipermanente, desde C$400 por trabajo |
-| Barbería La Esquina | Tipitapa | VERIFICADO_BASICO | Barbería/peluquería: corte y barba, C$250 por trabajo (fijo) |
-| Punto Técnico Managua | Managua | PROFESIONAL_VERIFICADO | Reparación de computadoras: diagnóstico y mantenimiento, desde C$800 por trabajo; soporte técnico: Wi-Fi y equipos de oficina, A convenir |
+| Barbería La Esquina | Tipitapa | VERIFICADO_BASICO | Peluquería y barbería: corte y barba, C$250 por trabajo (fijo) |
+| Punto Técnico Managua | Managua | PROFESIONAL_VERIFICADO | Reparación de equipos: diagnóstico y mantenimiento, desde C$800 por trabajo; redes y soporte técnico: Wi-Fi y equipos de oficina, A convenir |
 | Lucía Vega · Diseño Local | Ticuantepe | VERIFICADO_BASICO | Diseño gráfico: menús y redes sociales, A convenir |
 
 Son seis prestadores y exactamente nueve publicaciones, una por cada subcategoría
-de V90. Los tres precios «A convenir» se guardan sin importe ni modalidad. «Persona»
+que cargó V90, con los nombres que les dio V91. Los tres precios «A convenir» se guardan sin importe ni modalidad. «Persona»
 es una unidad `OTRA`. Los seis precios con importe quedan como no negociables,
 porque nadie declaró lo contrario. Ninguna publicación cobra por hora: esa tarifa se
 prueba con datos aparte y no suma una décima.
