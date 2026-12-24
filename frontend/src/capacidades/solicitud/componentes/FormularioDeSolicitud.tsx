@@ -1,10 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { ErrorDeApi } from '../../../comun/api';
 import { Boton } from '../../../comun/componentes/ui';
 import { claseDeEntrada } from '../../../comun/estilos/estilosDeFormulario';
 import estilos from '../../../comun/estilos/formulario.module.css';
+import {
+  esElMismoPrecio,
+  precioVisible,
+  soloPrecio,
+  type PrecioPublicado,
+} from '../../../comun/precio';
 import {
   esquemaDeContratacion,
   type CamposDeContratacion,
@@ -15,16 +22,26 @@ import propios from '../paginas/solicitudes.module.css';
 
 /**
  * Formulario para enviar una solicitud a un servicio ajeno.
+ *
+ * Viaja con el precio que la persona revisó. Si el publicado cambia mientras escribe —o si el
+ * backend responde que ya cambió—, no se envía hasta que vea el nuevo; lo escrito no se pierde.
  */
 export default function FormularioDeSolicitud({
   idServicioPublicado,
+  precio,
+  alCambiarPrecio,
   alCrear,
 }: {
   idServicioPublicado: number;
+  precio: PrecioPublicado;
+  /** Vuelve a pedir el servicio cuando el backend dice que el precio ya es otro. */
+  alCambiarPrecio: () => void;
   alCrear: (idSolicitud: number) => void;
 }) {
   const catalogo = useCatalogoDeMunicipios();
   const creacion = useCreacionDeSolicitud();
+  const [precioRevisado, setPrecioRevisado] = useState(() => soloPrecio(precio));
+  const cambioElPrecio = !esElMismoPrecio(precioRevisado, precio);
   const {
     register,
     handleSubmit,
@@ -42,6 +59,9 @@ export default function FormularioDeSolicitud({
   });
 
   const enviar = handleSubmit((campos) => {
+    if (cambioElPrecio) {
+      return;
+    }
     creacion.mutate(
       {
         idServicioPublicado,
@@ -49,11 +69,15 @@ export default function FormularioDeSolicitud({
         idMunicipio: campos.idMunicipio,
         indicacionUbicacion: campos.indicacionUbicacion,
         fechaPreferida: campos.fechaPreferida,
+        precioVisto: precioRevisado,
       },
       {
         onSuccess: (creada) => alCrear(creada.idSolicitudServicio),
         onError: (fallo) => {
           if (fallo instanceof ErrorDeApi) {
+            if (fallo.codigo === 'PRECIO_CAMBIADO') {
+              alCambiarPrecio();
+            }
             fallo.errores.forEach((error) => {
               if (esCampoDelFormulario(error.campo)) {
                 setError(error.campo, { message: error.mensaje });
@@ -75,7 +99,25 @@ export default function FormularioDeSolicitud({
       onSubmit={(evento) => void enviar(evento)}
       noValidate
     >
-      {mensajeGeneral !== null && (
+      {cambioElPrecio ? (
+        <div className={estilos.aviso} role="alert">
+          <p>
+            El precio cambió: era <strong>{precioVisible(precioRevisado)}</strong> y ahora es{' '}
+            <strong>{precioVisible(precio)}</strong>. Lo que escribiste sigue aquí.
+          </p>
+          <button
+            className={estilos.enlaceDeTexto}
+            type="button"
+            onClick={() => {
+              setPrecioRevisado(soloPrecio(precio));
+              creacion.reset();
+            }}
+          >
+            Revisé el precio nuevo, continuar
+          </button>
+        </div>
+      ) : null}
+      {mensajeGeneral !== null && !cambioElPrecio && (
         <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
           {mensajeGeneral}
         </p>
@@ -174,12 +216,16 @@ export default function FormularioDeSolicitud({
         )}
       </div>
 
-      <Boton className={propios.botonEnviar} type="submit" disabled={creacion.isPending}>
+      <Boton
+        className={propios.botonEnviar}
+        type="submit"
+        disabled={creacion.isPending || cambioElPrecio}
+      >
         {creacion.isPending ? 'Enviando solicitud…' : 'Enviar solicitud'}
       </Boton>
 
       <p className={propios.explicacion}>
-        El prestador verá esta solicitud. Los contactos siguen ocultos hasta que la acepte.
+        Enviarla no contrata nada: el prestador te responde con una oferta y vos decidís.
       </p>
     </form>
   );

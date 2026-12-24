@@ -1,3 +1,5 @@
+import type { PrecioPublicado, UnidadPrecio } from '../../comun/precio';
+
 export type EstadoSolicitud = 'PENDIENTE' | 'ACEPTADA' | 'RECHAZADA' | 'CANCELADA' | 'COMPLETADA';
 
 export interface CambioEstadoSolicitud {
@@ -9,6 +11,62 @@ export interface CambioEstadoSolicitud {
   nombreActor: string | null;
   motivo: string | null;
   fechaCambio: string;
+}
+
+export type EstadoOferta = 'VIGENTE' | 'RECHAZADA' | 'ACEPTADA';
+
+/** Precio, alcance y horario. `total` es nulo si es una tarifa sin cantidad. */
+export interface CondicionesDeServicio {
+  importe: number;
+  moneda: 'NIO';
+  unidadPrecio: UnidadPrecio;
+  unidadPersonalizada: string | null;
+  cantidad: number | null;
+  total: number | null;
+  alcance: string;
+  fechaServicio: string;
+}
+
+/** La última revisión propuesta. Las anteriores no se conservan. */
+export interface Oferta extends CondicionesDeServicio {
+  revision: number;
+  idAutor: number;
+  estado: EstadoOferta;
+  fechaPropuesta: string;
+  fechaRespuesta: string | null;
+}
+
+/** Lo que se contrató. No cambia aunque cambien el anuncio o el perfil. */
+export interface Acuerdo extends CondicionesDeServicio {
+  idAcuerdoServicio: number;
+  numero: number;
+  idCliente: number;
+  idPrestador: number;
+  idAutor: number;
+  idAceptante: number;
+  revisionAceptada: number;
+  nombreServicio: string;
+  fechaPropuesta: string;
+  fechaAceptacion: string;
+}
+
+export interface PeticionContacto {
+  idPeticionContacto: number;
+  idSolicitante: number;
+  estado: 'PENDIENTE' | 'AUTORIZADA' | 'RECHAZADA';
+  fechaPeticion: string;
+  fechaRespuesta: string | null;
+}
+
+/** `revisionVista` es la oferta que la persona tenía delante, 0 si no había ninguna. */
+export interface OfertaAProponer {
+  revisionVista: number;
+  importe: number;
+  unidadPrecio: UnidadPrecio;
+  unidadPersonalizada: string | null;
+  cantidad: number | null;
+  alcance: string;
+  fechaServicio: string;
 }
 
 export interface ResumenDeSolicitudServicio {
@@ -24,6 +82,9 @@ export interface ResumenDeSolicitudServicio {
   estadoActual: EstadoSolicitud;
   fechaPreferida: string | null;
   fechaCreacion: string;
+  /** Si hay hilo que leer: lo decide el backend. */
+  tieneChat: boolean;
+  oferta: Oferta | null;
 }
 
 export interface DatosDeSolicitudServicio extends ResumenDeSolicitudServicio {
@@ -31,6 +92,15 @@ export interface DatosDeSolicitudServicio extends ResumenDeSolicitudServicio {
   descripcionNecesidad: string;
   indicacionUbicacion: string;
   fechaActualizacion: string;
+  /** El precio al enviar el caso; nulo si la solicitud es anterior a que se guardara. */
+  precioVisto: PrecioPublicado | null;
+  precioVigente: PrecioPublicado;
+  precioCambio: boolean;
+  /** Nulo sin contratar y en lo contratado antes de que existieran los acuerdos. */
+  acuerdo: Acuerdo | null;
+  peticionContacto: PeticionContacto | null;
+  puedePedirContacto: boolean;
+  admiteMensajes: boolean;
   historial: CambioEstadoSolicitud[];
 }
 
@@ -51,6 +121,8 @@ export interface DatosDeContratacion {
   idMunicipio: number;
   indicacionUbicacion: string;
   fechaPreferida: string | null;
+  /** El precio que la persona tenía delante: si ya no es el publicado, no se crea nada. */
+  precioVisto: PrecioPublicado;
 }
 
 export interface MensajeSolicitud {
@@ -129,13 +201,11 @@ export interface DatosDeCasoModeracion {
 /**
  * Qué puede hacer la sesión con el reporte de una solicitud.
  *
- * `puedeReportar` lo decide el servidor —la solicitud llegó a estar aceptada y esta
- * persona todavía no reportó—. Ocultar el formulario no autoriza nada: el envío se
+ * `puedeReportar` lo decide el servidor —basta con participar y no haber reportado ya—. Ocultar el formulario no autoriza nada: el envío se
  * vuelve a comprobar en el backend.
  */
 export interface EstadoDeReporte {
   idSolicitudServicio: number;
-  solicitudReportable: boolean;
   idReportado: number;
   nombreReportado: string;
   puedeReportar: boolean;

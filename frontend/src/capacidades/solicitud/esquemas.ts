@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+import {
+  leerImporte,
+  MAXIMO_DE_UNIDAD,
+  unidadEquivalente,
+  UNIDADES_DE_PRECIO,
+} from '../../comun/precio';
+
 const textoObligatorio = (maximo: number, vacio: string, largo: string) =>
   z.string().trim().min(1, vacio).max(maximo, largo);
 
@@ -32,6 +39,68 @@ export const esquemaDeContratacion = z.object({
 
 export type CamposDeContratacion = z.input<typeof esquemaDeContratacion>;
 export type DatosValidadosDeContratacion = z.output<typeof esquemaDeContratacion>;
+
+/**
+ * Una propuesta tal como se escribe y como viaja.
+ *
+ * El importe y la cantidad se leen del texto, igual que al publicar: `Number` redondearía en
+ * silencio y se ofertaría una cifra distinta de la escrita.
+ */
+export const esquemaDeOferta = z
+  .object({
+    importe: z.string().trim(),
+    unidadPrecio: z.enum(UNIDADES_DE_PRECIO),
+    unidadPersonalizada: z.string(),
+    cantidad: z.string().trim(),
+    alcance: textoObligatorio(
+      3000,
+      'Escribí qué incluye el trabajo.',
+      'El alcance no puede pasar de 3000 caracteres.'
+    ),
+    horario: z.string().trim().min(1, 'Indicá la fecha y la hora.'),
+  })
+  .transform((campos, contexto) => {
+    const fallar = (campo: string, message: string) =>
+      contexto.addIssue({ code: 'custom', message, path: [campo] });
+    const propia = campos.unidadPrecio === 'OTRA';
+    const unidad = campos.unidadPersonalizada.replace(/[\s\p{Z}\p{C}]+/gu, ' ').trim();
+    const importe = leerImporte(campos.importe);
+    const cantidad = campos.cantidad === '' ? null : leerImporte(campos.cantidad);
+    // Nicaragua no cambia de hora: lo escrito siempre es UTC-6.
+    const fechaServicio = `${campos.horario.slice(0, 16)}:00-06:00`;
+    const instante = new Date(fechaServicio).getTime();
+
+    if (importe === null) {
+      fallar('importe', 'Escribí un importe mayor que cero, con hasta dos decimales.');
+    }
+    if (campos.cantidad !== '' && (cantidad === null || cantidad > 99_999_999.99)) {
+      fallar('cantidad', 'Escribí una cantidad mayor que cero, con hasta dos decimales.');
+    }
+    if (propia && unidad === '') {
+      fallar('unidadPersonalizada', 'Escribí el nombre de la unidad.');
+    } else if (propia && unidad.length > MAXIMO_DE_UNIDAD) {
+      fallar('unidadPersonalizada', `El nombre no puede pasar de ${MAXIMO_DE_UNIDAD} caracteres.`);
+    } else if (propia && unidadEquivalente(unidad) !== null) {
+      fallar('unidadPersonalizada', 'Esa unidad ya está en la lista: elegila ahí.');
+    }
+    if (Number.isNaN(instante) || instante <= Date.now()) {
+      fallar('horario', 'La fecha y la hora deben ser futuras.');
+    }
+    if (contexto.issues.length > 0 || importe === null) {
+      return z.NEVER;
+    }
+    return {
+      importe,
+      unidadPrecio: campos.unidadPrecio,
+      unidadPersonalizada: propia ? unidad : null,
+      cantidad: campos.unidadPrecio === 'TRABAJO' ? null : cantidad,
+      alcance: campos.alcance,
+      fechaServicio,
+    };
+  });
+
+export type CamposDeOferta = z.input<typeof esquemaDeOferta>;
+export type DatosValidadosDeOferta = z.output<typeof esquemaDeOferta>;
 
 export const esquemaDeCancelacion = z.object({
   motivo: textoObligatorio(

@@ -8,7 +8,9 @@ import secciones from '../../../comun/estilos/secciones.module.css';
 import AccionesDeSolicitud from '../componentes/AccionesDeSolicitud';
 import CalificacionDeSolicitud from '../componentes/CalificacionDeSolicitud';
 import ChatDeSolicitud from '../componentes/ChatDeSolicitud';
+import ContactoPrevio from '../componentes/ContactoPrevio';
 import ContactosDelPrestador from '../componentes/ContactosDelPrestador';
+import NegociacionDeSolicitud from '../componentes/NegociacionDeSolicitud';
 import PildoraDeEstado from '../componentes/PildoraDeEstado';
 import ReporteDeSolicitud from '../componentes/ReporteDeSolicitud';
 import { useSolicitud } from '../hooks/useSolicitudes';
@@ -125,6 +127,14 @@ export default function DetalleDeSolicitud() {
               )}
             </div>
           </section>
+
+          <div className={propios.bloqueOferta}>
+            <NegociacionDeSolicitud solicitud={solicitud} />
+          </div>
+
+          <div className={propios.bloqueContactoPrevio}>
+            <ContactoPrevio solicitud={solicitud} />
+          </div>
 
           <div className={propios.bloqueContactos}>
             <ContactosDelPrestador solicitud={solicitud} />

@@ -22,7 +22,7 @@ export function claveDeContactos(idSolicitud: number) {
 /**
  * El hilo de una solicitud, refrescado por short polling.
  *
- * `habilitado` es lo que decide si la consulta existe: mientras la solicitud no haya sido aceptada
+ * `habilitado` es lo que decide si la consulta existe: mientras la solicitud no tenga hilo
  * no se pide nada, así que no se golpea un endpoint que responderá 409. React Query no solapa dos
  * peticiones de la misma clave y detiene el temporizador al desmontar, de modo que salir de la
  * pantalla apaga el polling sin que haya que recordarlo a mano.

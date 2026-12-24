@@ -9,6 +9,7 @@ import {
   estadoDeReporteDeEjemplo,
   instalarApiFalsa,
   mensajeDeEjemplo,
+  peticionDeContactoDeEjemplo,
   sesionDeEjemplo,
   solicitudConHiloDeEjemplo,
   solicitudDeServicioDeEjemplo,
@@ -41,7 +42,7 @@ describe('Chat de una solicitud', () => {
     // El detalle monta también el reporte de P9; aquí no se prueba.
     api.responder('GET /api/solicitudes/21/caso-moderacion', {
       estado: 200,
-      cuerpo: estadoDeReporteDeEjemplo({ solicitudReportable: false, puedeReportar: false }),
+      cuerpo: estadoDeReporteDeEjemplo({ puedeReportar: false }),
     });
   });
 
@@ -253,7 +254,7 @@ describe('Chat de una solicitud', () => {
     expect(screen.queryByLabelText('Mensaje')).not.toBeInTheDocument();
   });
 
-  it('no muestra el chat cuando la solicitud nunca llegó a aceptarse', async () => {
+  it('no muestra el chat cuando la solicitud se cerró sin hilo', async () => {
     api.responder(`GET ${RUTA_DETALLE}`, {
       estado: 200,
       cuerpo: solicitudDeServicioDeEjemplo({ estadoActual: 'CANCELADA' }),
@@ -274,6 +275,27 @@ describe('Chat de una solicitud', () => {
     expect(await screen.findByText('Reparación de fugas')).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Mensajes' })).not.toBeInTheDocument();
     expect(api.ultima(`GET ${RUTA_MENSAJES}`)).toBeUndefined();
+  });
+
+  it('antes de contratar deja conversar si la otra persona lo autorizó, y aclara que no compromete', async () => {
+    api.responder(`GET ${RUTA_DETALLE}`, {
+      estado: 200,
+      cuerpo: solicitudDeServicioDeEjemplo({
+        peticionContacto: peticionDeContactoDeEjemplo(ID_CLIENTE, 'AUTORIZADA'),
+        puedePedirContacto: false,
+        tieneChat: true,
+        admiteMensajes: true,
+      }),
+    });
+    api.responder(`GET ${RUTA_MENSAJES}`, { estado: 200, cuerpo: [mensajeDeEjemplo()] });
+
+    abrirComo(ID_CLIENTE);
+
+    expect(await screen.findByLabelText('Mensaje')).toBeEnabled();
+    expect(screen.getByText(/Conversar no contrata nada/)).toBeVisible();
+    // Autorizar el chat no es autorizar los medios externos.
+    expect(screen.queryByText(/Contactos de/)).not.toBeInTheDocument();
+    expect(api.ultima('GET /api/solicitudes/21/contactos')).toBeUndefined();
   });
 
   it('una cuenta restringida lee el hilo pero no ve el formulario', async () => {

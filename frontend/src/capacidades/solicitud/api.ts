@@ -10,6 +10,7 @@ import type {
   EstadoDeReporte,
   DatosDeCalificacion,
   MensajeSolicitud,
+  OfertaAProponer,
   ReporteAPresentar,
   ResumenDeSolicitudServicio,
 } from './tipos';
@@ -37,8 +38,40 @@ export function crearSolicitud(datos: DatosDeContratacion): Promise<DatosDeSolic
   return enviarJson('POST', RUTA, datos);
 }
 
-export function aceptarSolicitud(idSolicitud: number): Promise<DatosDeSolicitudServicio> {
-  return enviarJson('POST', `${RUTA}/${idSolicitud}/aceptacion`, {});
+/** Propone o contraoferta. Sustituye a la oferta anterior. */
+export function enviarOferta(
+  idSolicitud: number,
+  oferta: OfertaAProponer
+): Promise<DatosDeSolicitudServicio> {
+  return enviarJson('POST', `${RUTA}/${idSolicitud}/oferta`, oferta);
+}
+
+/** Rechaza esa revisión de la oferta. El caso sigue abierto. */
+export function rechazarOferta(
+  idSolicitud: number,
+  revision: number
+): Promise<DatosDeSolicitudServicio> {
+  return enviarJson('POST', `${RUTA}/${idSolicitud}/oferta/rechazo`, { revision });
+}
+
+/** Contrata esa revisión de la oferta. Es la única acción que contrata. */
+export function aceptarOferta(
+  idSolicitud: number,
+  revision: number
+): Promise<DatosDeSolicitudServicio> {
+  return enviarJson('POST', `${RUTA}/${idSolicitud}/aceptacion`, { revision });
+}
+
+export function pedirContacto(idSolicitud: number): Promise<DatosDeSolicitudServicio> {
+  return enviarJson('POST', `${RUTA}/${idSolicitud}/contacto`, {});
+}
+
+export function responderContacto(
+  idSolicitud: number,
+  idPeticion: number,
+  respuesta: 'autorizacion' | 'rechazo'
+): Promise<DatosDeSolicitudServicio> {
+  return enviarJson('POST', `${RUTA}/${idSolicitud}/contacto/${idPeticion}/${respuesta}`, {});
 }
 
 export function rechazarSolicitud(idSolicitud: number): Promise<DatosDeSolicitudServicio> {
@@ -71,10 +104,10 @@ export function enviarMensaje(idSolicitud: number, contenido: string): Promise<M
 }
 
 /**
- * Los contactos externos del prestador, revelados al cliente de una solicitud aceptada.
+ * Los contactos externos del prestador, revelados al cliente que contrató.
  *
- * Es una superficie propia: no hay ninguna ruta para consultar los contactos de un prestador
- * cualquiera, y por eso tampoco viajan en el detalle ni en las bandejas.
+ * Es una superficie propia: no viajan en el detalle ni en las bandejas. Quien elige publicarlos
+ * los muestra además en su perfil público.
  */
 export function obtenerContactosRevelados(idSolicitud: number): Promise<ContactoRevelado[]> {
   return obtenerJson(`${RUTA}/${idSolicitud}/contactos`);

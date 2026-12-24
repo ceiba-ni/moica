@@ -71,36 +71,23 @@ describe('Reporte de una solicitud', () => {
 
   // --- Visibilidad de la acción -------------------------------------------
 
-  it('no ofrece reportar en una solicitud que nunca fue aceptada', async () => {
-    api.responder(`GET ${RUTA_DETALLE}`, {
-      estado: 200,
-      cuerpo: solicitudDeServicioDeEjemplo({ estadoActual: 'PENDIENTE' }),
-    });
+  it.each(['PENDIENTE', 'RECHAZADA', 'CANCELADA'] as const)(
+    'ofrece reportar en una %s sin contratar, chat ni oferta',
+    async (estadoActual) => {
+      api.responder(`GET ${RUTA_DETALLE}`, {
+        estado: 200,
+        cuerpo: solicitudDeServicioDeEjemplo({ estadoActual }),
+      });
+      conEstadoDeReporte();
 
-    abrirComo(ID_CLIENTE);
+      abrirComo(ID_CLIENTE);
 
-    expect(await screen.findByRole('heading', { name: 'Acciones' })).toBeVisible();
-    expect(screen.queryByRole('heading', { name: 'Reportar un problema' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Reportar un problema' })).not.toBeInTheDocument();
-    // Ni siquiera se consulta el estado: no hay nada que decidir todavía.
-    expect(api.ultima(`GET ${RUTA_REPORTE}`)).toBeUndefined();
-  });
-
-  it('no ofrece reportar en una cancelada que nunca llegó a aceptarse', async () => {
-    api.responder(`GET ${RUTA_DETALLE}`, {
-      estado: 200,
-      cuerpo: solicitudDeServicioDeEjemplo({ estadoActual: 'CANCELADA' }),
-    });
-
-    abrirComo(ID_CLIENTE);
-
-    expect(await screen.findByRole('heading', { name: 'Acciones' })).toBeVisible();
-    expect(screen.queryByRole('heading', { name: 'Reportar un problema' })).not.toBeInTheDocument();
-    expect(api.ultima(`GET ${RUTA_REPORTE}`)).toBeUndefined();
-  });
+      expect(await screen.findByRole('button', { name: 'Reportar un problema' })).toBeVisible();
+    }
+  );
 
   it.each(['ACEPTADA', 'COMPLETADA', 'CANCELADA'] as const)(
-    'ofrece reportar en una solicitud que llegó a aceptarse y quedó %s',
+    'ofrece reportar en una solicitud contratada que quedó %s',
     async (estado) => {
       conSolicitud(estado);
       conEstadoDeReporte();

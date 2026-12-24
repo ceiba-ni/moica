@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useSesionActual } from '../../auth';
 import { useServicioPublico } from '../../busqueda';
 import { IconoChevronIzquierda, PrecioDeServicio } from '../../../comun/componentes/ui';
+import estilos from '../../../comun/estilos/formulario.module.css';
 import { explicacionDelPrecio, negociacionVisible } from '../../../comun/precio';
 import FormularioDeSolicitud from '../componentes/FormularioDeSolicitud';
 import { cuentaEstaActiva } from '../presentacion';
@@ -66,13 +67,13 @@ export default function NuevaSolicitud() {
         <header className={propios.encabezado}>
           <h1 className={propios.titulo}>Solicitar este servicio</h1>
           <p className={propios.explicacion}>
-            Cuéntale al prestador qué necesitas, dónde y cuándo te vendría bien. Los contactos
-            siguen ocultos hasta que acepte.
+            Contale al prestador qué necesitás, dónde y cuándo te vendría bien. Te responde con una
+            oferta y solo se contrata cuando la aceptás.
           </p>
         </header>
-        <PrecioDelServicio idServicio={identificador} />
-        <FormularioDeSolicitud
-          idServicioPublicado={identificador}
+        <PedidoConPrecio
+          key={identificador}
+          idServicio={identificador}
           alCrear={(idSolicitud) => navegar(rutaDeSolicitud(idSolicitud))}
         />
         <p className={propios.pie}>
@@ -86,27 +87,49 @@ export default function NuevaSolicitud() {
   );
 }
 
-/** Qué se está pidiendo y a qué precio, a la vista mientras se escribe la solicitud. */
-function PrecioDelServicio({ idServicio }: { idServicio: number }) {
-  const { data: servicio, isError } = useServicioPublico(idServicio);
+/**
+ * Qué se está pidiendo y a qué precio, a la vista mientras se escribe la solicitud.
+ *
+ * Sin el precio no hay formulario: la solicitud guarda el que la persona tuvo delante.
+ */
+function PedidoConPrecio({
+  idServicio,
+  alCrear,
+}: {
+  idServicio: number;
+  alCrear: (idSolicitud: number) => void;
+}) {
+  const { data: servicio, isError, refetch } = useServicioPublico(idServicio);
 
-  if (isError) {
-    return (
+  if (servicio === undefined) {
+    return isError ? (
+      <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
+        No pudimos cargar el precio de este servicio.{' '}
+        <button className={estilos.enlaceDeTexto} type="button" onClick={() => void refetch()}>
+          Reintentar
+        </button>
+      </p>
+    ) : (
       <p className={propios.explicacion} role="status">
-        No pudimos cargar el precio. Revisalo en el servicio antes de enviar.
+        Cargando el servicio…
       </p>
     );
   }
-  if (servicio === undefined) {
-    return null;
-  }
   return (
-    <section className={propios.precioDelServicio} aria-label="Precio publicado">
-      <p>{servicio.nombre}</p>
-      <PrecioDeServicio precio={servicio} />
-      <p className={propios.explicacion}>
-        {[explicacionDelPrecio(servicio), negociacionVisible(servicio)].filter(Boolean).join(' ')}
-      </p>
-    </section>
+    <>
+      <section className={propios.precioDelServicio} aria-label="Precio publicado">
+        <p>{servicio.nombre}</p>
+        <PrecioDeServicio precio={servicio} />
+        <p className={propios.explicacion}>
+          {[explicacionDelPrecio(servicio), negociacionVisible(servicio)].filter(Boolean).join(' ')}
+        </p>
+      </section>
+      <FormularioDeSolicitud
+        idServicioPublicado={idServicio}
+        precio={servicio}
+        alCambiarPrecio={() => void refetch()}
+        alCrear={alCrear}
+      />
+    </>
   );
 }

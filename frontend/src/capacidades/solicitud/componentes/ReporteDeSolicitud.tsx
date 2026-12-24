@@ -8,7 +8,7 @@ import estilos from '../../../comun/estilos/formulario.module.css';
 import secciones from '../../../comun/estilos/secciones.module.css';
 import { esquemaDeReporte, type CamposDeReporte } from '../esquemas';
 import { useEnvioDeReporte, useReporte } from '../hooks/useReporte';
-import { admiteReporte, fechaVisible, nombreDelEstadoDeCaso } from '../presentacion';
+import { fechaVisible, nombreDelEstadoDeCaso } from '../presentacion';
 import type { DatosDeCasoModeracion, DatosDeSolicitudServicio } from '../tipos';
 import propios from './reporte.module.css';
 
@@ -19,9 +19,9 @@ const MAXIMO_DESCRIPCION = 3000;
 /**
  * El reporte de una solicitud y el caso que abre, dentro de su detalle.
  *
- * No se pinta en una solicitud que nunca llegó a aceptarse: no hay trato del que reportar, y
- * ofrecer el botón sería ofrecer una acción falsa. Después, muestra el formulario, o el resumen del
- * caso propio si esta persona ya reportó. Ocultar el formulario no autoriza nada: el backend vuelve
+ * Está disponible desde que existe la solicitud, sin exigir oferta, chat ni contratación: un trato
+ * abusivo puede ocurrir antes. Muestra el formulario, o el resumen del caso propio si esta persona
+ * ya reportó. Ocultar el formulario no autoriza nada: el backend vuelve
  * a decidir quién puede reportar en cada petición.
  *
  * Una cuenta restringida conserva el reporte, al contrario que calificar o contratar: es la vía por
@@ -29,12 +29,7 @@ const MAXIMO_DESCRIPCION = 3000;
  * recurso frente a la contraparte.
  */
 export default function ReporteDeSolicitud({ solicitud }: { solicitud: DatosDeSolicitudServicio }) {
-  const reportable = admiteReporte(solicitud);
-  const estado = useReporte(solicitud.idSolicitudServicio, reportable);
-
-  if (!reportable) {
-    return null;
-  }
+  const estado = useReporte(solicitud.idSolicitudServicio);
 
   return (
     <section className={secciones.seccion} aria-labelledby="titulo-reporte">

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { ErrorDeApi } from '../../../comun/api';
 import {
-  aceptarSolicitud,
   cancelarSolicitud,
   completarSolicitud,
   crearSolicitud,
@@ -11,6 +11,7 @@ import {
   obtenerSolicitud,
   rechazarSolicitud,
 } from '../api';
+import type { DatosDeSolicitudServicio } from '../tipos';
 
 export const CLAVE_DE_CATALOGO = ['catalogo', 'departamentos'] as const;
 export const CLAVE_DE_ENVIADAS = ['solicitud', 'enviadas'] as const;
@@ -76,9 +77,27 @@ export function useCreacionDeSolicitud() {
   return useMutation({ mutationFn: crearSolicitud, onSuccess: invalidar });
 }
 
-export function useAceptacionDeSolicitud() {
+/**
+ * Ofertar, responder una oferta, contratar y todo lo del contacto previo.
+ *
+ * Cada acción devuelve el detalle nuevo, que se pinta sin esperar otra petición. Un 409 significa
+ * que la otra persona se adelantó: se vuelve a pedir para mostrar lo que cambió.
+ */
+export function useNegociacion(idSolicitud: number) {
+  const cliente = useQueryClient();
   const invalidar = useInvalidarSolicitudes();
-  return useMutation({ mutationFn: aceptarSolicitud, onSuccess: invalidar });
+  return useMutation({
+    mutationFn: (accion: () => Promise<DatosDeSolicitudServicio>) => accion(),
+    onSuccess: (detalle) => {
+      cliente.setQueryData(claveDeSolicitud(idSolicitud), detalle);
+      invalidar();
+    },
+    onError: (fallo) => {
+      if (fallo instanceof ErrorDeApi && fallo.estado === 409) {
+        invalidar();
+      }
+    },
+  });
 }
 
 export function useRechazoDeSolicitud() {

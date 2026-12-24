@@ -5,10 +5,11 @@ import { ErrorDeApi } from '../../../comun/api';
 import { Boton, IconoPin } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
 import secciones from '../../../comun/estilos/secciones.module.css';
+import { useSesionActual } from '../../auth';
 import { usePerfilPrestador } from '../../prestador';
 import PildoraDeEstado from '../componentes/PildoraDeEstado';
 import { useSolicitudesEnviadas, useSolicitudesRecibidas } from '../hooks/useSolicitudes';
-import { fechaVisible } from '../presentacion';
+import { fechaVisible, resumenDeOferta } from '../presentacion';
 import { rutaDeSolicitud } from '../rutas';
 import type { ResumenDeSolicitudServicio } from '../tipos';
 import MarcoDeSolicitudes from './MarcoDeSolicitudes';
@@ -63,7 +64,7 @@ export default function MisSolicitudes() {
             <Bandeja
               id="enviadas"
               titulo="Enviadas"
-              descripcion="Solicitudes que enviaste a otros prestadores."
+              descripcion="Compará las ofertas que recibiste. Aceptar una no cancela las demás."
               consulta={enviadas}
               vacio="Todavía no has enviado solicitudes."
               contraparte={(item) => item.nombrePublicoPrestador}
@@ -75,7 +76,7 @@ export default function MisSolicitudes() {
           <Bandeja
             id="enviadas"
             titulo="Solicitudes enviadas"
-            descripcion="Servicios que has solicitado a prestadores en Moica."
+            descripcion="Compará las ofertas que recibiste. Aceptar una no cancela las demás."
             consulta={enviadas}
             vacio="Todavía no has enviado solicitudes."
             contraparte={(item) => item.nombrePublicoPrestador}
@@ -156,6 +157,7 @@ function Bandeja({
   contraparte: (item: ResumenDeSolicitudServicio) => string;
   accionVacio?: ReactNode;
 }) {
+  const idUsuario = useSesionActual().data?.usuario.idUsuario;
   return (
     <section className={propios.bandeja} id={id} aria-labelledby={`titulo-${id}`}>
       <h2 className={propios.tituloDeBandeja} id={`titulo-${id}`}>
@@ -202,6 +204,7 @@ function Bandeja({
                 </div>
                 <div className={propios.metaDeTarjeta}>
                   <p>{contraparte(item)}</p>
+                  <p className={propios.ofertaEnBandeja}>{resumenDeOferta(item, idUsuario)}</p>
                   <p className={propios.filaDeUbicacion}>
                     <span className={propios.iconoDeMeta} aria-hidden="true">
                       <IconoPin />

@@ -5,6 +5,7 @@
  */
 
 export { default as AccionDeSolicitud } from './componentes/AccionDeSolicitud';
+export { default as CondicionesDeOferta } from './componentes/CondicionesDeOferta';
 export { default as DetalleDeSolicitud } from './paginas/DetalleDeSolicitud';
 export { default as Mensajes } from './paginas/Mensajes';
 export { default as MisSolicitudes } from './paginas/MisSolicitudes';

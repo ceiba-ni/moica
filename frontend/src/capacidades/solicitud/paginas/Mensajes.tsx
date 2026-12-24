@@ -25,7 +25,7 @@ const DESTINOS_DE_BARRA = {
  * Pantalla dedicada de mensajería: bandeja a la izquierda y hilo a la derecha.
  *
  * Las conversaciones salen de las solicitudes enviadas y recibidas que ya admiten chat
- * (aceptadas o cerradas en solo lectura). El hilo se pide con el mismo short polling
+ * (contratadas, con contacto autorizado o cerradas en solo lectura). El hilo se pide con el mismo short polling
  * del detalle de la solicitud.
  */
 export default function Mensajes() {

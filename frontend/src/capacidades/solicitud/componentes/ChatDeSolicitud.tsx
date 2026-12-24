@@ -6,12 +6,7 @@ import { claseDeEntrada } from '../../../comun/estilos/estilosDeFormulario';
 import estilos from '../../../comun/estilos/formulario.module.css';
 import secciones from '../../../comun/estilos/secciones.module.css';
 import { useEnvioDeMensaje, useMensajes } from '../hooks/useChat';
-import {
-  admiteMensajesNuevos,
-  cuentaEstaActiva,
-  fechaVisible,
-  hiloHabilitado,
-} from '../presentacion';
+import { cuentaEstaActiva, fechaVisible } from '../presentacion';
 import type { DatosDeSolicitudServicio, MensajeSolicitud } from '../tipos';
 import chat from './chat.module.css';
 
@@ -21,8 +16,8 @@ const MAXIMO_CARACTERES = 2000;
 /**
  * El chat de una solicitud, dentro de su detalle.
  *
- * No se pinta hasta que la solicitud fue aceptada alguna vez, y deja de admitir escritura en cuanto
- * se cancela o se completa. Ocultar el formulario no autoriza nada: el backend vuelve a decidir
+ * No se pinta hasta que se contrató o la otra persona autorizó conversar, y deja de admitir
+ * escritura en cuanto la solicitud se cierra. Ocultar el formulario no autoriza nada: el backend vuelve a decidir
  * quién lee y quién escribe en cada petición.
  *
  * Vive dentro de la capacidad `solicitud` y no en una capacidad `chat` propia —como sí ocurre en el
@@ -35,8 +30,8 @@ export default function ChatDeSolicitud({ solicitud }: { solicitud: DatosDeSolic
   const idUsuario = sesion.data?.usuario.idUsuario;
   const cuentaActiva = cuentaEstaActiva(sesion.data?.usuario.estadoCuenta);
 
-  const habilitado = hiloHabilitado(solicitud);
-  const abierto = admiteMensajesNuevos(solicitud);
+  const habilitado = solicitud.tieneChat;
+  const abierto = solicitud.admiteMensajes;
 
   const mensajes = useMensajes(solicitud.idSolicitudServicio, habilitado);
   const envio = useEnvioDeMensaje(solicitud.idSolicitudServicio);
@@ -79,6 +74,12 @@ export default function ChatDeSolicitud({ solicitud }: { solicitud: DatosDeSolic
       <h2 className={secciones.tituloDeSeccion} id="titulo-chat">
         Mensajes
       </h2>
+      {solicitud.estadoActual === 'PENDIENTE' ? (
+        <p className={secciones.explicacion}>
+          Conversar no contrata nada: eso pasa solo cuando una de las partes acepta la oferta de la
+          otra.
+        </p>
+      ) : null}
 
       {mensajes.isPending ? (
         <p className={secciones.estado} role="status">

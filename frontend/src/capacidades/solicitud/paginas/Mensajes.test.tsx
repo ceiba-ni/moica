@@ -74,7 +74,7 @@ describe('Pantalla de mensajes', () => {
 
     expect(
       await screen.findByText(
-        'Todavía no tienes conversaciones. Aparecerán aquí cuando una solicitud sea aceptada.'
+        'Todavía no tienes conversaciones. Aparecerán aquí cuando contrates o cuando se autorice conversar sobre una solicitud.'
       )
     ).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Mensajes' })).toBeVisible();
@@ -92,7 +92,7 @@ describe('Pantalla de mensajes', () => {
     expect(await screen.findByText('Cargando conversaciones…')).toBeVisible();
   });
 
-  it('deja fuera pendientes y rechazadas y lista aceptadas, completadas y canceladas', async () => {
+  it('lista solo las que tienen hilo, también antes de contratar', async () => {
     api.responder('GET /api/solicitudes/enviadas', {
       estado: 200,
       cuerpo: [
@@ -108,6 +108,13 @@ describe('Pantalla de mensajes', () => {
           estadoActual: 'PENDIENTE',
           nombreServicio: 'No debe verse pendiente',
         }),
+        resumenDeSolicitudDeEjemplo({
+          idSolicitudServicio: 26,
+          estadoActual: 'PENDIENTE',
+          tieneChat: true,
+          idCliente: ID_PRESTADOR,
+          nombrePublicoPrestador: 'Pintura Sur',
+        }),
       ],
     });
     api.responder('GET /api/solicitudes/recibidas', {
@@ -122,6 +129,7 @@ describe('Pantalla de mensajes', () => {
         resumenDeSolicitudDeEjemplo({
           idSolicitudServicio: 23,
           estadoActual: 'CANCELADA',
+          tieneChat: true,
           nombreCliente: 'Carla Ruiz',
           nombreServicio: 'Jardinería',
         }),
@@ -136,6 +144,7 @@ describe('Pantalla de mensajes', () => {
     abrirComo(ID_PRESTADOR);
 
     expect(await screen.findByText('Electricista Norte')).toBeVisible();
+    expect(screen.getByText('Pintura Sur')).toBeVisible();
     expect(screen.getByText('Bruno Pérez')).toBeVisible();
     expect(screen.getByText('Carla Ruiz')).toBeVisible();
     expect(screen.queryByText('No debe verse pendiente')).not.toBeInTheDocument();
@@ -367,7 +376,7 @@ describe('Pantalla de mensajes', () => {
 
     expect(
       await screen.findByText(
-        'Todavía no tienes conversaciones. Aparecerán aquí cuando una solicitud sea aceptada.'
+        'Todavía no tienes conversaciones. Aparecerán aquí cuando contrates o cuando se autorice conversar sobre una solicitud.'
       )
     ).toBeVisible();
   });
