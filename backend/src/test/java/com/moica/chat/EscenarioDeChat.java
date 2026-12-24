@@ -45,7 +45,8 @@ public abstract class EscenarioDeChat extends EscenarioDeSolicitud {
   /** Una solicitud que el prestador del escenario ya aceptó. */
   protected long solicitudAceptada() {
     long idSolicitud = solicitudPendiente();
-    assertThat(aceptar(navegador, idSolicitud).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(navegador, cliente, idSolicitud).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
     return idSolicitud;
   }
 

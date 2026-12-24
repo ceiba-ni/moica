@@ -40,7 +40,8 @@ public abstract class EscenarioDeCalificacion extends EscenarioDeSolicitud {
   /** Una solicitud del cliente del escenario que el prestador aceptó y luego completó. */
   protected long solicitudCompletada() {
     long idSolicitud = idDeSolicitud(enviarSolicitud(cliente, idServicio));
-    assertThat(aceptar(navegador, idSolicitud).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(navegador, cliente, idSolicitud).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
     assertThat(completar(navegador, idSolicitud).statusCode()).isEqualTo(HttpStatus.OK.value());
     return idSolicitud;
   }
@@ -48,7 +49,8 @@ public abstract class EscenarioDeCalificacion extends EscenarioDeSolicitud {
   /** Una solicitud que el prestador aceptó pero todavía no cerró. */
   protected long solicitudAceptada() {
     long idSolicitud = idDeSolicitud(enviarSolicitud(cliente, idServicio));
-    assertThat(aceptar(navegador, idSolicitud).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(navegador, cliente, idSolicitud).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
     return idSolicitud;
   }
 

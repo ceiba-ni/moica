@@ -3,6 +3,7 @@ package com.moica.solicitud;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.moica.NavegadorDePrueba;
+import java.math.BigDecimal;
 import java.net.http.HttpResponse;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -43,6 +44,8 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
     idServicio = publicarServicioActivo();
     cliente = clienteAutenticado();
     idSolicitud = idDeSolicitud(enviarSolicitud(cliente, idServicio));
+    assertThat(ofertar(navegador, idSolicitud, 0, "750.00").statusCode())
+        .isEqualTo(HttpStatus.OK.value());
     hilos = Executors.newCachedThreadPool();
   }
 
@@ -59,7 +62,7 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
 
     Connection retencion = retenerLaSolicitud();
     try {
-      aceptacion = enCola(() -> aceptar(navegador, idSolicitud));
+      aceptacion = enCola(() -> aceptar(cliente, idSolicitud, 1));
       esperarAQueSeBloqueen(1);
       cancelacion = enCola(() -> cancelar(cliente, idSolicitud));
       esperarAQueSeBloqueen(2);
@@ -82,9 +85,9 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
 
   @Test
   @Timeout(180)
-  void dosAceptacionesSimultaneasSoloDejanUnaTransicion() throws Exception {
+  void laMismaAceptacionDesdeDosPestanasContrataUnaSolaVez() throws Exception {
     NavegadorDePrueba otraSesion = abrirNavegador();
-    assertThat(iniciarSesion(otraSesion, CORREO, CLAVE).statusCode())
+    assertThat(iniciarSesion(otraSesion, CORREO_CLIENTE, CLAVE).statusCode())
         .isEqualTo(HttpStatus.CREATED.value());
 
     Future<HttpResponse<String>> primera;
@@ -92,17 +95,19 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
 
     Connection retencion = retenerLaSolicitud();
     try {
-      primera = enCola(() -> aceptar(navegador, idSolicitud));
+      primera = enCola(() -> aceptar(cliente, idSolicitud, 1));
       esperarAQueSeBloqueen(1);
-      segunda = enCola(() -> aceptar(otraSesion, idSolicitud));
+      segunda = enCola(() -> aceptar(otraSesion, idSolicitud, 1));
       esperarAQueSeBloqueen(2);
     } finally {
       soltar(retencion);
     }
 
     assertThat(primera.get().statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(segunda.get().statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
-    assertThat(codigoDeError(segunda.get())).isEqualTo("TRANSICION_NO_PERMITIDA");
+    // Quien repite su propia aceptación recibe lo que ya contrató, no un error.
+    assertThat(segunda.get().statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(json(segunda.get()).get("acuerdo")).isEqualTo(json(primera.get()).get("acuerdo"));
+    assertThat(acuerdosEnBase()).isOne();
     assertThat(estadoActualEnBase(idSolicitud)).isEqualTo("ACEPTADA");
     assertThat(ultimoEstadoDelHistorial(idSolicitud)).isEqualTo("ACEPTADA");
     assertThat(cambiosRegistrados(idSolicitud)).isEqualTo(2);
@@ -111,9 +116,64 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   @Timeout(180)
+  void aceptarYCambiarLaOfertaNoContratanCondicionesNoVistas(boolean cambiaPrimero)
+      throws Exception {
+    // La misma persona no puede repetir oferta de inmediato: se retrocede la anterior.
+    jdbc.update(
+        "UPDATE oferta_solicitud SET fecha_propuesta = fecha_propuesta - interval '1 hour'");
+    Callable<HttpResponse<String>> cambiar = () -> ofertar(navegador, idSolicitud, 1, "900.00");
+    Callable<HttpResponse<String>> aceptar = () -> aceptar(cliente, idSolicitud, 1);
+    Future<HttpResponse<String>> primera;
+    Future<HttpResponse<String>> segunda;
+
+    Connection retencion = retenerLaSolicitud();
+    try {
+      primera = enCola(cambiaPrimero ? cambiar : aceptar);
+      esperarAQueSeBloqueen(1);
+      segunda = enCola(cambiaPrimero ? aceptar : cambiar);
+      esperarAQueSeBloqueen(2);
+    } finally {
+      soltar(retencion);
+    }
+
+    assertThat(primera.get().statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(segunda.get().statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
+    assertThat(codigoDeError(segunda.get()))
+        .isEqualTo(cambiaPrimero ? "OFERTA_DESACTUALIZADA" : "TRANSICION_NO_PERMITIDA");
+    assertThat(estadoActualEnBase(idSolicitud)).isEqualTo(cambiaPrimero ? "PENDIENTE" : "ACEPTADA");
+    assertThat(acuerdosEnBase()).isEqualTo(cambiaPrimero ? 0 : 1);
+    assertThat(jdbc.queryForObject("SELECT importe FROM oferta_solicitud", BigDecimal.class))
+        .isEqualByComparingTo(cambiaPrimero ? "900.00" : "750.00");
+  }
+
+  @Test
+  @Timeout(180)
+  void dosPeticionesDeContactoSimultaneasNoAbrenDos() throws Exception {
+    Future<HttpResponse<String>> delCliente;
+    Future<HttpResponse<String>> delPrestador;
+
+    Connection retencion = retenerLaSolicitud();
+    try {
+      delCliente = enCola(() -> pedirContacto(cliente, idSolicitud));
+      esperarAQueSeBloqueen(1);
+      delPrestador = enCola(() -> pedirContacto(navegador, idSolicitud));
+      esperarAQueSeBloqueen(2);
+    } finally {
+      soltar(retencion);
+    }
+
+    assertThat(delCliente.get().statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(codigoDeError(delPrestador.get())).isEqualTo("PETICION_POR_RESPONDER");
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM peticion_contacto", Integer.class))
+        .isOne();
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  @Timeout(180)
   void aceptarYRevocarRespetanElOrdenDelPerfil(boolean revocaPrimero) throws Exception {
     HttpResponse<String> respuesta =
-        competirConRevocacion(revocaPrimero, () -> aceptar(navegador, idSolicitud));
+        competirConRevocacion(revocaPrimero, () -> aceptar(cliente, idSolicitud, 1));
     assertThat(respuesta.statusCode()).isEqualTo(revocaPrimero ? 409 : 200);
     if (revocaPrimero) {
       assertThat(codigoDeError(respuesta)).isEqualTo("TRANSICION_NO_PERMITIDA");
@@ -121,6 +181,7 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
     assertThat(estadoActualEnBase(idSolicitud)).isEqualTo(revocaPrimero ? "CANCELADA" : "ACEPTADA");
     assertThat(ultimoEstadoDelHistorial(idSolicitud)).isEqualTo(estadoActualEnBase(idSolicitud));
     assertThat(cambiosRegistrados(idSolicitud)).isEqualTo(2);
+    assertThat(acuerdosEnBase()).isEqualTo(revocaPrimero ? 0 : 1);
   }
 
   @ParameterizedTest
@@ -166,6 +227,11 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
     }
     assertThat((revocaPrimero ? primera : segunda).get().statusCode()).isEqualTo(200);
     return (revocaPrimero ? segunda : primera).get();
+  }
+
+  private int acuerdosEnBase() {
+    return Objects.requireNonNull(
+        jdbc.queryForObject("SELECT count(*) FROM acuerdo_servicio", Integer.class));
   }
 
   private Connection retenerLaSolicitud() throws SQLException {

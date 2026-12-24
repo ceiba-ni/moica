@@ -150,9 +150,10 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
   }
 
   @Test
-  void elPrestadorAceptaYRechazaUnaPendiente() {
+  void unaPendienteSeContrataOSeRechaza() {
     long aceptada = idDeSolicitud(enviarSolicitud(cliente, idServicio));
-    assertThat(aceptar(navegador, aceptada).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(navegador, cliente, aceptada).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
     assertThat(estadoActualEnBase(aceptada)).isEqualTo("ACEPTADA");
     assertThat(ultimoEstadoDelHistorial(aceptada)).isEqualTo("ACEPTADA");
     assertThat(cambiosRegistrados(aceptada)).isEqualTo(2);
@@ -185,7 +186,7 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
     jdbc.update(
         "UPDATE usuario SET nombre_completo = 'Revisora Privada' WHERE id_usuario = ?", idRevisor);
     long aceptada = idDeSolicitud(enviarSolicitud(cliente, idServicio));
-    assertThat(aceptar(navegador, aceptada).statusCode()).isEqualTo(200);
+    assertThat(contratar(navegador, cliente, aceptada).statusCode()).isEqualTo(200);
     long pendiente = idDeSolicitud(enviarSolicitud(cliente, idServicio));
     long segundoServicio = idDe(crearServicio("Reparación de tuberías"));
     assertThat(activar(segundoServicio).statusCode()).isEqualTo(200);
@@ -234,7 +235,7 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
 
     for (HttpResponse<String> intento :
         List.of(
-            aceptar(navegador, pendiente),
+            aceptar(cliente, pendiente, 1),
             rechazar(navegador, pendiente),
             cancelar(cliente, pendiente))) {
       assertThat(intento.statusCode()).isEqualTo(409);
@@ -265,7 +266,7 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
   }
 
   @Test
-  void revocarSoloLaProfesionalPermiteAceptar() {
+  void revocarSoloLaProfesionalPermiteContratar() {
     NavegadorDePrueba admin = administradora(CORREO_OTRO_ADMIN);
     long id = idDeSolicitud(enviarSolicitud(cliente, idServicio));
     long profesional =
@@ -279,16 +280,17 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
         .isEqualTo(200);
     assertThat(nivelDelPerfil()).isEqualTo("VERIFICADO_BASICO");
     assertThat(cambiosRegistrados(id)).isOne();
-    assertThat(aceptar(navegador, id).statusCode()).isEqualTo(200);
+    assertThat(contratar(navegador, cliente, id).statusCode()).isEqualTo(200);
   }
 
   @Test
   void unaPendienteAntiguaSinBasicaNoPuedeAceptarse() {
     long id = idDeSolicitud(enviarSolicitud(cliente, idServicio));
+    assertThat(ofertar(navegador, id, 0, "750.00").statusCode()).isEqualTo(200);
     jdbc.update(
         "UPDATE perfil_prestador SET nivel_verificacion = 'SIN_VERIFICAR' WHERE id_prestador = ?",
         idDe(CORREO));
-    HttpResponse<String> intento = aceptar(navegador, id);
+    HttpResponse<String> intento = aceptar(cliente, id, 1);
     assertThat(intento.statusCode()).isEqualTo(409);
     assertThat(codigoDeError(intento)).isEqualTo("VERIFICACION_BASICA_REQUERIDA");
     assertThat(cambiosRegistrados(id)).isOne();
@@ -328,7 +330,8 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
   @Test
   void cualquieraDeLosDosCancelaUnaAceptadaConMotivoYElPrestadorLaCompleta() {
     long paraCancelar = idDeSolicitud(enviarSolicitud(cliente, idServicio));
-    assertThat(aceptar(navegador, paraCancelar).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(navegador, cliente, paraCancelar).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
     HttpResponse<String> cancelacion =
         cancelarConMotivo(cliente, paraCancelar, "Ya no necesito la visita.");
     assertThat(cancelacion.statusCode()).isEqualTo(HttpStatus.OK.value());
@@ -337,14 +340,16 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
     assertThat(estadoActualEnBase(paraCancelar)).isEqualTo("CANCELADA");
 
     long paraCompletar = idDeSolicitud(enviarSolicitud(cliente, idServicio));
-    assertThat(aceptar(navegador, paraCompletar).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(navegador, cliente, paraCompletar).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
     HttpResponse<String> delPrestador =
         cancelarConMotivo(navegador, paraCompletar, "No podré asistir esa fecha.");
     assertThat(delPrestador.statusCode()).isEqualTo(HttpStatus.OK.value());
     assertThat(estadoActualEnBase(paraCompletar)).isEqualTo("CANCELADA");
 
     long completada = idDeSolicitud(enviarSolicitud(cliente, idServicio));
-    assertThat(aceptar(navegador, completada).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(navegador, cliente, completada).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
     assertThat(completar(navegador, completada).statusCode()).isEqualTo(HttpStatus.OK.value());
     assertThat(estadoActualEnBase(completada)).isEqualTo("COMPLETADA");
     assertThat(ultimoEstadoDelHistorial(completada)).isEqualTo("COMPLETADA");
@@ -355,8 +360,9 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
   void elActorIncorrectoNoCambiaElEstado() {
     long id = idDeSolicitud(enviarSolicitud(cliente, idServicio));
 
-    assertThat(aceptar(cliente, id).statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
-    assertThat(codigoDeError(aceptar(cliente, id))).isEqualTo("TRANSICION_NO_PERMITIDA");
+    assertThat(codigoDeError(ofertar(cliente, id, 0, "750.00"))).isEqualTo("SIN_OFERTA");
+    assertThat(codigoDeError(aceptar(cliente, id, 1))).isEqualTo("SIN_OFERTA");
+    assertThat(codigoDeError(aceptar(navegador, id, 1))).isEqualTo("SIN_OFERTA");
     assertThat(codigoDeError(rechazar(cliente, id))).isEqualTo("TRANSICION_NO_PERMITIDA");
     assertThat(codigoDeError(cancelar(navegador, id))).isEqualTo("TRANSICION_NO_PERMITIDA");
     assertThat(estadoActualEnBase(id)).isEqualTo("PENDIENTE");
@@ -365,9 +371,9 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
   @Test
   void unEstadoIncorrectoYUnMotivoAusenteSeRechazan() {
     long id = idDeSolicitud(enviarSolicitud(cliente, idServicio));
-    assertThat(aceptar(navegador, id).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(navegador, cliente, id).statusCode()).isEqualTo(HttpStatus.OK.value());
 
-    assertThat(codigoDeError(aceptar(navegador, id))).isEqualTo("TRANSICION_NO_PERMITIDA");
+    assertThat(codigoDeError(aceptar(navegador, id, 1))).isEqualTo("TRANSICION_NO_PERMITIDA");
     assertThat(codigoDeError(rechazar(navegador, id))).isEqualTo("TRANSICION_NO_PERMITIDA");
 
     HttpResponse<String> sinMotivo = cancelar(cliente, id);
@@ -384,26 +390,28 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
   void losEstadosDefinitivosNoSeReabren() {
     long rechazada = idDeSolicitud(enviarSolicitud(cliente, idServicio));
     assertThat(rechazar(navegador, rechazada).statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(codigoDeError(aceptar(navegador, rechazada))).isEqualTo("TRANSICION_NO_PERMITIDA");
+    assertThat(codigoDeError(aceptar(cliente, rechazada, 1))).isEqualTo("TRANSICION_NO_PERMITIDA");
     assertThat(codigoDeError(cancelar(cliente, rechazada))).isEqualTo("TRANSICION_NO_PERMITIDA");
     assertThat(codigoDeError(completar(navegador, rechazada))).isEqualTo("TRANSICION_NO_PERMITIDA");
 
     long cancelada = idDeSolicitud(enviarSolicitud(cliente, idServicio));
     assertThat(cancelar(cliente, cancelada).statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(codigoDeError(aceptar(navegador, cancelada))).isEqualTo("TRANSICION_NO_PERMITIDA");
+    assertThat(codigoDeError(aceptar(cliente, cancelada, 1))).isEqualTo("TRANSICION_NO_PERMITIDA");
 
     long completada = idDeSolicitud(enviarSolicitud(cliente, idServicio));
-    assertThat(aceptar(navegador, completada).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(navegador, cliente, completada).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
     assertThat(completar(navegador, completada).statusCode()).isEqualTo(HttpStatus.OK.value());
     assertThat(codigoDeError(cancelarConMotivo(cliente, completada, "Tarde")))
         .isEqualTo("TRANSICION_NO_PERMITIDA");
   }
 
   @Test
-  void unaCuentaRestringidaConsultaYCancelaPeroNoCreaNiAceptaNiRechazaNiCompleta() {
+  void unaCuentaRestringidaConsultaYCancelaPeroNoCreaNiOfertaNiRechazaNiCompleta() {
     long pendiente = idDeSolicitud(enviarSolicitud(cliente, idServicio));
     long aceptada = idDeSolicitud(enviarSolicitud(cliente, idServicio));
-    assertThat(aceptar(navegador, aceptada).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(navegador, cliente, aceptada).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
 
     restringirCuenta(CORREO_CLIENTE);
     assertThat(cliente.get(RUTA_SOLICITUDES + "/enviadas").statusCode())
@@ -416,19 +424,20 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
     assertThat(cancelarConMotivo(cliente, aceptada, "La cuenta quedó restringida.").statusCode())
         .isEqualTo(HttpStatus.OK.value());
 
-    long paraAceptar =
-        idDeSolicitud(
-            enviarSolicitud(clienteAutenticadoCon("otro.cliente@moica.test"), idServicio));
+    NavegadorDePrueba otroCliente = cuentaAutenticada("otro.cliente@moica.test");
+    long paraAceptar = idDeSolicitud(enviarSolicitud(otroCliente, idServicio));
     restringirCuenta(CORREO);
     assertThat(navegador.get(RUTA_SOLICITUDES + "/recibidas").statusCode())
         .isEqualTo(HttpStatus.OK.value());
-    assertThat(codigoDeError(aceptar(navegador, paraAceptar))).isEqualTo("CUENTA_RESTRINGIDA");
+    assertThat(codigoDeError(ofertar(navegador, paraAceptar, 0, "750.00")))
+        .isEqualTo("CUENTA_RESTRINGIDA");
     assertThat(codigoDeError(rechazar(navegador, paraAceptar))).isEqualTo("CUENTA_RESTRINGIDA");
     assertThat(estadoActualEnBase(paraAceptar)).isEqualTo("PENDIENTE");
     assertThat(cambiosRegistrados(paraAceptar)).isEqualTo(1);
 
     jdbc.update("UPDATE usuario SET estado_cuenta = 'ACTIVA' WHERE correo_electronico = ?", CORREO);
-    assertThat(aceptar(navegador, paraAceptar).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(navegador, otroCliente, paraAceptar).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
     restringirCuenta(CORREO);
     assertThat(codigoDeError(completar(navegador, paraAceptar))).isEqualTo("CUENTA_RESTRINGIDA");
   }
@@ -493,10 +502,6 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
     HttpResponse<String> respuesta = cliente.post(RUTA_SOLICITUDES, pedido);
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
     assertThat(codigoDeError(respuesta)).isEqualTo("VALIDACION");
-  }
-
-  private NavegadorDePrueba clienteAutenticadoCon(String correo) {
-    return cuentaAutenticada(correo);
   }
 
   private long insertarServicioActivoDe(String correo) {

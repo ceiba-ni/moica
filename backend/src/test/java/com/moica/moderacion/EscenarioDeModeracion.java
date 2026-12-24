@@ -43,7 +43,8 @@ public abstract class EscenarioDeModeracion extends EscenarioDeSolicitud {
   /** Una solicitud del cliente del escenario que el prestador aceptó y todavía no cerró. */
   protected long solicitudAceptada() {
     long idSolicitud = idDeSolicitud(enviarSolicitud(cliente, idServicio));
-    assertThat(aceptar(navegador, idSolicitud).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(navegador, cliente, idSolicitud).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
     return idSolicitud;
   }
 

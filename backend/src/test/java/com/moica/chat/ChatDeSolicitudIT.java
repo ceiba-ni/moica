@@ -250,7 +250,8 @@ class ChatDeSolicitudIT extends EscenarioDeChat {
     long propia = solicitudAceptada();
     NavegadorDePrueba otroCliente = cuentaAutenticada(CORREO_TERCERO);
     long ajena = idDeSolicitud(enviarSolicitud(otroCliente, idServicio));
-    assertThat(aceptar(navegador, ajena).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(navegador, otroCliente, ajena).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
     assertThat(enviarMensaje(otroCliente, ajena, "Hilo del otro cliente.").statusCode())
         .isEqualTo(HttpStatus.CREATED.value());
 

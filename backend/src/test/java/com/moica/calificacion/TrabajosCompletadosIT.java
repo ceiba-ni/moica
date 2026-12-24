@@ -96,7 +96,8 @@ class TrabajosCompletadosIT extends EscenarioDeCalificacion {
         .isEqualTo(HttpStatus.OK.value());
 
     long contratada = idDeSolicitud(enviarSolicitud(navegador, servicio));
-    assertThat(aceptar(otro, contratada).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(otro, navegador, contratada).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
     assertThat(completar(otro, contratada).statusCode()).isEqualTo(HttpStatus.OK.value());
   }
 }
