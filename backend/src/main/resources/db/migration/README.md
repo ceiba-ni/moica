@@ -78,7 +78,7 @@ adelantado un rango que todavía no hace falta.
 | `V52__exigir_una_sola_medida_vigente_por_cuenta.sql` | P10B | Índice único parcial `uq_caso_moderacion_medida_vigente_por_cuenta` sobre `caso_moderacion (id_reportado)` donde `id_medida_administrativa_actual` no es nulo: una sola medida vigente por cuenta (D-MOD-03). Sin tablas ni columnas nuevas |
 | `V60__crear_guardados_por_cuenta.sql` | #119 | Tablas `servicio_guardado` y `prestador_guardado`, con clave primaria compuesta por cuenta y elemento —sin duplicados— y FK `CASCADE`: son preferencias sin valor de evidencia |
 | `V90__cargar_taxonomia_de_demostracion.sql` | P5 | Tres categorías de demostración —hogar, belleza y tecnología— con tres subcategorías cada una. No es una taxonomía exhaustiva |
-| `V91__ampliar_catalogo_de_servicios.sql` | #114 | Renombra y mueve lo que cargó `V90` sin cambiar identificadores y completa 11 categorías con 61 subcategorías |
+| `V91__ampliar_catalogo_de_servicios.sql` | #114 | Renombra y mueve lo que cargó `V90`, identificado por categoría original y nombre, sin cambiar identificadores; si el destino está ocupado, deja la fila como estaba. Completa 11 categorías con 61 subcategorías |
 
 ## Volver atrás de `V33` y `V91`
 

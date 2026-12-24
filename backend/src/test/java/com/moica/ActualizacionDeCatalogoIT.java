@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -25,6 +26,102 @@ class ActualizacionDeCatalogoIT {
   @Test
   void v33YV91ReclasificanSinCambiarIdentificadoresNiReferencias(@TempDir Path previas)
       throws IOException {
+    JdbcTemplate jdbc = baseConV90(previas, "actualizacion_de_catalogo");
+    anunciarEnCadaSubcategoria(jdbc);
+    var antes = instantanea(jdbc);
+
+    actualizar(jdbc);
+    assertThat(instantanea(jdbc)).isEqualTo(antes);
+    assertThat(
+            jdbc.queryForList(
+                """
+                SELECT s.nombre || ' > ' || c.nombre || ' > ' || sc.nombre
+                FROM servicio_publicado s
+                JOIN subcategoria_servicio sc USING (id_subcategoria_servicio)
+                JOIN categoria_servicio c USING (id_categoria_servicio)
+                WHERE s.id_categoria_secundaria IS NULL
+                """,
+                String.class))
+        .containsExactlyInAnyOrder(
+            "Plomería > Construcción y reparaciones > Fontanería",
+            "Electricidad > Construcción y reparaciones > Electricidad",
+            "Carpintería > Construcción y reparaciones > Carpintería",
+            "Maquillaje > Belleza y cuidado personal > Maquillaje y estética",
+            "Barbería/peluquería > Belleza y cuidado personal > Peluquería y barbería",
+            "Uñas > Belleza y cuidado personal > Manicura y pedicura",
+            "Reparación de computadoras > Tecnología > Reparación de equipos",
+            "Diseño gráfico > Diseño y audiovisual > Diseño gráfico",
+            "Soporte técnico > Tecnología > Redes y soporte técnico");
+  }
+
+  /** Homónimos en otra categoría y destinos ya ocupados: V31 permite ambos. */
+  @Test
+  void v91NoTocaHomonimosAjenosNiPisaDestinosOcupados(@TempDir Path previas) throws IOException {
+    JdbcTemplate jdbc = baseConV90(previas, "actualizacion_con_ajenos");
+    jdbc.execute(
+        """
+        INSERT INTO categoria_servicio (nombre, descripcion)
+        VALUES ('Tecnología', 'Ajena'), ('Diseño y audiovisual', 'Ajena');
+        INSERT INTO subcategoria_servicio (id_categoria_servicio, nombre)
+        SELECT c.id_categoria_servicio, s.nombre
+        FROM (VALUES
+            ('Belleza y cuidado personal', 'Plomería'),
+            ('Belleza y cuidado personal', 'Diseño gráfico'),
+            ('Belleza y cuidado personal', 'Soporte técnico'),
+            ('Belleza y cuidado personal', 'Maquillaje y estética'),
+            ('Hogar y mantenimiento', 'Fontanería'),
+            ('Diseño y audiovisual', 'Diseño gráfico')) AS s(categoria, nombre)
+        JOIN categoria_servicio c ON c.nombre = s.categoria
+        """);
+    anunciarEnCadaSubcategoria(jdbc);
+    var antes = instantanea(jdbc);
+    var clasificacionAntes = clasificacion(jdbc);
+
+    actualizar(jdbc);
+
+    assertThat(instantanea(jdbc)).isEqualTo(antes);
+    Map<Integer, String> esperada = new LinkedHashMap<>(clasificacionAntes);
+    esperada.replaceAll(
+        (id, ruta) ->
+            switch (ruta) {
+              case "Hogar y mantenimiento > Plomería" -> "Construcción y reparaciones > Plomería";
+              case "Hogar y mantenimiento > Fontanería" ->
+                  "Construcción y reparaciones > Fontanería";
+              case "Hogar y mantenimiento > Electricidad" ->
+                  "Construcción y reparaciones > Electricidad";
+              case "Hogar y mantenimiento > Carpintería" ->
+                  "Construcción y reparaciones > Carpintería";
+              case "Belleza y cuidado personal > Barbería/peluquería" ->
+                  "Belleza y cuidado personal > Peluquería y barbería";
+              case "Belleza y cuidado personal > Uñas" ->
+                  "Belleza y cuidado personal > Manicura y pedicura";
+              case "Tecnología y servicios digitales > Reparación de computadoras" ->
+                  "Tecnología y servicios digitales > Reparación de equipos";
+              case "Tecnología y servicios digitales > Soporte técnico" ->
+                  "Tecnología y servicios digitales > Redes y soporte técnico";
+              default -> ruta;
+            });
+    assertThat(clasificacion(jdbc)).containsAllEntriesOf(esperada);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT descripcion FROM categoria_servicio WHERE descripcion = 'Ajena'",
+                String.class))
+        .hasSize(2);
+  }
+
+  private static Map<Integer, String> clasificacion(JdbcTemplate jdbc) {
+    Map<Integer, String> rutas = new LinkedHashMap<>();
+    jdbc.query(
+        "SELECT sc.id_subcategoria_servicio, c.nombre || ' > ' || sc.nombre"
+            + " FROM subcategoria_servicio sc JOIN categoria_servicio c"
+            + " USING (id_categoria_servicio) ORDER BY 1",
+        fila -> {
+          rutas.put(fila.getInt(1), fila.getString(2));
+        });
+    return rutas;
+  }
+
+  private static JdbcTemplate baseConV90(Path previas, String base) throws IOException {
     for (Resource migracion :
         new PathMatchingResourcePatternResolver().getResources("classpath:db/migration/V*.sql")) {
       String nombre = Objects.requireNonNull(migracion.getFilename());
@@ -38,16 +135,29 @@ class ActualizacionDeCatalogoIT {
     new JdbcTemplate(
             new DriverManagerDataSource(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()))
-        .execute("CREATE DATABASE actualizacion_de_catalogo");
+        .execute("CREATE DATABASE " + base);
     var datos =
         new DriverManagerDataSource(
-            postgres
-                .getJdbcUrl()
-                .replace("/" + postgres.getDatabaseName(), "/actualizacion_de_catalogo"),
+            postgres.getJdbcUrl().replace("/" + postgres.getDatabaseName(), "/" + base),
             postgres.getUsername(),
             postgres.getPassword());
     Flyway.configure().dataSource(datos).locations("filesystem:" + previas).load().migrate();
     JdbcTemplate jdbc = new JdbcTemplate(datos);
+    return jdbc;
+  }
+
+  private static void actualizar(JdbcTemplate jdbc) {
+    var actualizacion =
+        Flyway.configure()
+            .dataSource(Objects.requireNonNull(jdbc.getDataSource()))
+            .locations("classpath:db/migration")
+            .outOfOrder(true)
+            .load()
+            .migrate();
+    assertThat(actualizacion.migrationsExecuted).isEqualTo(2);
+  }
+
+  private static void anunciarEnCadaSubcategoria(JdbcTemplate jdbc) {
     jdbc.execute(
         """
         INSERT INTO usuario (nombre_completo, correo_electronico, clave_hash)
@@ -75,38 +185,6 @@ class ActualizacionDeCatalogoIT {
         SELECT id_usuario, id_servicio_publicado FROM usuario, servicio_publicado
         WHERE nombre_completo = 'Cliente'
         """);
-    var antes = instantanea(jdbc);
-
-    var actualizacion =
-        Flyway.configure()
-            .dataSource(datos)
-            .locations("classpath:db/migration")
-            .outOfOrder(true)
-            .load()
-            .migrate();
-
-    assertThat(actualizacion.migrationsExecuted).isEqualTo(2);
-    assertThat(instantanea(jdbc)).isEqualTo(antes);
-    assertThat(
-            jdbc.queryForList(
-                """
-                SELECT s.nombre || ' > ' || c.nombre || ' > ' || sc.nombre
-                FROM servicio_publicado s
-                JOIN subcategoria_servicio sc USING (id_subcategoria_servicio)
-                JOIN categoria_servicio c USING (id_categoria_servicio)
-                WHERE s.id_categoria_secundaria IS NULL
-                """,
-                String.class))
-        .containsExactlyInAnyOrder(
-            "Plomería > Construcción y reparaciones > Fontanería",
-            "Electricidad > Construcción y reparaciones > Electricidad",
-            "Carpintería > Construcción y reparaciones > Carpintería",
-            "Maquillaje > Belleza y cuidado personal > Maquillaje y estética",
-            "Barbería/peluquería > Belleza y cuidado personal > Peluquería y barbería",
-            "Uñas > Belleza y cuidado personal > Manicura y pedicura",
-            "Reparación de computadoras > Tecnología > Reparación de equipos",
-            "Diseño gráfico > Diseño y audiovisual > Diseño gráfico",
-            "Soporte técnico > Tecnología > Redes y soporte técnico");
   }
 
   private static List<List<Map<String, Object>>> instantanea(JdbcTemplate jdbc) {
