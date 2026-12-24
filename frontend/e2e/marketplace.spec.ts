@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import {
   crearPrestadorApi,
@@ -8,6 +8,14 @@ import {
   identificadorUnico,
   iniciarSesionEnPagina,
 } from './support';
+
+async function proponer(pagina: Page, boton: string, importe: string) {
+  await pagina.getByRole('button', { name: boton }).click();
+  await pagina.getByLabel('Importe en córdobas').fill(importe);
+  await pagina.getByLabel('Fecha y hora del servicio').fill('2099-01-20T09:00');
+  await pagina.getByLabel('Qué incluye').fill('Cambiar el sifón y sellar la fuga.');
+  await pagina.getByRole('button', { name: 'Enviar oferta' }).click();
+}
 
 test.describe('Recorrido principal del marketplace', () => {
   let servicio: ServicioE2E;
@@ -34,7 +42,9 @@ test.describe('Recorrido principal del marketplace', () => {
     await contexto.close();
   });
 
-  test('explora, solicita, acepta, conversa, completa, califica y reporta', async ({ browser }) => {
+  test('explora, solicita, conversa, negocia, contrata, completa, califica y reporta', async ({
+    browser,
+  }) => {
     const clienteContexto = await browser.newContext();
     const clientePage = await clienteContexto.newPage();
     await iniciarSesionEnPagina(clientePage, cliente);
@@ -70,13 +80,35 @@ test.describe('Recorrido principal del marketplace', () => {
       .getByRole('link', { name: new RegExp(servicio.nombreServicio) })
       .first()
       .click();
-    await prestadorPage.getByRole('button', { name: 'Aceptar' }).click();
-    await prestadorPage.getByRole('button', { name: 'Sí, aceptar' }).click();
+
+    // Conversar antes de contratar: lo pide uno y lo autoriza el otro. No revela los contactos.
+    await prestadorPage.getByRole('button', { name: 'Pedir conversar' }).click();
+    await expect(prestadorPage.getByText(/Le pediste conversar a/)).toBeVisible();
+    await clientePage.reload();
+    await clientePage.getByRole('button', { name: 'Abrir el chat' }).click();
+    await expect(clientePage.getByRole('textbox', { name: 'Mensaje', exact: true })).toBeVisible();
     await expect(
-      prestadorPage.locator('header').getByText('Aceptada', { exact: true })
+      clientePage.locator('header').getByText('Pendiente', { exact: true })
     ).toBeVisible();
+    await expect(clientePage.getByRole('heading', { name: /^Contactos de/ })).toHaveCount(0);
+
+    // C$800, contraoferta de C$700 y última de C$750.
+    await proponer(prestadorPage, 'Enviar una oferta', '800');
+    await expect(prestadorPage.getByText(/Tu oferta espera la respuesta/)).toBeVisible();
+    await expect(prestadorPage.getByRole('button', { name: 'Aceptar oferta' })).toHaveCount(0);
+    await clientePage.reload();
+    await proponer(clientePage, 'Contraofertar', '700');
+    await expect(clientePage.getByText(/Tu oferta espera la respuesta/)).toBeVisible();
+    await prestadorPage.reload();
+    await proponer(prestadorPage, 'Contraofertar', '750');
+    await expect(prestadorPage.getByText(/Tu oferta espera la respuesta/)).toBeVisible();
 
     await clientePage.reload();
+    await clientePage.getByRole('button', { name: 'Aceptar oferta' }).click();
+    await clientePage.getByRole('button', { name: 'Sí, contratar' }).click();
+    const acuerdo = clientePage.getByRole('region', { name: 'Acuerdo' });
+    await expect(acuerdo).toContainText('C$750');
+    await expect(acuerdo).toContainText('20 de enero de 2099');
     await expect(
       clientePage.locator('header').getByText('Aceptada', { exact: true })
     ).toBeVisible();

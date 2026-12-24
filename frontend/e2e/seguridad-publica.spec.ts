@@ -26,7 +26,7 @@ test('Seguridad en Moica sin sesión: pie, recarga, historial, teclado y ajustes
 
   // Con teclado: el primer salto interno recibe foco visible y lleva a su apartado.
   const salto = page.getByRole('link', { name: 'Si algo sale mal' });
-  await page.getByRole('link', { name: 'Al aceptar' }).focus();
+  await page.getByRole('link', { name: 'Antes y después de contratar' }).focus();
   await page.keyboard.press('Tab');
   await expect(salto).toBeFocused();
   await expect(salto).toHaveCSS('outline-style', 'solid');

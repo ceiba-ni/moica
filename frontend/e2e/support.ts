@@ -128,6 +128,30 @@ export async function activarSegundoFactorApi(cuenta: CuentaE2E): Promise<string
   return activacion.claveManual;
 }
 
+const OFERTA_E2E = {
+  revisionVista: 0,
+  importe: 450,
+  unidadPrecio: 'TRABAJO',
+  alcance: 'Revisar la instalación y dejarla funcionando.',
+  fechaServicio: '2099-01-20T09:00:00-06:00',
+};
+
+/** El precio que tendría delante quien solicita: solo los campos económicos. */
+async function precioPublicado(api: APIRequestContext, idServicio: number) {
+  const servicio = (await consultar(api, `/api/servicios/${idServicio}`)) as Record<
+    string,
+    unknown
+  >;
+  return {
+    precioReferencia: servicio.precioReferencia,
+    moneda: servicio.moneda,
+    modalidadPrecio: servicio.modalidadPrecio,
+    unidadPrecio: servicio.unidadPrecio,
+    unidadPersonalizada: servicio.unidadPersonalizada,
+    precioNegociable: servicio.precioNegociable,
+  };
+}
+
 export async function crearCasoModeracionApi(prefijo: string) {
   const servicio = await crearPrestadorApi(`caso-${prefijo}`);
   const apiCliente = await request.newContext({ baseURL });
@@ -153,6 +177,7 @@ export async function crearCasoModeracionApi(prefijo: string) {
     idMunicipio,
     indicacionUbicacion: 'Barrio E2E, casa con portón azul.',
     fechaPreferida: null,
+    precioVisto: await precioPublicado(apiCliente, servicio.idServicio),
   })) as { idSolicitudServicio: number };
   await apiCliente.dispose();
 
@@ -161,13 +186,19 @@ export async function crearCasoModeracionApi(prefijo: string) {
   await mutar(
     apiPrestador,
     'POST',
-    `/api/solicitudes/${solicitud.idSolicitudServicio}/aceptacion`,
-    {}
+    `/api/solicitudes/${solicitud.idSolicitudServicio}/oferta`,
+    OFERTA_E2E
   );
   await apiPrestador.dispose();
 
   const apiClienteActivo = await request.newContext({ baseURL });
   await iniciarSesion(apiClienteActivo, cliente);
+  await mutar(
+    apiClienteActivo,
+    'POST',
+    `/api/solicitudes/${solicitud.idSolicitudServicio}/aceptacion`,
+    { revision: 1 }
+  );
   await mutar(
     apiClienteActivo,
     'POST',
@@ -214,6 +245,7 @@ export async function crearSolicitudPendienteApi(servicio: ServicioE2E) {
     idMunicipio,
     indicacionUbicacion: 'Zona responsive.',
     fechaPreferida: null,
+    precioVisto: await precioPublicado(api, servicio.idServicio),
   })) as { idSolicitudServicio: number };
   await api.dispose();
   return { cliente, idSolicitud: solicitud.idSolicitudServicio };
