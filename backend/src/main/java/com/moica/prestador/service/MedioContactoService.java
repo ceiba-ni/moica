@@ -10,6 +10,8 @@ import com.moica.prestador.entity.MedioContactoPrestador;
 import com.moica.prestador.repository.MedioContactoPrestadorRepository;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -110,10 +112,10 @@ public class MedioContactoService {
    * Los contactos de un prestador, en su orden de visualización, para revelarlos a un tercero
    * autorizado.
    *
-   * <p>No lleva sesión a propósito: **no autoriza nada**. Quien lo llama ya comprobó una de las dos
-   * vías: el cliente participante de una solicitud contratada, o un perfil público visible cuyo
-   * prestador eligió mostrarlos siempre. Llamarlo sin esa comprobación sería revelar contactos de
-   * cualquier prestador.
+   * <p>No lleva sesión a propósito: **no autoriza nada**. Quien lo llama ya comprobó que el sujeto
+   * es el cliente participante de una solicitud contratada. Llamarlo sin esa comprobación sería
+   * revelar contactos de cualquier prestador. La otra vía, el perfil público, decide su permiso en
+   * {@link #publicadosPor}.
    */
   @Transactional(readOnly = true)
   public List<ContactoRevelado> revelarContactosDe(Long idPrestador) {
@@ -122,6 +124,20 @@ public class MedioContactoService {
         .stream()
         .map(ContactoRevelado::de)
         .toList();
+  }
+
+  /**
+   * Los contactos que un prestador eligió mostrar en su perfil público, o vacío si no los publica.
+   *
+   * <p>El permiso y los datos salen de la misma lectura: en cuanto se confirma que son privados,
+   * ninguna petición en curso puede publicar los que haya ni los que se agreguen después.
+   */
+  @Transactional(readOnly = true)
+  public Optional<List<ContactoRevelado>> publicadosPor(Long idPrestador) {
+    List<MedioContactoPrestador> filas = repositorio.buscarPublicados(idPrestador);
+    return filas.isEmpty()
+        ? Optional.empty()
+        : Optional.of(filas.stream().filter(Objects::nonNull).map(ContactoRevelado::de).toList());
   }
 
   private List<MedioContactoPrestador> contactosDe(UsuarioAutenticado sujeto) {

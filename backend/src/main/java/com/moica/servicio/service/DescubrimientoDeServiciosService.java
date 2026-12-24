@@ -155,9 +155,7 @@ public class DescubrimientoDeServiciosService {
         publicados,
         reputacion,
         solicitudes.trabajosCompletadosDe(idPrestador),
-        perfiles.publicaSusContactos(idPrestador)
-            ? contactos.revelarContactosDe(idPrestador)
-            : null);
+        contactos.publicadosPor(idPrestador).orElse(null));
   }
 
   /** La tarjeta de un servicio solo mientras el público pueda verlo. */
