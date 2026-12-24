@@ -163,6 +163,18 @@ describe('un clic hecho mientras se revalida la sesión', () => {
     await waitFor(() => expect(ubicacion()).toBe('PUSH /panel'));
   });
 
+  it('volver dispara también la visibilidad: un segundo aviso en vuelo no pierde el clic', async () => {
+    const persona = userEvent.setup();
+    const { control, soltar } = await volverConElAccesoALaVista();
+
+    await persona.click(control);
+    fireEvent(window, new Event('visibilitychange'));
+    recuperarElFoco();
+    soltar();
+
+    await waitFor(() => expect(ubicacion()).toBe('PUSH /panel'));
+  });
+
   it('cambiar de cuenta cancela el clic', async () => {
     const persona = userEvent.setup();
     const { control, soltar } = await volverConElAccesoALaVista();
