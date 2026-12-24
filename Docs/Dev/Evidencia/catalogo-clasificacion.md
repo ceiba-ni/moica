@@ -61,8 +61,21 @@ Cada servicio tiene una categoría principal con subcategoría y, si quiere, una
 
 - **Tipo:** manual
 - **Pasos:**
-  1. Publicar fotografía de bodas en Diseño y audiovisual con Eventos como secundaria, editarla y buscarla por ambas.
-- **Origen:** pendiente
-- **Revisión probada:** pendiente
-- **Resultado observado:** pendiente
-- **Evidencia:** pendiente
+  1. Publicar «Fotografía de bodas» en Diseño y audiovisual → Fotografía con Eventos como secundaria, eligiéndola con el teclado.
+  2. Cambiar, retirar y volver a añadir la secundaria; cambiar la principal e intentar guardar sin subcategoría.
+  3. Explorar ambas categorías, filtrar por subcategoría, abrir el detalle y cortar la carga del catálogo para reintentar.
+- **Origen:** ejecutada
+- **Revisión probada:** afe2f35
+- **Entorno:** stack Docker propio con datos ficticios, Chromium guiado por un script de Playwright; 390×844, 820×1180 y 1440×900
+- **Resultado observado:** Todos los pasos correctos y sin desborde horizontal en los tres tamaños.
+- **Evidencia:** El servicio aparece una vez en cada categoría, el filtro por una subcategoría de Eventos no lo devuelve y el catálogo se recupera al reintentar. Capturas adjuntas en el PR #155.
+
+### C6 · El asistente no publica hasta que se confirma
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/publicacion-de-servicio.spec.ts` › `publicar espera a la confirmación y guarda la categoría secundaria`
+- **Origen:** ejecutada
+- **Revisión probada:** afe2f35
+- **Entorno:** el de C5
+- **Resultado observado:** Falló antes del arreglo (el aviso de servicio creado aparecía al pulsar «Siguiente» en Precio) y pasó después.
+- **Evidencia:** El fallo es anterior a #114: React reutilizaba el botón y lo convertía en `submit` durante el clic.
