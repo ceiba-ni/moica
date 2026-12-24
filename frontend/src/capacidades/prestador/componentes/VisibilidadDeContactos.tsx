@@ -22,7 +22,7 @@ export default function VisibilidadDeContactos({ perfil }: { perfil: PerfilPrest
   const elegida = cambio.isPending ? cambio.variables : perfil.visibilidadContactos;
 
   return (
-    <fieldset className={propios.grupoDeVisibilidad} disabled={cambio.isPending}>
+    <fieldset className={propios.grupoDeVisibilidad} aria-busy={cambio.isPending}>
       <legend className={propios.etiqueta}>¿Quién puede ver tus medios de contacto?</legend>
       {OPCIONES.map((opcion) => (
         <label key={opcion.valor} className={propios.opcionDeTipo}>
@@ -31,7 +31,12 @@ export default function VisibilidadDeContactos({ perfil }: { perfil: PerfilPrest
             name="visibilidad-contactos"
             value={opcion.valor}
             checked={elegida === opcion.valor}
-            onChange={() => cambio.mutate(opcion.valor)}
+            onChange={() => {
+              // Sin `disabled`: deshabilitarlo al guardar le quitaría el foco a quien usa teclado.
+              if (!cambio.isPending) {
+                cambio.mutate(opcion.valor);
+              }
+            }}
           />
           <span>
             <strong>{opcion.titulo}</strong>

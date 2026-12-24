@@ -363,6 +363,10 @@
   background-color: var(--color-primary-50);
 }
 
+.opcionDeTipo:has(input:checked) .pista {
+  color: var(--color-neutral-800);
+}
+
 .opcionDeTipo input {
   accent-color: var(--color-primary-500);
 }

@@ -262,6 +262,8 @@ describe('Perfil de prestador', () => {
     await waitFor(() =>
       expect(screen.getByRole('radio', { name: /Cualquiera que vea mi perfil/ })).toBeChecked()
     );
+    // Guardar no le quita el foco a quien la eligió con el teclado.
+    expect(screen.getByRole('radio', { name: /Cualquiera que vea mi perfil/ })).toHaveFocus();
   });
 
   it('si no se pudo guardar la visibilidad, sigue marcada la que vale', async () => {
