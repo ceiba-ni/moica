@@ -12,7 +12,7 @@ Cada servicio tiene una categoría principal con subcategoría y, si quiere, una
 - **PR:** #155
 - **Rama inicial:** feature/catalogo-clasificacion
 - **Decisión:** D-CAT-01
-- **Base verificada:** b3d7534
+- **Base verificada:** 3d858f1
 - **Sustituye:** ninguna
 
 ## Controles
@@ -109,3 +109,23 @@ Cada servicio tiene una categoría principal con subcategoría y, si quiere, una
 - **Entorno:** el de C6
 - **Resultado observado:** Falló contra el formulario anterior y pasa con el nuevo, junto con C6 (2 de 2).
 - **Evidencia:** Capturas de fallo del catálogo, foco en paso y en error y alta guardada a 390×844, 820×1180 y 1440×900, sin desborde horizontal; se adjuntan al PR #155 al publicar estos commits.
+
+### C10 · La clasificación sin guardar sobrevive a las recargas del servicio
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/servicio/paginas/ClasificacionSinGuardar.test.tsx` › `un cambio real de la clasificación guardada sí se refleja, también la categoría`
+- **Origen:** ejecutada
+- **Revisión probada:** b36f30c
+- **Entorno:** Windows, Vitest; además formato, lint, tipos y build sobre develop 3d858f1 ya incorporado
+- **Resultado observado:** Contra el formulario de 139ffd9 fallaron 9 de las 10 pruebas del archivo; la del catálogo que falla y vuelve no esperaba entonces a que se pintara el error. Con el formulario corregido pasan las 10. Suite completa del frontend: 662 de 662.
+- **Evidencia:** Corrige el cambio pedido en la revisión de #155. Activar, desactivar, subir, reordenar, describir o eliminar imágenes, una recarga sin cambios y un catálogo que falla y vuelve conservan subcategoría y secundaria sin enviarlas; después se guardan. Un cambio real de lo guardado sí se refleja y otro servicio no hereda la elección.
+
+### C11 · Activar y tocar imágenes antes de guardar, en Chromium
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/publicacion-de-servicio.spec.ts` › `editar: activar y tocar imágenes no pisa la clasificación sin guardar`
+- **Origen:** ejecutada
+- **Revisión probada:** b36f30c
+- **Entorno:** stack Docker propio con datos ficticios, Chromium; las imágenes se simulan porque el stack no tiene R2
+- **Resultado observado:** Contra la interfaz de 139ffd9 falló al desactivar (la subcategoría volvía a la guardada) y con la corrección pasa. Suite completa: 46 de 46.
+- **Evidencia:** El servidor no cambia la clasificación hasta pulsar «Guardar cambios generales» y la elegida sigue tras recargar la página. Capturas del caso inactivo → activar, antes y después, a 375, 768 y 1280 px de ancho, sin desborde horizontal.
