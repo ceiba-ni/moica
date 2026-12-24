@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { defaultScheduler, notifyManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -117,6 +117,7 @@ describe('La clasificación elegida y sin guardar sobrevive a las recargas del s
   });
 
   afterEach(() => {
+    notifyManager.setScheduler(defaultScheduler);
     vi.unstubAllGlobals();
   });
 
@@ -180,15 +181,19 @@ describe('La clasificación elegida y sin guardar sobrevive a las recargas del s
     const { cliente } = abrir();
     await elegir(persona);
 
-    await cliente.refetchQueries();
-    api.responder(CATALOGO, { estado: 503, cuerpo: cuerpoDeError(503, 'NO_DISPONIBLE', 'Caído') });
-    await cliente.refetchQueries();
-    // Deja que React pinte el catálogo en error antes de recuperarlo.
-    await act(() => new Promise((listo) => setTimeout(listo, 20)));
-    api.responder(CATALOGO, { estado: 200, cuerpo: catalogoDeCategoriasDeEjemplo() });
-    await cliente.refetchQueries();
+    // Con las notificaciones síncronas, `act` sale con cada recarga ya pintada y sus efectos
+    // ejecutados: el formulario ve de verdad el catálogo en error antes de recuperarlo.
+    notifyManager.setScheduler((avisar) => avisar());
+    const recargar = () => act(() => cliente.refetchQueries());
+    const estadoDelCatalogo = () => cliente.getQueryState(['catalogo', 'categorias'])?.status;
 
-    await waitFor(() => expect(cliente.isFetching()).toBe(0));
+    await recargar();
+    api.responder(CATALOGO, { estado: 503, cuerpo: cuerpoDeError(503, 'NO_DISPONIBLE', 'Caído') });
+    await recargar();
+    expect(estadoDelCatalogo()).toBe('error');
+    api.responder(CATALOGO, { estado: 200, cuerpo: catalogoDeCategoriasDeEjemplo() });
+    await recargar();
+    expect(estadoDelCatalogo()).toBe('success');
     expect(subcategoria()).toHaveValue('2');
     expect(secundaria()).toHaveValue('3');
   });
@@ -209,6 +214,24 @@ describe('La clasificación elegida y sin guardar sobrevive a las recargas del s
     await waitFor(() => expect(screen.getByLabelText('Categoría')).toHaveValue('2'));
     expect(subcategoria()).toHaveValue('4');
     expect(secundaria()).toHaveValue('1');
+  });
+
+  it('la categoría elegida no reaparece si la guardada cambia y vuelve (A→B→A)', async () => {
+    const persona = userEvent.setup();
+    detalle();
+    const { cliente } = abrir();
+    await elegir(persona);
+    const categoria = () => screen.getByLabelText('Categoría');
+    await persona.selectOptions(categoria(), '3');
+
+    detalle({ idCategoriaServicio: 2, idSubcategoriaServicio: 4 } as unknown as Partial<Servicio>);
+    await cliente.refetchQueries();
+    await waitFor(() => expect(categoria()).toHaveValue('2'));
+
+    detalle();
+    await cliente.refetchQueries();
+    await waitFor(() => expect(subcategoria()).toHaveValue('1'));
+    expect(categoria()).toHaveValue('1');
   });
 
   it('si solo cambia la secundaria guardada, conserva la subcategoría elegida', async () => {

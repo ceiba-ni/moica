@@ -737,12 +737,19 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
   } = formulario;
 
   const descripcion = useWatch({ control, name: 'descripcion' }) ?? '';
-  // La categoría elegida vale mientras no cambie la guardada sobre la que se eligió.
-  const [eleccion, setEleccion] = useState<{ sobre: number; id: string }>();
-  const idCategoria =
-    eleccion?.sobre === servicio.idCategoriaServicio
-      ? eleccion.id
-      : String(servicio.idCategoriaServicio);
+  // La categoría elegida vale mientras no cambie la guardada. Si cambia, se descarta en el mismo
+  // render: aunque después vuelva a la anterior, la elección vieja no reaparece.
+  const [categoria, setCategoria] = useState({
+    guardada: servicio.idCategoriaServicio,
+    id: String(servicio.idCategoriaServicio),
+  });
+  if (categoria.guardada !== servicio.idCategoriaServicio) {
+    setCategoria({
+      guardada: servicio.idCategoriaServicio,
+      id: String(servicio.idCategoriaServicio),
+    });
+  }
+  const idCategoria = categoria.id;
   const idCategoriaSecundaria = useWatch({ control, name: 'idCategoriaSecundaria' });
 
   const subcategorias = useMemo(() => {
@@ -853,7 +860,7 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
               className={propios.selectAsistente}
               value={idCategoria}
               onChange={(evento) => {
-                setEleccion({ sobre: servicio.idCategoriaServicio, id: evento.target.value });
+                setCategoria({ guardada: servicio.idCategoriaServicio, id: evento.target.value });
                 // Una subcategoría de la categoría anterior ya no es válida.
                 setValue('idSubcategoriaServicio', '');
                 if (evento.target.value === idCategoriaSecundaria) {
