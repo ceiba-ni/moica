@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useWatch, type UseFormRegisterReturn } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 
 import { ErrorDeApi } from '../../../comun/api';
@@ -28,12 +28,13 @@ import {
 } from '../hooks/useServiciosPropios';
 import propios from '../paginas/servicios.module.css';
 import { RUTA_SERVICIOS } from '../rutas';
-import type { ServicioPropio } from '../tipos';
+import type { CategoriaDeServicio, ServicioPropio } from '../tipos';
 import CamposDePrecio from './CamposDePrecio';
 import IndicadorDePasos, { type PasoDePublicacion } from './IndicadorDePasos';
 
 const MAXIMO_DE_DESCRIPCION = 3000;
 const LARGO_DEL_EXTRACTO = 160;
+const PISTA_DE_CATEGORIA = 'Si ningún oficio encaja, elegí «Otros» dentro de la categoría.';
 
 /**
  * Formulario para crear o editar un servicio publicado.
@@ -42,7 +43,8 @@ const LARGO_DEL_EXTRACTO = 160;
  * datos generales en una tarjeta: el prestador ya tiene el dato y solo ajusta
  * campos sueltos.
  *
- * La categoría solo filtra el segundo selector; lo que se envía es la subcategoría.
+ * La categoría principal solo filtra el selector de subcategoría, que es lo que se envía. La
+ * secundaria es opcional, distinta de la principal y sin subcategoría.
  * El precio completo vive en `CamposDePrecio`, igual para publicar y para editar.
  */
 export default function FormularioDeServicio({
@@ -89,6 +91,7 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
       nombre: '',
       descripcion: '',
       idSubcategoriaServicio: '',
+      idCategoriaSecundaria: '',
       modalidadPrecio: '',
       precioReferencia: '',
       unidadPrecio: '',
@@ -109,6 +112,7 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
   const nombre = useWatch({ control, name: 'nombre' });
   const descripcion = useWatch({ control, name: 'descripcion' });
   const idSubcategoriaServicio = useWatch({ control, name: 'idSubcategoriaServicio' });
+  const idCategoriaSecundaria = useWatch({ control, name: 'idCategoriaSecundaria' });
   const lecturaDelPrecio = leerPrecio(useWatch({ control }) as CamposDeServicio);
 
   const subcategorias = useMemo(() => {
@@ -124,6 +128,9 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
 
   const categoriaElegida = (categorias.data ?? []).find(
     (categoria) => String(categoria.idCategoriaServicio) === idCategoria
+  );
+  const secundariaElegida = (categorias.data ?? []).find(
+    (categoria) => String(categoria.idCategoriaServicio) === idCategoriaSecundaria
   );
   const subcategoriaElegida = subcategorias.find(
     (subcategoria) => String(subcategoria.idSubcategoriaServicio) === idSubcategoriaServicio
@@ -304,6 +311,9 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
                   setIdCategoria(evento.target.value);
                   setErrorDeCategoria(undefined);
                   setValue('idSubcategoriaServicio', '');
+                  if (evento.target.value === idCategoriaSecundaria) {
+                    setValue('idCategoriaSecundaria', '');
+                  }
                 }}
                 disabled={categorias.isPending}
               >
@@ -315,7 +325,7 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
                 ))}
               </select>
               <p className={propios.pistaAsistente} id="pista-categoria-servicio">
-                Este listado es de demostración: no pretende cubrir todos los oficios de Managua.
+                {PISTA_DE_CATEGORIA}
               </p>
               {errorDeCategoria !== undefined && (
                 <p className={propios.errorAsistente} id="error-categoria-servicio" role="alert">
@@ -357,6 +367,12 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
               )}
             </div>
           </div>
+          <SelectorDeCategoriaSecundaria
+            categorias={categorias.data ?? []}
+            idPrincipal={idCategoria}
+            error={errors.idCategoriaSecundaria?.message}
+            registro={register('idCategoriaSecundaria')}
+          />
         </div>
       )}
 
@@ -535,6 +551,9 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
               <p className={propios.valorDeResumen}>
                 {textoDeCategoria(categoriaElegida?.nombre, subcategoriaElegida?.nombre)}
               </p>
+              {secundariaElegida !== undefined && (
+                <p className={propios.pistaAsistente}>También en {secundariaElegida.nombre}</p>
+              )}
             </div>
             <div className={propios.filaDeResumen}>
               <p className={propios.etiquetaDeResumen}>Precio</p>
@@ -624,6 +643,7 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
       nombre: servicio.nombre,
       descripcion: servicio.descripcion,
       idSubcategoriaServicio: String(servicio.idSubcategoriaServicio),
+      idCategoriaSecundaria: String(servicio.idCategoriaSecundaria ?? ''),
       modalidadPrecio: servicio.modalidadPrecio,
       precioReferencia: servicio.precioReferencia === null ? '' : String(servicio.precioReferencia),
       unidadPrecio: servicio.unidadPrecio ?? '',
@@ -643,12 +663,10 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
 
   const descripcion = useWatch({ control, name: 'descripcion' }) ?? '';
   const [idCategoria, setIdCategoria] = useState(String(servicio.idCategoriaServicio));
+  const idCategoriaSecundaria = useWatch({ control, name: 'idCategoriaSecundaria' });
 
   const subcategorias = useMemo(() => {
     const lista = categorias.data ?? [];
-    if (idCategoria === '') {
-      return lista.flatMap((categoria) => categoria.subcategorias);
-    }
     return (
       lista.find((categoria) => String(categoria.idCategoriaServicio) === idCategoria)
         ?.subcategorias ?? []
@@ -662,6 +680,7 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
       return;
     }
     setValue('idSubcategoriaServicio', String(servicio.idSubcategoriaServicio));
+    setValue('idCategoriaSecundaria', String(servicio.idCategoriaSecundaria ?? ''));
   }, [categorias.isSuccess, servicio, setValue]);
 
   const enviar = handleSubmit((campos) => {
@@ -734,19 +753,23 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
               id="categoria-servicio"
               className={propios.selectAsistente}
               value={idCategoria}
-              onChange={(evento) => setIdCategoria(evento.target.value)}
+              onChange={(evento) => {
+                setIdCategoria(evento.target.value);
+                // Una subcategoría de la categoría anterior ya no es válida.
+                setValue('idSubcategoriaServicio', '');
+                if (evento.target.value === idCategoriaSecundaria) {
+                  setValue('idCategoriaSecundaria', '');
+                }
+              }}
               disabled={categorias.isPending}
             >
-              <option value="">Todas las categorías de demostración</option>
               {(categorias.data ?? []).map((categoria) => (
                 <option key={categoria.idCategoriaServicio} value={categoria.idCategoriaServicio}>
                   {categoria.nombre}
                 </option>
               ))}
             </select>
-            <p className={propios.pistaAsistente}>
-              Este listado es de demostración: no pretende cubrir todos los oficios de Managua.
-            </p>
+            <p className={propios.pistaAsistente}>{PISTA_DE_CATEGORIA}</p>
           </div>
           <div className={propios.campoAsistente}>
             <label className={propios.etiquetaAsistente} htmlFor="subcategoria-servicio">
@@ -781,6 +804,13 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
             )}
           </div>
         </div>
+
+        <SelectorDeCategoriaSecundaria
+          categorias={categorias.data ?? []}
+          idPrincipal={idCategoria}
+          error={errors.idCategoriaSecundaria?.message}
+          registro={register('idCategoriaSecundaria')}
+        />
 
         <CamposDePrecio
           formulario={formulario}
@@ -833,6 +863,7 @@ const CAMPOS_DEL_FORMULARIO: readonly string[] = [
   'nombre',
   'descripcion',
   'idSubcategoriaServicio',
+  'idCategoriaSecundaria',
   ...CAMPOS_DE_PRECIO,
 ];
 
@@ -844,7 +875,49 @@ function pasoDeCampo(campo: keyof CamposDeServicio): PasoDePublicacion {
   if (campo === 'descripcion') {
     return 2;
   }
-  return campo === 'nombre' || campo === 'idSubcategoriaServicio' ? 1 : 3;
+  return (CAMPOS_DE_PRECIO as readonly string[]).includes(campo) ? 3 : 1;
+}
+
+function SelectorDeCategoriaSecundaria({
+  categorias,
+  idPrincipal,
+  error,
+  registro,
+}: {
+  categorias: CategoriaDeServicio[];
+  idPrincipal: string;
+  error: string | undefined;
+  registro: UseFormRegisterReturn;
+}) {
+  return (
+    <div className={propios.campoAsistente}>
+      <label className={propios.etiquetaAsistente} htmlFor="categoria-secundaria">
+        Categoría secundaria (opcional)
+      </label>
+      <select
+        id="categoria-secundaria"
+        className={propios.selectAsistente}
+        aria-invalid={error !== undefined}
+        aria-describedby="pista-categoria-secundaria"
+        {...registro}
+      >
+        <option value="">Ninguna</option>
+        {categorias
+          .filter((categoria) => String(categoria.idCategoriaServicio) !== idPrincipal)
+          .map((categoria) => (
+            <option key={categoria.idCategoriaServicio} value={categoria.idCategoriaServicio}>
+              {categoria.nombre}
+            </option>
+          ))}
+      </select>
+      <p
+        className={error === undefined ? propios.pistaAsistente : propios.errorAsistente}
+        id="pista-categoria-secundaria"
+      >
+        {error ?? 'Tu servicio también aparecerá al explorar esa categoría.'}
+      </p>
+    </div>
+  );
 }
 
 function textoOVacio(valor: string): string {

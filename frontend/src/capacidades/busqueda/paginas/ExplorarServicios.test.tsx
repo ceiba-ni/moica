@@ -252,6 +252,23 @@ describe('Explorar servicios', () => {
     expect(api.ultima('GET /api/servicios?texto=fuga&idCategoria=1&idMunicipio=3')).toBeDefined();
   });
 
+  it('filtra por una subcategoría de la categoría elegida', async () => {
+    const persona = userEvent.setup();
+    api.responder('GET /api/servicios', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/servicios?idCategoria=1', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/servicios?idCategoria=1&idSubcategoria=1', {
+      estado: 200,
+      cuerpo: [servicioPublicoDeEjemplo()],
+    });
+    renderizarConProveedores(<App />, '/explorar');
+    expect(screen.queryByLabelText('Subcategoría')).not.toBeInTheDocument();
+
+    await persona.click(await screen.findByRole('button', { name: 'Hogar y mantenimiento' }));
+    await persona.selectOptions(screen.getByLabelText('Subcategoría'), '1');
+
+    expect(await screen.findByRole('heading', { name: 'Reparación de fugas' })).toBeVisible();
+  });
+
   it('lista solo las categorías del catálogo, sin lista de respaldo', async () => {
     api.responder('GET /api/servicios', { estado: 200, cuerpo: [] });
 

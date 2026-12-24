@@ -57,6 +57,8 @@ export interface ResumenPublicoDeServicio extends PrecioPublicado {
   nombreCategoria: string;
   idSubcategoriaServicio: number;
   nombreSubcategoria: string;
+  idCategoriaSecundaria: number | null;
+  nombreCategoriaSecundaria: string | null;
   imagenPrincipal: ImagenPublicaDeServicio | null;
   prestador: PrestadorPublico;
   reputacionPrestador: ReputacionPorRol;
@@ -70,6 +72,8 @@ export interface DetallePublicoDeServicio extends PrecioPublicado {
   nombreCategoria: string;
   idSubcategoriaServicio: number;
   nombreSubcategoria: string;
+  idCategoriaSecundaria: number | null;
+  nombreCategoriaSecundaria: string | null;
   imagenes: ImagenPublicaDeServicio[];
   admiteContratacion: boolean;
   prestador: PrestadorPublico;
