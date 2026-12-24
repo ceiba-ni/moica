@@ -276,7 +276,7 @@ class ReporteDeParticipanteIT extends EscenarioDeModeracion {
     reportar(cliente, completada);
     reportar(navegador, aceptada);
     // Un reporte rechazado no debe dejar nada a medias.
-    reportar(cliente, solicitudPendiente());
+    assertThat(codigoDeError(reportar(cliente, aceptada))).isEqualTo("REPORTE_DUPLICADO");
 
     assertThat(
             jdbc.queryForObject(
