@@ -32,9 +32,9 @@ class MediosDeContactoIT extends EscenarioDePrestador {
     JsonNode contactos = json(navegador.get(RUTA_CONTACTOS));
 
     assertThat(contactos).hasSize(2);
-    assertThat(contactos.get(0).get("contenido").asText()).isEqualTo("WhatsApp 8888-8888");
+    assertThat(contactos.get(0).get("contenido").asString()).isEqualTo("WhatsApp 8888-8888");
     assertThat(contactos.get(0).get("ordenVisualizacion").asInt()).isZero();
-    assertThat(contactos.get(1).get("contenido").asText()).isEqualTo("taller@moica.test");
+    assertThat(contactos.get(1).get("contenido").asString()).isEqualTo("taller@moica.test");
     assertThat(contactos.get(1).get("ordenVisualizacion").asInt()).isEqualTo(1);
   }
 
@@ -46,7 +46,7 @@ class MediosDeContactoIT extends EscenarioDePrestador {
         navegador.put(RUTA_CONTACTOS + "/" + id, Map.of("contenido", "5555-5555"));
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(respuesta).get("contenido").asText()).isEqualTo("5555-5555");
+    assertThat(json(respuesta).get("contenido").asString()).isEqualTo("5555-5555");
   }
 
   @Test
@@ -71,9 +71,9 @@ class MediosDeContactoIT extends EscenarioDePrestador {
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
 
     JsonNode contactos = json(navegador.get(RUTA_CONTACTOS));
-    assertThat(contactos.get(0).get("contenido").asText()).isEqualTo("Tercero");
-    assertThat(contactos.get(1).get("contenido").asText()).isEqualTo("Primero");
-    assertThat(contactos.get(2).get("contenido").asText()).isEqualTo("Segundo");
+    assertThat(contactos.get(0).get("contenido").asString()).isEqualTo("Tercero");
+    assertThat(contactos.get(1).get("contenido").asString()).isEqualTo("Primero");
+    assertThat(contactos.get(2).get("contenido").asString()).isEqualTo("Segundo");
   }
 
   @Test

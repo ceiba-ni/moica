@@ -65,7 +65,7 @@ class InicioDeSesionIT extends PruebaDeIntegracionConPostgres {
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CREATED.value());
 
     JsonNode cuerpo = mapeador.readTree(respuesta.body());
-    assertThat(cuerpo.path("usuario").get("correoElectronico").asText()).isEqualTo(CORREO);
+    assertThat(cuerpo.path("usuario").get("correoElectronico").asString()).isEqualTo(CORREO);
     assertThat(cuerpo.path("sesion").get("segundoFactorVerificado").asBoolean()).isFalse();
 
     OffsetDateTime inicio = fechaDeLaSesion("fecha_inicio");
@@ -145,7 +145,7 @@ class InicioDeSesionIT extends PruebaDeIntegracionConPostgres {
     HttpResponse<String> respuesta = iniciarSesion(CORREO, "Moica2026$distinta");
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.UNAUTHORIZED.value());
-    assertThat(mapeador.readTree(respuesta.body()).get("codigo").asText())
+    assertThat(mapeador.readTree(respuesta.body()).get("codigo").asString())
         .isEqualTo("CREDENCIALES_INVALIDAS");
     assertThat(navegador.cookie("moica_sesion")).isEmpty();
     assertThat(cantidadDeSesiones()).isZero();
@@ -166,7 +166,8 @@ class InicioDeSesionIT extends PruebaDeIntegracionConPostgres {
     HttpResponse<String> respuesta = navegador.post(RUTA_SESION, Map.of());
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
-    assertThat(mapeador.readTree(respuesta.body()).get("codigo").asText()).isEqualTo("VALIDACION");
+    assertThat(mapeador.readTree(respuesta.body()).get("codigo").asString())
+        .isEqualTo("VALIDACION");
     assertThat(cantidadDeSesiones()).isZero();
   }
 
@@ -195,6 +196,6 @@ class InicioDeSesionIT extends PruebaDeIntegracionConPostgres {
 
   private String mensajeYCodigo(HttpResponse<String> respuesta) throws Exception {
     JsonNode cuerpo = mapeador.readTree(respuesta.body());
-    return cuerpo.get("codigo").asText() + "|" + cuerpo.get("mensaje").asText();
+    return cuerpo.get("codigo").asString() + "|" + cuerpo.get("mensaje").asString();
   }
 }

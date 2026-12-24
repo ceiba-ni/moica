@@ -29,7 +29,7 @@ class CatalogoDeServiciosIT extends EscenarioDePrestador {
     JsonNode hogar = categoria(categorias, "Hogar y mantenimiento");
     assertThat(nombresDe(hogar.get("subcategorias")))
         .containsExactly("Carpintería", "Electricidad", "Plomería");
-    assertThat(hogar.get("descripcion").asText()).contains("no exhaustiva");
+    assertThat(hogar.get("descripcion").asString()).contains("no exhaustiva");
   }
 
   @Test
@@ -45,14 +45,14 @@ class CatalogoDeServiciosIT extends EscenarioDePrestador {
 
   private static JsonNode categoria(JsonNode categorias, String nombre) {
     return StreamSupport.stream(categorias.spliterator(), false)
-        .filter(nodo -> nombre.equals(nodo.get("nombre").asText()))
+        .filter(nodo -> nombre.equals(nodo.get("nombre").asString()))
         .findFirst()
         .orElseThrow();
   }
 
   private static Iterable<String> nombresDe(JsonNode nodos) {
     return StreamSupport.stream(nodos.spliterator(), false)
-        .map(nodo -> nodo.get("nombre").asText())
+        .map(nodo -> nodo.get("nombre").asString())
         .toList();
   }
 }

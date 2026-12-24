@@ -96,9 +96,9 @@ class AreaAdministrativaIT extends EscenarioDeSeguridad {
     HttpResponse<String> respuesta = navegador.get(RUTA_ADMIN);
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(respuesta).get("correoElectronico").asText()).isEqualTo(CORREO);
-    assertThat(json(respuesta).get("nombreCompleto").asText()).isEqualTo("Persona de Prueba");
-    assertThat(json(respuesta).get("fechaAsignacion").asText()).isNotBlank();
+    assertThat(json(respuesta).get("correoElectronico").asString()).isEqualTo(CORREO);
+    assertThat(json(respuesta).get("nombreCompleto").asString()).isEqualTo("Persona de Prueba");
+    assertThat(json(respuesta).get("fechaAsignacion").asString()).isNotBlank();
   }
 
   @Test
@@ -151,7 +151,7 @@ class AreaAdministrativaIT extends EscenarioDeSeguridad {
         .doesNotContain("SELECT")
         .doesNotContain("Exception");
     assertThat(json(respuesta).get("estado").asInt()).isEqualTo(403);
-    assertThat(json(respuesta).get("ruta").asText()).isEqualTo(RUTA_ADMIN);
+    assertThat(json(respuesta).get("ruta").asString()).isEqualTo(RUTA_ADMIN);
     assertThat(json(respuesta).has("errores")).isFalse();
   }
 }

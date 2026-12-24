@@ -25,11 +25,11 @@ class CalificacionDeSolicitudIT extends EscenarioDeCalificacion {
     HttpResponse<String> respuesta = calificar(cliente, idSolicitud, 5, "Trabajo impecable.");
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CREATED.value());
-    assertThat(json(respuesta).get("rolCalificado").asText()).isEqualTo("PRESTADOR");
+    assertThat(json(respuesta).get("rolCalificado").asString()).isEqualTo("PRESTADOR");
     assertThat(json(respuesta).get("idCalificado").asLong()).isEqualTo(idDe(CORREO));
     assertThat(json(respuesta).get("idCalificador").asLong()).isEqualTo(idDe(CORREO_CLIENTE));
     assertThat(json(respuesta).get("puntuacion").asInt()).isEqualTo(5);
-    assertThat(json(respuesta).get("comentario").asText()).isEqualTo("Trabajo impecable.");
+    assertThat(json(respuesta).get("comentario").asString()).isEqualTo("Trabajo impecable.");
     assertThat(rolEnBase(idSolicitud, idDe(CORREO_CLIENTE))).isEqualTo("PRESTADOR");
   }
 
@@ -40,7 +40,7 @@ class CalificacionDeSolicitudIT extends EscenarioDeCalificacion {
     HttpResponse<String> respuesta = calificar(navegador, idSolicitud, 4, "Todo claro.");
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CREATED.value());
-    assertThat(json(respuesta).get("rolCalificado").asText()).isEqualTo("CLIENTE");
+    assertThat(json(respuesta).get("rolCalificado").asString()).isEqualTo("CLIENTE");
     assertThat(json(respuesta).get("idCalificado").asLong()).isEqualTo(idDe(CORREO_CLIENTE));
     assertThat(rolEnBase(idSolicitud, idDe(CORREO))).isEqualTo("CLIENTE");
   }
@@ -191,7 +191,7 @@ class CalificacionDeSolicitudIT extends EscenarioDeCalificacion {
     HttpResponse<String> respuesta = calificarCon(cliente, idSolicitud, cuerpoManipulado);
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CREATED.value());
-    assertThat(json(respuesta).get("rolCalificado").asText()).isEqualTo("PRESTADOR");
+    assertThat(json(respuesta).get("rolCalificado").asString()).isEqualTo("PRESTADOR");
     assertThat(json(respuesta).get("idCalificado").asLong()).isEqualTo(idDe(CORREO));
     assertThat(json(respuesta).get("idCalificador").asLong()).isEqualTo(idDe(CORREO_CLIENTE));
   }
@@ -202,15 +202,15 @@ class CalificacionDeSolicitudIT extends EscenarioDeCalificacion {
 
     HttpResponse<String> desdeElCliente = leerCalificacion(cliente, idSolicitud);
     assertThat(desdeElCliente.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(desdeElCliente).get("rolCalificado").asText()).isEqualTo("PRESTADOR");
-    assertThat(json(desdeElCliente).get("nombreCalificado").asText())
+    assertThat(json(desdeElCliente).get("rolCalificado").asString()).isEqualTo("PRESTADOR");
+    assertThat(json(desdeElCliente).get("nombreCalificado").asString())
         .isEqualTo("Taller La Esperanza");
     assertThat(json(desdeElCliente).get("puedeCalificar").asBoolean()).isTrue();
     assertThat(json(desdeElCliente).get("calificacionEmitida").isNull()).isTrue();
 
     HttpResponse<String> desdeElPrestador = leerCalificacion(navegador, idSolicitud);
-    assertThat(json(desdeElPrestador).get("rolCalificado").asText()).isEqualTo("CLIENTE");
-    assertThat(json(desdeElPrestador).get("nombreCalificado").asText())
+    assertThat(json(desdeElPrestador).get("rolCalificado").asString()).isEqualTo("CLIENTE");
+    assertThat(json(desdeElPrestador).get("nombreCalificado").asString())
         .isEqualTo("Persona de Prueba");
   }
 
@@ -236,7 +236,7 @@ class CalificacionDeSolicitudIT extends EscenarioDeCalificacion {
 
     assertThat(json(estado).get("puedeCalificar").asBoolean()).isFalse();
     assertThat(json(estado).get("calificacionEmitida").get("puntuacion").asInt()).isEqualTo(4);
-    assertThat(json(estado).get("calificacionEmitida").get("comentario").asText())
+    assertThat(json(estado).get("calificacionEmitida").get("comentario").asString())
         .isEqualTo("Puntual y ordenado.");
     assertThat(json(estado).get("calificacionEmitida").get("fechaCreacion").isNull()).isFalse();
   }

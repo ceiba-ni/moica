@@ -27,10 +27,10 @@ class ReporteDeParticipanteIT extends EscenarioDeModeracion {
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CREATED.value());
     assertThat(json(respuesta).get("idReportado").asLong()).isEqualTo(idDe(CORREO));
-    assertThat(json(respuesta).get("nombreReportado").asText()).isEqualTo("Taller La Esperanza");
-    assertThat(json(respuesta).get("motivo").asText()).isEqualTo(MOTIVO);
-    assertThat(json(respuesta).get("descripcion").asText()).isEqualTo(DESCRIPCION);
-    assertThat(json(respuesta).get("estadoActual").asText()).isEqualTo("ABIERTO");
+    assertThat(json(respuesta).get("nombreReportado").asString()).isEqualTo("Taller La Esperanza");
+    assertThat(json(respuesta).get("motivo").asString()).isEqualTo(MOTIVO);
+    assertThat(json(respuesta).get("descripcion").asString()).isEqualTo(DESCRIPCION);
+    assertThat(json(respuesta).get("estadoActual").asString()).isEqualTo("ABIERTO");
 
     Map<String, Object> caso = casoEnBase(idDeCaso(respuesta));
     assertThat(caso.get("id_reportante")).isEqualTo(idDe(CORREO_CLIENTE));
@@ -45,7 +45,7 @@ class ReporteDeParticipanteIT extends EscenarioDeModeracion {
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CREATED.value());
     assertThat(json(respuesta).get("idReportado").asLong()).isEqualTo(idDe(CORREO_CLIENTE));
-    assertThat(json(respuesta).get("nombreReportado").asText()).isEqualTo("Persona de Prueba");
+    assertThat(json(respuesta).get("nombreReportado").asString()).isEqualTo("Persona de Prueba");
 
     Map<String, Object> caso = casoEnBase(idDeCaso(respuesta));
     assertThat(caso.get("id_reportante")).isEqualTo(idDe(CORREO));
@@ -67,7 +67,7 @@ class ReporteDeParticipanteIT extends EscenarioDeModeracion {
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CREATED.value());
     assertThat(json(respuesta).get("idReportado").asLong()).isEqualTo(idDe(CORREO));
-    assertThat(json(respuesta).get("estadoActual").asText()).isEqualTo("ABIERTO");
+    assertThat(json(respuesta).get("estadoActual").asString()).isEqualTo("ABIERTO");
   }
 
   @Test
@@ -356,7 +356,7 @@ class ReporteDeParticipanteIT extends EscenarioDeModeracion {
     assertThat(json(respuesta).get("solicitudReportable").asBoolean()).isTrue();
     assertThat(json(respuesta).get("puedeReportar").asBoolean()).isTrue();
     assertThat(json(respuesta).get("idReportado").asLong()).isEqualTo(idDe(CORREO));
-    assertThat(json(respuesta).get("nombreReportado").asText()).isEqualTo("Taller La Esperanza");
+    assertThat(json(respuesta).get("nombreReportado").asString()).isEqualTo("Taller La Esperanza");
     assertThat(json(respuesta).get("casoAbierto").isNull()).isTrue();
   }
 
@@ -382,8 +382,8 @@ class ReporteDeParticipanteIT extends EscenarioDeModeracion {
     assertThat(json(respuesta).get("puedeReportar").asBoolean()).isFalse();
     assertThat(json(respuesta).get("casoAbierto").get("idCasoModeracion").asLong())
         .isEqualTo(idCaso);
-    assertThat(json(respuesta).get("casoAbierto").get("motivo").asText()).isEqualTo(MOTIVO);
-    assertThat(json(respuesta).get("casoAbierto").get("estadoActual").asText())
+    assertThat(json(respuesta).get("casoAbierto").get("motivo").asString()).isEqualTo(MOTIVO);
+    assertThat(json(respuesta).get("casoAbierto").get("estadoActual").asString())
         .isEqualTo("ABIERTO");
   }
 

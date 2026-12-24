@@ -171,7 +171,7 @@ class TokenCsrfIT extends EscenarioDeSeguridad {
   void activarCompletarYDesactivarElSegundoFactorRotanElToken() {
     iniciarSesion(navegador);
     String secreto =
-        json(navegador.post(RUTA_SEGUNDO_FACTOR, Map.of())).get("claveManual").asText();
+        json(navegador.post(RUTA_SEGUNDO_FACTOR, Map.of())).get("claveManual").asString();
     String antesDeActivar = token();
 
     exigirRotacion(

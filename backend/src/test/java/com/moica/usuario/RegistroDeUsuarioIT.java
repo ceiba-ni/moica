@@ -60,10 +60,10 @@ class RegistroDeUsuarioIT extends PruebaDeIntegracionConPostgres {
 
     JsonNode cuerpo = mapeador.readTree(respuesta.body());
     assertThat(cuerpo.get("idUsuario").asLong()).isPositive();
-    assertThat(cuerpo.get("nombreCompleto").asText()).isEqualTo("Erving Miranda");
-    assertThat(cuerpo.get("correoElectronico").asText()).isEqualTo("erving@moica.test");
-    assertThat(cuerpo.get("estadoCuenta").asText()).isEqualTo("ACTIVA");
-    assertThat(cuerpo.get("fechaRegistro").asText()).isNotBlank();
+    assertThat(cuerpo.get("nombreCompleto").asString()).isEqualTo("Erving Miranda");
+    assertThat(cuerpo.get("correoElectronico").asString()).isEqualTo("erving@moica.test");
+    assertThat(cuerpo.get("estadoCuenta").asString()).isEqualTo("ACTIVA");
+    assertThat(cuerpo.get("fechaRegistro").asString()).isNotBlank();
 
     String claveHash =
         jdbc.queryForObject(
@@ -105,7 +105,7 @@ class RegistroDeUsuarioIT extends PruebaDeIntegracionConPostgres {
         navegador.post(RUTA, cuerpo("Segunda Persona", "unica@moica.test", CLAVE_VALIDA));
 
     assertThat(repetido.statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
-    assertThat(mapeador.readTree(repetido.body()).get("codigo").asText())
+    assertThat(mapeador.readTree(repetido.body()).get("codigo").asString())
         .isEqualTo("CORREO_YA_REGISTRADO");
   }
 
@@ -126,7 +126,8 @@ class RegistroDeUsuarioIT extends PruebaDeIntegracionConPostgres {
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
     assertThat(camposConError(respuesta)).contains("clave");
-    assertThat(mapeador.readTree(respuesta.body()).get("codigo").asText()).isEqualTo("VALIDACION");
+    assertThat(mapeador.readTree(respuesta.body()).get("codigo").asString())
+        .isEqualTo("VALIDACION");
   }
 
   @Test
@@ -184,7 +185,7 @@ class RegistroDeUsuarioIT extends PruebaDeIntegracionConPostgres {
     HttpResponse<String> respuesta = navegador.post(RUTA, "{ esto no es json");
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
-    assertThat(mapeador.readTree(respuesta.body()).get("mensaje").asText()).isNotBlank();
+    assertThat(mapeador.readTree(respuesta.body()).get("mensaje").asString()).isNotBlank();
   }
 
   @Test

@@ -80,8 +80,8 @@ class SesionProvisionalIT extends EscenarioDeSeguridad {
     assertThat(jwt.getExpiration().toInstant()).isEqualTo(fin.toInstant());
     JsonNode actual = json(navegador.get(RUTA_SESION)).path("sesion");
     assertThat(actual.get("pendienteDeSegundoFactor").asBoolean()).isFalse();
-    assertThat(OffsetDateTime.parse(datos.get("fechaExpiracion").asText())).isEqualTo(fin);
-    assertThat(OffsetDateTime.parse(actual.get("fechaExpiracion").asText())).isEqualTo(fin);
+    assertThat(OffsetDateTime.parse(datos.get("fechaExpiracion").asString())).isEqualTo(fin);
+    assertThat(OffsetDateTime.parse(actual.get("fechaExpiracion").asString())).isEqualTo(fin);
   }
 
   private static void comprobarCookie(HttpResponse<String> inicio, boolean recordarme) {
@@ -359,7 +359,7 @@ class SesionProvisionalIT extends EscenarioDeSeguridad {
         .doesNotContain("SELECT")
         .doesNotContain("Exception");
     assertThat(json(fallo).has("errores")).isFalse();
-    assertThat(json(fallo).get("ruta").asText()).isEqualTo(RUTA_VERIFICACION);
+    assertThat(json(fallo).get("ruta").asString()).isEqualTo(RUTA_VERIFICACION);
   }
 
   /** Deja la cuenta del escenario con el segundo factor activo y devuelve su secreto. */

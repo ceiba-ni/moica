@@ -45,9 +45,9 @@ class ChatDeSolicitudIT extends EscenarioDeChat {
         enviarMensaje(cliente, idSolicitud, "Ya dejé el portón abierto.");
 
     JsonNode mensaje = json(enviado);
-    assertThat(mensaje.get("nombreRemitente").asText()).isEqualTo("Persona de Prueba");
+    assertThat(mensaje.get("nombreRemitente").asString()).isEqualTo("Persona de Prueba");
     assertThat(mensaje.get("idSolicitudServicio").asLong()).isEqualTo(idSolicitud);
-    assertThat(mensaje.get("fechaEnvio").asText()).isNotBlank();
+    assertThat(mensaje.get("fechaEnvio").asString()).isNotBlank();
   }
 
   @Test

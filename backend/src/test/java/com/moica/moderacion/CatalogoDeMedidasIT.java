@@ -79,8 +79,8 @@ class CatalogoDeMedidasIT extends EscenarioDeMedidas {
         crearMedidaCon(admin, "ADVERTENCIA", "Advertencia", (short) 1, null, false);
 
     assertThat(creada.statusCode()).isEqualTo(HttpStatus.CREATED.value());
-    assertThat(json(creada).get("codigo").asText()).isEqualTo("ADVERTENCIA");
-    assertThat(json(creada).get("nombre").asText()).isEqualTo("Advertencia");
+    assertThat(json(creada).get("codigo").asString()).isEqualTo("ADVERTENCIA");
+    assertThat(json(creada).get("nombre").asString()).isEqualTo("Advertencia");
     assertThat(json(creada).get("nivelSeveridad").asInt()).isEqualTo(1);
     assertThat(json(creada).get("estadoCuentaResultante").isNull()).isTrue();
     assertThat(json(creada).get("requiereFechaFin").asBoolean()).isFalse();
@@ -96,7 +96,7 @@ class CatalogoDeMedidasIT extends EscenarioDeMedidas {
         crearMedidaCon(admin, " advertencia ", "Advertencia", (short) 1, null, false);
 
     assertThat(creada.statusCode()).isEqualTo(HttpStatus.CREATED.value());
-    assertThat(json(creada).get("codigo").asText()).isEqualTo("ADVERTENCIA");
+    assertThat(json(creada).get("codigo").asString()).isEqualTo("ADVERTENCIA");
 
     HttpResponse<String> conEspacios =
         crearMedidaCon(admin, "CON ESPACIO", "Otra", (short) 1, null, false);
@@ -179,9 +179,9 @@ class CatalogoDeMedidasIT extends EscenarioDeMedidas {
             admin, idMedida, "Restricción de funciones", (short) 5, "RESTRINGIDA_TEMPORAL", true);
 
     assertThat(editada.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(editada).get("nombre").asText()).isEqualTo("Restricción de funciones");
+    assertThat(json(editada).get("nombre").asString()).isEqualTo("Restricción de funciones");
     assertThat(json(editada).get("nivelSeveridad").asInt()).isEqualTo(5);
-    assertThat(json(editada).get("codigo").asText()).isEqualTo("RESTRICCION_TEMPORAL");
+    assertThat(json(editada).get("codigo").asString()).isEqualTo("RESTRICCION_TEMPORAL");
   }
 
   @Test
@@ -221,7 +221,7 @@ class CatalogoDeMedidasIT extends EscenarioDeMedidas {
     HttpResponse<String> apagada = cambiarHabilitacion(admin, idMedida, false);
     assertThat(apagada.statusCode()).isEqualTo(HttpStatus.OK.value());
     assertThat(json(apagada).get("habilitada").asBoolean()).isFalse();
-    assertThat(json(apagada).get("codigo").asText()).isEqualTo("ADVERTENCIA");
+    assertThat(json(apagada).get("codigo").asString()).isEqualTo("ADVERTENCIA");
 
     // Sigue en el catálogo: deshabilitar no es borrar.
     assertThat(medidasEnCatalogo()).isEqualTo(1);
@@ -265,7 +265,7 @@ class CatalogoDeMedidasIT extends EscenarioDeMedidas {
     var versiones = json(expediente).get("historial");
     var ultima = versiones.get(versiones.size() - 1);
 
-    assertThat(ultima.get("tipoEvento").asText()).isEqualTo("MEDIDA_APLICADA");
-    assertThat(ultima.get("nombreMedida").asText()).isEqualTo("Advertencia");
+    assertThat(ultima.get("tipoEvento").asString()).isEqualTo("MEDIDA_APLICADA");
+    assertThat(ultima.get("nombreMedida").asString()).isEqualTo("Advertencia");
   }
 }

@@ -139,12 +139,13 @@ class RevisionDeCasosIT extends EscenarioDeRevisionDeCasos {
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
     var cuerpo = json(respuesta);
     assertThat(cuerpo.get("caso").get("idCasoModeracion").asLong()).isEqualTo(idCaso);
-    assertThat(cuerpo.get("caso").get("motivo").asText()).isEqualTo(MOTIVO);
-    assertThat(cuerpo.get("descripcion").asText()).isEqualTo(DESCRIPCION);
+    assertThat(cuerpo.get("caso").get("motivo").asString()).isEqualTo(MOTIVO);
+    assertThat(cuerpo.get("descripcion").asString()).isEqualTo(DESCRIPCION);
     assertThat(cuerpo.get("solicitud").get("historial")).isNotEmpty();
     assertThat(cuerpo.get("imagenesDelServicio").isArray()).isTrue();
     assertThat(cuerpo.get("historial")).hasSize(1);
-    assertThat(cuerpo.get("historial").get(0).get("tipoEvento").asText()).isEqualTo("CASO_ABIERTO");
+    assertThat(cuerpo.get("historial").get(0).get("tipoEvento").asString())
+        .isEqualTo("CASO_ABIERTO");
     assertThat(cuerpo.get("puedeResolver").asBoolean()).isFalse();
   }
 
@@ -182,7 +183,7 @@ class RevisionDeCasosIT extends EscenarioDeRevisionDeCasos {
     HttpResponse<String> mensajes = consultarMensajes(admin, idDeCaso(reporte));
     assertThat(mensajes.statusCode()).isEqualTo(HttpStatus.OK.value());
     assertThat(json(mensajes)).hasSize(1);
-    assertThat(json(mensajes).get(0).get("contenido").asText()).isEqualTo("¿A qué hora llegas?");
+    assertThat(json(mensajes).get(0).get("contenido").asString()).isEqualTo("¿A qué hora llegas?");
   }
 
   @Test
@@ -209,8 +210,8 @@ class RevisionDeCasosIT extends EscenarioDeRevisionDeCasos {
     HttpResponse<String> respuesta = asignar(admin, idCaso, idDe(CORREO_ADMIN));
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(respuesta).get("caso").get("estadoActual").asText()).isEqualTo("ABIERTO");
-    assertThat(json(respuesta).get("caso").get("nombreAdministradorResponsable").asText())
+    assertThat(json(respuesta).get("caso").get("estadoActual").asString()).isEqualTo("ABIERTO");
+    assertThat(json(respuesta).get("caso").get("nombreAdministradorResponsable").asString())
         .isNotBlank();
     assertThat(json(respuesta).get("puedeResolver").asBoolean()).isTrue();
 
@@ -340,10 +341,10 @@ class RevisionDeCasosIT extends EscenarioDeRevisionDeCasos {
     HttpResponse<String> respuesta = cerrar(admin, idCaso, "DESESTIMADO");
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(respuesta).get("caso").get("estadoActual").asText()).isEqualTo("CERRADO");
-    assertThat(json(respuesta).get("caso").get("resultadoActual").asText())
+    assertThat(json(respuesta).get("caso").get("estadoActual").asString()).isEqualTo("CERRADO");
+    assertThat(json(respuesta).get("caso").get("resultadoActual").asString())
         .isEqualTo("DESESTIMADO");
-    assertThat(json(respuesta).get("resolucionActual").asText()).isEqualTo(RESOLUCION);
+    assertThat(json(respuesta).get("resolucionActual").asString()).isEqualTo(RESOLUCION);
 
     Map<String, Object> caso = casoEnBase(idCaso);
     assertThat(caso.get("estado_actual")).isEqualTo("CERRADO");
@@ -407,18 +408,18 @@ class RevisionDeCasosIT extends EscenarioDeRevisionDeCasos {
 
     var asignacion = historial.get(1);
     assertThat(asignacion.get("idActor").asLong()).isEqualTo(idDe(CORREO_ADMIN));
-    assertThat(asignacion.get("nombreActor").asText()).isEqualTo("Lucía Moderadora");
+    assertThat(asignacion.get("nombreActor").asString()).isEqualTo("Lucía Moderadora");
     assertThat(asignacion.get("idAdministradorResponsable").asLong())
         .isEqualTo(idDe(CORREO_OTRO_ADMIN));
-    assertThat(asignacion.get("nombreAdministradorResponsable").asText())
+    assertThat(asignacion.get("nombreAdministradorResponsable").asString())
         .isEqualTo("Carlos Moderador");
 
     var reasignacion = historial.get(2);
     assertThat(reasignacion.get("idActor").asLong()).isEqualTo(idDe(CORREO_OTRO_ADMIN));
-    assertThat(reasignacion.get("nombreActor").asText()).isEqualTo("Carlos Moderador");
+    assertThat(reasignacion.get("nombreActor").asString()).isEqualTo("Carlos Moderador");
     assertThat(reasignacion.get("idAdministradorResponsable").asLong())
         .isEqualTo(idDe(CORREO_ADMIN));
-    assertThat(reasignacion.get("nombreAdministradorResponsable").asText())
+    assertThat(reasignacion.get("nombreAdministradorResponsable").asString())
         .isEqualTo("Lucía Moderadora");
 
     // Y lo que publica la API es lo que quedó guardado, no algo derivado.

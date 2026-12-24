@@ -170,10 +170,10 @@ class MedidasDeCasoIT extends EscenarioDeMedidas {
     HttpResponse<String> respuesta = aplicarMedida(admin, idCaso, idMedida, fin);
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(respuesta).get("estadoCuentaReportada").asText())
+    assertThat(json(respuesta).get("estadoCuentaReportada").asString())
         .isEqualTo("RESTRINGIDA_TEMPORAL");
     assertThat(json(respuesta).get("medidaVigente").get("esDeEsteCaso").asBoolean()).isTrue();
-    assertThat(json(respuesta).get("medidaVigente").get("codigo").asText())
+    assertThat(json(respuesta).get("medidaVigente").get("codigo").asString())
         .isEqualTo("RESTRICCION_TEMPORAL");
 
     assertThat(estadoDeCuentaEnBase(CORREO)).isEqualTo("RESTRINGIDA_TEMPORAL");
@@ -225,7 +225,7 @@ class MedidasDeCasoIT extends EscenarioDeMedidas {
     assertThat(aplicarMedida(admin, idCaso, medidaDeSuspension(), finEnUtc).statusCode())
         .isEqualTo(HttpStatus.OK.value());
 
-    String mensaje = json(iniciarSesion(abrirNavegador(), CORREO, CLAVE)).get("mensaje").asText();
+    String mensaje = json(iniciarSesion(abrirNavegador(), CORREO, CLAVE)).get("mensaje").asString();
 
     DateTimeFormatter legible =
         DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale.of("es"));
@@ -246,7 +246,7 @@ class MedidasDeCasoIT extends EscenarioDeMedidas {
     assertThat(reintento.statusCode()).isEqualTo(HttpStatus.FORBIDDEN.value());
     assertThat(codigoDeError(reintento)).isEqualTo("CUENTA_SUSPENDIDA");
     // Es el único texto que esa persona llega a leer: tiene que llevar el canal.
-    assertThat(json(reintento).get("mensaje").asText()).contains("soporte@moica.ni");
+    assertThat(json(reintento).get("mensaje").asString()).contains("soporte@moica.ni");
   }
 
   @Test
@@ -312,7 +312,7 @@ class MedidasDeCasoIT extends EscenarioDeMedidas {
     assertThat(sinConfirmar.statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
     assertThat(codigoDeError(sinConfirmar)).isEqualTo("MEDIDA_VIGENTE_EXISTENTE");
     // El mensaje dice cuál está vigente, que es lo que la interfaz necesita.
-    assertThat(json(sinConfirmar).get("mensaje").asText()).contains(String.valueOf(primero));
+    assertThat(json(sinConfirmar).get("mensaje").asString()).contains(String.valueOf(primero));
 
     assertThat(estadoDeCuentaEnBase(CORREO)).isEqualTo("RESTRINGIDA_TEMPORAL");
     assertThat(medidasVigentesDe(CORREO)).isEqualTo(1);
@@ -396,7 +396,7 @@ class MedidasDeCasoIT extends EscenarioDeMedidas {
     assertThat(json(expediente).get("medidaVigente").get("idCasoModeracion").asLong())
         .isEqualTo(primero);
     assertThat(json(expediente).get("medidaVigente").get("esDeEsteCaso").asBoolean()).isFalse();
-    assertThat(json(expediente).get("estadoCuentaReportada").asText())
+    assertThat(json(expediente).get("estadoCuentaReportada").asString())
         .isEqualTo("RESTRINGIDA_TEMPORAL");
   }
 
@@ -414,7 +414,7 @@ class MedidasDeCasoIT extends EscenarioDeMedidas {
 
     assertThat(revocada.statusCode()).isEqualTo(HttpStatus.OK.value());
     assertThat(json(revocada).get("medidaVigente").isNull()).isTrue();
-    assertThat(json(revocada).get("estadoCuentaReportada").asText()).isEqualTo("ACTIVA");
+    assertThat(json(revocada).get("estadoCuentaReportada").asString()).isEqualTo("ACTIVA");
 
     assertThat(estadoDeCuentaEnBase(CORREO)).isEqualTo("ACTIVA");
     assertThat(fechaFinDeCuentaEnBase(CORREO)).isNull();
@@ -472,7 +472,7 @@ class MedidasDeCasoIT extends EscenarioDeMedidas {
 
     HttpResponse<String> expediente = consultarExpediente(admin, idCaso);
     assertThat(json(expediente).get("medidaVigente").isNull()).isTrue();
-    assertThat(json(expediente).get("apelacion").asText()).isEqualTo("SIN_APELACION");
+    assertThat(json(expediente).get("apelacion").asString()).isEqualTo("SIN_APELACION");
   }
 
   @Test
