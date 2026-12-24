@@ -22,9 +22,9 @@ Cada servicio tiene una categoría principal con subcategoría y, si quiere, una
 - **Tipo:** java
 - **Localizador:** `backend/src/test/java/com/moica/ActualizacionDeCatalogoIT.java` › `v33YV91ReclasificanSinCambiarIdentificadoresNiReferencias`
 - **Origen:** ejecutada
-- **Revisión probada:** 837549a
-- **Entorno:** Windows, Testcontainers con PostgreSQL, `mvnw verify`
-- **Resultado observado:** Aprobada. La suite completa terminó con 215 pruebas unitarias (1 omitida) y 672 de integración, sin fallos ni hallazgos de SpotBugs.
+- **Revisión probada:** a635732
+- **Entorno:** Windows, Testcontainers con PostgreSQL, `mvnw verify -Dit.test=ActualizacionDeCatalogoIT`
+- **Resultado observado:** Aprobada (2 de 2 en la clase). La suite completa corrió antes sobre 837549a: 215 unitarias (1 omitida) y 672 de integración en verde, SpotBugs sin hallazgos.
 - **Evidencia:** Los nueve anuncios conservan identificador, propietario, subcategoría, precio con centavos, estado, fechas, imágenes, solicitudes y guardados; quedan en la categoría acordada y sin secundaria.
 
 ### C2 · Aparecer en ambas categorías una sola vez
@@ -75,7 +75,37 @@ Cada servicio tiene una categoría principal con subcategoría y, si quiere, una
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/publicacion-de-servicio.spec.ts` › `publicar espera a la confirmación y guarda la categoría secundaria`
 - **Origen:** ejecutada
-- **Revisión probada:** afe2f35
-- **Entorno:** el de C5
+- **Revisión probada:** 23160c5
+- **Entorno:** stack Docker propio con datos ficticios, Chromium
 - **Resultado observado:** Falló antes del arreglo (el aviso de servicio creado aparecía al pulsar «Siguiente» en Precio) y pasó después.
 - **Evidencia:** El fallo es anterior a #114: React reutilizaba el botón y lo convertía en `submit` durante el clic.
+
+### C7 · Homónimos ajenos y destinos ocupados al actualizar
+
+- **Tipo:** java
+- **Localizador:** `backend/src/test/java/com/moica/ActualizacionDeCatalogoIT.java` › `v91NoTocaHomonimosAjenosNiPisaDestinosOcupados`
+- **Origen:** ejecutada
+- **Revisión probada:** a635732
+- **Entorno:** el de C1
+- **Resultado observado:** Aprobada.
+- **Evidencia:** Plomería, Diseño gráfico y Soporte técnico creados en Belleza no cambian; con Fontanería, Tecnología o Diseño gráfico ya presentes en el destino, la fila de V90 se queda como estaba. Anuncios, imágenes, solicitudes y guardados no cambian.
+
+### C8 · Catálogo caído, clasificación no comprobable y foco
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/servicio/paginas/ClasificacionYFoco.test.tsx` › `alta: explica el fallo, conserva el borrador y se recupera con el teclado`
+- **Origen:** ejecutada
+- **Revisión probada:** 23160c5
+- **Entorno:** Windows, Vitest; además lint, tipos, formato y build
+- **Resultado observado:** Las 6 pruebas del archivo fallaron contra el formulario anterior y pasan con el nuevo; las 44 de `servicio` en verde.
+- **Evidencia:** Alta y edición explican el 503, conservan el borrador, no envían una clasificación ausente de la pantalla y llevan el foco al paso, al error o al aviso del alta.
+
+### C9 · Recorrido con teclado en Chromium
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/publicacion-de-servicio.spec.ts` › `con teclado, el foco sigue los pasos y un catálogo caído se recupera`
+- **Origen:** ejecutada
+- **Revisión probada:** 23160c5
+- **Entorno:** el de C6
+- **Resultado observado:** Falló contra el formulario anterior y pasa con el nuevo, junto con C6 (2 de 2).
+- **Evidencia:** Capturas de fallo del catálogo, foco en paso y en error y alta guardada a 390×844, 820×1180 y 1440×900, sin desborde horizontal; se adjuntan al PR #155 al publicar estos commits.
