@@ -334,6 +334,137 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
         .isEqualByComparingTo("1000");
   }
 
+  // --- El prestador edita y cambia el estado de su servicio a la vez --------
+
+  @Test
+  @Timeout(180)
+  void unaActivacionQueEsperoConservaLaEdicionYaConfirmada() throws Exception {
+    prepararServicioEn("INACTIVO");
+    Future<HttpResponse<String>> activacion;
+
+    Connection retencion = retenerElPerfil();
+    try {
+      activacion = enCola(() -> activar(idServicio));
+      esperarAQueSeBloqueen(1);
+      assertThat(editarServicio(edicionCompleta()).statusCode()).isEqualTo(HttpStatus.OK.value());
+    } finally {
+      soltar(retencion);
+    }
+
+    assertThat(activacion.get().statusCode()).isEqualTo(HttpStatus.OK.value());
+    JsonNode respuesta = json(activacion.get());
+    assertThat(respuesta.get("nombre").asString()).isEqualTo("Fugas y desagües");
+    assertThat(respuesta.get("precioReferencia").decimalValue()).isEqualByComparingTo("1000");
+    comprobarServicioEditado("ACTIVO");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"ACTIVO, true", "ACTIVO, false", "INACTIVO, true", "INACTIVO, false"})
+  @Timeout(180)
+  void editarYCambiarElEstadoALaVezConservaAmbosCambios(String estado, boolean editaPrimero)
+      throws Exception {
+    prepararServicioEn("ACTIVO".equals(estado) ? "INACTIVO" : "ACTIVO");
+    Callable<HttpResponse<String>> editar = () -> editarServicio(edicionCompleta());
+    Callable<HttpResponse<String>> cambiar = () -> cambiarEstado(estado);
+    Future<HttpResponse<String>> primera;
+    Future<HttpResponse<String>> segunda;
+
+    // Las dos llegan hasta la fila del servicio antes de que ninguna pueda escribirla.
+    Connection retencion = retenerElServicio();
+    try {
+      primera = enCola(editaPrimero ? editar : cambiar);
+      esperarAQueSeBloqueen(1);
+      segunda = enCola(editaPrimero ? cambiar : editar);
+      esperarAQueSeBloqueen(2);
+    } finally {
+      soltar(retencion);
+    }
+
+    assertThat(primera.get().statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(segunda.get().statusCode()).isEqualTo(HttpStatus.OK.value());
+    comprobarServicioEditado(estado);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"ACTIVO, true", "ACTIVO, false", "INACTIVO, true", "INACTIVO, false"})
+  void editarYCambiarElEstadoEnSerieConservaAmbosCambios(String estado, boolean editaPrimero) {
+    prepararServicioEn("ACTIVO".equals(estado) ? "INACTIVO" : "ACTIVO");
+
+    if (editaPrimero) {
+      assertThat(editarServicio(edicionCompleta()).statusCode()).isEqualTo(HttpStatus.OK.value());
+    }
+    assertThat(cambiarEstado(estado).statusCode()).isEqualTo(HttpStatus.OK.value());
+    if (!editaPrimero) {
+      assertThat(editarServicio(edicionCompleta()).statusCode()).isEqualTo(HttpStatus.OK.value());
+    }
+
+    comprobarServicioEditado(estado);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  @Timeout(180)
+  void activarYRevocarRespetanElOrdenDelPerfil(boolean revocaPrimero) throws Exception {
+    prepararServicioEn("INACTIVO");
+
+    HttpResponse<String> respuesta =
+        competirConRevocacion(revocaPrimero, () -> activar(idServicio));
+
+    assertThat(respuesta.statusCode()).isEqualTo(revocaPrimero ? 409 : 200);
+    if (revocaPrimero) {
+      assertThat(codigoDeError(respuesta)).isEqualTo("VERIFICACION_BASICA_REQUERIDA");
+    }
+    assertThat(estadoEnBase(idServicio)).isEqualTo(revocaPrimero ? "INACTIVO" : "ACTIVO");
+  }
+
+  private void prepararServicioEn(String estado) {
+    publicarA800();
+    assertThat(cambiarEstado(estado).statusCode()).isEqualTo(HttpStatus.OK.value());
+  }
+
+  private HttpResponse<String> cambiarEstado(String estado) {
+    return "ACTIVO".equals(estado) ? activar(idServicio) : desactivar(idServicio);
+  }
+
+  private Map<String, Object> edicionCompleta() {
+    return Map.of(
+        "nombre",
+        "Fugas y desagües",
+        "descripcion",
+        "Descripción nueva",
+        "idSubcategoriaServicio",
+        idSubcategoria("Electricidad"),
+        "precioReferencia",
+        "1000.00",
+        "modalidadPrecio",
+        "DESDE",
+        "unidadPrecio",
+        "HORA",
+        "precioNegociable",
+        true);
+  }
+
+  /** Compara la fila guardada, no la respuesta: es ahí donde se perdía la edición. */
+  private void comprobarServicioEditado(String estado) {
+    Map<String, Object> fila =
+        jdbc.queryForMap(
+            """
+            SELECT estado, nombre, descripcion, id_subcategoria_servicio, precio_referencia,
+                   modalidad_precio, unidad_precio, precio_negociable
+            FROM servicio_publicado WHERE id_servicio_publicado = ?
+            """,
+            idServicio);
+    assertThat(fila)
+        .containsEntry("estado", estado)
+        .containsEntry("nombre", "Fugas y desagües")
+        .containsEntry("descripcion", "Descripción nueva")
+        .containsEntry("id_subcategoria_servicio", idSubcategoria("Electricidad"))
+        .containsEntry("precio_referencia", new BigDecimal("1000.00"))
+        .containsEntry("modalidad_precio", "DESDE")
+        .containsEntry("unidad_precio", "HORA")
+        .containsEntry("precio_negociable", true);
+  }
+
   // --- El prestador protege sus contactos mientras alguien mira su perfil ---
 
   @ParameterizedTest
@@ -431,6 +562,12 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
     return retener(
         "SELECT id_prestador FROM perfil_prestador WHERE id_prestador = ? FOR UPDATE",
         idDe(CORREO));
+  }
+
+  private Connection retenerElServicio() throws SQLException {
+    return retener(
+        "SELECT id_servicio_publicado FROM servicio_publicado WHERE id_servicio_publicado = ? FOR UPDATE",
+        idServicio);
   }
 
   private Connection retenerTabla(String tablaYModo) throws SQLException {

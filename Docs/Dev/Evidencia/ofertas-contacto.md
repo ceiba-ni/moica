@@ -33,6 +33,12 @@ Aportaciones de esta entrega al diccionario `Moica - Diccionario de Datos.xlsx`,
 | `MensajeSolicitud` | Descripción y significado de la relación con la solicitud |
 | `OfertaSolicitud`, `PeticionContacto`, `AcuerdoServicio` | Hojas nuevas |
 
+Al unir esta rama con la que añade la categoría secundaria, la carrera de C9 se repite con ese campo. En el árbol combinado:
+
+1. Añadir `idCategoriaSecundaria` a `edicionCompleta` y `id_categoria_secundaria` a `comprobarServicioEditado`, en `ConcurrenciaDeSolicitudIT`, con una categoría distinta de la principal.
+2. Partir de un servicio sin secundaria y ejecutar los nueve casos de edición de C9: debe quedar la secundaria elegida, tanto en la fila como en la respuesta de activar.
+3. Repetir al revés: el servicio parte con secundaria y la edición la quita. Debe quedar `NULL`.
+
 ## Controles
 
 ### C1 · Reglas de las condiciones y del precio visto
@@ -116,3 +122,13 @@ Aportaciones de esta entrega al diccionario `Moica - Diccionario de Datos.xlsx`,
 - **Entorno:** Chromium de Playwright, datos ficticios
 - **Resultado observado:** 33 combinaciones de once pantallas sin desborde; en `f272a95`, seis más con el cambio de preferencia y el total de 19 cifras. También allí, contratar con la respuesta retenida y entrar con otra cuenta en otra pestaña no vuelve a pintar nada de la anterior; con `21aaa96`, el detalle reaparece. Se contrata solo con teclado, el foco pasa a la confirmación y vuelve, un doble clic en «Aceptar oferta» no contrata y el error de red permite reintentar.
 - **Evidencia:** Capturas adjuntas en el PR. axe solo señala asuntos previos a esta entrega: falta de título principal al cargar o fallar el detalle, contraste de la hora del chat y de un botón de la bandeja, y la etiqueta de las estrellas sin nota.
+
+### C9 · Editar y cambiar el estado de un servicio a la vez
+
+- **Tipo:** java
+- **Localizador:** `backend/src/test/java/com/moica/solicitud/ConcurrenciaDeSolicitudIT.java`
+- **Origen:** ejecutada
+- **Revisión probada:** 8be52e2cb6dac5b75de26f08480094efbe4828b8
+- **Entorno:** Windows, JDK 21, PostgreSQL 18 en Testcontainers; Spotless y SpotBugs sin hallazgos
+- **Resultado observado:** En `8be52e2` tal cual fallan las cinco carreras nuevas (`unaActivacionQueEsperoConservaLaEdicionYaConfirmada` y las cuatro de `editarYCambiarElEstadoALaVezConservaAmbosCambios`) y pasan los cuatro controles en serie. Con la corrección, que va en el mismo commit que este control, pasan las 32 pruebas de la clase y otras 102 de servicio, imágenes, descubrimiento, solicitud y negociación.
+- **Evidencia:** El fallo ya existía en `develop`. Una activación que esperaba por el perfil devolvía el servicio de C$1,000 y nombre nuevo a C$800 y nombre anterior; en el orden inverso, la edición deshacía el cambio de estado. Ahora activar o desactivar frente a editar conserva nombre, descripción, subcategoría, precio y estado en ambos órdenes. Si la revocación de la verificación gana a la activación, responde 409 y el servicio sigue inactivo. Un servicio ajeno sigue respondiendo 404.

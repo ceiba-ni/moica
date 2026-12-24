@@ -37,6 +37,21 @@ public interface ServicioPublicadoRepository extends JpaRepository<ServicioPubli
       @Param("idServicioPublicado") Long idServicioPublicado);
 
   /**
+   * Un servicio propio con su fila reservada para modificarla hasta el final de la transacción.
+   *
+   * <p>Guardar escribe la fila completa. Por eso la entidad se carga aquí por primera vez: si ya
+   * estuviera en la transacción, la espera no la refrescaría y se perdería el cambio de otro.
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      "SELECT servicio FROM ServicioPublicado servicio"
+          + " WHERE servicio.idServicioPublicado = :idServicioPublicado"
+          + " AND servicio.idPrestador = :idPrestador")
+  Optional<ServicioPublicado> bloquearPropio(
+      @Param("idServicioPublicado") Long idServicioPublicado,
+      @Param("idPrestador") Long idPrestador);
+
+  /**
    * Servicios que un visitante puede ver: activos, de cuenta operativa, prestador disponible y
    * perfil al menos verificado básico.
    *
