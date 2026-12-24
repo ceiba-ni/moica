@@ -529,7 +529,7 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
     Map<String, Object> cuerpo =
         new HashMap<>(
             solicitudDeServicioConPrecio(
-                "Reparación de fugas", idSubcategoria("Plomería"), "800.00"));
+                "Reparación de fugas", idSubcategoria("Carpintería"), "800.00"));
     cuerpo.put("moneda", "NIO");
     cuerpo.put("precioNegociable", false);
     cuerpo.putAll(cambios);
