@@ -15,6 +15,12 @@ erDiagram
     %% TRABAJO, HORA, DIA, UNIDAD, METRO_CUADRADO, OTRA.
     %% EstadoSolicitud:
     %% PENDIENTE, ACEPTADA, RECHAZADA, CANCELADA, COMPLETADA.
+    %% VisibilidadContactos:
+    %% TRAS_CONTRATAR, SIEMPRE.
+    %% EstadoOferta:
+    %% VIGENTE, RECHAZADA, ACEPTADA.
+    %% EstadoPeticionContacto:
+    %% PENDIENTE, AUTORIZADA, RECHAZADA.
     %% RolCalificado:
     %% CLIENTE, PRESTADOR.
     %% EstadoSegundoFactor:
@@ -46,9 +52,11 @@ erDiagram
     %% CalificacionUsuario(idSolicitudServicio, idCalificador) y (idSolicitudServicio, idCalificado).
     %% CasoModeracion(idSolicitudServicio, idReportante).
     %% HistorialCaso(idCasoModeracion, numeroVersion).
+    %% AcuerdoServicio(idSolicitudServicio, numero).
     %% Indices unicos parciales:
     %% SolicitudVerificacionPrestador: una sola solicitud abierta (PENDIENTE o EN_REVISION) por prestador y nivel.
     %% HistorialCaso: una sola version actual por caso.
+    %% PeticionContacto: una sola peticion PENDIENTE o AUTORIZADA por solicitud.
     %% CasoModeracion(idReportado) con idMedidaAdministrativaActual no nula:
     %% una sola medida vigente por cuenta.
 
@@ -111,6 +119,7 @@ erDiagram
         text descripcionCobertura
         EstadoDisponibilidad disponibilidad
         NivelVerificacionPrestador nivelVerificacion
+        VisibilidadContactos visibilidadContactos
         timestamptz fechaCreacion
         timestamptz fechaActualizacion
     }
@@ -227,6 +236,12 @@ erDiagram
         text indicacionUbicacion
         date fechaPreferida "opcional"
         EstadoSolicitud estadoActual
+        numeric precioVisto "opcional numeric(12,2)"
+        Moneda monedaVista "nula si no se registro"
+        ModalidadPrecio modalidadVista "opcional"
+        UnidadPrecio unidadVista "opcional"
+        varchar unidadPersonalizadaVista "opcional"
+        boolean negociableVisto "opcional"
         timestamptz fechaCreacion
         timestamptz fechaActualizacion
     }
@@ -240,6 +255,53 @@ erDiagram
         boolean porRevocacionBasica "default false"
         text motivo "opcional"
         timestamptz fechaCambio
+    }
+
+    OfertaSolicitud {
+        bigint idSolicitudServicio PK, FK
+        integer revision
+        bigint idAutor FK
+        EstadoOferta estado
+        numeric importe "numeric(12,2)"
+        Moneda moneda
+        UnidadPrecio unidadPrecio
+        varchar unidadPersonalizada "opcional"
+        numeric cantidad "opcional numeric(10,2)"
+        text alcance
+        timestamptz fechaServicio
+        timestamptz fechaPropuesta
+        timestamptz fechaRespuesta "opcional"
+    }
+
+    PeticionContacto {
+        bigint idPeticionContacto PK
+        bigint idSolicitudServicio FK
+        bigint idSolicitante FK
+        EstadoPeticionContacto estado
+        timestamptz fechaPeticion
+        timestamptz fechaRespuesta "opcional"
+        integer revisionAlResponder "opcional"
+    }
+
+    AcuerdoServicio {
+        bigint idAcuerdoServicio PK
+        bigint idSolicitudServicio FK
+        integer numero
+        bigint idCliente FK
+        bigint idPrestador FK
+        bigint idAutor "una de las dos partes"
+        bigint idAceptante "la otra parte"
+        integer revisionAceptada
+        varchar nombreServicio
+        numeric importe "numeric(12,2)"
+        Moneda moneda
+        UnidadPrecio unidadPrecio
+        varchar unidadPersonalizada "opcional"
+        numeric cantidad "opcional numeric(10,2)"
+        text alcance
+        timestamptz fechaServicio
+        timestamptz fechaPropuesta
+        timestamptz fechaAceptacion
     }
 
     MensajeSolicitud {
@@ -343,6 +405,13 @@ erDiagram
     ServicioPublicado ||--o{ SolicitudServicio : servicioPublicadoSolicitudes
     SolicitudServicio ||--|{ CambioEstadoSolicitud : solicitudCambiosEstado
     Usuario ||--o{ CambioEstadoSolicitud : actorCambiosEstado
+    SolicitudServicio ||--o| OfertaSolicitud : solicitudOferta
+    Usuario ||--o{ OfertaSolicitud : autorOfertas
+    SolicitudServicio ||--o{ PeticionContacto : solicitudPeticionesContacto
+    Usuario ||--o{ PeticionContacto : solicitantePeticionesContacto
+    SolicitudServicio ||--o{ AcuerdoServicio : solicitudAcuerdos
+    Usuario ||--o{ AcuerdoServicio : clienteAcuerdos
+    Usuario ||--o{ AcuerdoServicio : prestadorAcuerdos
     SolicitudServicio ||--o{ MensajeSolicitud : solicitudMensajes
     Usuario ||--o{ MensajeSolicitud : remitenteMensajes
 
@@ -373,5 +442,5 @@ erDiagram
     class Departamento,Municipio ubicacion
     class PerfilPrestador,MedioContactoPrestador,TrabajoPortafolio,ImagenTrabajoPortafolio,SolicitudVerificacionPrestador,DocumentoVerificacionPrestador prestador
     class CategoriaServicio,SubcategoriaServicio,ServicioPublicado,ImagenServicioPublicado catalogo
-    class SolicitudServicio,CambioEstadoSolicitud,MensajeSolicitud contratacion
+    class SolicitudServicio,CambioEstadoSolicitud,OfertaSolicitud,PeticionContacto,AcuerdoServicio,MensajeSolicitud contratacion
     class CalificacionUsuario,CasoModeracion,MedidaAdministrativa,HistorialCaso moderacion

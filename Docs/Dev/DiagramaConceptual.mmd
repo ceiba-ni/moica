@@ -79,6 +79,18 @@ erDiagram
 
 	}
 
+	OfertaSolicitud {
+
+	}
+
+	PeticionContacto {
+
+	}
+
+	AcuerdoServicio {
+
+	}
+
 	MensajeSolicitud {
 
 	}
@@ -122,6 +134,13 @@ erDiagram
 	ServicioPublicado||--o{SolicitudServicio:"servicioSolicitudServicio"
 	SolicitudServicio||--|{CambioEstadoSolicitud:"solicitudCambioEstado"
 	Usuario||--o{CambioEstadoSolicitud:"usuarioCambioEstado"
+	SolicitudServicio||--o|OfertaSolicitud:"solicitudOferta"
+	Usuario||--o{OfertaSolicitud:"usuarioOferta"
+	SolicitudServicio||--o{PeticionContacto:"solicitudPeticionContacto"
+	Usuario||--o{PeticionContacto:"usuarioPeticionContacto"
+	SolicitudServicio||--o{AcuerdoServicio:"solicitudAcuerdo"
+	Usuario||--o{AcuerdoServicio:"acuerdoCliente"
+	Usuario||--o{AcuerdoServicio:"acuerdoPrestador"
 	SolicitudServicio||--o{MensajeSolicitud:"solicitudMensaje"
 	Usuario||--o{MensajeSolicitud:"usuarioMensaje"
 	SolicitudServicio||--o{CalificacionUsuario:"solicitudCalificacion"
@@ -156,6 +175,9 @@ erDiagram
 	ServicioPublicado:::servicios
 	ImagenServicioPublicado:::servicios
 	CambioEstadoSolicitud:::contratacion
+	OfertaSolicitud:::contratacion
+	PeticionContacto:::contratacion
+	AcuerdoServicio:::contratacion
 	MensajeSolicitud:::contratacion
 	CalificacionUsuario:::confianza
 	CasoModeracion:::confianza

@@ -48,14 +48,14 @@
 
 \begin{pgfonlayer}{background}
     % Fondo general
-    \fill[gray!3] (0, 0) rectangle (25.5, -39);
+    \fill[gray!3] (0, 0) rectangle (25.5, -46.5);
     
     % Bordes exteriores
-    \draw[thick, black!40] (0, 0) rectangle (25.5, -39);
+    \draw[thick, black!40] (0, 0) rectangle (25.5, -46.5);
     
     % Líneas divisorias de carriles (8.5cm por columna)
-    \draw[thick, black!40] (8.5, 0) -- (8.5, -39);
-    \draw[thick, black!40] (17, 0) -- (17, -39);
+    \draw[thick, black!40] (8.5, 0) -- (8.5, -46.5);
+    \draw[thick, black!40] (17, 0) -- (17, -46.5);
 
     % Cabeceras de carriles
     \fill[gray!15] (0, 0) rectangle (8.5, -1.2);
@@ -83,29 +83,35 @@
 \node[action] (C0) at (4.25, -6.75) {Iniciar sesión\\(si no la tiene)};
 \node[action] (C2) at (4.25, -9) {Enviar solicitud\\de servicio};
 \node[action] (C6) at (4.25, -15.5) {Cancelar solicitud\\pendiente (sin motivo)};
-\node[action] (C3) at (4.25, -21.5) {Coordinar trabajo\\vía Chat};
-\node[action, text width=2.8cm] (C5) at (4.25, -24.5) {Cancelar Solicitud\\con motivo};
-\node[action] (C4) at (4.25, -34.5) {Calificar al Prestador\\(Opcional)};
+\node[action] (C3) at (4.25, -29) {Coordinar trabajo\\vía Chat};
+\node[action, text width=2.8cm] (C5) at (4.25, -32) {Cancelar Solicitud\\con motivo};
+\node[action] (C4) at (4.25, -42) {Calificar al Prestador\\(Opcional)};
 
 % Nodos - Sistema (Columna 2: x = 12.75)
 \node[decision, text width=3.8cm] (S1) at (12.75, -9) {¿Servicio activo y\\ajeno, prestador\\disponible y verificado\\y cuentas activas?};
 \node[action] (S2) at (12.75, -13) {Registrar Solicitud:\\Estado PENDIENTE};
-\node[action] (S4) at (12.75, -17) {Registrar Estado:\\ACEPTADA};
-\node[action] (S3) at (12.75, -19) {Habilitar Chat y\\Contactos Externos};
-\node[action] (S5) at (12.75, -27) {Registrar Estado:\\CANCELADA / RECHAZADA};
-\node[action] (S6) at (12.75, -29.5) {Registrar Estado:\\COMPLETADA};
-\node[action] (S7) at (12.75, -32) {Habilitar módulo\\de calificaciones};
+\node[action] (S4) at (12.75, -24.5) {Contratar: ACEPTADA\\y acuerdo 1\\(una transacción)};
+\node[action] (S3) at (12.75, -26.5) {Habilitar Chat y\\Contactos Externos};
+\node[action] (S5) at (12.75, -34.5) {Registrar Estado:\\CANCELADA / RECHAZADA};
+\node[action] (S6) at (12.75, -37) {Registrar Estado:\\COMPLETADA};
+\node[action] (S7) at (12.75, -39.5) {Habilitar módulo\\de calificaciones};
+
+% Negociación: la solicitud sigue PENDIENTE hasta que alguien acepta
+\node[action] (N1) at (12.75, -17.7) {Registrar oferta:\\nueva revisión vigente};
+\node[decision] (N2) at (12.75, -21) {¿La otra parte\\acepta la última\\revisión?};
 
 % Nodos - Prestador (Columna 3: x = 21.25 central, con desplazamientos)
-\node[decision] (P1) at (21.25, -14.5) {¿Acepta el\\servicio?};
-\node[action] (P2) at (21.25, -21.5) {Coordinar trabajo\\vía Chat};
-\node[action, text width=2.8cm] (P6) at (19, -24.5) {Cancelar Solicitud\\con motivo};
-\node[action, text width=2.8cm] (P3) at (23.5, -24.5) {Realizar el\\trabajo físico};
-\node[action] (P4) at (21.25, -28.1) {Marcar solicitud\\como Completada};
-\node[action] (P5) at (21.25, -34.5) {Calificar al Cliente\\(Opcional)};
+\node[decision] (P1) at (21.25, -14.5) {¿Le interesa\\el caso?};
+\node[action] (P0) at (21.25, -17.7) {Proponer precio,\\alcance y horario};
+\node[action, text width=4cm] (P7) at (21.25, -21) {Conversar antes de\\contratar (opcional, si\\la otra parte lo autoriza)};
+\node[action] (P2) at (21.25, -29) {Coordinar trabajo\\vía Chat};
+\node[action, text width=2.8cm] (P6) at (19, -32) {Cancelar Solicitud\\con motivo};
+\node[action, text width=2.8cm] (P3) at (23.5, -32) {Realizar el\\trabajo físico};
+\node[action] (P4) at (21.25, -35.6) {Marcar solicitud\\como Completada};
+\node[action] (P5) at (21.25, -42) {Calificar al Cliente\\(Opcional)};
 
 % Nodo de Fin
-\node[end] (end) at (12.75, -37) {};
+\node[end] (end) at (12.75, -44.5) {};
 
 
 % ====================
@@ -132,9 +138,15 @@
 \draw[line] (C6.west) -- ++(-1.5, 0) |- (S5.west);
 
 % Decisión del Prestador
-\draw[line] (P1.south) |- node[pos=0.25, right, label_style] {Acepta} (S4.east);
+\draw[line] (P1.south) -- node[right, label_style] {Sí} (P0.north);
+\draw[line] (P0.west) -- (N1.east);
+\draw[line] (N1.south) -- (N2.north);
+% Cualquiera de las dos partes puede contraofertar; aceptar siempre toca a la otra
+\draw[line] (N2.west) -- ++(-0.5, 0) |- node[pos=0.25, left, label_style, align=right] {No: otra\\oferta} (N1.west);
+\draw[line] (N2.south) -- node[right, label_style] {Sí} (S4.north);
+\draw[dashed, <->, >=Stealth, thick, draw=blue!70!black] (N2.east) -- node[above, font=\scriptsize\sffamily, text=black] {Aclarar el caso} (P7.west);
 % Ruta de rechazo (Bordea el carril derecho y baja hasta cancelar)
-\draw[line] (P1.east) -- ++(1.5, 0) |- node[pos=0.25, label_style] {Rechaza} (S5.east);
+\draw[line] (P1.east) -- ++(1.95, 0) |- node[pos=0.25, label_style] {Rechaza} (S5.east);
 
 % Proceso de Aceptación y Habilitación
 \draw[line] (S4.south) -- (S3.north);
