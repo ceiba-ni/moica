@@ -58,7 +58,8 @@ export default function FormularioDeServicio({
     return <AsistenteDeNuevoServicio alCrear={alCrear} />;
   }
 
-  return <FormularioDeEdicionDeServicio servicio={servicio} />;
+  // Otro servicio es otro formulario: no hereda lo que se eligió sin guardar en el anterior.
+  return <FormularioDeEdicionDeServicio key={servicio.idServicioPublicado} servicio={servicio} />;
 }
 
 function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioPropio) => void }) {
@@ -736,7 +737,12 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
   } = formulario;
 
   const descripcion = useWatch({ control, name: 'descripcion' }) ?? '';
-  const [idCategoria, setIdCategoria] = useState(String(servicio.idCategoriaServicio));
+  // La categoría elegida vale mientras no cambie la guardada sobre la que se eligió.
+  const [eleccion, setEleccion] = useState<{ sobre: number; id: string }>();
+  const idCategoria =
+    eleccion?.sobre === servicio.idCategoriaServicio
+      ? eleccion.id
+      : String(servicio.idCategoriaServicio);
   const idCategoriaSecundaria = useWatch({ control, name: 'idCategoriaSecundaria' });
 
   const subcategorias = useMemo(() => {
@@ -748,14 +754,19 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
   }, [categorias.data, idCategoria]);
 
   // El <select> nativo pierde el valor si las opciones todavía no existen. Cuando llega el
-  // catálogo, se vuelve a aplicar la subcategoría guardada.
+  // catálogo se aplica lo guardado, y después solo si lo guardado cambia: una recarga por activar
+  // o por las imágenes no puede pisar lo que se eligió sin guardar.
+  const hayCatalogo = categorias.data !== undefined;
   useEffect(() => {
-    if (!categorias.isSuccess) {
-      return;
+    if (hayCatalogo) {
+      setValue('idSubcategoriaServicio', String(servicio.idSubcategoriaServicio));
     }
-    setValue('idSubcategoriaServicio', String(servicio.idSubcategoriaServicio));
-    setValue('idCategoriaSecundaria', String(servicio.idCategoriaSecundaria ?? ''));
-  }, [categorias.isSuccess, servicio, setValue]);
+  }, [hayCatalogo, servicio.idSubcategoriaServicio, setValue]);
+  useEffect(() => {
+    if (hayCatalogo) {
+      setValue('idCategoriaSecundaria', String(servicio.idCategoriaSecundaria ?? ''));
+    }
+  }, [hayCatalogo, servicio.idCategoriaSecundaria, setValue]);
 
   const enviar = handleSubmit((campos) => {
     // Los identificadores guardados sobreviven aunque su opción no esté en pantalla: solo se
@@ -842,7 +853,7 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
               className={propios.selectAsistente}
               value={idCategoria}
               onChange={(evento) => {
-                setIdCategoria(evento.target.value);
+                setEleccion({ sobre: servicio.idCategoriaServicio, id: evento.target.value });
                 // Una subcategoría de la categoría anterior ya no es válida.
                 setValue('idSubcategoriaServicio', '');
                 if (evento.target.value === idCategoriaSecundaria) {
