@@ -206,7 +206,7 @@ class NegociacionDeSolicitudIT extends EscenarioDeChat {
 
     // Responder a la otra parte no espera, y no hay tope de rondas.
     for (int ronda = 1; ronda <= 6; ronda++) {
-      NavegadorDePrueba autor = ronda % 2 == 1 ? cliente : navegador;
+      NavegadorDePrueba autor = ronda % 2 != 0 ? cliente : navegador;
       assertThat(ofertar(autor, id, ronda, (700 + ronda) + ".00").statusCode()).isEqualTo(200);
     }
     assertThat(filas("oferta_solicitud")).isOne();

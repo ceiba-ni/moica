@@ -89,8 +89,11 @@ class ArranqueDeDemoIT extends PruebaDeIntegracionConPostgres {
     var respuesta = visitante.get(ruta);
     assertThat(respuesta.statusCode()).isEqualTo(200);
     assertThat(respuesta.body())
-        .doesNotContain("claveHash", "clave_hash", "correoElectronico", "contactos", "observacion");
-    return mapeador.readTree(respuesta.body());
+        .doesNotContain("claveHash", "clave_hash", "correoElectronico", "observacion");
+    JsonNode cuerpo = mapeador.readTree(respuesta.body());
+    // Nadie eligió publicarlos en la demo: el perfil los declara, pero vacíos.
+    assertThat(cuerpo.findValues("contactos")).allMatch(JsonNode::isEmpty);
+    return cuerpo;
   }
 
   @AfterAll
