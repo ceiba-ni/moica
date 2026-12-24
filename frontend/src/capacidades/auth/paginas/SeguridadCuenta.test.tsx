@@ -224,12 +224,12 @@ describe('seguridad de la cuenta', () => {
         estado: 200,
         cuerpo: activacionDeEjemplo(),
       });
+      responderPanelConPerfil();
       const { cliente } = await abrirSeguridad();
 
       await persona.click(await screen.findByRole('button', { name: 'Activar el segundo factor' }));
       expect(await screen.findByText(SECRETO_DE_ACTIVACION)).toBeVisible();
 
-      responderPanelConPerfil();
       await persona.click(screen.getByRole('link', { name: 'Inicio' }));
       expect(await screen.findByRole('heading', { name: '¡Hola, Erving! 👋' })).toBeVisible();
 

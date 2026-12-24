@@ -2,6 +2,7 @@ import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import estilos from './Boton.module.css';
+import { EnlaceDiferible, type AccesoDiferible } from './EnlaceDiferible';
 
 export type VarianteDeBoton = 'primario' | 'secundario' | 'contorno' | 'fantasma';
 export type FormaDeBoton = 'normal' | 'pildora';
@@ -19,7 +20,7 @@ type PropiedadesComoBoton = PropiedadesComunes &
   };
 
 type PropiedadesComoEnlace = PropiedadesComunes & {
-  to: string;
+  to: string | AccesoDiferible;
 };
 
 export type PropiedadesDeBoton = PropiedadesComoBoton | PropiedadesComoEnlace;
@@ -41,6 +42,14 @@ export const Boton = forwardRef<HTMLButtonElement, PropiedadesDeBoton>(function 
     forma === 'pildora' ? estilos.pildora : undefined,
     props.className
   );
+
+  if (typeof props.to === 'object') {
+    return (
+      <EnlaceDiferible {...props.to} className={clases}>
+        {props.children}
+      </EnlaceDiferible>
+    );
+  }
 
   if (props.to !== undefined) {
     return (

@@ -26,8 +26,9 @@ export const CLAVE_DE_PERFIL = ['prestador', 'perfil'] as const;
 export const CLAVE_DE_CATALOGO = ['catalogo', 'departamentos'] as const;
 
 /** El perfil propio; `data` vale `null` mientras la cuenta no lo haya creado. */
-export function usePerfilPrestador() {
+export function usePerfilPrestador({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    enabled,
     queryKey: CLAVE_DE_PERFIL,
     queryFn: obtenerPerfil,
     retry: false,

@@ -11,12 +11,20 @@ import {
   useCierreSesion,
   useSesionActual,
 } from '../../auth';
-import { RUTA_PANEL } from '../../panel';
+import { useAccesoPrincipal } from '../../accesoPrincipal';
 import { RUTA_PRESTADOR } from '../../prestador';
 import { RUTA_SERVICIOS } from '../../servicio';
 import { RUTA_SOLICITUDES } from '../../solicitud';
 import { ErrorDeApi } from '../../../comun/api';
-import { Boton, Entrada, IconoLupa, IconoPin, PieDePagina } from '../../../comun/componentes/ui';
+import {
+  Boton,
+  EnlaceDiferible,
+  Entrada,
+  IconoLupa,
+  IconoPin,
+  PieDePagina,
+  TextoEnEspera,
+} from '../../../comun/componentes/ui';
 import { esTotalDelTrabajo } from '../../../comun/precio';
 import FiltrosPublicos from '../componentes/FiltrosPublicos';
 import TarjetaDeServicio from '../componentes/TarjetaDeServicio';
@@ -308,6 +316,7 @@ function MenuUsuarioAvatar({
   inicial: string;
 }) {
   const [abierto, setAbierto] = useState(false);
+  const { mostrado, enlace, control } = useAccesoPrincipal();
   const cierre = useCierreSesion();
   const avisoDeCierre = mensajeDeCierreFallido(cierre.error);
   const contenedorRef = useRef<HTMLDivElement>(null);
@@ -341,15 +350,19 @@ function MenuUsuarioAvatar({
 
       {abierto && (
         <ul className={propios.panelDeSesion} role="menu">
-          <li>
-            <Link
-              className={propios.opcionDeSesion}
-              to={RUTA_PANEL}
-              onClick={() => setAbierto(false)}
-            >
-              Panel principal
-            </Link>
-          </li>
+          {mostrado === 'prestador' && enlace && control && (
+            <li>
+              <EnlaceDiferible
+                {...control}
+                className={propios.opcionDeSesion}
+                onClick={() => setAbierto(false)}
+              >
+                <TextoEnEspera pendiente={control.pendiente} enEspera="Cargando…">
+                  {enlace.texto}
+                </TextoEnEspera>
+              </EnlaceDiferible>
+            </li>
+          )}
           <li>
             <Link
               className={propios.opcionDeSesion}

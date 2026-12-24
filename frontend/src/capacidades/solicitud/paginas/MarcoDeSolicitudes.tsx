@@ -1,18 +1,8 @@
 import type { ReactNode } from 'react';
 
 import { BarraLateral } from '../../../comun/componentes/ui';
+import { useDestinosDeBarra } from '../../destinosDeBarra';
 import propios from './solicitudes.module.css';
-
-/**
- * Destinos de la barra. Se escriben como rutas literales para no importar el
- * panel (ni otras capacidades) desde este módulo y evitar ciclos.
- */
-const DESTINOS_DE_BARRA = {
-  inicio: '/panel',
-  mensajes: '/mensajes',
-  perfil: '/prestador',
-  configuracion: '/seguridad',
-};
 
 /**
  * Marco con barra lateral compartido por las pantallas del ciclo de solicitudes.
@@ -25,10 +15,11 @@ export default function MarcoDeSolicitudes({
   children: ReactNode;
   className?: string;
 }) {
+  const destinos = useDestinosDeBarra();
   return (
     <div className={propios.paginaAsistente}>
       <div className={propios.barraLateralDeAsistente}>
-        <BarraLateral destinos={DESTINOS_DE_BARRA} />
+        <BarraLateral destinos={destinos} />
       </div>
       <main className={propios.principalAsistente}>
         <div className={unirClases(propios.contenidoGestion, className)}>{children}</div>

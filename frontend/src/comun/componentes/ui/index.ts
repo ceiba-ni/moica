@@ -5,6 +5,7 @@
 
 export { BarraLateral, type IdentificadorDeItemDeBarraLateral } from './BarraLateral';
 export { Boton, type FormaDeBoton, type VarianteDeBoton } from './Boton';
+export { EnlaceDiferible, TextoEnEspera, type AccesoDiferible } from './EnlaceDiferible';
 export { Entrada, type VarianteDeEntrada } from './Entrada';
 export { EstrellasCalificacion } from './EstrellasCalificacion';
 export {
