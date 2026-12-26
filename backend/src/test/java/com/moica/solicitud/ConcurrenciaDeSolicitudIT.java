@@ -417,6 +417,97 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
     assertThat(estadoEnBase(idServicio)).isEqualTo(revocaPrimero ? "INACTIVO" : "ACTIVO");
   }
 
+  // --- La categoría secundaria tampoco se pierde en ese cruce ---------------
+
+  @ParameterizedTest
+  @CsvSource({
+    "ACTIVO, true, true",
+    "ACTIVO, true, false",
+    "ACTIVO, false, true",
+    "ACTIVO, false, false",
+    "INACTIVO, true, true",
+    "INACTIVO, true, false",
+    "INACTIVO, false, true",
+    "INACTIVO, false, false"
+  })
+  @Timeout(180)
+  void cambiarElEstadoALaVezConservaLaSecundariaGuardadaOQuitada(
+      String estado, boolean editaPrimero, boolean guarda) throws Exception {
+    Short secundaria = prepararSecundaria("ACTIVO".equals(estado) ? "INACTIVO" : "ACTIVO", guarda);
+    Callable<HttpResponse<String>> editar = () -> editarServicio(edicionCon(secundaria));
+    Callable<HttpResponse<String>> cambiar = () -> cambiarEstado(estado);
+    Future<HttpResponse<String>> primera;
+    Future<HttpResponse<String>> segunda;
+
+    Connection retencion = retenerElServicio();
+    try {
+      primera = enCola(editaPrimero ? editar : cambiar);
+      esperarAQueSeBloqueen(1);
+      segunda = enCola(editaPrimero ? cambiar : editar);
+      esperarAQueSeBloqueen(2);
+    } finally {
+      soltar(retencion);
+    }
+
+    assertThat(primera.get().statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(segunda.get().statusCode()).isEqualTo(HttpStatus.OK.value());
+    comprobarServicioEditado(estado);
+    comprobarSecundaria(secundaria);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  @Timeout(180)
+  void unaActivacionQueEsperoConservaLaSecundariaGuardadaOQuitada(boolean guarda) throws Exception {
+    Short secundaria = prepararSecundaria("INACTIVO", guarda);
+    Future<HttpResponse<String>> activacion;
+
+    Connection retencion = retenerElPerfil();
+    try {
+      activacion = enCola(() -> activar(idServicio));
+      esperarAQueSeBloqueen(1);
+      assertThat(editarServicio(edicionCon(secundaria)).statusCode())
+          .isEqualTo(HttpStatus.OK.value());
+    } finally {
+      soltar(retencion);
+    }
+
+    assertThat(activacion.get().statusCode()).isEqualTo(HttpStatus.OK.value());
+    comprobarServicioEditado("ACTIVO");
+    comprobarSecundaria(secundaria);
+  }
+
+  /**
+   * Deja el servicio en {@code estado} y devuelve la secundaria que la edición concurrente debe
+   * dejar: si la guarda parte sin ninguna, y si la quita parte con una.
+   */
+  private Short prepararSecundaria(String estado, boolean guarda) {
+    prepararServicioEn(estado);
+    Short eventos = idCategoria("Eventos");
+    if (!guarda) {
+      assertThat(editarServicio(Map.of("idCategoriaSecundaria", eventos)).statusCode())
+          .isEqualTo(HttpStatus.OK.value());
+      return null;
+    }
+    return eventos;
+  }
+
+  private Map<String, Object> edicionCon(Short secundaria) {
+    Map<String, Object> cambios = new HashMap<>(edicionCompleta());
+    cambios.put("idCategoriaSecundaria", secundaria);
+    return cambios;
+  }
+
+  private void comprobarSecundaria(Short secundaria) {
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT id_categoria_secundaria FROM servicio_publicado"
+                    + " WHERE id_servicio_publicado = ?",
+                Short.class,
+                idServicio))
+        .isEqualTo(secundaria);
+  }
+
   private void prepararServicioEn(String estado) {
     publicarA800();
     assertThat(cambiarEstado(estado).statusCode()).isEqualTo(HttpStatus.OK.value());
