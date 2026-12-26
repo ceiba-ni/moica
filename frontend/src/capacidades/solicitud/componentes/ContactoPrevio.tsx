@@ -57,7 +57,7 @@ export default function ContactoPrevio({ solicitud }: { solicitud: DatosDeSolici
             <Boton
               className={propios.botonDeAccion}
               type="button"
-              disabled={accion.isPending}
+              disabled={accion.ocupada}
               onClick={() =>
                 accion.mutate(() =>
                   responderContacto(id, peticion.idPeticionContacto, 'autorizacion')
@@ -70,7 +70,7 @@ export default function ContactoPrevio({ solicitud }: { solicitud: DatosDeSolici
               className={propios.botonDeAccion}
               variante="secundario"
               type="button"
-              disabled={accion.isPending}
+              disabled={accion.ocupada}
               onClick={() =>
                 accion.mutate(() => responderContacto(id, peticion.idPeticionContacto, 'rechazo'))
               }
@@ -91,7 +91,7 @@ export default function ContactoPrevio({ solicitud }: { solicitud: DatosDeSolici
             className={propios.botonDeAccion}
             variante="secundario"
             type="button"
-            disabled={accion.isPending}
+            disabled={accion.ocupada}
             onClick={() => accion.mutate(() => pedirContacto(id))}
           >
             {accion.isPending ? 'Enviando…' : 'Pedir conversar'}

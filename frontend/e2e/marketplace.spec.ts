@@ -217,8 +217,15 @@ test.describe('Recorrido principal del marketplace', () => {
     await expect(contratar).toBeFocused();
 
     await prestadorPage.unroute('**/aceptacion');
-    await contratar.press('Enter');
+    // Dos Enter sin pausa: el segundo llega antes de que la pantalla cambie y no envía otra.
+    let aceptaciones = 0;
+    prestadorPage.on('request', (pedido) => {
+      if (pedido.method() === 'POST' && pedido.url().endsWith('/aceptacion')) aceptaciones++;
+    });
+    await prestadorPage.keyboard.press('Enter');
+    await prestadorPage.keyboard.press('Enter');
     await expect(titulo).toBeFocused();
+    expect(aceptaciones).toBe(1);
     await expect(titulo).toBeInViewport();
     // Contratar abre el chat aunque la conversación se hubiera rechazado.
     await expect(

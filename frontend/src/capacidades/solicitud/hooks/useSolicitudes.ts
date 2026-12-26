@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ErrorDeApi } from '../../../comun/api';
 import { useIdUsuario } from '../../auth/hooks/useSesionActual';
@@ -90,46 +90,76 @@ export function useCreacionDeSolicitud() {
 }
 
 /**
- * Ofertar, responder una oferta, contratar y todo lo del contacto previo.
+ * Una orden que cambia la solicitud. **Solo puede haber una en curso por cuenta y solicitud**, venga
+ * de la sección que venga: mientras se contrata no se puede cancelar.
  *
- * Cada acción devuelve el detalle nuevo, que se pinta sin esperar otra petición. Un 409 significa
- * que la otra persona se adelantó: se vuelve a pedir para mostrar lo que cambió.
+ * `isPending` no alcanza para impedirlo: se entera el próximo pintado, y un doble clic manda el
+ * segundo antes. `mutate` anota la orden en la caché de mutaciones en el acto, así que preguntarle a
+ * la caché ve también la que empezó hace un instante y la que quedó en vuelo al cambiar de pantalla.
+ * Termine bien o mal, deja de contar sola y se puede volver a intentar.
+ *
+ * El detalle que devuelve se pinta sin esperar otra petición: al quedar libre, la pantalla ya no
+ * ofrece lo que valía antes.
+ *
+ * `ocupada` dice si hay una orden en curso, propia o de otra sección; `isPending`, solo la propia.
  */
-export function useNegociacion(idSolicitud: number) {
+function useOrden<TVariables>(
+  idSolicitud: number,
+  mutationFn: (variables: TVariables) => Promise<DatosDeSolicitudServicio>,
+  onError?: (fallo: Error) => void
+) {
   const idUsuario = useIdUsuario();
   const cliente = useQueryClient();
   const invalidar = useInvalidarSolicitudes();
-  return useMutation({
-    mutationFn: (accion: () => Promise<DatosDeSolicitudServicio>) => accion(),
+  const mutationKey = ['solicitud', 'orden', idSolicitud, idUsuario];
+  const orden = useMutation({
+    mutationKey,
+    mutationFn,
     onSuccess: (detalle) => {
       cliente.setQueryData(claveDeSolicitud(idSolicitud, idUsuario), detalle);
       invalidar();
     },
-    onError: (fallo) => {
+    onError,
+  });
+  const ocupada = useIsMutating({ mutationKey, exact: true }) > 0;
+  const mutate: typeof orden.mutate = (...argumentos) => {
+    if (cliente.isMutating({ mutationKey, exact: true }) === 0) {
+      orden.mutate(...argumentos);
+    }
+  };
+  return { ...orden, mutate, ocupada };
+}
+
+/**
+ * Ofertar, responder una oferta, contratar y todo lo del contacto previo.
+ *
+ * Un 409 significa que la otra persona se adelantó: se vuelve a pedir para mostrar lo que cambió.
+ */
+export function useNegociacion(idSolicitud: number) {
+  const invalidar = useInvalidarSolicitudes();
+  return useOrden(
+    idSolicitud,
+    (accion: () => Promise<DatosDeSolicitudServicio>) => accion(),
+    (fallo) => {
       if (fallo instanceof ErrorDeApi && fallo.estado === 409) {
         invalidar();
       }
-    },
-  });
+    }
+  );
 }
 
-export function useRechazoDeSolicitud() {
-  const invalidar = useInvalidarSolicitudes();
-  return useMutation({ mutationFn: rechazarSolicitud, onSuccess: invalidar });
+export function useRechazoDeSolicitud(idSolicitud: number) {
+  return useOrden<void>(idSolicitud, () => rechazarSolicitud(idSolicitud));
 }
 
-export function useCancelacionDeSolicitud() {
-  const invalidar = useInvalidarSolicitudes();
-  return useMutation({
-    mutationFn: ({ idSolicitud, motivo }: { idSolicitud: number; motivo?: string }) =>
-      cancelarSolicitud(idSolicitud, motivo),
-    onSuccess: invalidar,
-  });
+export function useCancelacionDeSolicitud(idSolicitud: number) {
+  return useOrden<string | undefined>(idSolicitud, (motivo) =>
+    cancelarSolicitud(idSolicitud, motivo)
+  );
 }
 
-export function useCompletadoDeSolicitud() {
-  const invalidar = useInvalidarSolicitudes();
-  return useMutation({ mutationFn: completarSolicitud, onSuccess: invalidar });
+export function useCompletadoDeSolicitud(idSolicitud: number) {
+  return useOrden<void>(idSolicitud, () => completarSolicitud(idSolicitud));
 }
 
 function useInvalidarSolicitudes() {

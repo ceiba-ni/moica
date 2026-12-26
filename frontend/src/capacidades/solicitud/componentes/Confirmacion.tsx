@@ -14,13 +14,17 @@ export default function Confirmacion({
   advertencia,
   textoDeAccion,
   enCurso,
+  ocupada,
   alConfirmar,
   alCancelar,
 }: {
   titulo: string;
   advertencia: ReactNode;
   textoDeAccion: string;
+  /** Se está guardando esta acción. */
   enCurso: boolean;
+  /** Hay una orden en curso sobre la solicitud, esta u otra: no se puede confirmar ni volver. */
+  ocupada: boolean;
   alConfirmar: () => void;
   alCancelar: () => void;
 }) {
@@ -44,9 +48,9 @@ export default function Confirmacion({
         <Boton
           className={propios.botonDeAccion}
           type="button"
-          aria-disabled={enCurso}
+          aria-disabled={ocupada}
           onClick={() => {
-            if (!enCurso) alConfirmar();
+            if (!ocupada) alConfirmar();
           }}
         >
           {enCurso ? 'Guardando…' : textoDeAccion}
@@ -55,7 +59,7 @@ export default function Confirmacion({
           className={propios.botonDeAccion}
           variante="secundario"
           type="button"
-          disabled={enCurso}
+          disabled={ocupada}
           onClick={alCancelar}
         >
           Volver

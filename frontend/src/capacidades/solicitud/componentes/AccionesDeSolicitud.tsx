@@ -33,10 +33,11 @@ export default function AccionesDeSolicitud({
   const esPrestador = idUsuario === solicitud.idPrestador;
   const [pendiente, setPendiente] = useState<'rechazar' | 'cancelar' | 'completar' | null>(null);
 
-  const rechazo = useRechazoDeSolicitud();
-  const cancelacion = useCancelacionDeSolicitud();
-  const completado = useCompletadoDeSolicitud();
+  const rechazo = useRechazoDeSolicitud(solicitud.idSolicitudServicio);
+  const cancelacion = useCancelacionDeSolicitud(solicitud.idSolicitudServicio);
+  const completado = useCompletadoDeSolicitud(solicitud.idSolicitudServicio);
   const enCurso = rechazo.isPending || cancelacion.isPending || completado.isPending;
+  const { ocupada } = cancelacion;
   const fallo = rechazo.error ?? cancelacion.error ?? completado.error;
   const mensaje =
     fallo instanceof ErrorDeApi ? fallo.message : fallo instanceof Error ? fallo.message : null;
@@ -72,8 +73,9 @@ export default function AccionesDeSolicitud({
             advertencia="Se cierra el caso completo, haya o no una oferta. Esta acción no se puede deshacer."
             textoDeAccion="Sí, rechazar"
             enCurso={enCurso}
+            ocupada={ocupada}
             alConfirmar={() =>
-              rechazo.mutate(solicitud.idSolicitudServicio, {
+              rechazo.mutate(undefined, {
                 onSuccess: () => setPendiente(null),
               })
             }
@@ -86,11 +88,11 @@ export default function AccionesDeSolicitud({
             advertencia="Se cierra el caso completo, haya o no una oferta. Esta acción no se puede deshacer."
             textoDeAccion="Sí, cancelar"
             enCurso={enCurso}
+            ocupada={ocupada}
             alConfirmar={() =>
-              cancelacion.mutate(
-                { idSolicitud: solicitud.idSolicitudServicio },
-                { onSuccess: () => setPendiente(null) }
-              )
+              cancelacion.mutate(undefined, {
+                onSuccess: () => setPendiente(null),
+              })
             }
             alCancelar={() => setPendiente(null)}
           />
@@ -107,7 +109,7 @@ export default function AccionesDeSolicitud({
                 className={propios.botonDeAccion}
                 variante="secundario"
                 type="button"
-                disabled={enCurso}
+                disabled={ocupada}
                 onClick={() => setPendiente('rechazar')}
               >
                 Rechazar solicitud
@@ -118,7 +120,7 @@ export default function AccionesDeSolicitud({
                 className={propios.botonDeAccion}
                 variante="secundario"
                 type="button"
-                disabled={enCurso}
+                disabled={ocupada}
                 onClick={() => setPendiente('cancelar')}
               >
                 Cancelar solicitud
@@ -143,8 +145,9 @@ export default function AccionesDeSolicitud({
           advertencia="Indica que el servicio ya se realizó. Esta acción no se puede deshacer."
           textoDeAccion="Sí, completar"
           enCurso={enCurso}
+          ocupada={ocupada}
           alConfirmar={() =>
-            completado.mutate(solicitud.idSolicitudServicio, {
+            completado.mutate(undefined, {
               onSuccess: () => setPendiente(null),
             })
           }
@@ -155,10 +158,9 @@ export default function AccionesDeSolicitud({
         <CancelacionConMotivo
           enCurso={enCurso}
           alConfirmar={(motivo) =>
-            cancelacion.mutate(
-              { idSolicitud: solicitud.idSolicitudServicio, motivo },
-              { onSuccess: () => setPendiente(null) }
-            )
+            cancelacion.mutate(motivo, {
+              onSuccess: () => setPendiente(null),
+            })
           }
           alCancelar={() => setPendiente(null)}
         />
@@ -174,7 +176,7 @@ export default function AccionesDeSolicitud({
             <Boton
               className={propios.botonDeAccion}
               type="button"
-              disabled={enCurso}
+              disabled={ocupada}
               onClick={() => setPendiente('completar')}
             >
               Marcar como completada
@@ -185,7 +187,7 @@ export default function AccionesDeSolicitud({
               className={propios.botonDeAccion}
               variante="secundario"
               type="button"
-              disabled={enCurso}
+              disabled={ocupada}
               onClick={() => setPendiente('cancelar')}
             >
               Cancelar con motivo

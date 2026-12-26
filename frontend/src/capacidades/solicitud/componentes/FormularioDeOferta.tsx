@@ -21,12 +21,15 @@ import type { DatosDeSolicitudServicio, OfertaAProponer } from '../tipos';
 export default function FormularioDeOferta({
   solicitud,
   enCurso,
+  ocupada,
   fallo,
   alEnviar,
   alCancelar,
 }: {
   solicitud: DatosDeSolicitudServicio;
   enCurso: boolean;
+  /** Hay una orden en curso sobre la solicitud, esta u otra. */
+  ocupada: boolean;
   fallo: Error | null;
   alEnviar: (oferta: OfertaAProponer) => void;
   alCancelar: () => void;
@@ -74,7 +77,7 @@ export default function FormularioDeOferta({
       aria-label={revisionActual === 0 ? 'Enviar oferta' : 'Proponer otras condiciones'}
       onSubmit={(evento) =>
         void handleSubmit((oferta) => {
-          if (!cambio && !enCurso) {
+          if (!cambio && !ocupada) {
             alEnviar({ ...oferta, revisionVista });
           }
         })(evento)
@@ -214,7 +217,7 @@ export default function FormularioDeOferta({
       </div>
 
       <div className={propios.acciones}>
-        <Boton className={propios.botonDeAccion} type="submit" disabled={enCurso || cambio}>
+        <Boton className={propios.botonDeAccion} type="submit" disabled={ocupada || cambio}>
           {enCurso ? 'Enviando…' : 'Enviar oferta'}
         </Boton>
         <Boton

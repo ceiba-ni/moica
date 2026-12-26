@@ -173,6 +173,7 @@ function SinContratar({
           }
           textoDeAccion="Sí, contratar"
           enCurso={negociacion.isPending}
+          ocupada={negociacion.ocupada}
           alConfirmar={() =>
             ejecutar(async () => {
               const detalle = await aceptarOferta(id, pasoVigente.revision);
@@ -189,6 +190,7 @@ function SinContratar({
           advertencia="La solicitud sigue abierta y cualquiera de los dos puede proponer otras condiciones."
           textoDeAccion="Sí, rechazar la oferta"
           enCurso={negociacion.isPending}
+          ocupada={negociacion.ocupada}
           alConfirmar={() => ejecutar(() => rechazarOferta(id, pasoVigente.revision))}
           alCancelar={cerrar}
         />
@@ -197,6 +199,7 @@ function SinContratar({
         <FormularioDeOferta
           solicitud={solicitud}
           enCurso={negociacion.isPending}
+          ocupada={negociacion.ocupada}
           fallo={negociacion.error}
           alEnviar={(propuesta) => ejecutar(() => enviarOferta(id, propuesta))}
           alCancelar={cerrar}
@@ -215,6 +218,7 @@ function SinContratar({
               <Boton
                 className={propios.botonDeAccion}
                 type="button"
+                disabled={negociacion.ocupada}
                 onClick={() => abrir('aceptar')}
               >
                 Aceptar oferta
@@ -223,6 +227,7 @@ function SinContratar({
                 className={propios.botonDeAccion}
                 variante="secundario"
                 type="button"
+                disabled={negociacion.ocupada}
                 onClick={() => abrir('rechazar')}
               >
                 Rechazar oferta
@@ -234,6 +239,7 @@ function SinContratar({
               className={propios.botonDeAccion}
               variante={oferta === null ? 'primario' : 'secundario'}
               type="button"
+              disabled={negociacion.ocupada}
               onClick={() => abrir('ofertar')}
             >
               {textoParaOfertar(oferta, puedeResponder)}
