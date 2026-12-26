@@ -112,7 +112,7 @@ Un servicio puede llevar hasta cinco etiquetas libres. Se muestran en su detalle
 - **Tipo:** java
 - **Localizador:** `backend/src/test/java/com/moica/servicio/LecturaPublicaCoherenteIT.java` › `elDetalleNoEntregaLoEscritoDespuesDeOcultarse`
 - **Origen:** ejecutada
-- **Revisión probada:** a4ff016
+- **Revisión probada:** 321ae4e
 - **Entorno:** el de C1
 - **Resultado observado:** Aprobada para servicio inactivo, prestador no disponible, verificación retirada y cuenta restringida. También el listado, el perfil público y Guardados.
 - **Evidencia:** Las nueve pruebas de la clase fallaron contra el código de `dbdec4a`: un visitante recibía lo escrito después de ocultar el servicio.
@@ -122,7 +122,7 @@ Un servicio puede llevar hasta cinco etiquetas libres. Se muestran en su detalle
 - **Tipo:** java
 - **Localizador:** `backend/src/test/java/com/moica/solicitud/ConcurrenciaDeSolicitudIT.java` › `unPerfilQueYaSeEstabaLeyendoNoPublicaContactosProtegidosDespues`
 - **Origen:** ejecutada
-- **Revisión probada:** a4ff016
+- **Revisión probada:** 321ae4e
 - **Entorno:** el de C1
 - **Resultado observado:** Aprobada en sus tres casos.
 - **Evidencia:** Es una prueba anterior a I2. La primera versión de C10 la hizo fallar en `3db1b40`; por eso los contactos se leen después del perfil, en su propia transacción.
@@ -166,3 +166,13 @@ Un servicio puede llevar hasta cinco etiquetas libres. Se muestran en su detalle
 - **Entorno:** el de C1
 - **Resultado observado:** Aprobada: un rol sin `CREATE` sobre la base crea las tablas, no el índice, y Flyway deja un aviso con la causa.
 - **Evidencia:** Fuera de la suite se aplicó `V34` en PostgreSQL 15, 17 y 18 con superusuario, dueño de la base, rol limitado, extensión en otro esquema y servidor sin la extensión. Antes de este cambio los tres últimos detenían la migración, sin dejar restos. Con 300 000 etiquetas, siete búsquedas de sugerencias pasaron de 102–588 a 0,4–171 ms con el índice y a 18–168 ms sin él, con iguales resultados. No se consultó producción.
+
+### C16 · El perfil público no hereda la transacción de quien lo pide
+
+- **Tipo:** java
+- **Localizador:** `backend/src/test/java/com/moica/servicio/FronteraDelPerfilPublicoIT.java` › `protegerLosContactosAlcanzaAQuienTeniaUnaInstantaneaAnterior`
+- **Origen:** ejecutada
+- **Revisión probada:** 321ae4e
+- **Entorno:** el de C1
+- **Resultado observado:** Aprobadas las 12 pruebas de la clase, la mitad con cada aislamiento de quien llama (`READ COMMITTED` y `REPEATABLE READ`): protegidos por preferencia, verificación o cuenta, publicados después, cambios a mitad de la lectura y cambios sin confirmar. La suite completa terminó con 397 pruebas unitarias (1 omitida) y 808 de integración, sin fallos ni hallazgos de SpotBugs.
+- **Evidencia:** Contra `c9d828b` fallaron ocho: un llamador con una instantánea anterior todavía publicaba contactos protegidos, y uno en `READ COMMITTED` mezclaba dos momentos. Usa entradas sintéticas y solo comprueba si se publican. La única llamada de producción es el endpoint público, que no abre transacción. `DemoIT` pasó a confirmar sus datos antes de consultar el perfil y conserva sus aserciones.
