@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +10,7 @@ import {
   sesionDeEjemplo,
 } from '../pruebas/apiFalsa';
 import { renderizarConProveedores } from '../pruebas/utilidades';
+import { CLAVE_DE_SESION } from './auth/cacheDeSesion';
 import { claveDePerfil } from './prestador/hooks/usePerfilPrestador';
 
 const PERFIL = 'GET /api/prestador/perfil';
@@ -129,6 +130,32 @@ describe('acceso principal en estados transitorios', () => {
       expect(await within(cierre()).findByRole('link', { name: 'Ir a mi panel' })).toBeVisible();
     }
   );
+
+  it('la respuesta tardía del perfil anterior no le da su panel a la cuenta nueva', async () => {
+    api.responder(SESION, PRESTADOR);
+    const real = globalThis.fetch;
+    let responderAlAnterior = (_: Response) => {};
+    const tardia = new Promise<Response>((resolver) => (responderAlAnterior = resolver));
+    let pedidos = 0;
+    vi.stubGlobal('fetch', (entrada: RequestInfo, opciones?: RequestInit) =>
+      String(entrada) === '/api/prestador/perfil' && pedidos++ === 0
+        ? tardia
+        : real(entrada, opciones)
+    );
+    const { cliente } = renderizarConProveedores(<App />, '/para-empresas');
+    await waitFor(() => expect(pedidos).toBe(1));
+
+    // Otra pestaña cambió la cuenta mientras el perfil del prestador seguía en camino.
+    api.responder(SESION, CLIENTE);
+    api.responder(PERFIL, SIN_PERFIL);
+    await act(() => cliente.refetchQueries({ queryKey: CLAVE_DE_SESION }));
+    expect(await within(cierre()).findByRole('link', { name: 'Explorar servicios' })).toBeVisible();
+
+    await act(async () => responderAlAnterior(Response.json(CON_PERFIL.cuerpo)));
+    expect(within(cierre()).getByRole('link', { name: 'Explorar servicios' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: /Ir a mi panel/ })).not.toBeInTheDocument();
+    expect(cliente.getQueryData(claveDePerfil(2))).toBeNull();
+  });
 
   it('una revalidación que exige segundo factor deja solo esa acción', async () => {
     await paraEmpresasDePrestador();
