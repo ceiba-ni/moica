@@ -1,7 +1,7 @@
 <!-- ficha-evidencia: 1 -->
 # Foco al cambiar la oferta mientras se contrata
 
-Si la oferta cambia mientras se decide contratarla, la confirmación se descarta y el foco pasa al aviso que lo explica. No se contrata nada.
+Si la oferta cambia mientras se decide contratarla, la confirmación se descarta y el foco pasa al aviso que lo explica. No se contrata nada. Si entre tanto se volvió a entrar, la decisión de la sesión anterior no mueve el foco de la nueva.
 
 ## Ficha
 
@@ -17,11 +17,13 @@ Si la oferta cambia mientras se decide contratarla, la confirmación se descarta
 
 ## Qué cambia
 
-Antes, el foco quedaba en `body`. Ahora pasa al aviso solo si la confirmación descartada lo tenía, tanto si el cambio llega con el 409 como con la consulta periódica. Además, lo que se estaba decidiendo en una solicitud ya no aparece al pasar a otra que estaba en caché.
+Antes, el foco quedaba en `body`. Ahora pasa al aviso solo si la confirmación descartada lo tenía, tanto si el cambio llega con el 409 como con la consulta periódica. Además, lo que se estaba decidiendo en una solicitud ya no aparece al pasar a otra que estaba en caché. La sesión se reconoce por `fechaInicio`, no solo por la cuenta: volver a leer la misma sesión conserva la recuperación.
 
-No cambia el rechazo de una oferta, que sigue dejando el foco en `body` cuando llega otra revisión. Tampoco el cierre de la solicitud por la otra persona.
+No cambia el rechazo de una oferta, que sigue dejando el foco en `body` cuando llega otra revisión. Tampoco el cierre de la solicitud por la otra persona, ni el éxito: si la aceptación hecha antes de volver a entrar termina bien, el foco sigue yendo a «Acuerdo», como en la base. Si la pestaña aún no leyó la sesión nueva cuando llega el 409, o dos entradas caen en el mismo segundo, se las trata como una sola.
 
 ## Controles
+
+C1 a C5 se ejecutaron sobre `c92e10b`, antes de que el foco dependiera de la sesión. C3, C4 y C5 no se repitieron después; C6 y C7 cubren ese cambio.
 
 ### C1 · El foco pasa al aviso, por 409 o por la consulta periódica
 
@@ -74,3 +76,26 @@ No cambia el rechazo de una oferta, que sigue dejando el foco en `body` cuando l
 - **Entorno:** Windows, Node 22, equipo cargado por otro trabajo, sin cambiar tiempos límite
 - **Resultado observado:** Sin pasada verde completa en este SHA: 733 de 744, con 11 fallos por tiempo de espera en 9 archivos. Al reejecutar esos archivos, pasan 107 de 109 en la tanda de ocho, 27 de 27 en el de negociación y los dos restantes pasan solos, 20 de 20 y 32 de 32.
 - **Evidencia:** Los 11 fallos son 7 pruebas que superan 5 s y 4 esperas de 1 s de `findBy`. Cinco de los 9 archivos no montan el detalle de solicitud. Antes, sin la última prueba añadida y con el mismo producto, la suite dio 743 de 743. Formato, lint, tipos y build correctos en este SHA.
+
+### C6 · La decisión de una sesión anterior no mueve el foco
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/solicitud/componentes/NegociacionDeSolicitud.test.tsx` › `si ya se entró de nuevo con la misma cuenta, el 409 anterior no mueve el foco al aviso`
+- **Origen:** ejecutada
+- **Revisión probada:** 22c7605dad707f2135c027d5ddc18c0f51c7c9a2
+- **Entorno:** Windows, Node 22, API simulada
+- **Resultado observado:** 34 de 34 en el archivo. Con el producto de `4bbc0bc` fallan dos: esta y `una pregunta de la entrada anterior no gobierna el foco, y la siguiente sí`.
+- **Evidencia:** Pasan además el foco en el chat, la relectura de la misma sesión, confirmar ya con la sesión nueva, otra cuenta y la sesión cerrada. Quitar la comparación de sesión, la anotación al abrir, la anotación al confirmar o la comparación por instante hace fallar al menos una prueba.
+
+### C7 · Dos pestañas y rutas ordinarias en navegador
+
+- **Tipo:** manual
+- **Pasos:**
+  1. En una pestaña, confirmar la oferta con teclado y retener la respuesta. En otra del mismo contexto, cerrar sesión y entrar con la misma cuenta.
+  2. Volver a la primera, soltar el 409 y comprobar el foco. Repetir con el foco en el chat y releyendo la misma sesión.
+  3. Repetir a 375, 768 y 1280 px sin reingreso, con dos descartes, reintento, cambio de solicitud, cambio de cuenta y la consulta periódica.
+- **Origen:** ejecutada
+- **Revisión probada:** 22c7605dad707f2135c027d5ddc18c0f51c7c9a2
+- **Entorno:** Chromium sin interfaz y Vite en loopback, con copia del guion de la auditoría Astra, externa al repositorio. La API, la sesión y el 409 son interceptados: no hubo backend, base de datos ni cookies reales.
+- **Resultado observado:** Tras el reingreso el foco no pasa al aviso y la oferta nueva se muestra; con el producto de `4bbc0bc` el mismo guion falla porque el aviso toma el foco. Releer la misma sesión y las rutas sin reingreso siguen llevando el foco al aviso o dejándolo donde estaba.
+- **Evidencia:** Registros y capturas sintéticas guardados fuera del repositorio, sin publicar.
