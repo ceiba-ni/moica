@@ -242,4 +242,74 @@ test.describe('Recorrido principal del marketplace', () => {
     await prestadorPage.context().close();
     await clientePage.context().close();
   });
+
+  test('si la oferta cambia mientras se confirma, el foco queda en el aviso y no se contrata', async ({
+    browser,
+  }) => {
+    const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
+    const prestadorPage = await (await browser.newContext()).newPage();
+    const clientePage = await (await browser.newContext()).newPage();
+    await iniciarSesionEnPagina(prestadorPage, servicio);
+    await iniciarSesionEnPagina(clientePage, cliente);
+    await prestadorPage.goto(`/solicitudes/${idSolicitud}`);
+    await proponer(prestadorPage, 'Enviar una oferta', '800');
+    await expect(prestadorPage.getByText(/Tu oferta espera la respuesta/)).toBeVisible();
+
+    await clientePage.goto(`/solicitudes/${idSolicitud}`);
+    await clientePage.getByRole('button', { name: 'Aceptar oferta' }).press('Enter');
+    const contratar = clientePage.getByRole('button', { name: 'Sí, contratar' });
+    await clientePage.keyboard.press('Tab');
+    await expect(contratar).toBeFocused();
+
+    // El cliente no se entera solo del cambio: hasta que responda la aceptación, sus consultas del
+    // detalle reciben lo que ya tenía. El rechazo sí es del servidor.
+    const detalle = `/api/solicitudes/${idSolicitud}`;
+    const anterior = await (await clientePage.request.get(detalle)).text();
+    let respondida = false;
+    await clientePage.route(`**${detalle}`, (ruta) =>
+      respondida
+        ? ruta.continue()
+        : ruta.fulfill({ contentType: 'application/json', body: anterior })
+    );
+
+    // El servidor hace esperar antes de sustituir la oferta propia: se reintenta hasta que pasa.
+    await proponer(prestadorPage, 'Proponer otras condiciones', '900');
+    const enviar = prestadorPage.getByRole('button', { name: 'Enviar oferta' });
+    await expect(async () => {
+      if (await enviar.isVisible()) await enviar.click({ timeout: 1_000 });
+      await expect(prestadorPage.getByText('C$900 por trabajo')).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 45_000, intervals: [5_000] });
+
+    const respuesta = clientePage.waitForResponse((r) => {
+      const esLaAceptacion = r.url().endsWith('/aceptacion');
+      respondida ||= esLaAceptacion;
+      return esLaAceptacion;
+    });
+    await clientePage.keyboard.press('Enter');
+    const aceptacion = await respuesta;
+    expect(aceptacion.status()).toBe(409);
+    expect(((await aceptacion.json()) as { codigo: string }).codigo).toBe('OFERTA_DESACTUALIZADA');
+
+    const aviso = clientePage.getByText(/La oferta cambió mientras la revisabas/);
+    await expect(aviso).toBeVisible();
+    await expect(clientePage.getByText('C$900 por trabajo')).toBeVisible();
+    await expect(contratar).toHaveCount(0);
+    await expect(clientePage.getByRole('heading', { name: 'Acuerdo' })).toHaveCount(0);
+    await expect(aviso).toBeFocused();
+    await expect(aviso).toBeInViewport();
+    const accesibilidad = await new AxeBuilder({ page: clientePage })
+      .include('section[aria-labelledby="titulo-oferta"]')
+      .analyze();
+    expect(accesibilidad.violations).toEqual([]);
+
+    // Desde el aviso se sigue con el teclado: la oferta nueva se acepta con una confirmación nueva.
+    await clientePage.keyboard.press('Tab');
+    await expect(clientePage.getByRole('button', { name: 'Aceptar oferta' })).toBeFocused();
+    await clientePage.keyboard.press('Enter');
+    await clientePage.keyboard.press('Tab');
+    await clientePage.keyboard.press('Enter');
+    await expect(clientePage.getByRole('heading', { name: 'Acuerdo' })).toBeFocused();
+    await prestadorPage.context().close();
+    await clientePage.context().close();
+  });
 });

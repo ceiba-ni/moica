@@ -71,6 +71,8 @@ export default function NegociacionDeSolicitud({
     </section>
   ) : (
     <SinContratar
+      // Lo que se estaba decidiendo en una solicitud no pasa a otra.
+      key={solicitud.idSolicitudServicio}
       solicitud={solicitud}
       alContratar={() => setContratadaAqui(solicitud.idSolicitudServicio)}
     />
@@ -92,6 +94,9 @@ function SinContratar({
   const [paso, setPaso] = useState<Paso | null>(null);
   const seccion = useRef<HTMLElement>(null);
 
+  const aviso = useRef<HTMLParagraphElement>(null);
+  const focoPorRecoger = useRef(false);
+
   const abierta = solicitud.estadoActual === 'PENDIENTE';
   const revision = oferta?.revision ?? 0;
   const cambioAlDecidir =
@@ -104,8 +109,17 @@ function SinContratar({
 
   const cambioDePrecio = cambioDelPublicado(solicitud);
 
+  // La confirmación se descarta si llega otra oferta. Si se llevó el foco, lo recoge el aviso;
+  // si la persona ya estaba en otro control, no se le mueve.
+  useEffect(() => {
+    if (cambioAlDecidir && focoPorRecoger.current) {
+      aviso.current?.focus();
+    }
+  }, [cambioAlDecidir]);
+
   function abrir(tipo: Paso['tipo']) {
     negociacion.reset();
+    focoPorRecoger.current = false;
     setPaso({ tipo, revision });
   }
 
@@ -148,7 +162,7 @@ function SinContratar({
       )}
 
       {cambioAlDecidir ? (
-        <p className={estilos.aviso} role="alert">
+        <p className={estilos.aviso} role="alert" ref={aviso} tabIndex={-1}>
           La oferta cambió mientras la revisabas. Estas son las condiciones nuevas: decidí otra vez.
         </p>
       ) : null}
@@ -182,6 +196,9 @@ function SinContratar({
             })
           }
           alCancelar={cerrar}
+          alDesaparecer={(conElFoco) => {
+            focoPorRecoger.current = conElFoco;
+          }}
         />
       ) : null}
       {pasoVigente?.tipo === 'rechazar' ? (
