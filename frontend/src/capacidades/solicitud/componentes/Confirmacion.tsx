@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { Boton } from '../../../comun/componentes/ui';
 import propios from '../paginas/solicitudes.module.css';
@@ -17,6 +17,7 @@ export default function Confirmacion({
   ocupada,
   alConfirmar,
   alCancelar,
+  alDesaparecer,
 }: {
   titulo: string;
   advertencia: ReactNode;
@@ -27,9 +28,16 @@ export default function Confirmacion({
   ocupada: boolean;
   alConfirmar: () => void;
   alCancelar: () => void;
+  /** Se llama al quitarla, diciendo si el foco se iba con ella. */
+  alDesaparecer?: (conElFoco: boolean) => void;
 }) {
   const grupo = useRef<HTMLDivElement>(null);
   useEffect(() => grupo.current?.focus(), []);
+  // Layout y no efecto: corre antes de que React quite el nodo, cuando aún se sabe quién tiene el foco.
+  useLayoutEffect(() => {
+    const nodo = grupo.current;
+    return () => alDesaparecer?.(nodo?.contains(document.activeElement) === true);
+  }, [alDesaparecer]);
 
   return (
     <div
