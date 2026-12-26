@@ -342,6 +342,7 @@ public class RevisionDeCasosService {
         caso.getResolucionActual(),
         solicitud,
         servicios.describirImagenesDe(solicitud.idServicioPublicado()),
+        servicios.describirEtiquetasDe(solicitud.idServicioPublicado()),
         versiones,
         esResponsable(caso, sujeto),
         usuarios.obtener(caso.getIdReportado()).estadoCuenta(),
