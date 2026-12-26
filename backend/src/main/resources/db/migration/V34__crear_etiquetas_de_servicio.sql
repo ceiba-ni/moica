@@ -41,10 +41,21 @@ CREATE INDEX ix_etiqueta_servicio_publicado_clave
 
 -- Las sugerencias tambien buscan dentro del termino, y un indice normal solo sirve para el
 -- comienzo. Con trigramas se leen las coincidencias y no la tabla entera.
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-
-CREATE INDEX ix_etiqueta_servicio_publicado_clave_trgm
-    ON etiqueta_servicio_publicado USING GIN (clave gin_trgm_ops);
+--
+-- El indice solo acelera: la consulta usa LIKE y responde lo mismo sin el. Por eso, si el rol
+-- no puede instalar la extension, el servidor no la trae o esta en un esquema que no se
+-- busca, se avisa en el registro y la migracion sigue. Cualquier otro error la detiene.
+DO $$
+BEGIN
+    CREATE EXTENSION IF NOT EXISTS pg_trgm;
+    CREATE INDEX ix_etiqueta_servicio_publicado_clave_trgm
+        ON etiqueta_servicio_publicado USING GIN (clave gin_trgm_ops);
+EXCEPTION
+    WHEN insufficient_privilege OR feature_not_supported OR undefined_file
+        OR undefined_object THEN
+        RAISE WARNING 'Sugerencias de etiquetas sin indice de trigramas: %', SQLERRM;
+END
+$$;
 
 CREATE TABLE etiqueta_conocida (
     clave VARCHAR(120) NOT NULL,

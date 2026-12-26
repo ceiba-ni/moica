@@ -80,6 +80,44 @@ class ActualizacionDeEtiquetasIT {
         .isZero();
   }
 
+  /** El índice de trigramas solo acelera: sin permiso para la extensión, las tablas se crean. */
+  @Test
+  void sinPermisoParaLaExtensionV34CreaLasTablasYNoElIndice() {
+    var postgres = PruebaDeIntegracionConPostgres.POSTGRES;
+    var administrador =
+        new JdbcTemplate(
+            new DriverManagerDataSource(
+                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()));
+    administrador.execute("CREATE ROLE migrador_limitado LOGIN PASSWORD 'ficticia'");
+    administrador.execute("CREATE DATABASE etiquetas_sin_extension");
+    String url =
+        postgres.getJdbcUrl().replace("/" + postgres.getDatabaseName(), "/etiquetas_sin_extension");
+    new JdbcTemplate(
+            new DriverManagerDataSource(url, postgres.getUsername(), postgres.getPassword()))
+        .execute("GRANT USAGE, CREATE ON SCHEMA public TO migrador_limitado");
+    var datos = new DriverManagerDataSource(url, "migrador_limitado", "ficticia");
+
+    var resultado =
+        Flyway.configure()
+            .dataSource(datos)
+            .locations("classpath:db/migration")
+            .target("34")
+            .load()
+            .migrate();
+
+    assertThat(resultado.targetSchemaVersion).isEqualTo("34");
+    assertThat(
+            new JdbcTemplate(datos)
+                .queryForList(
+                    """
+                    SELECT indexname FROM pg_indexes
+                    WHERE tablename = 'etiqueta_servicio_publicado' ORDER BY 1
+                    """,
+                    String.class))
+        .contains("ix_etiqueta_servicio_publicado_clave")
+        .doesNotContain("ix_etiqueta_servicio_publicado_clave_trgm");
+  }
+
   private static List<List<Map<String, Object>>> instantanea(JdbcTemplate jdbc) {
     return List.of(
         jdbc.queryForList("SELECT * FROM servicio_publicado ORDER BY 1"),
