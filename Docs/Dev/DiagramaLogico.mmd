@@ -216,6 +216,25 @@ erDiagram
         timestamptz fechaCreacion
     }
 
+    EtiquetaServicioPublicado {
+        bigint idEtiquetaServicioPublicado PK
+        bigint idServicioPublicado FK
+        smallint posicion
+        varchar texto
+        varchar clave
+    }
+
+    EtiquetaConocida {
+        varchar clave PK
+        varchar nombre
+        boolean inicial
+    }
+
+    EquivalenciaEtiqueta {
+        varchar clave PK
+        varchar claveCanonica FK
+    }
+
     ServicioGuardado {
         bigint idUsuario PK, FK
         bigint idServicioPublicado PK, FK
@@ -398,6 +417,8 @@ erDiagram
     CategoriaServicio |o--o{ ServicioPublicado : categoriaSecundariaServicios
     PerfilPrestador ||--o{ ServicioPublicado : prestadorServiciosPublicados
     ServicioPublicado ||--o{ ImagenServicioPublicado : servicioPublicadoImagenes
+    ServicioPublicado ||--o{ EtiquetaServicioPublicado : servicioPublicadoEtiquetas
+    EtiquetaConocida ||--o{ EquivalenciaEtiqueta : etiquetaConocidaEquivalencias
 
     Usuario ||--o{ ServicioGuardado : usuarioServiciosGuardados
     ServicioPublicado ||--o{ ServicioGuardado : servicioPublicadoGuardados
@@ -444,6 +465,6 @@ erDiagram
     class Usuario,Administrador,SegundoFactorUsuario,Sesion,ServicioGuardado,PrestadorGuardado acceso
     class Departamento,Municipio ubicacion
     class PerfilPrestador,MedioContactoPrestador,TrabajoPortafolio,ImagenTrabajoPortafolio,SolicitudVerificacionPrestador,DocumentoVerificacionPrestador prestador
-    class CategoriaServicio,SubcategoriaServicio,ServicioPublicado,ImagenServicioPublicado catalogo
+    class CategoriaServicio,SubcategoriaServicio,ServicioPublicado,ImagenServicioPublicado,EtiquetaServicioPublicado,EtiquetaConocida,EquivalenciaEtiqueta catalogo
     class SolicitudServicio,CambioEstadoSolicitud,OfertaSolicitud,PeticionContacto,AcuerdoServicio,MensajeSolicitud contratacion
     class CalificacionUsuario,CasoModeracion,MedidaAdministrativa,HistorialCaso moderacion

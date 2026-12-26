@@ -178,6 +178,11 @@ classDiagram
         +Boolean negociable
     }
 
+    class EtiquetaServicioPublicado {
+        +String texto
+        +int posicion
+    }
+
     class ImagenServicioPublicado {
         +Long id
         +String urlImagen
@@ -525,6 +530,7 @@ classDiagram
     CategoriaServicio "0..1" o-- "0..*" ServicioPublicado : clasifica como secundaria
     ServicioPublicado "1" *-- "1" PrecioDeServicio : cobra
     ServicioPublicado "1" *-- "0..*" ImagenServicioPublicado : ilustra
+    ServicioPublicado "1" *-- "0..5" EtiquetaServicioPublicado : precisa
 
     %% ==========================================
     %% Relaciones — Contratación
