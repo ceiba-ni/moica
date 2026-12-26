@@ -458,10 +458,12 @@ elegido.
 - Despues de unir las repetidas, maximo **cinco** por servicio y **40**
   caracteres cada una.
 - Caracteres: letras latinas, numeros, espacio y `+ # . & / ' -`, con al menos
-  una letra. No se admiten enlaces, correos ni telefonos, tampoco separados o en
-  formas anchas. Son controles tecnicos: no hay lista de palabras prohibidas.
-  Los controles de contenido solo se exigen a las etiquetas que el servicio no
-  tenia.
+  una letra. No se admiten letras decorativas («Ⓛenovo», «Ｌｅｎｏｖｏ») ni enlaces,
+  correos o telefonos, tampoco separados o deletreados («8888 y 7777»).
+  «ASP.NET», «ADO.NET», «VB.NET», «ML.NET», «Socket.io» y «Draw.io» se admiten por
+  su nombre exacto. Son controles tecnicos: no hay lista de palabras prohibidas.
+  Solo se exigen a los textos que el servicio no tenia: otra forma de escribir una
+  etiqueta ya guardada es un texto nuevo.
 - Un rechazo responde 400 `VALIDACION` con el campo `etiquetas`, sin indice y con
   el termino en el mensaje cuando ayuda. Nada del servicio cambia. Un tipo JSON
   distinto (texto suelto, numeros dentro de la lista) responde 400
@@ -476,16 +478,23 @@ hasta que el prestador cambie sus etiquetas. El detalle publico devuelve
 `GET /api/catalogos/etiquetas?texto=bod` completa lo escrito a partir de dos
 caracteres; con menos responde `[]`. Sugiere las iniciales y toda etiqueta que
 usen hoy cinco prestadores distintos en servicios que el publico puede ver. El
-recuento se hace en cada consulta: si baja de cinco, deja de sugerirse. Las
+recuento se hace en cada consulta: si baja de cinco, deja de sugerirse. El cliente
+no debe conservar la respuesta: tiene que volver a preguntar cada vez y no mostrar la
+anterior mientras espera o si falla. Las
 equivalentes suman juntas y un prestador cuenta una vez. Ordena por cercania a lo
 escrito y despues por cantidad de prestadores. No devuelve cifras, servicios ni
 prestadores.
 
 `GET /api/catalogos/etiquetas/equivalencias` devuelve un objeto de clave de la
 grafia a clave de su etiqueta, para avisar antes de enviar. Publicar no depende de
-ninguno de los dos.
+ninguno de los dos: sin las equivalencias, el cliente puede enviar mas de cinco (se
+leen hasta veinte) y el limite se aplica despues de unirlas.
 
 ### Descubrimiento publico
+
+Cada lectura publica —listado, detalle, perfil y guardados— ve un unico momento de la
+base. Si coincide con la retirada de un servicio, responde lo que ya era publico o 404,
+nunca algo escrito despues de ocultarlo.
 
 `GET /api/servicios` combina `texto`, `idCategoria`, `idSubcategoria`,
 `idMunicipio` y `etiqueta`. Los parametros ausentes o vacios no filtran. `idCategoria`

@@ -326,7 +326,7 @@ Cada servicio admite hasta cinco **etiquetas** opcionales de hasta 40 caracteres
 - Se muestran con la escritura del prestador. Mayúsculas, tildes y espacios no crean etiquetas distintas, y una lista de equivalencias aprobada une términos intercambiables. La ñ y los signos sí distinguen: «C++» no es «C#».
 - Toda etiqueta válida se puede buscar desde su primer uso, al pulsarla en el detalle —sin perder los filtros con que se llegó— o al escribirla completa en el buscador general. No cambia el orden de los resultados.
 - Al escribir se sugieren 72 términos iniciales, repartidos entre las once categorías, y los que usen al menos cinco prestadores distintos en servicios visibles. Un término que baja de cinco deja de sugerirse, salvo que sea inicial. No aparecer en las sugerencias no impide usarlo.
-- No admiten enlaces, correos ni teléfonos. No hay una lista de palabras prohibidas: las exclusiones de actividades de esta sección se revisan según el contexto, con los reportes y las medidas existentes.
+- No admiten enlaces, correos ni teléfonos, ni letras decorativas que los disimulen; los nombres de tecnologías como «ASP.NET» o «Node.js» sí. No hay una lista de palabras prohibidas: las exclusiones de actividades de esta sección se revisan según el contexto, con los reportes y las medidas existentes.
 - Las corrige y las retira su propietario. La administración ve las vigentes en el expediente de un caso y no las edita. Un caso nace de una solicitud: por ahora no se puede reportar una publicación sin haberla solicitado (#163) ni desactivar solo ese servicio (#162). Volver a agregar una etiqueta retirada no tiene bloqueo ni aviso especial.
 
 El estado de un servicio tendrá únicamente dos valores:
