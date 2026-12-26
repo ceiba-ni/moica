@@ -58,7 +58,7 @@ Todos los endpoints de negocio viven bajo `/api`, que es lo que reenvia el proxy
 | `GET /api/prestador/servicios` | Lista los servicios propios, activos e inactivos | Sesion plena |
 | `POST /api/prestador/servicios` | Prepara un servicio propio, siempre inactivo | Sesion plena con cuenta `ACTIVA` |
 | `GET /api/prestador/servicios/{id}` | Devuelve un servicio propio | Sesion plena |
-| `PUT /api/prestador/servicios/{id}` | Edita nombre, descripcion, subcategoria y precio | Sesion plena con cuenta `ACTIVA` |
+| `PUT /api/prestador/servicios/{id}` | Edita nombre, descripcion, clasificacion y precio | Sesion plena con cuenta `ACTIVA` |
 | `PUT /api/prestador/servicios/{id}/estado` | Activa o desactiva un servicio propio | Sesion plena con cuenta `ACTIVA` |
 | `POST /api/prestador/servicios/{id}/imagenes` | Sube una imagen al servicio (`multipart/form-data`) | Sesion plena con cuenta `ACTIVA` |
 | `PUT /api/prestador/servicios/{id}/imagenes/orden` | Reordena las imagenes del servicio | Sesion plena con cuenta `ACTIVA` |
@@ -378,7 +378,14 @@ peticion que se pueda formular.
 - Sin verificacion basica, 409 `VERIFICACION_BASICA_REQUERIDA`. Sin
   disponibilidad, 409 `PRESTADOR_NO_DISPONIBLE`.
 - Desactivar no exige verificacion ni disponibilidad.
-- La subcategoria debe existir; si no, 400 `SUBCATEGORIA_NO_DISPONIBLE`.
+- La subcategoria debe existir; si no, 400 `SUBCATEGORIA_NO_DISPONIBLE`. Fija la
+  categoria principal: no se envia aparte.
+- `idCategoriaSecundaria` es opcional. Debe existir (400
+  `CATEGORIA_SECUNDARIA_NO_DISPONIBLE`) y ser distinta de la principal (400
+  `CATEGORIA_SECUNDARIA_REPETIDA`). Como `PUT` sustituye el servicio, omitirla o
+  enviar `null` la retira.
+- El servicio propio, el listado, el detalle y el perfil publico devuelven
+  `idCategoriaSecundaria` y `nombreCategoriaSecundaria`, ambos `null` si no hay.
 - El precio son seis campos, iguales en el servicio propio, el listado, el
   detalle y el perfil publico:
 
@@ -423,7 +430,9 @@ peticion que se pueda formular.
 ### Descubrimiento publico
 
 `GET /api/servicios` combina `texto`, `idCategoria`, `idSubcategoria` e
-`idMunicipio`. Los parametros ausentes o vacios no filtran. El orden es
+`idMunicipio`. Los parametros ausentes o vacios no filtran. `idCategoria`
+encuentra el servicio por su categoria principal o por la secundaria, una sola
+vez; `idSubcategoria` solo mira la principal. El orden es
 determinista: nombre y, si empatan, identificador. No hay paginacion.
 
 El precio no es un parametro de este endpoint. `/explorar?precioMaximo=500` lo
@@ -474,8 +483,8 @@ prestador no esta disponible. Solicitar vive en `/api/solicitudes`; este campo
 no revela contactos.
 
 `GET /api/catalogos/departamentos` y `GET /api/catalogos/categorias` son
-publicos para alimentar los filtros. La taxonomia de demostracion no se
-presenta como exhaustiva.
+publicos para alimentar los filtros. El catalogo de servicios son 11 categorias
+y 61 subcategorias, con «Otros» al final de cada lista.
 
 ## Guardados
 
@@ -1675,4 +1684,4 @@ Todos los errores comparten cuerpo. El detalle por campo solo aparece en los fal
 }
 ```
 
-Codigos que devuelve hoy la API: `VALIDACION`, `SOLICITUD_INVALIDA`, `CORREO_YA_REGISTRADO`, `CREDENCIALES_INVALIDAS`, `CUENTA_SUSPENDIDA`, `CUENTA_RESTRINGIDA`, `NO_AUTENTICADO`, `ACCESO_DENEGADO`, `CODIGO_INVALIDO`, `SEGUNDO_FACTOR_NO_ACTIVO`, `SEGUNDO_FACTOR_YA_ACTIVO`, `SEGUNDO_FACTOR_SIN_ACTIVACION_PENDIENTE`, `SEGUNDO_FACTOR_OBLIGATORIO`, `PERFIL_YA_EXISTE`, `PERFIL_NO_ENCONTRADO`, `MUNICIPIO_NO_DISPONIBLE`, `SUBCATEGORIA_NO_DISPONIBLE`, `ORDEN_INVALIDO`, `IMAGEN_NO_ADMITIDA`, `IMAGEN_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ADMITIDO`, `DOCUMENTO_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ENCONTRADO`, `EXPEDIENTE_INCOMPLETO`, `SOLICITUD_ABIERTA_DUPLICADA`, `SOLICITUD_NO_ENCONTRADA`, `SOLICITUD_YA_TOMADA`, `NIVEL_YA_VIGENTE`, `VERIFICACION_BASICA_REQUERIDA`, `TRANSICION_NO_PERMITIDA`, `REVISION_DE_OTRO_ADMINISTRADOR`, `SERVICIO_PROPIO`, `SERVICIO_INACTIVO`, `PRESTADOR_NO_DISPONIBLE`, `MOTIVO_OBLIGATORIO`, `CHAT_NO_HABILITADO`, `CHAT_SOLO_LECTURA`, `CONTACTOS_NO_REVELADOS`, `SOLICITUD_NO_COMPLETADA`, `CALIFICACION_DUPLICADA`, `SOLICITUD_NO_REPORTABLE`, `REPORTE_DUPLICADO`, `CASO_NO_ENCONTRADO`, `CASO_SIN_RESPONSABLE`, `CASO_DE_OTRO_ADMINISTRADOR`, `ADMINISTRADOR_NO_VALIDO`, `MEDIDA_NO_ENCONTRADA`, `MEDIDA_DUPLICADA`, `MEDIDA_INCOHERENTE`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE`, `SIN_MEDIDA_VIGENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA`, `FECHA_FIN_INVALIDA`, `APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE`, `APELACION_NO_ACEPTADA`, `ALMACENAMIENTO_NO_DISPONIBLE`, `RECURSO_NO_ENCONTRADO`, `METODO_NO_PERMITIDO`, `CONTENIDO_DEMASIADO_GRANDE`, `TIPO_DE_CONTENIDO_NO_ADMITIDO` y `ERROR_INTERNO`. `SUBCATEGORIA_NO_DISPONIBLE` responde 400; `SOLICITUD_NO_COMPLETADA` y `CALIFICACION_DUPLICADA` responden 409, como ya fijan «Ciclo de un servicio propio» y «Registrar una calificacion». `CORREO_YA_REGISTRADO`, `SEGUNDO_FACTOR_NO_ACTIVO`, `SEGUNDO_FACTOR_YA_ACTIVO` y `SEGUNDO_FACTOR_SIN_ACTIVACION_PENDIENTE` responden 409; `SEGUNDO_FACTOR_OBLIGATORIO` 403; `PERFIL_NO_ENCONTRADO` y `SOLICITUD_NO_ENCONTRADA` 404; y `CREDENCIALES_INVALIDAS` 401 al iniciar sesion y 403 al cambiar la contrasena o desactivar el segundo factor. Los de la revision administrativa: `CASO_NO_ENCONTRADO` 404, `ADMINISTRADOR_NO_VALIDO` 400, `CASO_SIN_RESPONSABLE` 409 y `CASO_DE_OTRO_ADMINISTRADOR` 403. Los de las medidas: `MEDIDA_NO_ENCONTRADA` 404; `MEDIDA_INCOHERENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA` y `FECHA_FIN_INVALIDA` 400; y `MEDIDA_DUPLICADA`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE` y `SIN_MEDIDA_VIGENTE` 409. Los de las apelaciones —`APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE` y `APELACION_NO_ACEPTADA`— responden 409. Ninguna respuesta de error lleva trazas, SQL, secretos TOTP, hashes, claves de almacenamiento, URL prefirmadas ni valores internos.
+Codigos que devuelve hoy la API: `VALIDACION`, `SOLICITUD_INVALIDA`, `CORREO_YA_REGISTRADO`, `CREDENCIALES_INVALIDAS`, `CUENTA_SUSPENDIDA`, `CUENTA_RESTRINGIDA`, `NO_AUTENTICADO`, `ACCESO_DENEGADO`, `CODIGO_INVALIDO`, `SEGUNDO_FACTOR_NO_ACTIVO`, `SEGUNDO_FACTOR_YA_ACTIVO`, `SEGUNDO_FACTOR_SIN_ACTIVACION_PENDIENTE`, `SEGUNDO_FACTOR_OBLIGATORIO`, `PERFIL_YA_EXISTE`, `PERFIL_NO_ENCONTRADO`, `MUNICIPIO_NO_DISPONIBLE`, `SUBCATEGORIA_NO_DISPONIBLE`, `CATEGORIA_SECUNDARIA_NO_DISPONIBLE`, `CATEGORIA_SECUNDARIA_REPETIDA`, `ORDEN_INVALIDO`, `IMAGEN_NO_ADMITIDA`, `IMAGEN_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ADMITIDO`, `DOCUMENTO_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ENCONTRADO`, `EXPEDIENTE_INCOMPLETO`, `SOLICITUD_ABIERTA_DUPLICADA`, `SOLICITUD_NO_ENCONTRADA`, `SOLICITUD_YA_TOMADA`, `NIVEL_YA_VIGENTE`, `VERIFICACION_BASICA_REQUERIDA`, `TRANSICION_NO_PERMITIDA`, `REVISION_DE_OTRO_ADMINISTRADOR`, `SERVICIO_PROPIO`, `SERVICIO_INACTIVO`, `PRESTADOR_NO_DISPONIBLE`, `MOTIVO_OBLIGATORIO`, `CHAT_NO_HABILITADO`, `CHAT_SOLO_LECTURA`, `CONTACTOS_NO_REVELADOS`, `SOLICITUD_NO_COMPLETADA`, `CALIFICACION_DUPLICADA`, `SOLICITUD_NO_REPORTABLE`, `REPORTE_DUPLICADO`, `CASO_NO_ENCONTRADO`, `CASO_SIN_RESPONSABLE`, `CASO_DE_OTRO_ADMINISTRADOR`, `ADMINISTRADOR_NO_VALIDO`, `MEDIDA_NO_ENCONTRADA`, `MEDIDA_DUPLICADA`, `MEDIDA_INCOHERENTE`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE`, `SIN_MEDIDA_VIGENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA`, `FECHA_FIN_INVALIDA`, `APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE`, `APELACION_NO_ACEPTADA`, `ALMACENAMIENTO_NO_DISPONIBLE`, `RECURSO_NO_ENCONTRADO`, `METODO_NO_PERMITIDO`, `CONTENIDO_DEMASIADO_GRANDE`, `TIPO_DE_CONTENIDO_NO_ADMITIDO` y `ERROR_INTERNO`. `SUBCATEGORIA_NO_DISPONIBLE`, `CATEGORIA_SECUNDARIA_NO_DISPONIBLE` y `CATEGORIA_SECUNDARIA_REPETIDA` responden 400; `SOLICITUD_NO_COMPLETADA` y `CALIFICACION_DUPLICADA` responden 409, como ya fijan «Ciclo de un servicio propio» y «Registrar una calificacion». `CORREO_YA_REGISTRADO`, `SEGUNDO_FACTOR_NO_ACTIVO`, `SEGUNDO_FACTOR_YA_ACTIVO` y `SEGUNDO_FACTOR_SIN_ACTIVACION_PENDIENTE` responden 409; `SEGUNDO_FACTOR_OBLIGATORIO` 403; `PERFIL_NO_ENCONTRADO` y `SOLICITUD_NO_ENCONTRADA` 404; y `CREDENCIALES_INVALIDAS` 401 al iniciar sesion y 403 al cambiar la contrasena o desactivar el segundo factor. Los de la revision administrativa: `CASO_NO_ENCONTRADO` 404, `ADMINISTRADOR_NO_VALIDO` 400, `CASO_SIN_RESPONSABLE` 409 y `CASO_DE_OTRO_ADMINISTRADOR` 403. Los de las medidas: `MEDIDA_NO_ENCONTRADA` 404; `MEDIDA_INCOHERENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA` y `FECHA_FIN_INVALIDA` 400; y `MEDIDA_DUPLICADA`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE` y `SIN_MEDIDA_VIGENTE` 409. Los de las apelaciones —`APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE` y `APELACION_NO_ACEPTADA`— responden 409. Ninguna respuesta de error lleva trazas, SQL, secretos TOTP, hashes, claves de almacenamiento, URL prefirmadas ni valores internos.

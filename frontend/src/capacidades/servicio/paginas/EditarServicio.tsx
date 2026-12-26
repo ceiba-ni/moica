@@ -79,6 +79,9 @@ export default function EditarServicio() {
           <div className={propios.filaDePildoras}>
             <span className={propios.pildoraCategoria}>{datos.nombreCategoria}</span>
             <span className={propios.pildoraCategoria}>{datos.nombreSubcategoria}</span>
+            {datos.nombreCategoriaSecundaria !== null && (
+              <span className={propios.pildoraCategoria}>{datos.nombreCategoriaSecundaria}</span>
+            )}
           </div>
         </div>
         <Boton variante="secundario" to={RUTA_SERVICIOS}>

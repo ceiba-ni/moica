@@ -25,6 +25,7 @@ public record SolicitudDeServicio(
     @NotBlank @Size(max = 150) String nombre,
     @NotBlank @Size(max = 3000) String descripcion,
     @NotNull @Positive Integer idSubcategoriaServicio,
+    @Positive Short idCategoriaSecundaria,
     @DecimalMin(value = "0.01", message = "El importe debe ser mayor que cero.") @Digits(
             integer = 10,
             fraction = 2,

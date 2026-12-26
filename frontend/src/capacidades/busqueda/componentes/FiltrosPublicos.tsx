@@ -28,6 +28,9 @@ export default function FiltrosPublicos({
   const categorias = useCategoriasPublicas();
   const departamentos = useDepartamentosPublicos();
   const catalogo = categorias.data ?? [];
+  const elegida = catalogo.find(
+    (categoria) => String(categoria.idCategoriaServicio) === filtros.idCategoria
+  );
   const tope = topeDePrecio(filtros.precioMaximo);
   // Un enlace puede traer otro tope: se ofrece también para que la lista diga lo que se aplica.
   const topes =
@@ -112,6 +115,34 @@ export default function FiltrosPublicos({
         <h2 className={propios.tituloDeSeccion} id="titulo-filtros-explorar">
           Filtros
         </h2>
+
+        {elegida !== undefined && (
+          <div className={propios.campo}>
+            <label className={propios.etiqueta} htmlFor="filtro-subcategoria">
+              Subcategoría
+            </label>
+            <select
+              id="filtro-subcategoria"
+              className={propios.desplegable}
+              value={filtros.idSubcategoria}
+              onChange={(evento) => {
+                const siguientes = { ...filtros, idSubcategoria: evento.target.value };
+                onCambiar(siguientes);
+                onAplicar(siguientes);
+              }}
+            >
+              <option value="">Todas</option>
+              {elegida.subcategorias.map((subcategoria) => (
+                <option
+                  key={subcategoria.idSubcategoriaServicio}
+                  value={subcategoria.idSubcategoriaServicio}
+                >
+                  {subcategoria.nombre}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div className={propios.campo}>
           <label className={propios.etiqueta} htmlFor="filtro-municipio">

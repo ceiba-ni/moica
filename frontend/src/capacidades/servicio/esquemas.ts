@@ -129,6 +129,7 @@ export const esquemaDeServicio = z
       .min(1, 'Elige una subcategoría.')
       .transform((valor) => Number(valor))
       .refine((valor) => Number.isInteger(valor) && valor > 0, 'Elige una subcategoría.'),
+    idCategoriaSecundaria: z.string().transform((valor) => (valor === '' ? null : Number(valor))),
     ...camposDePrecio,
   })
   .transform((datos, contexto) => {
@@ -143,6 +144,7 @@ export const esquemaDeServicio = z
       nombre: datos.nombre,
       descripcion: datos.descripcion,
       idSubcategoriaServicio: datos.idSubcategoriaServicio,
+      idCategoriaSecundaria: datos.idCategoriaSecundaria,
       ...lectura.precio,
     };
   });

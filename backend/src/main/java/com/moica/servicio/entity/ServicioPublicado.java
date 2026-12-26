@@ -17,7 +17,8 @@ import java.time.OffsetDateTime;
  * Oferta concreta que un prestador publica en Moica.
  *
  * <p>Corresponde con la tabla {@code servicio_publicado} que crea la migración {@code V31}. Un
- * servicio pertenece a un perfil y a una sola subcategoría. No se borra: se desactiva.
+ * servicio pertenece a un perfil y a una subcategoría, que fija su categoría principal, y admite
+ * una categoría secundaria sin subcategoría. No se borra: se desactiva.
  */
 @Entity
 @Table(name = "servicio_publicado")
@@ -33,6 +34,9 @@ public class ServicioPublicado {
 
   @Column(name = "id_subcategoria_servicio", nullable = false)
   private Integer idSubcategoriaServicio;
+
+  @Column(name = "id_categoria_secundaria")
+  private Short idCategoriaSecundaria;
 
   @Column(name = "nombre", nullable = false, length = 150)
   private String nombre;
@@ -64,11 +68,13 @@ public class ServicioPublicado {
   public ServicioPublicado(
       Long idPrestador,
       Integer idSubcategoriaServicio,
+      Short idCategoriaSecundaria,
       String nombre,
       String descripcion,
       PrecioDeServicio precio) {
     this.idPrestador = idPrestador;
     this.idSubcategoriaServicio = idSubcategoriaServicio;
+    this.idCategoriaSecundaria = idCategoriaSecundaria;
     this.nombre = nombre;
     this.descripcion = descripcion;
     this.precio = precio;
@@ -76,8 +82,13 @@ public class ServicioPublicado {
   }
 
   public void actualizar(
-      Integer idSubcategoriaServicio, String nombre, String descripcion, PrecioDeServicio precio) {
+      Integer idSubcategoriaServicio,
+      Short idCategoriaSecundaria,
+      String nombre,
+      String descripcion,
+      PrecioDeServicio precio) {
     this.idSubcategoriaServicio = idSubcategoriaServicio;
+    this.idCategoriaSecundaria = idCategoriaSecundaria;
     this.nombre = nombre;
     this.descripcion = descripcion;
     this.precio = precio;
@@ -109,6 +120,10 @@ public class ServicioPublicado {
 
   public Integer getIdSubcategoriaServicio() {
     return idSubcategoriaServicio;
+  }
+
+  public Short getIdCategoriaSecundaria() {
+    return idCategoriaSecundaria;
   }
 
   public String getNombre() {
