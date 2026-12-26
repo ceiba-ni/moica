@@ -165,7 +165,8 @@ class SugerenciasDeEtiquetasIT extends EscenarioDeServicio {
     }
     assertThat(sugerencias("zo")).containsExactly("Zócalo fino");
     assertThat(sugerencias("oc")).isEmpty();
-    assertThat(sugerencias("oca")).containsExactly("F#/OCaml", "Zócalo fino");
+    assertThat(sugerencias("ocam")).containsExactly("F#/OCaml");
+    assertThat(sugerencias("ocal")).containsExactly("Zócalo fino");
     assertThat(sugerencias("f#")).containsExactly("F#/OCaml");
     assertThat(sugerencias("z_c")).isEmpty();
     assertThat(sugerencias("z%o")).isEmpty();

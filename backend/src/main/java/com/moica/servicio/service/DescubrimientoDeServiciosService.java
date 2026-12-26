@@ -25,13 +25,18 @@ import com.moica.usuario.service.UsuarioService;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Lectura pública de servicios y prestadores.
@@ -55,6 +60,9 @@ import org.springframework.transaction.annotation.Transactional;
  * recibiría un texto que nunca fue público. Así recibe lo que ya era público o un 404. Son
  * transacciones de solo lectura: no toman bloqueos ni pueden fallar por serialización. Quien
  * muestre este contenido desde una transacción propia debe abrirla con el mismo aislamiento.
+ *
+ * <p>Los contactos del perfil son la excepción: se leen después, en otra transacción. Protegerlos
+ * también debe alcanzar a quien ya estaba cargando la página.
  */
 @Service
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -71,6 +79,7 @@ public class DescubrimientoDeServiciosService {
   private final MedioContactoService contactos;
   private final EtiquetasDeServicioService etiquetas;
   private final EquivalenciasDeEtiquetasService equivalencias;
+  private final TransactionTemplate unSoloMomento;
 
   public DescubrimientoDeServiciosService(
       ServicioPublicadoRepository servicios,
@@ -83,7 +92,8 @@ public class DescubrimientoDeServiciosService {
       SolicitudServicioService solicitudes,
       MedioContactoService contactos,
       EtiquetasDeServicioService etiquetas,
-      EquivalenciasDeEtiquetasService equivalencias) {
+      EquivalenciasDeEtiquetasService equivalencias,
+      PlatformTransactionManager transacciones) {
     this.servicios = servicios;
     this.imagenes = imagenes;
     this.perfiles = perfiles;
@@ -95,6 +105,9 @@ public class DescubrimientoDeServiciosService {
     this.contactos = contactos;
     this.etiquetas = etiquetas;
     this.equivalencias = equivalencias;
+    this.unSoloMomento = new TransactionTemplate(transacciones);
+    this.unSoloMomento.setReadOnly(true);
+    this.unSoloMomento.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
   }
 
   /**
@@ -180,8 +193,18 @@ public class DescubrimientoDeServiciosService {
    *
    * <p>Si no está disponible, el perfil y el portafolio siguen visibles, los servicios no se listan
    * y {@code admiteContratacion} queda en falso.
+   *
+   * <p>No admite una transacción de quien llama: los contactos se decidirían con lo que era público
+   * al abrirla.
    */
+  @Transactional(propagation = Propagation.NEVER)
   public PerfilPublicoDePrestador perfilPublico(Long idPrestador) {
+    PerfilPublicoDePrestador perfil =
+        Objects.requireNonNull(unSoloMomento.execute(estado -> perfilSinContactos(idPrestador)));
+    return perfil.conContactos(contactos.publicadosPor(idPrestador).orElse(null));
+  }
+
+  private PerfilPublicoDePrestador perfilSinContactos(Long idPrestador) {
     DatosPublicosDePrestador prestador =
         prestadorVisible(idPrestador).orElseThrow(this::prestadorNoEncontrado);
 
@@ -204,8 +227,7 @@ public class DescubrimientoDeServiciosService {
         portafolio.listarPublicos(idPrestador),
         publicados,
         reputacion,
-        solicitudes.trabajosCompletadosDe(idPrestador),
-        contactos.publicadosPor(idPrestador).orElse(null));
+        solicitudes.trabajosCompletadosDe(idPrestador));
   }
 
   /** La tarjeta de un servicio solo mientras el público pueda verlo. */
