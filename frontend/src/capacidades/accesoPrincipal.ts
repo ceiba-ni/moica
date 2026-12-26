@@ -9,7 +9,7 @@ import { RUTA_REGISTRO, RUTA_VERIFICACION_SEGUNDO_FACTOR } from './auth/rutas';
 import type { SesionActual } from './auth/tipos';
 import { RUTA_EXPLORAR } from './busqueda/rutas';
 import { RUTA_PANEL } from './panel/rutas';
-import { CLAVE_DE_PERFIL, usePerfilPrestador } from './prestador/hooks/usePerfilPrestador';
+import { claveDePerfil, usePerfilPrestador } from './prestador/hooks/usePerfilPrestador';
 
 /** A dónde lleva el acceso principal en cada estado de quien usa Moica. */
 const ACCESOS = {
@@ -117,7 +117,7 @@ export function useAccesoPrincipal(
             // El estado vivo, no el pintado: la revalidación pudo empezar después del render.
             const revalidando =
               cliente.isFetching({ queryKey: CLAVE_DE_SESION, exact: true }) +
-              cliente.isFetching({ queryKey: CLAVE_DE_PERFIL, exact: true });
+              cliente.isFetching({ queryKey: claveDePerfil(usuario), exact: true });
             if (!pendiente && revalidando === 0) return false;
             gesto.current = { usuario, desde: mostrado };
             setGestos((anteriores) => anteriores + 1);

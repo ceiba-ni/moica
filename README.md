@@ -51,7 +51,7 @@
 * **Modelos extractivos:** Las plataformas tradicionales castigan la economía informal con membresías forzosas o cobro anticipado por «contactos» (*leads*) que no aseguran ingresos. MOICA elimina estas barreras: no cobra por adelantado ni por contacto, exige verificación humana de identidad y construye reputación verificable.
 
 ### Alcance real del MVP
-* **Implementado de punta a punta:** Registro e inicio de sesión con JWT en cookie `HttpOnly`; **segundo factor TOTP (RFC 6238)** obligatorio para administradores y opcional para usuarios; perfiles profesionales con catálogo territorial de Managua y portafolio en **Cloudflare R2**; verificación documental en dos niveles (`VERIFICADO_BASICO` y `PROFESIONAL_VERIFICADO`) revisada manualmente en `/admin`; catálogo público con búsqueda multifiltro; gestión de solicitudes con máquina de estados e historial inmutable; chat de texto persistente habilitado tras aceptación; revelación controlada de contactos externos; calificaciones mutuas (1-5 estrellas) al completar; y panel de moderación con medidas disciplinarias y versionado histórico inmutable (SCD2).
+* **Implementado de punta a punta:** Registro e inicio de sesión con JWT en cookie `HttpOnly`; **segundo factor TOTP (RFC 6238)** obligatorio para administradores y opcional para usuarios; perfiles profesionales con catálogo territorial de Managua y portafolio en **Cloudflare R2**; verificación documental en dos niveles (`VERIFICADO_BASICO` y `PROFESIONAL_VERIFICADO`) revisada manualmente en `/admin`; catálogo público con búsqueda multifiltro; gestión de solicitudes con máquina de estados e historial inmutable; negociación de ofertas con acuerdo registrado al contratar; chat de texto persistente al contratar o cuando la contraparte lo autoriza; revelación controlada de contactos externos; calificaciones mutuas (1-5 estrellas) al completar; y panel de moderación con medidas disciplinarias y versionado histórico inmutable (SCD2).
 * **Límites conscientes (Post-MVP):** Pagos directos integrados (Moica no cobra comisión, ni al cliente ni al prestador: 0 %; el detalle está en [`post-mvp.md` §4](Docs/Core/post-mvp.md#4-v12--pagos-en-modo-de-pruebas)), geolocalización satelital/mapas en vivo, multimedia/audios en chat y biometría automática forman parte del roadmap futuro ([`Docs/Core/post-mvp.md`](Docs/Core/post-mvp.md)).
 
 ### Principales actores
@@ -59,8 +59,8 @@
 | Actor | Rol en el sistema | Capacidades principales |
 |---|---|---|
 | **Visitante** | Anónimo / Explorador | Explora el catálogo público, filtra por municipio/categoría y consulta portafolios verificados sin registrarse. |
-| **Cliente** | Contratante (toda cuenta) | Solicita servicios, cancela según reglas de estado, chatea tras la aceptación, accede a contactos revelados, califica y reporta. |
-| **Prestador** | Oferente de servicios | Configura perfil, gestiona portafolio y disponibilidad, somete expediente a revisión, acepta/rechaza solicitudes, coordina por chat y completa servicios. |
+| **Cliente** | Contratante (toda cuenta) | Solicita servicios, cancela según reglas de estado, compara y negocia ofertas, conversa tras contratar o cuando la otra parte lo autoriza, accede a contactos revelados, califica y reporta. |
+| **Prestador** | Oferente de servicios | Configura perfil, gestiona portafolio y disponibilidad, somete expediente a revisión, propone y negocia ofertas, elige quién ve sus contactos, coordina por chat y completa servicios. |
 | **Administrador** | Operador de control interno | Requiere rol y 2FA TOTP verificado; audita expedientes en R2 con URLs temporales, gestiona casos de moderación y aplica medidas disciplinarias. |
 
 ### Recorrido funcional resumido
@@ -78,8 +78,10 @@ flowchart TD
         Verif --> Pub["Servicio visible en Catálogo Público"]
         Cli["Cliente busca por Texto / Categoría / Municipio"] --> Pub
         Cli --> Sol["Envía Solicitud (PENDIENTE)"]
-        Sol --> Prestador{"Prestador evalúa"}
-        Prestador -->|Acepta| Acep["Estado: ACEPTADA"]
+        Sol --> Oferta["Prestador propone precio, alcance y horario"]
+        Oferta --> Revisa{"La otra parte revisa la última oferta"}
+        Revisa -->|Contraoferta| Revisa
+        Revisa -->|Acepta| Acep["Estado: ACEPTADA + Acuerdo 1"]
     end
 
     subgraph S3 ["3. Coordinación & Cierre"]
@@ -141,7 +143,7 @@ flowchart LR
 * **Monorepo unificado:** Frontend (`frontend/`), backend (`backend/`) y especificaciones (`Docs/`) conviven en el mismo árbol, sincronizando contratos y tipos de forma atómica.
 * **Mismo origen en producción (*Same-Origin*):** Nginx sirve la PWA y enruta `/api/*` hacia el backend en el mismo host. Erradica CORS en producción y habilita cookies de sesión `HttpOnly`, `SameSite=Lax` y `Secure`.
 * **Cloudflare R2 para almacenamiento de objetos:** Sin binarios en PostgreSQL. Dos buckets estrictamente segregados mediante compatibilidad S3: **Público** (imágenes con entrega directa) y **Privado** (expedientes de identidad sin acceso anónimo, servidos exclusivamente mediante URLs temporales prefirmadas de 5 minutos generadas con `S3Presigner`).
-* **Flyway para migraciones versionadas:** 20 scripts SQL versionados (`V10` a `V91`) ejecutados al arranque con validación estricta de Hibernate (`ddl-auto=validate`).
+* **Flyway para migraciones versionadas:** 24 scripts SQL versionados (`V10` a `V91`) ejecutados al arranque con validación estricta de Hibernate (`ddl-auto=validate`).
 * **Docker para construcción y empaquetado:** *Multi-stage builds* reproducibles sobre imágenes base ligeras (Eclipse Temurin JRE 21 y Nginx Alpine).
 
 ---
@@ -197,7 +199,7 @@ moica/
 │       │   ├── solicitud/         # Máquina de estados de contratación e historial
 │       │   ├── usuario/           # Cuentas, roles y estados disciplinarios
 │       │   └── verificacion/      # Expedientes documentales y validación de insignias
-│       └── main/resources/db/     # 18 migraciones Flyway versionadas (V10 a V90)
+│       └── main/resources/db/     # 24 migraciones Flyway versionadas (V10 a V91)
 ├── frontend/                      # Cliente PWA con React 19 y TypeScript
 │   ├── Dockerfile                 # Multi-stage build con Nginx Alpine de producción
 │   ├── package.json               # Dependencias npm y scripts de compilación
@@ -239,6 +241,7 @@ La configuración sigue el estándar de *12-Factor App*. Copie la plantilla base
 | `PORT` | Puerto alternativo del backend si falta `MOICA_BACKEND_PORT` (por omisión `8080`); en Nginx, puerto de escucha | No | `8080` |
 | `MOICA_JWT_SECRETO` | Clave criptográfica para firma HMAC-SHA256 (mínimo 32 bytes) | Sí | `secreto_local_de_desarrollo_cambialo_en_produccion` |
 | `MOICA_SESION_DURACION`| Duración máxima con «Recordarme» en formato ISO-8601. Sin marcar, el límite también se acota a doce horas | No | `P7D` |
+| `MOICA_NEGOCIACION_ESPERA_ENTRE_OFERTAS`| Espera entre dos ofertas seguidas de la misma persona sin respuesta, en formato ISO-8601 | No | `PT30S` |
 | `MOICA_COOKIE_SEGURA` | Atributo `Secure` en cookies (`false` local y por omisión; `true` en prod HTTPS, donde `false` impide arrancar) | No (Sí en prod) | `false` |
 | `MOICA_TOTP_CLAVE_CIFRADO`| Clave AES-GCM para cifrar secretos TOTP en reposo (Base64) | Sí | `Y2xhdmUtcHVibGljYS1kZS1kZXNhcnJvbGxvLW1vaWM=` |
 | `MOICA_R2_ID_CUENTA` | Account ID de Cloudflare para bucket público | Cond.* | `id_cuenta_ejemplo` |
@@ -532,7 +535,7 @@ Responde `201 Created`:
 5. **Segundo factor TOTP (RFC 6238):** Obligatorio para rol administrativo. El secreto Base32 se guarda cifrado en reposo con **AES-GCM**. Tras el login, una cuenta con 2FA queda en sesión provisional (`pendienteDeSegundoFactor: true`) hasta validar el código.
 6. **Roles y autorización compuesta:** Rutas `/api/admin/**` exigen concurrentemente tener rol administrativo y sesión con TOTP verificado.
 7. **Propiedad estricta de recursos:** Los recursos ajenos (solicitudes, chats, expedientes) responden deliberadamente `404 RECURSO_NO_ENCONTRADO` para prevenir la divulgación de existencia de registros a terceros.
-8. **Estados de cuenta:** Cuentas `RESTRINGIDA_TEMPORAL` conservan la sesión, pero no pueden contratar ni aceptar trabajos (`403 CUENTA_RESTRINGIDA`); en cuentas `SUSPENDIDA_*` las sesiones se revocan (la siguiente petición responde `401 NO_AUTENTICADO`) y un nuevo inicio de sesión responde `403 CUENTA_SUSPENDIDA` con el canal de soporte.
+8. **Estados de cuenta:** Cuentas `RESTRINGIDA_TEMPORAL` conservan la sesión, pero no pueden solicitar, ofertar ni contratar (`403 CUENTA_RESTRINGIDA`); en cuentas `SUSPENDIDA_*` las sesiones se revocan (la siguiente petición responde `401 NO_AUTENTICADO`) y un nuevo inicio de sesión responde `403 CUENTA_SUSPENDIDA` con el canal de soporte.
 9. **Protección CSRF activa:** Validación estricta de token `XSRF-TOKEN` / `X-XSRF-TOKEN` en todos los métodos HTTP mutables (`POST`, `PUT`, `DELETE`).
 10. **Documentos privados en Cloudflare R2:** Bucket privado sin acceso web público. La entrega de expedientes a administradores se efectúa exclusivamente mediante URLs firmadas temporales (5 minutos por omisión, configurable hasta un máximo de 1 hora) y directivas `no-store`.
 

@@ -23,8 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
  * Los medios de contacto del prestador de la sesión.
  *
  * <p>Aquí solo los ve y los administra su propietario. A un cliente se le revelan por {@code GET
- * /api/solicitudes/{id}/contactos} cuando el prestador acepta su solicitud; esa es otra superficie,
- * con su propia autorización, y estas rutas no cambian.
+ * /api/solicitudes/{id}/contactos} cuando contrata, y al público solo si el perfil eligió
+ * mostrarlos siempre. Son otras superficies, con su propia autorización.
  */
 @RestController
 @RequestMapping("/api/prestador/contactos")

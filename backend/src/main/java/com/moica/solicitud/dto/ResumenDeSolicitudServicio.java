@@ -5,7 +5,11 @@ import com.moica.solicitud.entity.SolicitudServicio;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
-/** Fila de una bandeja: lo suficiente para reconocer la solicitud sin su historial. */
+/**
+ * Fila de una bandeja: lo suficiente para reconocer la solicitud sin su historial.
+ *
+ * <p>Lleva la última oferta, nula si no hay, para comparar prestadores sin abrir cada solicitud.
+ */
 public record ResumenDeSolicitudServicio(
     Long idSolicitudServicio,
     Long idServicioPublicado,
@@ -18,7 +22,9 @@ public record ResumenDeSolicitudServicio(
     String nombreMunicipio,
     EstadoSolicitud estadoActual,
     LocalDate fechaPreferida,
-    OffsetDateTime fechaCreacion) {
+    OffsetDateTime fechaCreacion,
+    boolean tieneChat,
+    DatosDeOferta oferta) {
 
   public static ResumenDeSolicitudServicio de(
       SolicitudServicio solicitud,
@@ -26,7 +32,9 @@ public record ResumenDeSolicitudServicio(
       String nombreCliente,
       Long idPrestador,
       String nombrePublicoPrestador,
-      String nombreMunicipio) {
+      String nombreMunicipio,
+      boolean tieneChat,
+      DatosDeOferta oferta) {
     return new ResumenDeSolicitudServicio(
         solicitud.getIdSolicitudServicio(),
         solicitud.getIdServicioPublicado(),
@@ -39,6 +47,8 @@ public record ResumenDeSolicitudServicio(
         nombreMunicipio,
         solicitud.getEstadoActual(),
         solicitud.getFechaPreferida(),
-        solicitud.getFechaCreacion());
+        solicitud.getFechaCreacion(),
+        tieneChat,
+        oferta);
   }
 }

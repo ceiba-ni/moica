@@ -8,10 +8,8 @@ import { useSesionActual } from '../../auth';
 import { useEnvioDeMensaje, useMensajes } from '../hooks/useChat';
 import { useSolicitud } from '../hooks/useSolicitudes';
 import {
-  admiteMensajesNuevos,
   cuentaEstaActiva,
   estadoVisibleDeConversacion,
-  hiloHabilitado,
   horaDeMensaje,
   inicialesDeNombre,
   nombreDeContraparte,
@@ -50,8 +48,8 @@ export default function ConversacionActiva({
   const cuentaActiva = cuentaEstaActiva(sesion.data?.usuario.estadoCuenta);
   const detalle = useSolicitud(idSolicitud);
   const solicitud = detalle.data;
-  const habilitado = solicitud !== undefined && hiloHabilitado(solicitud);
-  const abierto = solicitud !== undefined && admiteMensajesNuevos(solicitud);
+  const habilitado = solicitud?.tieneChat === true;
+  const abierto = solicitud?.admiteMensajes === true;
 
   const mensajes = useMensajes(idSolicitud, habilitado);
   const envio = useEnvioDeMensaje(idSolicitud);

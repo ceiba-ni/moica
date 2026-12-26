@@ -39,10 +39,13 @@ describe('página Seguridad en Moica', () => {
     );
     expect(principal.querySelector('details')).toBeNull();
     expect(principal).toHaveTextContent(
-      'Solo los ve el cliente de una solicitud que ese prestador aceptó'
+      'De entrada, solo quien lo contrata; si quiere, puede mostrarlos en su perfil público'
     );
+    expect(principal).toHaveTextContent('eso no contrata nada ni muestra teléfonos o correos');
     expect(principal).toHaveTextContent('Una insignia no garantiza la calidad del trabajo');
-    expect(principal).toHaveTextContent('Una solicitud que nunca se aceptó no permite reportar');
+    expect(principal).toHaveTextContent(
+      'no hace falta haber conversado, recibido una oferta ni contratado'
+    );
   });
 
   it('enlaza solo destinos reales', () => {

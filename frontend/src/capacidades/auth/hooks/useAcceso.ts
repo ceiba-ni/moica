@@ -10,6 +10,7 @@ import {
   registrarUsuario,
 } from '../api';
 import { fijarSesion, olvidarDatosPrivados, olvidarSesion } from '../cacheDeSesion';
+import { ABRE_SESION } from '../clienteDeConsultas';
 import {
   MOTIVO_CUENTA_CREADA,
   RUTA_VERIFICACION_SEGUNDO_FACTOR,
@@ -51,6 +52,7 @@ export function useInicioSesion() {
 
   return useMutation({
     mutationFn: iniciarSesion,
+    meta: ABRE_SESION,
     onSuccess: (sesion) => {
       // Quien entra no hereda nada: la salida anterior ya debió limpiarlo, pero
       // entre dos cuentas no se recarga la aplicación y esta es la última

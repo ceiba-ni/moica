@@ -2,6 +2,9 @@ package com.moica.solicitud.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.moica.servicio.dto.DatosDePrecio;
+import com.moica.servicio.entity.ModalidadPrecio;
+import com.moica.servicio.entity.Moneda;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -19,6 +22,9 @@ import org.junit.jupiter.api.Test;
  * <p>Que además se aplique al llegar por HTTP lo demuestra {@code SolicitudServicioIT}.
  */
 class SolicitudDeContratacionTest {
+
+  private static final DatosDePrecio A_CONVENIR =
+      new DatosDePrecio(null, Moneda.NIO, ModalidadPrecio.A_CONVENIR, null, null, null);
 
   private static ValidatorFactory fabrica;
   private static Validator validador;
@@ -69,6 +75,14 @@ class SolicitudDeContratacionTest {
         .contains("indicacionUbicacion");
   }
 
+  @Test
+  void exigeElPrecioQueLaPersonaTeniaDelante() {
+    SolicitudDeContratacion sinPrecio =
+        new SolicitudDeContratacion(10L, "Se fugará el lavamanos.", 3, "Portón verde", null, null);
+
+    assertThat(camposConError(sinPrecio)).isEqualTo("precioVisto");
+  }
+
   private static SolicitudDeContratacion pedido(
       Long idServicio,
       String descripcion,
@@ -76,7 +90,7 @@ class SolicitudDeContratacionTest {
       String ubicacion,
       LocalDate fechaPreferida) {
     return new SolicitudDeContratacion(
-        idServicio, descripcion, idMunicipio, ubicacion, fechaPreferida);
+        idServicio, descripcion, idMunicipio, ubicacion, fechaPreferida, A_CONVENIR);
   }
 
   private static Set<ConstraintViolation<SolicitudDeContratacion>> errores(

@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useIdUsuario } from '../../auth/hooks/useSesionActual';
 import { enviarCalificacion, obtenerEstadoDeCalificacion } from '../api';
 import type { CalificacionAEmitir } from '../tipos';
 
-export function claveDeCalificacion(idSolicitud: number) {
-  return ['solicitud', 'calificacion', idSolicitud] as const;
+export function claveDeCalificacion(idSolicitud: number, idUsuario: number | undefined) {
+  return ['solicitud', 'calificacion', idSolicitud, idUsuario] as const;
 }
 
 /**
@@ -18,10 +19,11 @@ export function claveDeCalificacion(idSolicitud: number) {
  * persona califica, y eso ya invalida la clave.
  */
 export function useCalificacion(idSolicitud: number, habilitado: boolean) {
+  const idUsuario = useIdUsuario();
   return useQuery({
-    queryKey: claveDeCalificacion(idSolicitud),
+    queryKey: claveDeCalificacion(idSolicitud, idUsuario),
     queryFn: () => obtenerEstadoDeCalificacion(idSolicitud),
-    enabled: habilitado,
+    enabled: habilitado && idUsuario !== undefined,
     retry: false,
     staleTime: 5 * 60_000,
   });
@@ -34,12 +36,13 @@ export function useCalificacion(idSolicitud: number, habilitado: boolean) {
  * públicas cambió, y la caché de búsqueda debe dejar de dar por buena la anterior.
  */
 export function useEnvioDeCalificacion(idSolicitud: number) {
+  const idUsuario = useIdUsuario();
   const cliente = useQueryClient();
   return useMutation({
     mutationFn: (calificacion: CalificacionAEmitir) =>
       enviarCalificacion(idSolicitud, calificacion),
     onSuccess: () => {
-      void cliente.invalidateQueries({ queryKey: claveDeCalificacion(idSolicitud) });
+      void cliente.invalidateQueries({ queryKey: claveDeCalificacion(idSolicitud, idUsuario) });
       void cliente.invalidateQueries({ queryKey: ['solicitud', 'detalle'] });
       void cliente.invalidateQueries({ queryKey: ['busqueda'] });
     },

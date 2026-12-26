@@ -41,8 +41,8 @@ export function SeccionCompromisos() {
         <Tarjeta
           clase={estilos.contacto}
           icono={<IconoMensaje />}
-          titulo="Contacto después del acuerdo"
-          descripcion="El chat y los medios de contacto se habilitan cuando el prestador acepta la solicitud, no antes. Cada conversación nace de un acuerdo."
+          titulo="Nadie te contacta sin permiso"
+          descripcion="El chat se abre al contratar o antes, si las dos personas quieren conversar. Cada prestador decide si sus medios de contacto son públicos."
           ilustracion={<SolicitudAceptada />}
         />
         <Tarjeta

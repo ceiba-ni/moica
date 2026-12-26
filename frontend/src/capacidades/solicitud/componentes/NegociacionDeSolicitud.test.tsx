@@ -1,0 +1,480 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import App from '../../../App';
+import {
+  cuerpoDeError,
+  estadoDeCalificacionDeEjemplo,
+  estadoDeReporteDeEjemplo,
+  historialConAceptacion,
+  instalarApiFalsa,
+  ofertaDeEjemplo,
+  peticionDeContactoDeEjemplo,
+  precioDeEjemplo,
+  sesionDeEjemplo,
+  solicitudConHiloDeEjemplo,
+  solicitudDeServicioDeEjemplo,
+  type ApiFalsa,
+} from '../../../pruebas/apiFalsa';
+import { renderizarConProveedores } from '../../../pruebas/utilidades';
+
+const DETALLE = 'GET /api/solicitudes/21';
+const OFERTA = 'POST /api/solicitudes/21/oferta';
+const ACEPTACION = 'POST /api/solicitudes/21/aceptacion';
+const CONTACTO = 'POST /api/solicitudes/21/contacto';
+const ID_PRESTADOR = 1;
+const ID_CLIENTE = 2;
+
+const fijo = (precioReferencia: number) =>
+  precioDeEjemplo({ modalidadPrecio: 'FIJO', precioReferencia, unidadPrecio: 'TRABAJO' });
+
+describe('Negociar y contratar una solicitud', () => {
+  let api: ApiFalsa;
+  let cliente: ReturnType<typeof renderizarConProveedores>['cliente'];
+
+  beforeEach(() => {
+    api = instalarApiFalsa();
+    document.cookie = 'XSRF-TOKEN=token-de-prueba';
+    api.responder('GET /api/solicitudes/enviadas', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/solicitudes/recibidas', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/solicitudes/21/mensajes', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/solicitudes/21/contactos', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/solicitudes/21/calificacion', {
+      estado: 200,
+      cuerpo: estadoDeCalificacionDeEjemplo({ puedeCalificar: false, solicitudCompletada: false }),
+    });
+    api.responder('GET /api/solicitudes/21/caso-moderacion', {
+      estado: 200,
+      cuerpo: estadoDeReporteDeEjemplo(),
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function abrirComo(
+    idUsuario: number,
+    cambios: Parameters<typeof solicitudDeServicioDeEjemplo>[0] = {},
+    estadoCuenta?: 'RESTRINGIDA_TEMPORAL'
+  ) {
+    api.responder('GET /api/auth/sesion', {
+      estado: 200,
+      cuerpo: sesionDeEjemplo({ idUsuario, estadoCuenta }),
+    });
+    api.responder(DETALLE, { estado: 200, cuerpo: solicitudDeServicioDeEjemplo(cambios) });
+    ({ cliente } = renderizarConProveedores(<App />, '/solicitudes/21'));
+  }
+
+  // --- Precio --------------------------------------------------------------
+
+  it('conserva el precio que vio el cliente junto al publicado ahora', async () => {
+    abrirComo(ID_CLIENTE, {
+      precioVisto: fijo(800),
+      precioVigente: fijo(1000),
+      precioCambio: true,
+    });
+
+    const oferta = await screen.findByRole('region', { name: 'Oferta' });
+    expect(oferta).toHaveTextContent('Precio al enviar la solicitudC$800');
+    expect(oferta).toHaveTextContent('Precio publicado ahoraC$1,000');
+  });
+
+  it('una solicitud anterior no inventa el precio que no se guardó', async () => {
+    abrirComo(ID_CLIENTE, { precioVisto: null });
+
+    expect(await screen.findByText('No quedó registrado')).toBeVisible();
+    expect(screen.queryByText('Precio publicado ahora')).not.toBeInTheDocument();
+  });
+
+  // --- Ofertar -------------------------------------------------------------
+
+  it('el prestador oferta sin necesidad de chat, partiendo del precio visto', async () => {
+    const persona = userEvent.setup();
+    const conOferta = solicitudDeServicioDeEjemplo({ oferta: ofertaDeEjemplo() });
+    abrirComo(ID_PRESTADOR, { precioVisto: fijo(800) });
+
+    await persona.click(await screen.findByRole('button', { name: 'Enviar una oferta' }));
+    const importe = screen.getByLabelText('Importe en córdobas');
+    expect(importe).toHaveFocus();
+    expect(importe).toHaveValue('800');
+
+    await persona.click(screen.getByRole('button', { name: 'Enviar oferta' }));
+    expect(await screen.findByText('Indicá la fecha y la hora.')).toBeVisible();
+    expect(screen.getByText('Escribí qué incluye el trabajo.')).toBeVisible();
+    expect(api.ultima(OFERTA)).toBeUndefined();
+
+    await persona.clear(importe);
+    await persona.type(importe, '750.50');
+    await persona.type(screen.getByLabelText('Fecha y hora del servicio'), '2099-01-20T09:00');
+    await persona.type(screen.getByLabelText('Qué incluye'), 'Cambiar el sifón.');
+    api.responder(OFERTA, { estado: 200, cuerpo: conOferta });
+    api.responder(DETALLE, { estado: 200, cuerpo: conOferta });
+    await persona.click(screen.getByRole('button', { name: 'Enviar oferta' }));
+
+    expect(await screen.findByText('Tu oferta espera la respuesta de Ana Cliente.')).toBeVisible();
+    expect(api.ultima(OFERTA)?.cuerpo).toEqual({
+      revisionVista: 0,
+      importe: 750.5,
+      unidadPrecio: 'TRABAJO',
+      unidadPersonalizada: null,
+      cantidad: null,
+      alcance: 'Cambiar el sifón.',
+      fechaServicio: '2099-01-20T09:00:00-06:00',
+    });
+    // Quien la envió no puede aceptarse a sí mismo.
+    expect(screen.queryByRole('button', { name: 'Aceptar oferta' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Proponer otras condiciones' })).toBeVisible();
+  });
+
+  it('si el envío falla conserva lo escrito y se puede reintentar', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    api.rechazar(OFERTA);
+
+    await persona.click(await screen.findByRole('button', { name: 'Contraofertar' }));
+    const importe = screen.getByLabelText('Importe en córdobas');
+    await persona.clear(importe);
+    await persona.type(importe, '700');
+    await persona.click(screen.getByRole('button', { name: 'Enviar oferta' }));
+
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByLabelText('Importe en córdobas')).toHaveValue('700');
+    expect(screen.getByRole('button', { name: 'Enviar oferta' })).toBeEnabled();
+    expect(api.ultima(OFERTA)?.cuerpo).toMatchObject({ revisionVista: 1, importe: 700 });
+  });
+
+  it('una tarifa sin cantidad no promete un total', async () => {
+    abrirComo(ID_CLIENTE, {
+      oferta: ofertaDeEjemplo({ unidadPrecio: 'HORA', importe: 200, total: null }),
+    });
+
+    expect(await screen.findByText('C$200 por hora')).toBeVisible();
+    expect(screen.getByText(/Sin total: es una tarifa/)).toBeVisible();
+  });
+
+  // --- Contratar -----------------------------------------------------------
+
+  it('contrata solo tras confirmar y muestra el acuerdo con su horario', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, {
+      oferta: ofertaDeEjemplo({ revision: 3 }),
+      precioVisto: fijo(800),
+      precioVigente: fijo(1000),
+      precioCambio: true,
+    });
+
+    await persona.click(await screen.findByRole('button', { name: 'Aceptar oferta' }));
+    const confirmacion = screen.getByRole('group', { name: '¿Contratar con estas condiciones?' });
+    expect(confirmacion).toHaveFocus();
+    expect(confirmacion).toHaveTextContent('C$750');
+    expect(confirmacion).toHaveTextContent('era C$800 por trabajo y ahora es C$1,000 por trabajo');
+    expect(api.ultima(ACEPTACION)).toBeUndefined();
+
+    const contratada = solicitudConHiloDeEjemplo();
+    api.responder(ACEPTACION, { estado: 200, cuerpo: contratada });
+    api.responder(DETALLE, { estado: 200, cuerpo: contratada });
+    await persona.click(within(confirmacion).getByRole('button', { name: 'Sí, contratar' }));
+
+    const acuerdo = await screen.findByRole('region', { name: 'Acuerdo' });
+    expect(within(acuerdo).getByRole('heading', { name: 'Acuerdo' })).toHaveFocus();
+    expect(acuerdo).toHaveTextContent('C$750');
+    expect(acuerdo).toHaveTextContent(/20 de enero de 2099.*9:00/);
+    expect(api.ultima(ACEPTACION)?.cuerpo).toEqual({ revision: 3 });
+    expect(screen.getByRole('button', { name: 'Cancelar con motivo' })).toBeVisible();
+  });
+
+  it('con el teclado, el foco sigue en «Acuerdo» y no vuelve a saltar', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    (await screen.findByRole('button', { name: 'Aceptar oferta' })).focus();
+    await persona.keyboard('{Enter}');
+    await persona.tab();
+    expect(screen.getByRole('button', { name: 'Sí, contratar' })).toHaveFocus();
+
+    const contratada = solicitudConHiloDeEjemplo();
+    api.responder(ACEPTACION, { estado: 200, cuerpo: contratada });
+    api.responder(DETALLE, { estado: 200, cuerpo: contratada });
+    await persona.keyboard('{Enter}');
+    const titulo = await screen.findByRole('heading', { name: 'Acuerdo' });
+    expect(titulo).toHaveFocus();
+    // Se enfoca por código: no agrega una parada al recorrer la página con Tab.
+    expect(titulo).toHaveAttribute('tabindex', '-1');
+
+    // La revalidación que sigue a contratar no se lo quita a quien ya siguió.
+    await persona.tab();
+    const siguiente = document.activeElement;
+    expect(siguiente).not.toBe(titulo);
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+    expect(siguiente).toHaveFocus();
+  });
+
+  it('si contratar falla, el foco no se va al acuerdo y se puede reintentar', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    await persona.click(await screen.findByRole('button', { name: 'Aceptar oferta' }));
+    api.responder(ACEPTACION, {
+      estado: 500,
+      cuerpo: cuerpoDeError(500, 'ERROR_INTERNO', 'Algo falló en Moica.'),
+    });
+    const contratar = screen.getByRole('button', { name: 'Sí, contratar' });
+    await persona.click(contratar);
+
+    expect(await screen.findByText('Algo falló en Moica.')).toBeVisible();
+    expect(contratar).toHaveFocus();
+    expect(screen.queryByRole('heading', { name: 'Acuerdo' })).not.toBeInTheDocument();
+
+    // Tras el fallo contrata la otra persona: el acuerdo aparece sin llevarse el foco.
+    api.responder(DETALLE, { estado: 200, cuerpo: solicitudConHiloDeEjemplo() });
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+    expect(await screen.findByRole('heading', { name: 'Acuerdo' })).not.toHaveFocus();
+  });
+
+  it('mientras contrata no se deshabilita, que soltaría el foco, y repetir no envía otra', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    await persona.click(await screen.findByRole('button', { name: 'Aceptar oferta' }));
+    api.colgar(ACEPTACION);
+    await persona.click(screen.getByRole('button', { name: 'Sí, contratar' }));
+
+    const guardando = await screen.findByRole('button', { name: 'Guardando…' });
+    expect(guardando).toHaveAttribute('aria-disabled', 'true');
+    expect(guardando).toBeEnabled();
+    expect(guardando).toHaveFocus();
+    await persona.click(guardando);
+    await persona.keyboard('{Enter}');
+    const envios = api.peticiones.filter(({ metodo, ruta }) => `${metodo} ${ruta}` === ACEPTACION);
+    expect(envios).toHaveLength(1);
+  });
+
+  it('abrir una solicitud ya contratada no mueve el foco', async () => {
+    abrirComo(ID_CLIENTE, solicitudConHiloDeEjemplo());
+
+    expect(await screen.findByRole('heading', { name: 'Acuerdo' })).toBeVisible();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('si solo cambió la preferencia de negociar, se ve antes de contratar', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, {
+      oferta: ofertaDeEjemplo(),
+      precioVisto: { ...fijo(800), precioNegociable: false },
+      precioVigente: { ...fijo(800), precioNegociable: true },
+      precioCambio: true,
+    });
+
+    await persona.click(await screen.findByRole('button', { name: 'Aceptar oferta' }));
+
+    const [antes, ahora] = [
+      'C$800 por trabajo (precio no negociable)',
+      'C$800 por trabajo (precio negociable)',
+    ];
+    expect(screen.getByText(antes)).toBeVisible();
+    expect(screen.getByText(ahora)).toBeVisible();
+    expect(
+      screen.getByRole('group', { name: '¿Contratar con estas condiciones?' })
+    ).toHaveTextContent(`era ${antes} y ahora es ${ahora}`);
+  });
+
+  it('un total enorme se lee completo, con sus centavos', async () => {
+    abrirComo(ID_CLIENTE, {
+      oferta: ofertaDeEjemplo({
+        unidadPrecio: 'METRO_CUADRADO',
+        importe: 9999999999.99,
+        cantidad: 1234567.89,
+        total: '12345678899987654.32',
+      }),
+    });
+
+    expect(
+      await screen.findByText('C$12,345,678,899,987,654.32 por una cantidad de 1234567.89')
+    ).toBeVisible();
+  });
+
+  it('si la oferta cambia mientras decide, descarta la confirmación y muestra la nueva', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    await persona.click(await screen.findByRole('button', { name: 'Aceptar oferta' }));
+
+    api.responder(ACEPTACION, {
+      estado: 409,
+      cuerpo: cuerpoDeError(409, 'OFERTA_DESACTUALIZADA', 'La oferta cambió.'),
+    });
+    api.responder(DETALLE, {
+      estado: 200,
+      cuerpo: solicitudDeServicioDeEjemplo({
+        oferta: ofertaDeEjemplo({ revision: 2, importe: 900, total: '900.00' }),
+      }),
+    });
+    await persona.click(screen.getByRole('button', { name: 'Sí, contratar' }));
+
+    expect(await screen.findByText(/La oferta cambió mientras la revisabas/)).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Acuerdo' })).not.toBeInTheDocument();
+    expect(screen.getByText('C$900 por trabajo')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Sí, contratar' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Aceptar oferta' })).toBeVisible();
+  });
+
+  it('rechazar la oferta no cierra el caso', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    const rechazada = solicitudDeServicioDeEjemplo({
+      oferta: ofertaDeEjemplo({ estado: 'RECHAZADA' }),
+    });
+
+    await persona.click(await screen.findByRole('button', { name: 'Rechazar oferta' }));
+    api.responder('POST /api/solicitudes/21/oferta/rechazo', { estado: 200, cuerpo: rechazada });
+    api.responder(DETALLE, { estado: 200, cuerpo: rechazada });
+    await persona.click(screen.getByRole('button', { name: 'Sí, rechazar la oferta' }));
+
+    expect(await screen.findByText(/Rechazaste la oferta de Taller La Esperanza/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Proponer otras condiciones' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Aceptar oferta' })).not.toBeInTheDocument();
+  });
+
+  it('una contratación anterior a los acuerdos no inventa condiciones', async () => {
+    abrirComo(ID_CLIENTE, {
+      estadoActual: 'ACEPTADA',
+      historial: historialConAceptacion(),
+      precioVisto: null,
+      tieneChat: true,
+      admiteMensajes: true,
+    });
+
+    expect(await screen.findByText(/antes de que Moica guardara los acuerdos/)).toBeVisible();
+    expect(screen.getByLabelText('Mensaje')).toBeVisible();
+  });
+
+  it('una cuenta restringida ve la oferta pero no puede responderla', async () => {
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() }, 'RESTRINGIDA_TEMPORAL');
+
+    expect(await screen.findByText('C$750 por trabajo')).toBeVisible();
+    expect(screen.getByText(/no puede negociar ni contratar/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: /oferta/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pedir conversar' })).not.toBeInTheDocument();
+  });
+
+  // --- Contacto previo -----------------------------------------------------
+
+  it.each([
+    [ID_PRESTADOR, 'Ana Cliente'],
+    [ID_CLIENTE, 'Taller La Esperanza'],
+  ])('la cuenta %i puede pedir conversar y queda a la espera', async (idUsuario, contraparte) => {
+    const persona = userEvent.setup();
+    abrirComo(idUsuario);
+    const pedida = solicitudDeServicioDeEjemplo({
+      peticionContacto: peticionDeContactoDeEjemplo(idUsuario),
+      puedePedirContacto: false,
+    });
+
+    const pedir = await screen.findByRole('button', { name: 'Pedir conversar' });
+    api.responder(CONTACTO, { estado: 200, cuerpo: pedida });
+    api.responder(DETALLE, { estado: 200, cuerpo: pedida });
+    await persona.click(pedir);
+
+    expect(
+      await screen.findByText(new RegExp(`Le pediste conversar a ${contraparte}`))
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Abrir el chat' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Mensaje')).not.toBeInTheDocument();
+  });
+
+  it('autorizar abre el chat sin contratar', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, {
+      peticionContacto: peticionDeContactoDeEjemplo(ID_PRESTADOR),
+      puedePedirContacto: false,
+    });
+    const autorizada = solicitudDeServicioDeEjemplo({
+      peticionContacto: peticionDeContactoDeEjemplo(ID_PRESTADOR, 'AUTORIZADA'),
+      puedePedirContacto: false,
+      tieneChat: true,
+      admiteMensajes: true,
+    });
+
+    const abrir = await screen.findByRole('button', { name: 'Abrir el chat' });
+    api.responder(`${CONTACTO}/7/autorizacion`, { estado: 200, cuerpo: autorizada });
+    api.responder(DETALLE, { estado: 200, cuerpo: autorizada });
+    await persona.click(abrir);
+
+    expect(await screen.findByLabelText('Mensaje')).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Oferta' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Acuerdo' })).not.toBeInTheDocument();
+  });
+
+  it('negarse a conversar deja la oferta disponible', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, {
+      oferta: ofertaDeEjemplo(),
+      peticionContacto: peticionDeContactoDeEjemplo(ID_PRESTADOR),
+      puedePedirContacto: false,
+    });
+    const rechazada = solicitudDeServicioDeEjemplo({
+      oferta: ofertaDeEjemplo(),
+      peticionContacto: peticionDeContactoDeEjemplo(ID_PRESTADOR, 'RECHAZADA'),
+      puedePedirContacto: true,
+    });
+
+    const negar = await screen.findByRole('button', { name: 'Ahora no' });
+    api.responder(`${CONTACTO}/7/rechazo`, { estado: 200, cuerpo: rechazada });
+    api.responder(DETALLE, { estado: 200, cuerpo: rechazada });
+    await persona.click(negar);
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Ahora no' })).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole('button', { name: 'Aceptar oferta' })).toBeVisible();
+  });
+
+  it('quien recibió la negativa lo sabe y no puede insistir', async () => {
+    abrirComo(ID_PRESTADOR, {
+      peticionContacto: peticionDeContactoDeEjemplo(ID_PRESTADOR, 'RECHAZADA'),
+      puedePedirContacto: false,
+    });
+
+    expect(
+      await screen.findByText(
+        /Ana Cliente prefirió no conversar todavía.*cuando te envíe una nueva oferta; cambiar la tuya no lo habilita/
+      )
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Pedir conversar' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enviar una oferta' })).toBeVisible();
+  });
+
+  it('su propia oferta no le devuelve el permiso y la de la otra persona sí', async () => {
+    const persona = userEvent.setup();
+    const rechazada = peticionDeContactoDeEjemplo(ID_CLIENTE, 'RECHAZADA');
+    const propia = { idAutor: ID_CLIENTE, revision: 2 };
+    abrirComo(ID_CLIENTE, {
+      oferta: ofertaDeEjemplo(propia),
+      peticionContacto: rechazada,
+      puedePedirContacto: false,
+    });
+    expect(
+      await screen.findByText('Tu oferta espera la respuesta de Taller La Esperanza.')
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Pedir conversar' })).not.toBeInTheDocument();
+
+    api.responder(DETALLE, {
+      estado: 200,
+      cuerpo: solicitudDeServicioDeEjemplo({
+        oferta: ofertaDeEjemplo({ revision: 3 }),
+        peticionContacto: rechazada,
+        puedePedirContacto: true,
+      }),
+    });
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+    expect(await screen.findByRole('button', { name: 'Pedir conversar' })).toBeEnabled();
+    expect(screen.queryByText(/prefirió no conversar/)).not.toBeInTheDocument();
+
+    // Si mientras tanto dejó de valer, manda el servidor y se explica por qué.
+    const motivo = 'La otra persona prefirió no conversar todavía.';
+    api.responder(CONTACTO, {
+      estado: 409,
+      cuerpo: cuerpoDeError(409, 'CONTACTO_RECHAZADO', motivo),
+    });
+    await persona.click(screen.getByRole('button', { name: 'Pedir conversar' }));
+    expect(await screen.findByText(motivo)).toBeVisible();
+  });
+});

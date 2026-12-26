@@ -32,6 +32,7 @@ Todos los endpoints de negocio viven bajo `/api`, que es lo que reenvia el proxy
 | `GET /api/prestador/contactos` | Lista los medios de contacto propios | Sesion plena |
 | `POST /api/prestador/contactos` | Agrega un medio de contacto | Sesion plena con cuenta `ACTIVA` |
 | `PUT /api/prestador/contactos/orden` | Reordena los contactos propios | Sesion plena con cuenta `ACTIVA` |
+| `PUT /api/prestador/visibilidad-contactos` | Elige quien ve todos los contactos propios | Sesion plena con cuenta `ACTIVA` |
 | `PUT /api/prestador/contactos/{id}` | Edita un contacto propio | Sesion plena con cuenta `ACTIVA` |
 | `DELETE /api/prestador/contactos/{id}` | Elimina un contacto propio | Sesion plena con cuenta `ACTIVA` |
 | `GET /api/prestador/portafolio/trabajos` | Lista los trabajos propios con sus imagenes | Sesion plena |
@@ -66,23 +67,27 @@ Todos los endpoints de negocio viven bajo `/api`, que es lo que reenvia el proxy
 | `DELETE /api/prestador/servicios/{id}/imagenes/{idImagen}` | Elimina una imagen y su objeto | Sesion plena con cuenta `ACTIVA` |
 | `GET /api/servicios` | Lista publica con filtros `texto`, `idCategoria`, `idSubcategoria` e `idMunicipio` | Cualquiera |
 | `GET /api/servicios/{id}` | Detalle publico de un servicio visible | Cualquiera |
-| `GET /api/prestadores/{id}` | Perfil publico, portafolio y servicios activos | Cualquiera |
+| `GET /api/prestadores/{id}` | Perfil publico, portafolio, servicios activos y, si el prestador lo eligio, sus contactos | Cualquiera |
 | `POST /api/solicitudes` | Envia una solicitud a un servicio ajeno | Sesion plena con cuenta `ACTIVA` |
 | `GET /api/solicitudes/enviadas` | Bandeja de solicitudes enviadas como cliente | Sesion plena |
 | `GET /api/solicitudes/recibidas` | Bandeja de solicitudes recibidas en los servicios propios | Sesion plena |
 | `GET /api/solicitudes/{id}` | Detalle e historial de una solicitud propia | Sesion plena; solo los dos participantes |
-| `POST /api/solicitudes/{id}/aceptacion` | El prestador destinatario acepta una pendiente | Sesion plena con cuenta `ACTIVA` |
-| `POST /api/solicitudes/{id}/rechazo` | El prestador destinatario rechaza una pendiente | Sesion plena con cuenta `ACTIVA` |
+| `POST /api/solicitudes/{id}/oferta` | Propone o cambia las condiciones de una pendiente | Sesion plena con cuenta `ACTIVA`; los dos participantes, la primera solo el prestador |
+| `POST /api/solicitudes/{id}/oferta/rechazo` | Rechaza la ultima oferta sin cerrar la solicitud | Sesion plena con cuenta `ACTIVA`; solo quien no la propuso |
+| `POST /api/solicitudes/{id}/aceptacion` | Acepta la ultima oferta: contrata y registra el acuerdo 1 | Sesion plena con cuenta `ACTIVA`; solo quien no la propuso |
+| `POST /api/solicitudes/{id}/contacto` | Pide conversar antes de contratar | Sesion plena con cuenta `ACTIVA`; los dos participantes |
+| `POST /api/solicitudes/{id}/contacto/{idPeticion}/autorizacion` y `.../rechazo` | Responde esa peticion | Sesion plena con cuenta `ACTIVA`; solo quien no la hizo |
+| `POST /api/solicitudes/{id}/rechazo` | El prestador destinatario rechaza la solicitud completa | Sesion plena con cuenta `ACTIVA` |
 | `POST /api/solicitudes/{id}/cancelacion` | Cancela segun actor y estado; motivo si esta `ACEPTADA` | Sesion plena |
 | `POST /api/solicitudes/{id}/completado` | El prestador destinatario marca una aceptada como completada | Sesion plena con cuenta `ACTIVA` |
-| `GET /api/solicitudes/{id}/mensajes` | Hilo de mensajes de la solicitud, en orden cronologico | Sesion plena; solo los dos participantes, y solo si llego a estar `ACEPTADA` |
-| `POST /api/solicitudes/{id}/mensajes` | Agrega un mensaje al hilo | Sesion plena con cuenta `ACTIVA`; solo los dos participantes y solo mientras esta `ACEPTADA` |
-| `GET /api/solicitudes/{id}/contactos` | Contactos externos del prestador revelados por la aceptacion | Sesion plena; **solo el cliente** participante, y solo si llego a estar `ACEPTADA` |
+| `GET /api/solicitudes/{id}/mensajes` | Hilo de mensajes de la solicitud, en orden cronologico | Sesion plena; solo los dos participantes, si se contrato o se autorizo el contacto |
+| `POST /api/solicitudes/{id}/mensajes` | Agrega un mensaje al hilo | Sesion plena con cuenta `ACTIVA`; solo los dos participantes, mientras siga abierta y con el hilo habilitado |
+| `GET /api/solicitudes/{id}/contactos` | Contactos externos del prestador revelados al contratar | Sesion plena; **solo el cliente** participante, y solo si llego a estar `ACEPTADA` |
 | `GET /api/solicitudes/{id}/calificacion` | A quien califica la sesion, en que rol, si puede y que escribio | Sesion plena; solo los dos participantes |
 | `POST /api/solicitudes/{id}/calificacion` | Registra la calificacion de la sesion sobre la contraparte | Sesion plena con cuenta `ACTIVA`; solo los dos participantes y solo si esta `COMPLETADA` |
 | `GET /api/solicitudes/{id}/reputacion-del-cliente` | Reputacion como cliente de quien contrato | Sesion plena; **solo el prestador** participante |
 | `GET /api/solicitudes/{id}/caso-moderacion` | A quien puede reportar la sesion y que caso abrio, si abrio uno | Sesion plena; solo los dos participantes |
-| `POST /api/solicitudes/{id}/caso-moderacion` | Abre el caso de moderacion sobre la contraparte | Sesion plena, tambien con cuenta `RESTRINGIDA_TEMPORAL`; solo los dos participantes y solo si la solicitud llego a `ACEPTADA` |
+| `POST /api/solicitudes/{id}/caso-moderacion` | Abre el caso de moderacion sobre la contraparte | Sesion plena, tambien con cuenta `RESTRINGIDA_TEMPORAL`; solo los dos participantes, en cualquier estado de la solicitud, tambien antes de contratar |
 | `GET /api/admin/administradores` | Administradores disponibles para asignar un caso | Rol administrativo con segundo factor verificado |
 | `GET /api/admin/casos` | Bandeja de casos, con filtros `estado` y `mios` | Rol administrativo con segundo factor verificado |
 | `GET /api/admin/casos/{id}` | Expediente completo de un caso | Rol administrativo con segundo factor verificado |
@@ -302,8 +307,14 @@ verificacion basica, cuenta `ACTIVA` y —para listar un servicio— prestador
 Entradas libres —un numero, un correo, un usuario o un enlace—, sin
 clasificacion por plataforma. Aqui **solo los ve y los administra su
 propietario**. A un cliente se le revelan por
-`GET /api/solicitudes/{id}/contactos` cuando el prestador acepta su solicitud;
-esta ruta no cambia.
+`GET /api/solicitudes/{id}/contactos` cuando contrata.
+
+`visibilidadContactos` viaja en el perfil propio y vale para todas las entradas
+a la vez. Se cambia con `PUT /api/prestador/visibilidad-contactos` y el cuerpo
+`{ "visibilidad": "TRAS_CONTRATAR" | "SIEMPRE" }`; responde el perfil propio
+actualizado. Por omision es `TRAS_CONTRATAR`, también en los perfiles
+anteriores. Con `SIEMPRE`, los contactos se agregan a
+`GET /api/prestadores/{id}` y a ninguna otra respuesta publica.
 
 ### Orden
 
@@ -459,7 +470,7 @@ listado ni en el detalle publico.
 
 El detalle y el perfil publico llevan `significadoVerificacion` y
 `advertenciaDeInsignia`. La advertencia es la misma en todos los niveles: la
-insignia no garantiza la calidad futura. No viajan contactos, correos privados,
+insignia no garantiza la calidad futura. No viajan correos privados,
 documentos, numeros de identidad, observaciones administrativas ni claves de
 almacenamiento.
 
@@ -477,6 +488,13 @@ El perfil publico (solo `GET /api/prestadores/{id}`) lleva ademas
 `COMPLETADA` en las que esa persona fue el prestador. No cuenta lo que contrato
 como cliente ni depende de los servicios visibles, del portafolio o de las
 calificaciones. Solo viaja la cifra, sin clientes ni solicitudes.
+
+`contactos`, también exclusivo del perfil publico, es `null` si el prestador los
+reserva para quien contrate y una lista —quiza vacia— si eligio `SIEMPRE`. Ni el
+listado, ni el detalle de un servicio, ni los guardados lo llevan. Cambiar la
+preferencia a `TRAS_CONTRATAR` lo devuelve a `null` en la siguiente lectura.
+Preferencia, cuenta, verificacion y medios se leen en una sola consulta: una
+lectura que ya estaba en curso tampoco entrega medios posteriores al cambio.
 
 `admiteContratacion` avisa si hoy se podria solicitar. Es falso cuando el
 prestador no esta disponible. Solicitar vive en `/api/solicitudes`; este campo
@@ -528,7 +546,7 @@ colecciones (#134).
 ## Solicitudes de servicio
 
 El ciclo de contratacion opera sobre la sesion. Las acciones son explicitas
-—aceptar, rechazar, cancelar, completar— y no un cambio generico de estado. No
+—ofertar, aceptar una oferta, rechazar, cancelar, completar— y no un cambio generico de estado. No
 hay `DELETE`. El chat, la revelacion de contactos, las calificaciones y los
 reportes cuelgan de la solicitud, pero cada uno en su propia superficie
 autorizada: ver «Chat y contactos de una solicitud», «Calificaciones y
@@ -541,8 +559,8 @@ ubicacion escrita y su historial. Un tercero recibe 404 `RECURSO_NO_ENCONTRADO`,
 igual que en el resto de recursos propios.
 
 Una cuenta `RESTRINGIDA_TEMPORAL` consulta sus bandejas, el detalle y cancela
-un compromiso existente. Enviar, aceptar, rechazar y completar exigen cuenta
-`ACTIVA`. Una restringida no puede ejecutar ninguna de esas cuatro acciones.
+un compromiso existente. Enviar, negociar, contratar, rechazar y completar
+exigen cuenta `ACTIVA`: una restringida no puede ejecutar ninguna de esas acciones.
 Una cuenta suspendida no ejecuta acciones autenticadas de negocio: la cadena
 responde 403 `ACCESO_DENEGADO`.
 
@@ -561,6 +579,16 @@ El cuerpo `SolicitudDeContratacion`:
 | `idMunicipio` | Si | Municipio de un departamento habilitado |
 | `indicacionUbicacion` | Si | Texto, maximo 2000 caracteres de aplicacion |
 | `fechaPreferida` | No | `DATE` (`YYYY-MM-DD`). No se exige que sea futura |
+| `precioVisto` | Si | El precio publicado que la persona tenia delante: `precioReferencia`, `moneda`, `modalidadPrecio`, `unidadPrecio`, `unidadPersonalizada` y `precioNegociable`, tal como los entrega `GET /api/servicios/{id}` |
+
+`precioVisto` se compara con el publicado en ese instante. Cualquier diferencia
+—centavos, moneda, modalidad, unidad o preferencia— responde 409
+`PRECIO_CAMBIADO` y no crea nada. `800` y `800.00` son el mismo importe. Lo que
+se guarda es el precio publicado, no el texto recibido.
+
+Si el prestador edita o desactiva el servicio a la vez, una operacion espera a la
+otra. Si termina antes la edicion, crear responde 409; si termina antes la
+solicitud, conserva el precio visto y el detalle muestra ambos.
 
 Rechazos al crear:
 
@@ -574,7 +602,8 @@ Rechazos al crear:
 | Perfil sin verificacion basica | 409 | `VERIFICACION_BASICA_REQUERIDA` |
 | Prestador no disponible o cuenta no operativa | 409 | `PRESTADOR_NO_DISPONIBLE` |
 | Municipio de un departamento no habilitado | 400 | `MUNICIPIO_NO_DISPONIBLE` |
-| Descripcion o ubicacion vacias | 400 | `VALIDACION` |
+| El precio publicado ya no es `precioVisto` | 409 | `PRECIO_CAMBIADO` |
+| Descripcion o ubicacion vacias, o `precioVisto` ausente | 400 | `VALIDACION` |
 
 No se impide enviar varias solicitudes historicas al mismo servicio.
 
@@ -582,7 +611,7 @@ No se impide enviar varias solicitudes historicas al mismo servicio.
 
 | Estado actual | Accion | Actor | Resultado | Motivo |
 |---|---|---|---|---|
-| `PENDIENTE` | Aceptar | Prestador destinatario con cuenta `ACTIVA` y verificación básica vigente | `ACEPTADA` | No |
+| `PENDIENTE` | Aceptar la última oferta | Quien no la propuso; ambas cuentas `ACTIVA` y verificación básica vigente | `ACEPTADA` | No |
 | `PENDIENTE` | Rechazar | Prestador destinatario con cuenta `ACTIVA` | `RECHAZADA` | No |
 | `PENDIENTE` | Cancelar | Cliente solicitante | `CANCELADA` | No |
 | `PENDIENTE` | Revocar la básica del prestador | Moica, dentro de la revocación | `CANCELADA` | Pérdida de la verificación básica |
@@ -599,24 +628,119 @@ acciones simultaneas no dejan transiciones incompatibles.
 Cancelar una `ACEPTADA` sin motivo o con motivo en blanco responde 400
 `MOTIVO_OBLIGATORIO`. El tope del motivo es 2000 caracteres. Un actor o un
 estado incorrectos responden 409 `TRANSICION_NO_PERMITIDA`. Una cuenta
-restringida que intenta enviar, aceptar, rechazar o completar responde 403
+restringida que intenta enviar, negociar, contratar, rechazar o completar responde 403
 `CUENTA_RESTRINGIDA` y no escribe historial.
 
-Crear, aceptar y revocar bloquean primero el perfil. Si la aceptación gana,
-la solicitud sigue aceptada. Si la creación gana, la revocación incluye la
+Crear, contratar y revocar bloquean primero el perfil. Si la contratación gana,
+la solicitud sigue contratada. Si la creación gana, la revocación incluye la
 nueva pendiente. Si gana la revocación, crear responde 409
 `VERIFICACION_BASICA_REQUERIDA`. Tras la cancelación automática, los intentos
-de aceptar, rechazar o cancelar por las partes autorizadas responden 409
-`TRANSICION_NO_PERMITIDA` y no añaden historial. Aceptar una solicitud que
-aún esté pendiente sin básica vigente sigue dando 409 `VERIFICACION_BASICA_REQUERIDA`.
+de negociar, contratar, rechazar o cancelar responden 409
+`TRANSICION_NO_PERMITIDA` y no añaden historial.
 
-Aceptar no revela correos ni contactos en este cuerpo: habilita el hilo y la
+Contratar no revela correos ni contactos en este cuerpo: habilita el hilo y la
 revelacion de contactos, que viven en su propia superficie autorizada.
+
+### Ofertas y contratacion
+
+Negociar no cambia `estadoActual`: `PENDIENTE` es una solicitud sin contratar.
+Todas las acciones de esta seccion responden 200 con el detalle actualizado.
+
+`POST /api/solicitudes/{id}/oferta` con el cuerpo `OfertaAProponer`:
+
+| Campo | Obligatorio | Limite |
+|---|---|---|
+| `revisionVista` | Si | La revision que la persona tenia delante; `0` si no habia oferta |
+| `importe` | Si | Mayor que cero, hasta 9999999999.99. En córdobas |
+| `unidadPrecio` | Si | `TRABAJO`, `HORA`, `DIA`, `UNIDAD`, `METRO_CUADRADO` u `OTRA` |
+| `unidadPersonalizada` | Solo con `OTRA` | 30 caracteres, distinta de las unidades de la lista |
+| `cantidad` | No | Mayor que cero, hasta 99999999.99. No se admite con `TRABAJO` |
+| `alcance` | Si | 3000 caracteres |
+| `fechaServicio` | Si | Instante futuro con desfase. Se guarda con precision de minutos |
+
+La respuesta y el detalle llevan `oferta`: esos datos mas `revision`, `idAutor`,
+`estado` (`VIGENTE`, `RECHAZADA`, `ACEPTADA`), `total`, `fechaPropuesta` y
+`fechaRespuesta`. `total` es el importe con `TRABAJO`, importe por cantidad con
+otra unidad, y `null` si es una tarifa sin cantidad. Solo existe la ultima
+revision: las anteriores no se consultan.
+
+`total` viaja como texto decimal (`"12345678899987654.32"`), en `oferta` y en
+`acuerdo`: importe por cantidad puede tener mas cifras de las que conserva un
+numero de JavaScript. `importe` y `cantidad` siguen siendo numeros.
+
+Dos ofertas son la misma si no se leeria diferencia entre ellas. Un centavo, un
+minuto o una letra cuentan. No cuentan los caracteres que no se ven (como
+`U+200B`), los espacios repetidos ni la forma de codificar una tilde. El alcance
+se guarda como se escribio, y uno sin nada visible se rechaza como vacio.
+
+`/oferta/rechazo` y `/aceptacion` reciben `{ "revision": n }`, la que la persona
+vio. Aceptar cambia el estado a `ACEPTADA`, escribe el historial e inserta el
+acuerdo 1 en una sola transaccion. `acuerdo` lleva las condiciones aceptadas,
+`numero`, las dos partes, `idAutor`, `idAceptante`, `revisionAceptada`,
+`nombreServicio` y los instantes de propuesta y aceptacion. Es `null` sin contratar y en
+las contratadas antes de `V45`.
+
+| Situacion | HTTP | Codigo |
+|---|---|---|
+| Solicitud inexistente o ajena | 404 | `RECURSO_NO_ENCONTRADO` |
+| Solicitud que ya no esta `PENDIENTE` | 409 | `TRANSICION_NO_PERMITIDA` |
+| El cliente oferta primero, o se responde sin que haya oferta | 409 | `SIN_OFERTA` |
+| La revision enviada no es la ultima | 409 | `OFERTA_DESACTUALIZADA` |
+| Aceptar o rechazar la oferta propia | 409 | `OFERTA_PROPIA` |
+| Aceptar una oferta rechazada o con el horario ya pasado | 409 | `OFERTA_NO_VIGENTE` |
+| Proponer las condiciones de la ultima oferta, o una diferencia que no se ve | 409 | `OFERTA_SIN_CAMBIOS` |
+| Cambiar la oferta propia antes de la espera configurada | 429 | `OFERTAS_MUY_SEGUIDAS` |
+| Contratar sin la básica vigente del prestador | 409 | `VERIFICACION_BASICA_REQUERIDA` |
+| Contratar cuando la otra cuenta no esta `ACTIVA` | 409 | `CONTRAPARTE_NO_DISPONIBLE` |
+| Cuenta propia restringida | 403 | `CUENTA_RESTRINGIDA` |
+
+**Reintentos.** Repetir la misma oferta con la misma `revisionVista`, el mismo
+rechazo o la misma aceptacion devuelve el detalle sin crear nada. Si se perdio
+la respuesta, basta con volver a enviar. Dos aceptaciones simultaneas dejan un
+solo acuerdo; entre una oferta nueva y una aceptacion simultaneas gana la
+primera en bloquear la solicitud y la otra responde 409.
+
+### Conversar antes de contratar
+
+`POST /api/solicitudes/{id}/contacto`, sin cuerpo, deja una peticion en
+`peticionContacto`: `idPeticionContacto`, `idSolicitante`, `estado`
+(`PENDIENTE`, `AUTORIZADA`, `RECHAZADA`), `fechaPeticion` y `fechaRespuesta`. La otra
+persona responde **esa** peticion por su identificador. Autorizarla habilita el
+hilo; no contrata ni revela contactos. Rechazarla no toca la oferta.
+
+`puedePedirContacto` dice si la sesion puede pedirlo ahora. Tras un rechazo:
+
+- Quien lo pidio espera a que **la otra persona** presente una oferta o contraoferta
+  posterior al rechazo. Sus propias revisiones no cuentan, ni antes ni despues, y
+  tampoco le quitan el permiso que la otra persona ya le devolvio.
+- Quien rechazo conserva la iniciativa: puede pedirlo cuando quiera.
+- Si no habia oferta, vale la primera que presente la otra persona. Rechazar la
+  oferta no es presentar una.
+- Otro rechazo vuelve a cerrar hasta la siguiente oferta de la otra persona.
+- Contratar abre el hilo sin peticion ni autorizacion, aunque se hubiera rechazado.
+
+La regla se comprueba en el servidor con la solicitud bloqueada: una oferta y un
+rechazo simultaneos se ordenan, y solo cuenta la oferta confirmada despues.
+
+| Situacion | HTTP | Codigo |
+|---|---|---|
+| Insistir tras un rechazo sin una oferta nueva de la otra persona | 409 | `CONTACTO_RECHAZADO` |
+| Pedirlo cuando la otra parte ya lo pidio | 409 | `PETICION_POR_RESPONDER` |
+| Responder la peticion propia | 409 | `PETICION_PROPIA` |
+| Cambiar una respuesta ya dada | 409 | `PETICION_YA_RESPONDIDA` |
+| Peticion inexistente en esa solicitud | 404 | `RECURSO_NO_ENCONTRADO` |
 
 ### Lectura
 
 `GET /api/solicitudes/enviadas` y `GET /api/solicitudes/recibidas` ordenan de
-la mas reciente a la mas antigua. El detalle incluye el historial
+la mas reciente a la mas antigua. Cada fila lleva `oferta` (o `null`), para comparar
+prestadores sin abrir cada solicitud, y `tieneChat`, que decide si aparece en
+Mensajes.
+
+El detalle agrega `precioVisto` (`null` si no se registro, en las anteriores a
+`V44`), `precioVigente` y `precioCambio`, que solo es verdadero si ambos se
+conocen y difieren; `oferta`, `acuerdo`, `peticionContacto`,
+`puedePedirContacto`, `tieneChat` y `admiteMensajes`. También incluye el historial
 cronologico. En los cambios manuales `porRevocacionBasica` es `false` y se
 conservan `idActor` y `nombreActor`. En la cancelación automática ambas partes
 ven «Solicitud cancelada por Moica». Ejemplo de la entrada que reciben en
@@ -638,15 +762,30 @@ ven «Solicitud cancelada por Moica». Ejemplo de la entrada que reciben en
 Ningun cuerpo lleva `correoElectronico`, contactos externos,
 documentos, hashes, secretos TOTP ni claves de almacenamiento.
 
-Aceptar habilita el hilo de mensajes y la revelacion de contactos, pero ninguno
+Contratar habilita el hilo de mensajes y la revelacion de contactos, pero ninguno
 de los dos viaja en estos cuerpos: viven en su propia superficie autorizada, la
 de la seccion siguiente.
+
+### Puntos de integracion
+
+- **Ajustes posteriores (#145).** El acuerdo 1 se lee de `acuerdo_servicio` por
+  `(id_solicitud_servicio, numero)` y no se modifica. Un ajuste aceptado agrega el
+  numero siguiente. Una contratada anterior a `V45` no tiene acuerdo: `acuerdo` es
+  `null` y no se reconstruye.
+- **Cierre y discrepancias (#146).** Los instantes disponibles son `fechaServicio`,
+  `fechaPropuesta` y `fechaAceptacion` del acuerdo, y el historial de la solicitud.
+  Un reporte de conducta admite un caso por persona y solicitud, tambien antes de
+  contratar. Una discrepancia sobre el trabajo debe registrarse aparte de ese cupo:
+  quien ya reporto no puede quedarse sin esa via.
+- **Avisos (#122).** Los hechos que podrian avisarse son oferta nueva, oferta
+  rechazada, contacto pedido, autorizado o rechazado, y contratacion. Hoy no se
+  emite ninguno: cada parte los ve al consultar la solicitud.
 
 ## Chat y contactos de una solicitud
 
 El hilo es la solicitud: no hay recurso `conversacion` ni identificador de hilo.
 Cada mensaje cuelga de `/api/solicitudes/{id}`, y el estado del chat se deriva
-del estado de esa solicitud. Solo hay leer y escribir: **no existe `PUT`,
+de esa solicitud. Solo hay leer y escribir: **no existe `PUT`,
 `PATCH` ni `DELETE`** de un mensaje. Tampoco imagenes, audios, archivos,
 reacciones ni confirmaciones de lectura.
 
@@ -655,24 +794,24 @@ hilo, veinte el detalle—. El MVP no usa WebSockets.
 
 ### Cuando existe el hilo
 
-El estado vigente no basta para saberlo. Una solicitud `CANCELADA` puede venir
-de `PENDIENTE`, y entonces nunca hubo hilo, o de `ACEPTADA`, y entonces su
-historial queda visible en solo lectura. Lo que decide es si la solicitud
-**llego a estar `ACEPTADA` alguna vez**, cosa que solo sabe su historial de
-cambios.
+El estado vigente no basta para saberlo. Lo que decide es si la solicitud **se
+contrato alguna vez** o si **la contraparte autorizo conversar**. La interfaz no lo
+deduce: usa `tieneChat` y `admiteMensajes` del detalle. Contratar conserva el hilo
+que ya existiera. Los contactos externos dependen solo de haber contratado.
 
 | Estado de la solicitud | Leer el hilo | Enviar | Contactos externos |
 |---|---|---|---|
-| `PENDIENTE` | 409 `CHAT_NO_HABILITADO` | 409 `CHAT_NO_HABILITADO` | 409 `CONTACTOS_NO_REVELADOS` |
+| `PENDIENTE` sin autorizar | 409 `CHAT_NO_HABILITADO` | 409 `CHAT_NO_HABILITADO` | 409 `CONTACTOS_NO_REVELADOS` |
+| `PENDIENTE` con contacto autorizado | Los dos participantes | Los dos, con cuenta `ACTIVA` | 409 `CONTACTOS_NO_REVELADOS` |
 | `ACEPTADA` | Los dos participantes | Los dos, con cuenta `ACTIVA` | Solo el cliente participante |
-| `RECHAZADA` | 409 `CHAT_NO_HABILITADO` | 409 `CHAT_NO_HABILITADO` | 409 `CONTACTOS_NO_REVELADOS` |
-| `CANCELADA` desde `PENDIENTE` | 409 `CHAT_NO_HABILITADO` | 409 `CHAT_NO_HABILITADO` | 409 `CONTACTOS_NO_REVELADOS` |
+| Cerrada sin contratar ni autorizar | 409 `CHAT_NO_HABILITADO` | 409 `CHAT_NO_HABILITADO` | 409 `CONTACTOS_NO_REVELADOS` |
+| Cerrada sin contratar, con contacto autorizado | Los dos, solo lectura | 409 `CHAT_SOLO_LECTURA` | 409 `CONTACTOS_NO_REVELADOS` |
 | `CANCELADA` tras `ACEPTADA` | Los dos, solo lectura | 409 `CHAT_SOLO_LECTURA` | Sigue revelado al cliente |
 | `COMPLETADA` | Los dos, solo lectura | 409 `CHAT_SOLO_LECTURA` | Sigue revelado al cliente |
 
 Cancelar o completar **no vuelve a ocultar** los contactos: el compromiso
 existio. Y ni la disponibilidad del prestador ni una revocacion posterior de su
-verificacion cierran un hilo ya abierto; eso dejaria un compromiso aceptado sin
+verificacion cierran el hilo de una contratada; eso dejaria un compromiso sin
 forma de coordinarse.
 
 ### Quien puede que
@@ -731,9 +870,9 @@ visualizacion. **Una lista vacia es una respuesta legitima:** significa que el
 prestador no publico ningun contacto, no que falte permiso.
 
 Solo se revelan esas entradas. Nunca el correo de la cuenta ni ningun dato
-tomado de la autenticacion. No existe ninguna ruta para consultar los contactos
-de un prestador cualquiera, y el descubrimiento publico, el perfil publico, las
-bandejas y el detalle de la solicitud siguen sin llevarlos.
+tomado de la autenticacion. Aparte de esta ruta, solo los lleva el perfil publico
+de quien eligio `SIEMPRE`; el listado, el detalle de un servicio, los guardados,
+las bandejas y el detalle de la solicitud siguen sin llevarlos.
 
 ## Calificaciones y reputacion
 
@@ -865,8 +1004,7 @@ sesion sobre su propia solicitud.
 
 ## Reportes y casos de moderacion
 
-Desde una solicitud que **llego a estar aceptada**, cualquiera de los dos
-participantes puede reportar a la contraparte. El reporte abre un
+Desde que existe la solicitud, cualquiera de los dos participantes puede reportar a la contraparte. El reporte abre un
 `CasoModeracion` —el expediente de la investigacion— y crea su primera version
 `HistorialCaso` en la misma transaccion. El caso cuelga de la solicitud, igual
 que el hilo de mensajes y la calificacion: no existe una ruta para reportar a
@@ -886,21 +1024,10 @@ administrativas» y «Apelaciones de un caso».
 
 ### Cuando se puede reportar
 
-Lo que decide no es el estado vigente sino **si la solicitud llego alguna vez a
-`ACEPTADA`**: una vez que hubo trato, el derecho a reportarlo no caduca.
-
-| Estado de la solicitud | Consultar el estado | Reportar |
-|---|---|---|
-| `PENDIENTE` | Los dos participantes | 409 `SOLICITUD_NO_REPORTABLE` |
-| `RECHAZADA` | Los dos participantes | 409 `SOLICITUD_NO_REPORTABLE` |
-| `CANCELADA` desde `PENDIENTE` | Los dos participantes | 409 `SOLICITUD_NO_REPORTABLE` |
-| `ACEPTADA` | Los dos participantes | Los dos, una vez cada uno |
-| `COMPLETADA` | Los dos participantes | Los dos, una vez cada uno |
-| `CANCELADA` tras `ACEPTADA` | Los dos participantes | Los dos, una vez cada uno |
-
-Las dos `CANCELADA` se distinguen por el historial de transiciones, igual que
-hace el chat para decidir si el hilo existe. No hay plazo: `COMPLETADA` y
-`CANCELADA` son definitivos y la ventana no se cierra.
+En cualquier estado de la solicitud, los dos participantes y una vez cada uno. No
+hace falta haber conversado, ofertado ni contratado: el trato inapropiado puede
+llegar en la propia solicitud. Tampoco hay plazo: cerrar la solicitud no cierra la
+ventana.
 
 ### Quien puede que
 
@@ -963,7 +1090,6 @@ Rechazos al reportar:
 | Sin sesion | 401 | `NO_AUTENTICADO` |
 | Cuenta suspendida | 403 | `ACCESO_DENEGADO` |
 | Solicitud inexistente o ajena | 404 | `RECURSO_NO_ENCONTRADO` |
-| Solicitud que nunca llego a `ACEPTADA` | 409 | `SOLICITUD_NO_REPORTABLE` |
 | Esta persona ya reporto esa solicitud | 409 | `REPORTE_DUPLICADO` |
 | Motivo o descripcion ausentes o en blanco | 400 | `VALIDACION` |
 | Motivo de mas de 120 o descripcion de mas de 3000 caracteres | 400 | `VALIDACION` |
@@ -1006,9 +1132,8 @@ solicitud, para que la interfaz no tenga que deducir la regla:
 
 | Campo | Que dice |
 |---|---|
-| `solicitudReportable` | Si la solicitud llego alguna vez a `ACEPTADA` |
 | `idReportado`, `nombreReportado` | A quien puede reportar esta sesion |
-| `puedeReportar` | Solicitud reportable y sin caso propio todavia |
+| `puedeReportar` | Si la sesion todavia no abrio un caso sobre esta solicitud |
 | `casoAbierto` | El caso que **esta sesion** presento, o `null` |
 
 `nombreReportado` es el mismo nombre que ya viaja en el detalle de la
@@ -1086,7 +1211,7 @@ vinculado al caso:
 | `caso` | La misma fila de la bandeja |
 | `descripcion` | Lo que escribio quien reporto |
 | `resolucionActual` | La decision vigente, o `null` |
-| `solicitud` | El detalle de la solicitud reportada, con su historial de transiciones |
+| `solicitud` | El detalle de la solicitud reportada, con su historial, la última oferta y el acuerdo si se contrato |
 | `imagenesDelServicio` | Las imagenes del servicio contratado |
 | `historial` | Las versiones SCD2 del caso, de la mas antigua a la mas reciente |
 | `puedeResolver` | Si la sesion es la responsable |
@@ -1684,4 +1809,4 @@ Todos los errores comparten cuerpo. El detalle por campo solo aparece en los fal
 }
 ```
 
-Codigos que devuelve hoy la API: `VALIDACION`, `SOLICITUD_INVALIDA`, `CORREO_YA_REGISTRADO`, `CREDENCIALES_INVALIDAS`, `CUENTA_SUSPENDIDA`, `CUENTA_RESTRINGIDA`, `NO_AUTENTICADO`, `ACCESO_DENEGADO`, `CODIGO_INVALIDO`, `SEGUNDO_FACTOR_NO_ACTIVO`, `SEGUNDO_FACTOR_YA_ACTIVO`, `SEGUNDO_FACTOR_SIN_ACTIVACION_PENDIENTE`, `SEGUNDO_FACTOR_OBLIGATORIO`, `PERFIL_YA_EXISTE`, `PERFIL_NO_ENCONTRADO`, `MUNICIPIO_NO_DISPONIBLE`, `SUBCATEGORIA_NO_DISPONIBLE`, `CATEGORIA_SECUNDARIA_NO_DISPONIBLE`, `CATEGORIA_SECUNDARIA_REPETIDA`, `ORDEN_INVALIDO`, `IMAGEN_NO_ADMITIDA`, `IMAGEN_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ADMITIDO`, `DOCUMENTO_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ENCONTRADO`, `EXPEDIENTE_INCOMPLETO`, `SOLICITUD_ABIERTA_DUPLICADA`, `SOLICITUD_NO_ENCONTRADA`, `SOLICITUD_YA_TOMADA`, `NIVEL_YA_VIGENTE`, `VERIFICACION_BASICA_REQUERIDA`, `TRANSICION_NO_PERMITIDA`, `REVISION_DE_OTRO_ADMINISTRADOR`, `SERVICIO_PROPIO`, `SERVICIO_INACTIVO`, `PRESTADOR_NO_DISPONIBLE`, `MOTIVO_OBLIGATORIO`, `CHAT_NO_HABILITADO`, `CHAT_SOLO_LECTURA`, `CONTACTOS_NO_REVELADOS`, `SOLICITUD_NO_COMPLETADA`, `CALIFICACION_DUPLICADA`, `SOLICITUD_NO_REPORTABLE`, `REPORTE_DUPLICADO`, `CASO_NO_ENCONTRADO`, `CASO_SIN_RESPONSABLE`, `CASO_DE_OTRO_ADMINISTRADOR`, `ADMINISTRADOR_NO_VALIDO`, `MEDIDA_NO_ENCONTRADA`, `MEDIDA_DUPLICADA`, `MEDIDA_INCOHERENTE`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE`, `SIN_MEDIDA_VIGENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA`, `FECHA_FIN_INVALIDA`, `APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE`, `APELACION_NO_ACEPTADA`, `ALMACENAMIENTO_NO_DISPONIBLE`, `RECURSO_NO_ENCONTRADO`, `METODO_NO_PERMITIDO`, `CONTENIDO_DEMASIADO_GRANDE`, `TIPO_DE_CONTENIDO_NO_ADMITIDO` y `ERROR_INTERNO`. `SUBCATEGORIA_NO_DISPONIBLE`, `CATEGORIA_SECUNDARIA_NO_DISPONIBLE` y `CATEGORIA_SECUNDARIA_REPETIDA` responden 400; `SOLICITUD_NO_COMPLETADA` y `CALIFICACION_DUPLICADA` responden 409, como ya fijan «Ciclo de un servicio propio» y «Registrar una calificacion». `CORREO_YA_REGISTRADO`, `SEGUNDO_FACTOR_NO_ACTIVO`, `SEGUNDO_FACTOR_YA_ACTIVO` y `SEGUNDO_FACTOR_SIN_ACTIVACION_PENDIENTE` responden 409; `SEGUNDO_FACTOR_OBLIGATORIO` 403; `PERFIL_NO_ENCONTRADO` y `SOLICITUD_NO_ENCONTRADA` 404; y `CREDENCIALES_INVALIDAS` 401 al iniciar sesion y 403 al cambiar la contrasena o desactivar el segundo factor. Los de la revision administrativa: `CASO_NO_ENCONTRADO` 404, `ADMINISTRADOR_NO_VALIDO` 400, `CASO_SIN_RESPONSABLE` 409 y `CASO_DE_OTRO_ADMINISTRADOR` 403. Los de las medidas: `MEDIDA_NO_ENCONTRADA` 404; `MEDIDA_INCOHERENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA` y `FECHA_FIN_INVALIDA` 400; y `MEDIDA_DUPLICADA`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE` y `SIN_MEDIDA_VIGENTE` 409. Los de las apelaciones —`APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE` y `APELACION_NO_ACEPTADA`— responden 409. Ninguna respuesta de error lleva trazas, SQL, secretos TOTP, hashes, claves de almacenamiento, URL prefirmadas ni valores internos.
+Codigos que devuelve hoy la API: `VALIDACION`, `SOLICITUD_INVALIDA`, `CORREO_YA_REGISTRADO`, `CREDENCIALES_INVALIDAS`, `CUENTA_SUSPENDIDA`, `CUENTA_RESTRINGIDA`, `NO_AUTENTICADO`, `ACCESO_DENEGADO`, `CODIGO_INVALIDO`, `SEGUNDO_FACTOR_NO_ACTIVO`, `SEGUNDO_FACTOR_YA_ACTIVO`, `SEGUNDO_FACTOR_SIN_ACTIVACION_PENDIENTE`, `SEGUNDO_FACTOR_OBLIGATORIO`, `PERFIL_YA_EXISTE`, `PERFIL_NO_ENCONTRADO`, `MUNICIPIO_NO_DISPONIBLE`, `SUBCATEGORIA_NO_DISPONIBLE`, `CATEGORIA_SECUNDARIA_NO_DISPONIBLE`, `CATEGORIA_SECUNDARIA_REPETIDA`, `ORDEN_INVALIDO`, `IMAGEN_NO_ADMITIDA`, `IMAGEN_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ADMITIDO`, `DOCUMENTO_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ENCONTRADO`, `EXPEDIENTE_INCOMPLETO`, `SOLICITUD_ABIERTA_DUPLICADA`, `SOLICITUD_NO_ENCONTRADA`, `SOLICITUD_YA_TOMADA`, `NIVEL_YA_VIGENTE`, `VERIFICACION_BASICA_REQUERIDA`, `TRANSICION_NO_PERMITIDA`, `REVISION_DE_OTRO_ADMINISTRADOR`, `SERVICIO_PROPIO`, `SERVICIO_INACTIVO`, `PRESTADOR_NO_DISPONIBLE`, `MOTIVO_OBLIGATORIO`, `CHAT_NO_HABILITADO`, `CHAT_SOLO_LECTURA`, `CONTACTOS_NO_REVELADOS`, `SOLICITUD_NO_COMPLETADA`, `CALIFICACION_DUPLICADA`, `PRECIO_CAMBIADO`, `SIN_OFERTA`, `OFERTA_DESACTUALIZADA`, `OFERTA_PROPIA`, `OFERTA_NO_VIGENTE`, `OFERTA_SIN_CAMBIOS`, `OFERTAS_MUY_SEGUIDAS`, `CONTRAPARTE_NO_DISPONIBLE`, `CONTACTO_RECHAZADO`, `PETICION_POR_RESPONDER`, `PETICION_PROPIA`, `PETICION_YA_RESPONDIDA`, `REPORTE_DUPLICADO`, `CASO_NO_ENCONTRADO`, `CASO_SIN_RESPONSABLE`, `CASO_DE_OTRO_ADMINISTRADOR`, `ADMINISTRADOR_NO_VALIDO`, `MEDIDA_NO_ENCONTRADA`, `MEDIDA_DUPLICADA`, `MEDIDA_INCOHERENTE`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE`, `SIN_MEDIDA_VIGENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA`, `FECHA_FIN_INVALIDA`, `APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE`, `APELACION_NO_ACEPTADA`, `ALMACENAMIENTO_NO_DISPONIBLE`, `RECURSO_NO_ENCONTRADO`, `METODO_NO_PERMITIDO`, `CONTENIDO_DEMASIADO_GRANDE`, `TIPO_DE_CONTENIDO_NO_ADMITIDO` y `ERROR_INTERNO`. `SUBCATEGORIA_NO_DISPONIBLE`, `CATEGORIA_SECUNDARIA_NO_DISPONIBLE` y `CATEGORIA_SECUNDARIA_REPETIDA` responden 400; `SOLICITUD_NO_COMPLETADA` y `CALIFICACION_DUPLICADA` responden 409, como ya fijan «Ciclo de un servicio propio» y «Registrar una calificacion». `CORREO_YA_REGISTRADO`, `SEGUNDO_FACTOR_NO_ACTIVO`, `SEGUNDO_FACTOR_YA_ACTIVO` y `SEGUNDO_FACTOR_SIN_ACTIVACION_PENDIENTE` responden 409; `SEGUNDO_FACTOR_OBLIGATORIO` 403; `PERFIL_NO_ENCONTRADO` y `SOLICITUD_NO_ENCONTRADA` 404; y `CREDENCIALES_INVALIDAS` 401 al iniciar sesion y 403 al cambiar la contrasena o desactivar el segundo factor. Los de la revision administrativa: `CASO_NO_ENCONTRADO` 404, `ADMINISTRADOR_NO_VALIDO` 400, `CASO_SIN_RESPONSABLE` 409 y `CASO_DE_OTRO_ADMINISTRADOR` 403. Los de las medidas: `MEDIDA_NO_ENCONTRADA` 404; `MEDIDA_INCOHERENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA` y `FECHA_FIN_INVALIDA` 400; y `MEDIDA_DUPLICADA`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE` y `SIN_MEDIDA_VIGENTE` 409. Los de las apelaciones —`APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE` y `APELACION_NO_ACEPTADA`— responden 409. Ninguna respuesta de error lleva trazas, SQL, secretos TOTP, hashes, claves de almacenamiento, URL prefirmadas ni valores internos.

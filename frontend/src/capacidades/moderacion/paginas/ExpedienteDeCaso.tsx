@@ -4,6 +4,7 @@ import { ErrorDeApi } from '../../../comun/api';
 import { IconoChevronIzquierda } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
 import secciones from '../../../comun/estilos/secciones.module.css';
+import { CondicionesDeOferta } from '../../solicitud';
 import AccionesDelCaso from '../componentes/AccionesDelCaso';
 import ApelacionDelCaso from '../componentes/ApelacionDelCaso';
 import EvidenciasDelCaso from '../componentes/EvidenciasDelCaso';
@@ -139,6 +140,7 @@ function SolicitudDelCaso({
   expediente: NonNullable<ReturnType<typeof useExpedienteDeCaso>['data']>;
 }) {
   const { solicitud } = expediente;
+  const condiciones = solicitud.acuerdo ?? solicitud.oferta;
 
   return (
     <section className={secciones.seccion} aria-labelledby="solicitud">
@@ -169,6 +171,15 @@ function SolicitudDelCaso({
           <dd className={propios.valor}>{solicitud.descripcionNecesidad}</dd>
         </div>
       </dl>
+
+      <h3 className={propios.subtitulo}>
+        {solicitud.acuerdo !== null ? 'Lo que acordaron' : 'Última oferta, sin contratar'}
+      </h3>
+      {condiciones === null ? (
+        <p className={secciones.explicacion}>No hay condiciones registradas.</p>
+      ) : (
+        <CondicionesDeOferta condiciones={condiciones} />
+      )}
 
       <h3 className={propios.subtitulo}>Cómo evolucionó</h3>
       <ol className={propios.linea}>

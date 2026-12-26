@@ -4,8 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.moica.NavegadorDePrueba;
 import com.moica.servicio.EscenarioDeServicio;
+import java.math.BigDecimal;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -56,6 +59,7 @@ public abstract class EscenarioDeSolicitud extends EscenarioDeServicio {
     cuerpo.put("idMunicipio", idMunicipioManagua());
     cuerpo.put("indicacionUbicacion", "De la UCA dos cuadras al lago, portón verde.");
     cuerpo.put("fechaPreferida", LocalDate.of(2026, 9, 15).toString());
+    cuerpo.put("precioVisto", precioPublicado(idServicio));
     return cuerpo;
   }
 
@@ -98,8 +102,86 @@ public abstract class EscenarioDeSolicitud extends EscenarioDeServicio {
     return cambios;
   }
 
-  protected HttpResponse<String> aceptar(NavegadorDePrueba desde, long idSolicitud) {
-    return desde.post(RUTA_SOLICITUDES + "/" + idSolicitud + "/aceptacion", Map.of());
+  /** El precio tal como lo devuelve el detalle público, que es lo que la persona tiene delante. */
+  protected Map<String, Object> precioPublicado(long idServicio) {
+    Map<String, Object> fila =
+        jdbc.queryForMap(
+            """
+            SELECT precio_referencia, moneda, modalidad_precio, unidad_precio,
+                   unidad_personalizada, precio_negociable
+            FROM servicio_publicado WHERE id_servicio_publicado = ?
+            """,
+            idServicio);
+    Map<String, Object> precio = new HashMap<>();
+    Object modalidad = fila.get("modalidad_precio");
+    precio.put("precioReferencia", fila.get("precio_referencia"));
+    precio.put("moneda", fila.get("moneda"));
+    precio.put(
+        "modalidadPrecio",
+        modalidad != null
+            ? modalidad
+            : fila.get("precio_referencia") == null ? "A_CONVENIR" : "REFERENCIA");
+    precio.put("unidadPrecio", fila.get("unidad_precio"));
+    precio.put("unidadPersonalizada", fila.get("unidad_personalizada"));
+    // A convenir es negociable por definición, aunque la columna quede vacía.
+    precio.put(
+        "precioNegociable",
+        "A_CONVENIR".equals(precio.get("modalidadPrecio")) ? true : fila.get("precio_negociable"));
+    return precio;
+  }
+
+  protected static final OffsetDateTime HORARIO =
+      OffsetDateTime.of(2099, 1, 20, 9, 0, 0, 0, ZoneOffset.ofHours(-6));
+
+  /** Una oferta por el trabajo completo. Cada prueba cambia lo que le importa. */
+  protected Map<String, Object> oferta(int revisionVista, String importe) {
+    Map<String, Object> cuerpo = new HashMap<>();
+    cuerpo.put("revisionVista", revisionVista);
+    cuerpo.put("importe", new BigDecimal(importe));
+    cuerpo.put("unidadPrecio", "TRABAJO");
+    cuerpo.put("alcance", "Cambiar el sifón y sellar la fuga.");
+    cuerpo.put("fechaServicio", HORARIO.toString());
+    return cuerpo;
+  }
+
+  protected HttpResponse<String> ofertar(
+      NavegadorDePrueba desde, long idSolicitud, Map<String, Object> oferta) {
+    return desde.post(RUTA_SOLICITUDES + "/" + idSolicitud + "/oferta", oferta);
+  }
+
+  protected HttpResponse<String> ofertar(
+      NavegadorDePrueba desde, long idSolicitud, int revisionVista, String importe) {
+    return ofertar(desde, idSolicitud, oferta(revisionVista, importe));
+  }
+
+  protected HttpResponse<String> aceptar(NavegadorDePrueba desde, long idSolicitud, int revision) {
+    return desde.post(
+        RUTA_SOLICITUDES + "/" + idSolicitud + "/aceptacion", Map.of("revision", revision));
+  }
+
+  /** El camino corto hasta contratar: el prestador oferta y el cliente acepta esa oferta. */
+  protected HttpResponse<String> contratar(
+      NavegadorDePrueba prestador, NavegadorDePrueba cliente, long idSolicitud) {
+    assertThat(ofertar(prestador, idSolicitud, 0, "750.00").statusCode())
+        .isEqualTo(HttpStatus.OK.value());
+    return aceptar(cliente, idSolicitud, 1);
+  }
+
+  protected HttpResponse<String> pedirContacto(NavegadorDePrueba desde, long idSolicitud) {
+    return desde.post(RUTA_SOLICITUDES + "/" + idSolicitud + "/contacto", Map.of());
+  }
+
+  /** Responde la última petición de contacto; {@code respuesta} es autorizacion o rechazo. */
+  protected HttpResponse<String> responderContacto(
+      NavegadorDePrueba desde, long idSolicitud, String respuesta) {
+    long idPeticion =
+        json(desde.get(RUTA_SOLICITUDES + "/" + idSolicitud))
+            .get("peticionContacto")
+            .get("idPeticionContacto")
+            .asLong();
+    return desde.post(
+        RUTA_SOLICITUDES + "/" + idSolicitud + "/contacto/" + idPeticion + "/" + respuesta,
+        Map.of());
   }
 
   protected HttpResponse<String> rechazar(NavegadorDePrueba desde, long idSolicitud) {

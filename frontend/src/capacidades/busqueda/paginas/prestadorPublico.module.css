@@ -427,6 +427,19 @@
   order: 2;
 }
 
+.bloqueContactos {
+  order: 2;
+}
+
+.contactosPublicos {
+  display: grid;
+  gap: var(--gap-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
 .bloqueResenas {
   order: 3;
 }
@@ -546,6 +559,7 @@
 
   .bloqueCabecera,
   .bloqueServicios,
+  .bloqueContactos,
   .bloqueResenas,
   .bloquePortafolio {
     order: initial;

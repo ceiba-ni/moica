@@ -38,3 +38,13 @@ export function useSesionActual() {
     refetchOnWindowFocus: false,
   });
 }
+
+/**
+ * De quién es lo que se pide, para llevarlo en la clave de cada consulta privada.
+ *
+ * Con la cuenta en la clave, lo que se leyó para una nunca sirve de respuesta para otra, ni
+ * durante el primer pintado. Con `undefined` todavía no se sabe quién está y no se pide nada.
+ */
+export function useIdUsuario(): number | undefined {
+  return useSesionActual().data?.usuario.idUsuario;
+}

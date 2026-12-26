@@ -7,7 +7,7 @@ const EXPLICACION: Record<Exclude<EstadoCuenta, 'ACTIVA'>, string> = {
   RESTRINGIDA_TEMPORAL:
     'Tu cuenta está restringida temporalmente. Puedes navegar, consultar tu historial, cancelar' +
     ' compromisos que ya tenías y escribir a soporte, pero por ahora no puedes publicar servicios,' +
-    ' contratar, aceptar solicitudes, enviar mensajes ni calificar.',
+    ' contratar, enviar ofertas, enviar mensajes ni calificar.',
   SUSPENDIDA_TEMPORAL:
     'Tu cuenta está suspendida temporalmente. Mientras dure, no puedes usar las funciones de Moica.',
   SUSPENDIDA_PERMANENTE: 'Tu cuenta está suspendida de forma permanente y no se reactiva sola.',

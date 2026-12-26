@@ -9,7 +9,6 @@ import { claseDeEntrada } from '../../../comun/estilos/estilosDeFormulario';
 import estilos from '../../../comun/estilos/formulario.module.css';
 import { esquemaDeCancelacion, type CamposDeCancelacion } from '../esquemas';
 import {
-  useAceptacionDeSolicitud,
   useCancelacionDeSolicitud,
   useCompletadoDeSolicitud,
   useRechazoDeSolicitud,
@@ -17,6 +16,7 @@ import {
 import { cuentaEstaActiva } from '../presentacion';
 import type { DatosDeSolicitudServicio } from '../tipos';
 import propios from '../paginas/solicitudes.module.css';
+import Confirmacion from './Confirmacion';
 
 /**
  * Acciones contextuales según el actor y el estado. El backend vuelve a autorizar cada una.
@@ -31,17 +31,14 @@ export default function AccionesDeSolicitud({
   const cuentaActiva = cuentaEstaActiva(sesion.data?.usuario.estadoCuenta);
   const esCliente = idUsuario === solicitud.idCliente;
   const esPrestador = idUsuario === solicitud.idPrestador;
-  const [pendiente, setPendiente] = useState<
-    'aceptar' | 'rechazar' | 'cancelar' | 'completar' | null
-  >(null);
+  const [pendiente, setPendiente] = useState<'rechazar' | 'cancelar' | 'completar' | null>(null);
 
-  const aceptacion = useAceptacionDeSolicitud();
-  const rechazo = useRechazoDeSolicitud();
-  const cancelacion = useCancelacionDeSolicitud();
-  const completado = useCompletadoDeSolicitud();
-  const enCurso =
-    aceptacion.isPending || rechazo.isPending || cancelacion.isPending || completado.isPending;
-  const fallo = aceptacion.error ?? rechazo.error ?? cancelacion.error ?? completado.error;
+  const rechazo = useRechazoDeSolicitud(solicitud.idSolicitudServicio);
+  const cancelacion = useCancelacionDeSolicitud(solicitud.idSolicitudServicio);
+  const completado = useCompletadoDeSolicitud(solicitud.idSolicitudServicio);
+  const enCurso = rechazo.isPending || cancelacion.isPending || completado.isPending;
+  const { ocupada } = cancelacion;
+  const fallo = rechazo.error ?? cancelacion.error ?? completado.error;
   const mensaje =
     fallo instanceof ErrorDeApi ? fallo.message : fallo instanceof Error ? fallo.message : null;
 
@@ -70,28 +67,15 @@ export default function AccionesDeSolicitud({
             {mensaje}
           </p>
         )}
-        {esPrestador && cuentaActiva && pendiente === 'aceptar' ? (
-          <Confirmacion
-            titulo="¿Aceptar esta solicitud?"
-            advertencia="Al aceptar se abrirá el chat con el cliente y se le revelarán tus medios de contacto."
-            textoDeAccion="Sí, aceptar"
-            enCurso={enCurso}
-            alConfirmar={() =>
-              aceptacion.mutate(solicitud.idSolicitudServicio, {
-                onSuccess: () => setPendiente(null),
-              })
-            }
-            alCancelar={() => setPendiente(null)}
-          />
-        ) : null}
         {esPrestador && cuentaActiva && pendiente === 'rechazar' ? (
           <Confirmacion
             titulo="¿Rechazar esta solicitud?"
-            advertencia="Esta acción no se puede deshacer."
+            advertencia="Se cierra el caso completo, haya o no una oferta. Esta acción no se puede deshacer."
             textoDeAccion="Sí, rechazar"
             enCurso={enCurso}
+            ocupada={ocupada}
             alConfirmar={() =>
-              rechazo.mutate(solicitud.idSolicitudServicio, {
+              rechazo.mutate(undefined, {
                 onSuccess: () => setPendiente(null),
               })
             }
@@ -101,52 +85,42 @@ export default function AccionesDeSolicitud({
         {esCliente && pendiente === 'cancelar' ? (
           <Confirmacion
             titulo="¿Cancelar esta solicitud?"
-            advertencia="El prestador dejará de verla como pendiente. Esta acción no se puede deshacer."
+            advertencia="Se cierra el caso completo, haya o no una oferta. Esta acción no se puede deshacer."
             textoDeAccion="Sí, cancelar"
             enCurso={enCurso}
+            ocupada={ocupada}
             alConfirmar={() =>
-              cancelacion.mutate(
-                { idSolicitud: solicitud.idSolicitudServicio },
-                { onSuccess: () => setPendiente(null) }
-              )
+              cancelacion.mutate(undefined, {
+                onSuccess: () => setPendiente(null),
+              })
             }
             alCancelar={() => setPendiente(null)}
           />
         ) : null}
         {pendiente === null && esPrestador && !cuentaActiva ? (
           <p className={propios.avisoDeConfirmacion} role="status">
-            Tu cuenta está restringida y por ahora no puede aceptar ni rechazar solicitudes.
+            Tu cuenta está restringida y por ahora no puede rechazar solicitudes.
           </p>
         ) : null}
         {pendiente === null && (
           <div className={propios.acciones}>
             {esPrestador && cuentaActiva ? (
-              <>
-                <Boton
-                  className={propios.botonDeAccion}
-                  type="button"
-                  disabled={enCurso}
-                  onClick={() => setPendiente('aceptar')}
-                >
-                  Aceptar
-                </Boton>
-                <Boton
-                  className={propios.botonDeAccion}
-                  variante="secundario"
-                  type="button"
-                  disabled={enCurso}
-                  onClick={() => setPendiente('rechazar')}
-                >
-                  Rechazar
-                </Boton>
-              </>
+              <Boton
+                className={propios.botonDeAccion}
+                variante="secundario"
+                type="button"
+                disabled={ocupada}
+                onClick={() => setPendiente('rechazar')}
+              >
+                Rechazar solicitud
+              </Boton>
             ) : null}
             {esCliente ? (
               <Boton
                 className={propios.botonDeAccion}
                 variante="secundario"
                 type="button"
-                disabled={enCurso}
+                disabled={ocupada}
                 onClick={() => setPendiente('cancelar')}
               >
                 Cancelar solicitud
@@ -171,8 +145,9 @@ export default function AccionesDeSolicitud({
           advertencia="Indica que el servicio ya se realizó. Esta acción no se puede deshacer."
           textoDeAccion="Sí, completar"
           enCurso={enCurso}
+          ocupada={ocupada}
           alConfirmar={() =>
-            completado.mutate(solicitud.idSolicitudServicio, {
+            completado.mutate(undefined, {
               onSuccess: () => setPendiente(null),
             })
           }
@@ -183,10 +158,9 @@ export default function AccionesDeSolicitud({
         <CancelacionConMotivo
           enCurso={enCurso}
           alConfirmar={(motivo) =>
-            cancelacion.mutate(
-              { idSolicitud: solicitud.idSolicitudServicio, motivo },
-              { onSuccess: () => setPendiente(null) }
-            )
+            cancelacion.mutate(motivo, {
+              onSuccess: () => setPendiente(null),
+            })
           }
           alCancelar={() => setPendiente(null)}
         />
@@ -202,7 +176,7 @@ export default function AccionesDeSolicitud({
             <Boton
               className={propios.botonDeAccion}
               type="button"
-              disabled={enCurso}
+              disabled={ocupada}
               onClick={() => setPendiente('completar')}
             >
               Marcar como completada
@@ -213,7 +187,7 @@ export default function AccionesDeSolicitud({
               className={propios.botonDeAccion}
               variante="secundario"
               type="button"
-              disabled={enCurso}
+              disabled={ocupada}
               onClick={() => setPendiente('cancelar')}
             >
               Cancelar con motivo
@@ -221,50 +195,6 @@ export default function AccionesDeSolicitud({
           ) : null}
         </div>
       )}
-    </div>
-  );
-}
-
-function Confirmacion({
-  titulo,
-  advertencia,
-  textoDeAccion,
-  enCurso,
-  alConfirmar,
-  alCancelar,
-}: {
-  titulo: string;
-  advertencia: string;
-  textoDeAccion: string;
-  enCurso: boolean;
-  alConfirmar: () => void;
-  alCancelar: () => void;
-}) {
-  return (
-    <div className={propios.confirmacion} role="group" aria-label={titulo}>
-      <p>
-        <strong>{titulo}</strong>
-      </p>
-      <p className={propios.avisoDeConfirmacion}>{advertencia}</p>
-      <div className={propios.acciones}>
-        <Boton
-          className={propios.botonDeAccion}
-          type="button"
-          disabled={enCurso}
-          onClick={alConfirmar}
-        >
-          {enCurso ? 'Guardando…' : textoDeAccion}
-        </Boton>
-        <Boton
-          className={propios.botonDeAccion}
-          variante="secundario"
-          type="button"
-          disabled={enCurso}
-          onClick={alCancelar}
-        >
-          Volver
-        </Boton>
-      </div>
     </div>
   );
 }
@@ -294,7 +224,7 @@ function CancelacionConMotivo({
       noValidate
     >
       <p>
-        <strong>¿Cancelar esta solicitud aceptada?</strong>
+        <strong>¿Cancelar este servicio contratado?</strong>
       </p>
       <p className={propios.avisoDeConfirmacion}>
         Debes indicar el motivo. Esta acción no se puede deshacer.

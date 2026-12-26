@@ -200,7 +200,8 @@ class ExpiracionDeMedidasIT extends EscenarioDeMedidas {
     // barrido tenga de verdad dos medidas que levantar y no una.
     NavegadorDePrueba otroCliente = cuentaAutenticada(CORREO_TERCERO);
     long idSolicitud = idDeSolicitud(enviarSolicitud(otroCliente, idServicio));
-    assertThat(aceptar(navegador, idSolicitud).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(navegador, otroCliente, idSolicitud).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
     long delCliente = idDeCaso(reportar(navegador, idSolicitud));
     assertThat(asignar(admin, delCliente, idDe(CORREO_ADMIN)).statusCode())
         .isEqualTo(HttpStatus.OK.value());

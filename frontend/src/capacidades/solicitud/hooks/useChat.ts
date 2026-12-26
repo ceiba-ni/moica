@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useIdUsuario } from '../../auth/hooks/useSesionActual';
 import { enviarMensaje, listarMensajes, obtenerContactosRevelados } from '../api';
 
 /**
@@ -11,18 +12,18 @@ import { enviarMensaje, listarMensajes, obtenerContactosRevelados } from '../api
  */
 export const INTERVALO_DE_MENSAJES_MS = 5_000;
 
-export function claveDeMensajes(idSolicitud: number) {
-  return ['solicitud', 'mensajes', idSolicitud] as const;
+export function claveDeMensajes(idSolicitud: number, idUsuario: number | undefined) {
+  return ['solicitud', 'mensajes', idSolicitud, idUsuario] as const;
 }
 
-export function claveDeContactos(idSolicitud: number) {
-  return ['solicitud', 'contactos', idSolicitud] as const;
+export function claveDeContactos(idSolicitud: number, idUsuario: number | undefined) {
+  return ['solicitud', 'contactos', idSolicitud, idUsuario] as const;
 }
 
 /**
  * El hilo de una solicitud, refrescado por short polling.
  *
- * `habilitado` es lo que decide si la consulta existe: mientras la solicitud no haya sido aceptada
+ * `habilitado` es lo que decide si la consulta existe: mientras la solicitud no tenga hilo
  * no se pide nada, así que no se golpea un endpoint que responderá 409. React Query no solapa dos
  * peticiones de la misma clave y detiene el temporizador al desmontar, de modo que salir de la
  * pantalla apaga el polling sin que haya que recordarlo a mano.
@@ -34,10 +35,11 @@ export function claveDeContactos(idSolicitud: number) {
  * y la vista muestra el aviso encima de ellos.
  */
 export function useMensajes(idSolicitud: number, habilitado: boolean) {
+  const idUsuario = useIdUsuario();
   return useQuery({
-    queryKey: claveDeMensajes(idSolicitud),
+    queryKey: claveDeMensajes(idSolicitud, idUsuario),
     queryFn: () => listarMensajes(idSolicitud),
-    enabled: habilitado,
+    enabled: habilitado && idUsuario !== undefined,
     retry: false,
     refetchInterval: habilitado ? INTERVALO_DE_MENSAJES_MS : false,
     refetchIntervalInBackground: false,
@@ -46,11 +48,12 @@ export function useMensajes(idSolicitud: number, habilitado: boolean) {
 
 /** Envía un mensaje y deja el hilo pidiendo la versión nueva. */
 export function useEnvioDeMensaje(idSolicitud: number) {
+  const idUsuario = useIdUsuario();
   const cliente = useQueryClient();
   return useMutation({
     mutationFn: (contenido: string) => enviarMensaje(idSolicitud, contenido),
     onSuccess: () => {
-      void cliente.invalidateQueries({ queryKey: claveDeMensajes(idSolicitud) });
+      void cliente.invalidateQueries({ queryKey: claveDeMensajes(idSolicitud, idUsuario) });
     },
   });
 }
@@ -62,10 +65,11 @@ export function useEnvioDeMensaje(idSolicitud: number) {
  * puede editarlos sin que eso sea una novedad que perseguir cada cinco segundos.
  */
 export function useContactosRevelados(idSolicitud: number, habilitado: boolean) {
+  const idUsuario = useIdUsuario();
   return useQuery({
-    queryKey: claveDeContactos(idSolicitud),
+    queryKey: claveDeContactos(idSolicitud, idUsuario),
     queryFn: () => obtenerContactosRevelados(idSolicitud),
-    enabled: habilitado,
+    enabled: habilitado && idUsuario !== undefined,
     retry: false,
     staleTime: 5 * 60_000,
   });

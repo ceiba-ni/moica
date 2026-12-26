@@ -43,7 +43,7 @@ import type {
 } from '../tipos';
 import estilos from './prestadorPublico.module.css';
 
-/** Perfil público de un prestador verificado: presentación, portafolio y servicios, sin contactos. */
+/** Perfil público de un prestador verificado: presentación, portafolio y servicios. */
 export default function PrestadorPublico() {
   const { idPrestador } = useParams();
   const identificador = Number(idPrestador);
@@ -118,6 +118,7 @@ function PerfilCargado({ perfil }: { perfil: PerfilPublico }) {
           <div className={estilos.bloqueServicios}>
             <ServiciosOfrecidos servicios={servicios} />
           </div>
+          <ContactosPublicos contactos={perfil.contactos} />
           <div className={estilos.bloqueResenas}>
             <ResenasDeClientes reputacion={perfil.reputacionPrestador} />
           </div>
@@ -127,7 +128,7 @@ function PerfilCargado({ perfil }: { perfil: PerfilPublico }) {
       <p className={estilos.vacio} role="status">
         {admiteContratacion
           ? nombreDeDisponibilidad(prestador.disponibilidad)
-          : 'No está disponible para contratar ahora. No se muestran contactos.'}
+          : 'No está disponible para contratar ahora.'}
       </p>
     </MarcoDePagina>
   );
@@ -370,6 +371,31 @@ function ServiciosOfrecidos({ servicios }: { servicios: ResumenPublicoDeServicio
  * cantidad), nunca comentarios ni identidades. Sin calificaciones dice que
  * todavía no hay ninguna, en lugar de inventar opiniones.
  */
+/** Texto, nunca enlaces: Moica no revisó a dónde llevan. */
+function ContactosPublicos({ contactos }: { contactos: PerfilPublico['contactos'] }) {
+  if (contactos === null || contactos.length === 0) {
+    return null;
+  }
+  return (
+    <section
+      className={`${estilos.tarjetaLateral} ${estilos.bloqueContactos}`}
+      aria-labelledby="titulo-contactos-publicos"
+    >
+      <h2 className={estilos.tituloDeSeccion} id="titulo-contactos-publicos">
+        Medios de contacto
+      </h2>
+      <ul className={estilos.contactosPublicos}>
+        {contactos.map((contacto) => (
+          <li key={contacto.idMedioContactoPrestador}>{contacto.contenido}</li>
+        ))}
+      </ul>
+      <p className={estilos.vacio}>
+        El prestador eligió publicarlos. Lo que acuerden fuera de Moica no queda registrado.
+      </p>
+    </section>
+  );
+}
+
 function ResenasDeClientes({ reputacion }: { reputacion: ReputacionPorRol }) {
   return (
     <section className={estilos.tarjetaLateral} aria-labelledby="titulo-resenas-publico">

@@ -17,7 +17,7 @@ const RECORRIDOS = [
     pasos: [
       'Buscá el servicio que necesitás, por ejemplo «mantenimiento», y mirá quién lo ofrece.',
       'Compará perfiles: nivel de verificación, portafolio y calificaciones de trabajos que sí se completaron.',
-      'Enviá una solicitud con tu cuenta. Si el prestador la acepta, se habilitan el chat y los contactos para ponerse de acuerdo.',
+      'Enviá solicitudes con tu cuenta y compará las ofertas que te respondan. Contratás cuando aceptás una; ahí se abren el chat y los contactos.',
     ],
     accion: 'Buscá un servicio',
     destino: RUTA_EXPLORAR,

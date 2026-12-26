@@ -1,5 +1,7 @@
+import { importeVisible, precioVisible } from '../../comun/precio';
 import type { EstadoCuenta } from '../auth';
 import type {
+  CondicionesDeServicio,
   DatosDeSolicitudServicio,
   EstadoCasoModeracion,
   EstadoSolicitud,
@@ -7,7 +9,7 @@ import type {
   RolCalificado,
 } from './tipos';
 
-/** Enviar, aceptar, rechazar y completar exigen cuenta activa. Cancelar no. */
+/** Enviar, ofertar, contratar, rechazar y completar exigen cuenta activa. Cancelar no. */
 export function cuentaEstaActiva(estadoCuenta: EstadoCuenta | undefined): boolean {
   return estadoCuenta === 'ACTIVA';
 }
@@ -47,32 +49,95 @@ export function diaVisible(valor: string): string {
   return new Intl.DateTimeFormat('es-NI', { dateStyle: 'medium' }).format(fecha);
 }
 
-/**
- * Si la solicitud llegó a estar aceptada y, por tanto, tiene hilo.
- *
- * El estado vigente no basta: una `CANCELADA` puede venir de `PENDIENTE` —y entonces nunca hubo
- * chat— o de `ACEPTADA`, y en ese caso el historial queda visible en solo lectura. La diferencia
- * está en el historial, que el detalle ya trae. El backend aplica la misma regla: esto solo decide
- * qué se pinta.
- */
-export function hiloHabilitado(solicitud: DatosDeSolicitudServicio): boolean {
+/** Si alguna vez se contrató: una `CANCELADA` puede venir de antes o de después de contratar. */
+export function seContrato(solicitud: DatosDeSolicitudServicio): boolean {
   return (
     solicitud.estadoActual === 'ACEPTADA' ||
     solicitud.historial.some((cambio) => cambio.estadoNuevo === 'ACEPTADA')
   );
 }
 
-/** Solo se escribe mientras el compromiso sigue vivo. Cancelar o completar lo cierra. */
-export function admiteMensajesNuevos(solicitud: DatosDeSolicitudServicio): boolean {
-  return solicitud.estadoActual === 'ACEPTADA';
-}
-
-/** La revelación de contactos pertenece al cliente participante, nunca al prestador. */
+/**
+ * La revelación de contactos pertenece al cliente que contrató, nunca al prestador.
+ *
+ * Haber autorizado el chat antes de contratar no los revela: son permisos distintos.
+ */
 export function puedeVerContactos(
   solicitud: DatosDeSolicitudServicio,
   idUsuario: number | undefined
 ): boolean {
-  return idUsuario === solicitud.idCliente && hiloHabilitado(solicitud);
+  return idUsuario === solicitud.idCliente && seContrato(solicitud);
+}
+
+const ZONA = 'America/Managua';
+
+/** El horario del servicio, siempre en hora de Nicaragua y no en la del dispositivo. */
+export function horarioVisible(valor: string): string {
+  return new Intl.DateTimeFormat('es-NI', {
+    dateStyle: 'full',
+    timeStyle: 'short',
+    timeZone: ZONA,
+  }).format(new Date(valor));
+}
+
+/** El mismo instante como lo espera un `<input type="datetime-local">`. */
+export function horarioParaElCampo(valor: string): string {
+  // Nicaragua no cambia de hora: siempre UTC-6.
+  return new Date(new Date(valor).getTime() - 6 * 3_600_000).toISOString().slice(0, 16);
+}
+
+/** «C$350 por hora», con la misma escritura que los precios publicados. */
+export function precioDeCondiciones(condiciones: CondicionesDeServicio): string {
+  return precioVisible({
+    precioReferencia: condiciones.importe,
+    moneda: condiciones.moneda,
+    modalidadPrecio: 'FIJO',
+    unidadPrecio: condiciones.unidadPrecio,
+    unidadPersonalizada: condiciones.unidadPersonalizada,
+    precioNegociable: null,
+  });
+}
+
+/** Si el siguiente paso es de esta persona: ofertar por primera vez o responder a la otra parte. */
+export function esperaTuRespuesta(
+  solicitud: ResumenDeSolicitudServicio,
+  idUsuario: number | undefined
+): boolean {
+  const { oferta } = solicitud;
+  return (
+    solicitud.estadoActual === 'PENDIENTE' &&
+    (oferta === null
+      ? idUsuario === solicitud.idPrestador
+      : oferta.estado === 'VIGENTE' && oferta.idAutor !== idUsuario)
+  );
+}
+
+/** Una línea para comparar propuestas en la bandeja, o `null` si no hay nada que decir. */
+export function resumenDeOferta(
+  solicitud: ResumenDeSolicitudServicio,
+  idUsuario: number | undefined
+): string | null {
+  const { oferta, estadoActual } = solicitud;
+  if (oferta === null) {
+    return estadoActual === 'PENDIENTE' ? 'Sin oferta todavía' : null;
+  }
+  const total =
+    oferta.total !== null && oferta.cantidad !== null
+      ? ` (total ${importeVisible(oferta.total)})`
+      : '';
+  const texto = `${precioDeCondiciones(oferta)}${total}, ${horarioVisible(oferta.fechaServicio)}`;
+  if (oferta.estado === 'ACEPTADA') {
+    return `Acordado: ${texto}`;
+  }
+  if (estadoActual !== 'PENDIENTE') {
+    return null;
+  }
+  if (oferta.estado === 'RECHAZADA') {
+    return `Oferta rechazada: ${texto}`;
+  }
+  return oferta.idAutor === idUsuario
+    ? `Tu oferta, sin respuesta: ${texto}`
+    : `Oferta por responder: ${texto}`;
 }
 
 /**
@@ -91,18 +156,6 @@ export function nombreDelRol(rol: RolCalificado): string {
   return rol === 'PRESTADOR' ? 'prestador' : 'cliente';
 }
 
-/**
- * Si la solicitud admite un reporte.
- *
- * Es la misma condición que habilita el hilo: haber llegado alguna vez a `ACEPTADA`. Da igual dónde
- * terminara —completada o cancelada después de aceptarse siguen admitiéndolo, porque el trato
- * existió—, y una que nunca se aceptó no lo admite nunca. Quién puede reportar de verdad lo decide
- * el backend; esto solo evita ofrecer una acción falsa.
- */
-export function admiteReporte(solicitud: DatosDeSolicitudServicio): boolean {
-  return hiloHabilitado(solicitud);
-}
-
 const ESTADOS_DE_CASO: Record<EstadoCasoModeracion, string> = {
   ABIERTO: 'Abierto',
   EN_REVISION: 'En revisión',
@@ -115,25 +168,14 @@ export function nombreDelEstadoDeCaso(estado: EstadoCasoModeracion): string {
   return ESTADOS_DE_CASO[estado];
 }
 
-/**
- * Si la bandeja de mensajes debe mostrar esta solicitud.
- *
- * El listado de enviadas/recibidas no trae historial, así que no se puede distinguir una
- * `CANCELADA` que nunca se aceptó. Se incluyen los tres estados y el detalle decide si el hilo
- * existe de verdad.
- */
-export function apareceEnBandejaDeMensajes(estado: EstadoSolicitud): boolean {
-  return estado === 'ACEPTADA' || estado === 'COMPLETADA' || estado === 'CANCELADA';
-}
-
-/** Une enviadas y recibidas, deja una por identificador y ordena por la más reciente. */
+/** Une enviadas y recibidas con hilo, deja una por identificador y ordena por la más reciente. */
 export function conversacionesDeBandeja(
   enviadas: ResumenDeSolicitudServicio[] | undefined,
   recibidas: ResumenDeSolicitudServicio[] | undefined
 ): ResumenDeSolicitudServicio[] {
   const porId = new Map<number, ResumenDeSolicitudServicio>();
   for (const item of [...(enviadas ?? []), ...(recibidas ?? [])]) {
-    if (apareceEnBandejaDeMensajes(item.estadoActual)) {
+    if (item.tieneChat) {
       porId.set(item.idSolicitudServicio, item);
     }
   }
@@ -192,6 +234,9 @@ export function filtrarConversaciones(
 
 /** En una conversación viva se lee como presencia; si ya cerró, el estado de la solicitud. */
 export function estadoVisibleDeConversacion(estado: EstadoSolicitud): string {
+  if (estado === 'PENDIENTE') {
+    return 'Antes de contratar';
+  }
   return estado === 'ACEPTADA' ? 'En línea' : nombreDelEstado(estado);
 }
 

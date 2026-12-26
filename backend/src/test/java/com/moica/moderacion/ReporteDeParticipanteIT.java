@@ -107,36 +107,30 @@ class ReporteDeParticipanteIT extends EscenarioDeModeracion {
   }
 
   @Test
-  void noSeReportaDesdeUnaSolicitudPendiente() {
+  void ambosReportanAntesDeQueHayaContratacionChatUOferta() {
     long idSolicitud = solicitudPendiente();
 
-    HttpResponse<String> respuesta = reportar(cliente, idSolicitud);
-
-    assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
-    assertThat(codigoDeError(respuesta)).isEqualTo("SOLICITUD_NO_REPORTABLE");
-    assertThat(casosEnBase(idSolicitud)).isZero();
+    assertThat(json(leerReporte(cliente, idSolicitud)).get("puedeReportar").asBoolean()).isTrue();
+    assertThat(reportar(cliente, idSolicitud).statusCode()).isEqualTo(HttpStatus.CREATED.value());
+    assertThat(reportar(navegador, idSolicitud).statusCode()).isEqualTo(HttpStatus.CREATED.value());
+    assertThat(casosEnBase(idSolicitud)).isEqualTo(2);
+    assertThat(estadoActualEnBase(idSolicitud)).isEqualTo("PENDIENTE");
   }
 
   @Test
-  void noSeReportaDesdeUnaSolicitudRechazada() {
+  void seReportaDesdeUnaSolicitudRechazada() {
     long idSolicitud = solicitudRechazada();
 
-    HttpResponse<String> respuesta = reportar(cliente, idSolicitud);
-
-    assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
-    assertThat(codigoDeError(respuesta)).isEqualTo("SOLICITUD_NO_REPORTABLE");
-    assertThat(casosEnBase(idSolicitud)).isZero();
+    assertThat(reportar(cliente, idSolicitud).statusCode()).isEqualTo(HttpStatus.CREATED.value());
+    assertThat(casosEnBase(idSolicitud)).isEqualTo(1);
   }
 
   @Test
-  void noSeReportaDesdeUnaSolicitudCanceladaQueNuncaSeAcepto() {
+  void seReportaDesdeUnaSolicitudCanceladaQueNuncaSeContrato() {
     long idSolicitud = solicitudCanceladaSinAceptar();
 
-    HttpResponse<String> respuesta = reportar(cliente, idSolicitud);
-
-    assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
-    assertThat(codigoDeError(respuesta)).isEqualTo("SOLICITUD_NO_REPORTABLE");
-    assertThat(casosEnBase(idSolicitud)).isZero();
+    assertThat(reportar(navegador, idSolicitud).statusCode()).isEqualTo(HttpStatus.CREATED.value());
+    assertThat(casosEnBase(idSolicitud)).isEqualTo(1);
   }
 
   // --- Quién no llega al recurso ------------------------------------------
@@ -282,7 +276,7 @@ class ReporteDeParticipanteIT extends EscenarioDeModeracion {
     reportar(cliente, completada);
     reportar(navegador, aceptada);
     // Un reporte rechazado no debe dejar nada a medias.
-    reportar(cliente, solicitudPendiente());
+    assertThat(codigoDeError(reportar(cliente, aceptada))).isEqualTo("REPORTE_DUPLICADO");
 
     assertThat(
             jdbc.queryForObject(
@@ -353,22 +347,9 @@ class ReporteDeParticipanteIT extends EscenarioDeModeracion {
     HttpResponse<String> respuesta = leerReporte(cliente, idSolicitud);
 
     assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(respuesta).get("solicitudReportable").asBoolean()).isTrue();
     assertThat(json(respuesta).get("puedeReportar").asBoolean()).isTrue();
     assertThat(json(respuesta).get("idReportado").asLong()).isEqualTo(idDe(CORREO));
     assertThat(json(respuesta).get("nombreReportado").asString()).isEqualTo("Taller La Esperanza");
-    assertThat(json(respuesta).get("casoAbierto").isNull()).isTrue();
-  }
-
-  @Test
-  void enUnaSolicitudQueNuncaSeAceptoDiceQueNoEsReportable() {
-    long idSolicitud = solicitudPendiente();
-
-    HttpResponse<String> respuesta = leerReporte(cliente, idSolicitud);
-
-    assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(respuesta).get("solicitudReportable").asBoolean()).isFalse();
-    assertThat(json(respuesta).get("puedeReportar").asBoolean()).isFalse();
     assertThat(json(respuesta).get("casoAbierto").isNull()).isTrue();
   }
 

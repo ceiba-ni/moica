@@ -26,8 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Quien pregunta es el **cliente**. El prestador recibe también 404 —la revelación pertenece
  *       al cliente, y sus propios contactos los administra en {@code /api/prestador/contactos}—, de
  *       modo que este recurso responde 200 a una sola persona.
- *   <li>La solicitud llegó a estar aceptada. Aceptar es lo que revela los contactos, y cancelar o
- *       completar después no los vuelve a ocultar: el compromiso existió.
+ *   <li>Se contrató. Autorizar el chat no alcanza. Cancelar o completar después no los vuelve a
+ *       ocultar: el compromiso existió.
  * </ul>
  *
  * <p>Lo que se entrega son solo las entradas libres que el prestador configuró como {@code
@@ -52,7 +52,7 @@ public class RevelacionDeContactosService {
    * medio de contacto, no que falte permiso.
    *
    * @throws ErrorDeAplicacion 404 si quien pregunta no es el cliente participante; 409 {@code
-   *     CONTACTOS_NO_REVELADOS} si la solicitud nunca llegó a aceptarse
+   *     CONTACTOS_NO_REVELADOS} si nunca se contrató
    */
   @Transactional(readOnly = true)
   public List<ContactoRevelado> revelar(UsuarioAutenticado sujeto, Long idSolicitudServicio) {
@@ -63,11 +63,11 @@ public class RevelacionDeContactosService {
       throw new ErrorDeAplicacion(
           HttpStatus.NOT_FOUND, "RECURSO_NO_ENCONTRADO", "Esa solicitud no existe.");
     }
-    if (!participacion.llegoAAceptada()) {
+    if (!participacion.revelaContactos()) {
       throw new ErrorDeAplicacion(
           HttpStatus.CONFLICT,
           "CONTACTOS_NO_REVELADOS",
-          "Los contactos del prestador se revelan cuando acepta la solicitud.");
+          "Los contactos del prestador se revelan al contratar.");
     }
 
     return contactos.revelarContactosDe(participacion.idPrestador());

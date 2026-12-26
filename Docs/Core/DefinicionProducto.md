@@ -22,7 +22,7 @@ Moica es una aplicación web progresiva (PWA) mobile-first que conecta clientes 
 
 El acceso será inmediato y la validación posterior: cualquier cuenta podrá crear y preparar su perfil de prestador desde el primer momento, pero para aparecer públicamente deberá superar una verificación documental revisada por una persona administradora.
 
-A diferencia de un directorio convencional, Moica permitirá gestionar el inicio y el seguimiento básico de la relación mediante solicitudes de servicio. Cuando el prestador acepte una solicitud, se habilitarán un chat de texto y sus medios de contacto externos. Después de realizar el trabajo, el prestador marcará la solicitud como completada y ambas partes podrán calificarse de manera opcional.
+A diferencia de un directorio convencional, Moica permitirá gestionar el inicio y el seguimiento básico de la relación mediante solicitudes de servicio. El prestador responde con una oferta y el servicio se contrata cuando una parte acepta la última oferta de la otra; ahí se registra el acuerdo, queda abierto el chat y el cliente ve los medios de contacto externos. Después de realizar el trabajo, el prestador marcará la solicitud como completada y ambas partes podrán calificarse de manera opcional.
 
 La PWA será instalable y se diseñará primero para teléfonos, con adaptación responsiva a tabletas y computadoras. Una aplicación móvil nativa queda fuera del MVP.
 
@@ -57,10 +57,11 @@ Como cliente, una cuenta podrá:
 - Consultar el portafolio, la cobertura, la disponibilidad y la reputación de un prestador.
 - Enviar solicitudes de servicio.
 - Cancelar una solicitud pendiente o aceptada según las reglas establecidas.
-- Conversar con un prestador después de que acepte la solicitud.
+- Comparar las ofertas de varios prestadores, aceptarlas, rechazarlas o contraofertar.
+- Conversar con un prestador al contratar o antes, si ambos lo consienten.
 - Acceder a los medios de contacto externos habilitados.
 - Calificar al prestador cuando la solicitud sea completada.
-- Reportar a la contraparte desde que la solicitud haya sido aceptada.
+- Reportar a la contraparte desde que exista la solicitud.
 
 ### 4.3 Perfil y vista de prestador
 
@@ -75,14 +76,14 @@ Como prestador, una cuenta podrá:
 - Gestionar los trabajos mostrados en su portafolio.
 - Indicar si se encuentra disponible o no disponible.
 - Definir su municipio principal y describir de forma libre su cobertura.
-- Configurar varias entradas libres de contacto externo.
-- Recibir, aceptar o rechazar solicitudes.
+- Configurar varias entradas libres de contacto externo y elegir quién las ve.
+- Recibir solicitudes, responderlas con una oferta o rechazarlas.
 - Consultar la reputación como cliente de quien le envía una solicitud.
-- Conversar con los clientes cuyas solicitudes haya aceptado.
+- Conversar con sus clientes al contratar o antes, si ambos lo consienten.
 - Cancelar una solicitud aceptada cuando no pueda continuar, indicando el motivo.
 - Marcar una solicitud aceptada como completada.
 - Calificar al cliente cuando la solicitud sea completada.
-- Reportar a la contraparte desde que la solicitud haya sido aceptada.
+- Reportar a la contraparte desde que exista la solicitud.
 
 Un prestador podrá contratar a otro, incluso si ambos ofrecen servicios similares. Lo único prohibido será solicitar un servicio publicado por su propia cuenta.
 
@@ -179,7 +180,12 @@ Cuando un prestador esté no disponible, sus servicios dejarán de presentarse c
 
 El prestador podrá guardar varias entradas de contacto en formato libre. Cada entrada podrá contener, por ejemplo, un número telefónico, un correo, un nombre de usuario, un enlace o cualquier otro texto útil.
 
-Moica no clasificará estos registros como WhatsApp, Facebook, Instagram u otra plataforma. Su contenido permanecerá oculto para el cliente hasta que el prestador acepte la solicitud.
+Moica no clasificará estos registros como WhatsApp, Facebook, Instagram u otra plataforma. El prestador elige una sola preferencia para todos sus medios:
+
+- **Solo tras contratar** (por defecto): los ve el cliente cuando se contrata.
+- **Siempre**: los ve además cualquiera que pueda ver su perfil público, también sin cuenta.
+
+Publicarlos no los agrega a la búsqueda, al detalle de un servicio ni a Guardados. Si el perfil deja de ser público, dejan de verse ahí. Volver a la opción privada los retira del perfil, pero quien ya contrató los sigue viendo. Los perfiles anteriores a esta preferencia conservan la opción privada.
 
 ### 5.5 Portafolio
 
@@ -245,7 +251,7 @@ Reglas del flujo:
 
 #### Efectos de una revocación
 
-Si se revoca la verificación básica, el perfil vuelve a `SIN_VERIFICAR`: deja de aparecer públicamente, sus servicios dejan de mostrarse y de admitir nuevas solicitudes y cualquier nivel profesional deja de surtir efecto. La revocación no cambia el estado de los servicios: los que estaban `ACTIVO` lo conservan, ocultos, hasta que el perfil recupere la verificación básica. Las solicitudes ya aceptadas conservan su flujo normal —chat, cancelación, finalización y calificación— para no dejar compromisos abiertos sin cierre. En la misma transacción, Moica cancela todas las solicitudes de servicio que el prestador recibió y aún están en `PENDIENTE`. Las que envió como cliente y las dirigidas a otros prestadores no cambian. Recuperar la básica no reabre las canceladas.
+Si se revoca la verificación básica, el perfil vuelve a `SIN_VERIFICAR`: deja de aparecer públicamente, sus servicios dejan de mostrarse y de admitir nuevas solicitudes y cualquier nivel profesional deja de surtir efecto. La revocación no cambia el estado de los servicios: los que estaban `ACTIVO` lo conservan, ocultos, hasta que el perfil recupere la verificación básica. Las solicitudes ya contratadas conservan su flujo normal —chat, cancelación, finalización y calificación— para no dejar compromisos abiertos sin cierre. En la misma transacción, Moica cancela todas las solicitudes de servicio que el prestador recibió y aún están en `PENDIENTE`, tengan o no una oferta; si había una conversación autorizada, queda en solo lectura. Las que envió como cliente y las dirigidas a otros prestadores no cambian. Recuperar la básica no reabre las canceladas.
 
 Cada cancelación queda vinculada internamente a la persona administradora que revocó la básica, con el instante de la revocación y un motivo específico. En el historial de servicio ambas partes ven «Solicitud cancelada por Moica» y «El prestador dejó de tener la verificación básica». La observación y la identidad administrativa se reservan al expediente de verificación y a la auditoría interna.
 
@@ -340,17 +346,45 @@ La solicitud registrará el interés de un cliente en un servicio publicado. Con
 - Municipio donde se requiere el servicio.
 - Dirección, sector o referencia escrita libremente.
 - Fecha preferida opcional.
+- Precio publicado que el cliente tenía delante al enviarla.
 - Estado actual.
 - Fecha de creación y última actualización.
 
 Para crearla, el usuario deberá estar autenticado y con la cuenta en estado `ACTIVA`, el servicio deberá estar activo, el prestador deberá estar disponible, con verificación básica vigente y con la cuenta en estado `ACTIVA`, el municipio deberá pertenecer a un departamento habilitado y la cuenta solicitante no podrá ser la propietaria del servicio.
+
+Enviarla no contrata nada. Un cliente puede enviar el mismo caso a varios prestadores para comparar sus ofertas.
+
+### 7.1 Precio visto
+
+Si el precio publicado cambia antes de enviar la solicitud, Moica no la crea: muestra el precio nuevo y pide revisarlo, sin perder lo escrito. Cuenta como cambio cualquier diferencia de importe —centavos incluidos—, moneda, modalidad, unidad o preferencia de negociación. Por ejemplo, pasar de C$800 en total a C$800 por hora. Reclasificar el servicio no lo es.
+
+Si cambia después, la solicitud conserva el precio visto y muestra también el actual. Las solicitudes anteriores a esta regla indican que ese precio no quedó registrado; Moica no lo deduce.
+
+### 7.2 Ofertas
+
+La primera oferta la envía el prestador. Desde ahí, cualquiera de los dos puede contraofertar, sin máximo de rondas. Cada oferta lleva importe en córdobas y unidad, cantidad opcional cuando no es por trabajo, qué incluye y la fecha y hora del servicio, en hora de Nicaragua.
+
+- Solo existe la última oferta: cada revisión sustituye a la anterior y no se guardan borradores.
+- Un importe por trabajo ya es el total. Con otra unidad, el total sale de la cantidad; sin ella, es una tarifa y se dice que no hay total.
+- La otra parte puede aceptar o rechazar la última revisión. Nadie acepta su propia oferta ni una revisión anterior.
+- Rechazar una oferta no cierra la solicitud: se puede proponer otra.
+- Quien cambia su propia oferta sin haber recibido respuesta espera unos segundos entre un envío y otro. Responder a la otra parte no exige espera.
+- La preferencia de negociación del anuncio es informativa: no impide contraofertar.
+
+### 7.3 Contratación y primer acuerdo
+
+Se contrata cuando la contraparte acepta la última oferta vigente. En ese mismo momento la solicitud pasa a `ACEPTADA` y se registra el acuerdo 1, con ambas partes, quién propuso y quién aceptó, las condiciones y los instantes. O se registran los dos o ninguno.
+
+Contratar exige que las dos cuentas estén en estado `ACTIVA`, que el prestador tenga la verificación básica vigente y que el horario ofrecido no haya pasado. Un acuerdo no se modifica ni se borra; cambiar el anuncio no lo afecta. Las contrataciones anteriores a los acuerdos se muestran sin condiciones registradas: Moica no las inventa.
+
+Moica no cobra ni procesa el pago de lo acordado.
 
 ## 8. Estados e historial de una solicitud
 
 ```mermaid
 stateDiagram-v2
     [*] --> Pendiente: Cliente envía solicitud
-    Pendiente --> Aceptada: Prestador acepta
+    Pendiente --> Aceptada: La contraparte acepta la última oferta
     Pendiente --> Rechazada: Prestador rechaza
     Pendiente --> Cancelada: Cliente cancela o Moica cancela al revocar la básica
     Aceptada --> Completada: Prestador completa
@@ -364,9 +398,9 @@ stateDiagram-v2
 
 | Estado | Significado |
 |---|---|
-| `PENDIENTE` | La solicitud fue enviada y espera la decisión del prestador. |
-| `ACEPTADA` | El prestador aceptó realizar el servicio; se habilitan el chat y los contactos. |
-| `RECHAZADA` | El prestador decidió no aceptar la solicitud. |
+| `PENDIENTE` | La solicitud está abierta y sin contratar: se puede ofertar, contraofertar o cerrar. |
+| `ACEPTADA` | Servicio contratado con el acuerdo 1; quedan abiertos el chat y los contactos. |
+| `RECHAZADA` | El prestador cerró el caso completo. Es distinto de rechazar una oferta. |
 | `CANCELADA` | Una de las partes terminó el proceso antes de completarlo. |
 | `COMPLETADA` | El prestador indicó que el servicio fue realizado; se habilitan las calificaciones. |
 
@@ -375,8 +409,8 @@ stateDiagram-v2
 | Estado actual | Acción | Actor autorizado | Estado resultante | Regla o efecto |
 |---|---|---|---|---|
 | Sin solicitud | Enviar solicitud | Cliente | `PENDIENTE` | Requiere cuenta activa de ambas partes, servicio activo, prestador disponible y verificado, municipio habilitado y servicio ajeno. |
-| `PENDIENTE` | Aceptar | Prestador destinatario | `ACEPTADA` | Requiere cuenta activa y verificación básica vigente. Habilita el envío de mensajes y revela los contactos externos. |
-| `PENDIENTE` | Rechazar | Prestador destinatario | `RECHAZADA` | No exige motivo. Es un estado definitivo. |
+| `PENDIENTE` | Aceptar la última oferta | La parte que no la propuso | `ACEPTADA` | Requiere ambas cuentas activas y verificación básica vigente. Registra el acuerdo 1, habilita el envío de mensajes y revela los contactos externos al cliente. |
+| `PENDIENTE` | Rechazar la solicitud | Prestador destinatario | `RECHAZADA` | No exige motivo. Es un estado definitivo. |
 | `PENDIENTE` | Cancelar | Cliente solicitante | `CANCELADA` | No exige motivo. Es un estado definitivo. |
 | `PENDIENTE` | Revocar la básica del destinatario | Moica, por revocación administrativa | `CANCELADA` | Automática, con motivo y sin reapertura. |
 | `ACEPTADA` | Cancelar | Cliente o prestador participante | `CANCELADA` | Exige motivo y deja el chat en modo de solo lectura. |
@@ -384,7 +418,9 @@ stateDiagram-v2
 
 `RECHAZADA`, `CANCELADA` y `COMPLETADA` serán estados definitivos. Si las partes desean iniciar otro intento de contratación, deberán crear una nueva solicitud.
 
-Enviar, aceptar, rechazar y completar exigirán que la cuenta de quien actúa esté en estado `ACTIVA`. Cancelar seguirá permitido a una cuenta con restricción temporal, para que pueda cerrar los compromisos existentes.
+Enviar, ofertar, responder una oferta, pedir o autorizar contacto, rechazar y completar exigirán que la cuenta de quien actúa esté en estado `ACTIVA`. Cancelar seguirá permitido a una cuenta con restricción temporal, para que pueda cerrar los compromisos existentes.
+
+Ofertar, rechazar una oferta, pedir contacto, conversar o reportar no cambian el estado de la solicitud.
 
 Las pendientes no caducan por el paso del tiempo.
 
@@ -394,6 +430,14 @@ Cada transición se registrará en un historial con la solicitud, el estado alca
 
 El chat integrado permitirá coordinar el trabajo sin obligar a las partes a abandonar inmediatamente Moica.
 
+Antes de contratar, cualquiera de los dos puede pedir conversar y el chat se abre solo si la otra persona lo autoriza. Ese permiso es independiente de la oferta y de los contactos externos:
+
+- No hace falta para ofertar ni para contratar, y autorizarlo no contrata nada ni revela teléfonos o correos.
+- Rechazarlo no afecta la oferta. Quien recibió el rechazo solo puede volver a pedirlo cuando la otra persona presente una oferta o contraoferta posterior al rechazo; sus propios cambios nunca se lo devuelven, por grandes que sean. Quien rechazó puede pedirlo cuando quiera.
+- Solo puede haber una petición sin responder o autorizada por solicitud, y cada petición con su respuesta se conserva.
+
+Al contratar se usa el mismo hilo: lo conversado antes sigue ahí.
+
 El alcance del chat para el MVP será:
 
 - Solo mensajes de texto.
@@ -402,17 +446,18 @@ El alcance del chat para el MVP será:
 - Sin cifrado de extremo a extremo.
 - Sin imágenes, audios, documentos, llamadas, grupos, reacciones ni edición de mensajes.
 
-El comportamiento dependerá del estado de la solicitud:
+El comportamiento dependerá del estado de la solicitud y de si se autorizó el contacto. La columna de contactos no incluye los que el prestador eligió publicar en su perfil:
 
 | Estado de la solicitud | Lectura del historial | Envío de mensajes | Contactos externos |
 |---|---:|---:|---:|
-| `PENDIENTE` | No aplica | No | Ocultos |
+| `PENDIENTE` sin autorización | No aplica | No | Ocultos |
+| `PENDIENTE` con contacto autorizado | Sí | Sí | Ocultos |
 | `ACEPTADA` | Sí | Sí | Visibles para el cliente |
-| `RECHAZADA` | No aplica | No | Ocultos |
-| `CANCELADA` | Sí, si llegó a estar aceptada | No | Siguen visibles para el cliente si llegó a estar aceptada; ocultos si se canceló desde `PENDIENTE` |
+| `RECHAZADA` | Sí, si se autorizó el contacto | No | Ocultos |
+| `CANCELADA` | Sí, si se contrató o se autorizó el contacto | No | Siguen visibles para el cliente si se contrató; ocultos si se canceló desde `PENDIENTE` |
 | `COMPLETADA` | Sí | No | Siguen visibles para el cliente |
 
-Los contactos se revelarán únicamente al cliente y siempre en su versión vigente: si el prestador los edita después, el cliente verá la versión editada. El prestador no accederá a contactos externos del cliente.
+La solicitud revelará los contactos únicamente al cliente y siempre en su versión vigente: si el prestador los edita después, el cliente verá la versión editada. El prestador no accederá a contactos externos del cliente.
 
 Los mensajes se asociarán directamente con la solicitud. Como el MVP admite un único hilo entre sus dos participantes y el estado del chat se deriva de la solicitud, no es obligatorio crear una entidad contenedora `Conversacion` en el modelo de datos.
 
@@ -441,13 +486,13 @@ Reglas principales:
 - La reputación como cliente se calculará por separado de la reputación como prestador.
 - Calificar exigirá que la cuenta de quien califica esté en estado `ACTIVA`.
 - La reputación pública como prestador mostrará el promedio, la cantidad y el desglose por estrellas; los comentarios no se publicarán.
-- La reputación como cliente no será pública: solo la consultará el prestador destinatario de una solicitud, en cualquier estado de esta, para decidir si la acepta.
+- La reputación como cliente no será pública: solo la consultará el prestador destinatario de una solicitud, en cualquier estado de esta, para decidir si le ofrece el servicio.
 
 No se requiere una entidad `Reputacion`: los promedios y cantidades podrán calcularse a partir de las calificaciones correspondientes a cada rol.
 
 ## 11. Reportes y moderación
 
-El cliente y el prestador podrán reportar a la contraparte desde que la solicitud haya sido aceptada. También podrán hacerlo posteriormente si la solicitud termina cancelada o completada. No se podrá reportar a alguien con quien no exista una solicitud aceptada.
+El cliente y el prestador podrán reportar a la contraparte desde que exista la solicitud y en cualquier estado posterior, sin necesidad de haber conversado, ofertado ni contratado. No se podrá reportar a alguien con quien no exista una solicitud.
 
 Cada reporte abrirá un caso de moderación, que funcionará como el expediente de la investigación. Cada participante podrá abrir como máximo un caso por solicitud. Cada caso incluirá:
 
@@ -556,7 +601,8 @@ El siguiente inventario resume, por área funcional, las entidades del modelo l�
 | Clasificación | `CategoriaServicio`, `SubcategoriaServicio` | Un servicio elige una subcategoría principal y, opcionalmente, una categoría secundaria. |
 | Oferta | `ServicioPublicado`, `ImagenServicioPublicado` | Imágenes opcionales y múltiples; publicación activa o inactiva. |
 | Contratación | `SolicitudServicio`, `CambioEstadoSolicitud` | Se conserva el estado actual y cada transición. |
-| Comunicación | `MensajeSolicitud` | Cada mensaje pertenece directamente a una solicitud aceptada. |
+| Negociación | `OfertaSolicitud`, `PeticionContacto`, `AcuerdoServicio` | Solo existe la última oferta; cada petición de contacto se conserva y un acuerdo no se modifica. |
+| Comunicación | `MensajeSolicitud` | Cada mensaje pertenece directamente a una solicitud contratada o con contacto autorizado. |
 | Reputación | `CalificacionUsuario` | Las reputaciones se calculan por rol; no se almacenan como entidad separada. |
 | Moderación | `CasoModeracion`, `MedidaAdministrativa`, `HistorialCaso` | El caso concentra lo vigente, las medidas forman un catálogo y el historial conserva cada versión. |
 
@@ -572,8 +618,8 @@ No se crearán tablas independientes `Cliente`, `Portafolio`, `Conversacion` ni 
 | Verificación de prestadores | Solicitudes por nivel, expediente documental privado, revisión manual y nivel vigente del perfil. |
 | Servicios y categorías | Publicación, edición, consulta y clasificación jerárquica. |
 | Descubrimiento | Exploración pública y búsqueda por texto, categoría y municipio. |
-| Solicitudes | Envío, aceptación, rechazo, cancelación, finalización e historial. |
-| Chat | Mensajes de texto persistentes asociados con solicitudes aceptadas. |
+| Solicitudes | Envío, ofertas, contratación con su acuerdo, rechazo, cancelación, finalización e historial. |
+| Chat | Mensajes de texto persistentes, al contratar o antes con autorización de la contraparte. |
 | Calificaciones | Evaluación bilateral y opcional después de completar el servicio. |
 | Moderación | Apertura de casos, seguimiento de estados, resoluciones y medidas. |
 | Área administrativa `/admin` | Revisión y resolución de casos e historial, dentro del mismo frontend. |
@@ -588,11 +634,11 @@ El MVP deberá permitir demostrar el siguiente ciclo:
 4. Opcionalmente, el prestador presenta documentación profesional y obtiene la insignia superior.
 5. Otro usuario descubre un servicio mediante la navegación pública.
 6. Después de iniciar sesión, envía una solicitud.
-7. El prestador acepta o rechaza la solicitud.
-8. Si la acepta, se habilitan el chat y los contactos externos.
+7. El prestador responde con una oferta y las partes contraofertan o piden conversar si lo necesitan.
+8. Al aceptar la última oferta se contrata, se registra el acuerdo y se habilitan el chat y los contactos externos.
 9. Las partes coordinan el trabajo y el prestador lo marca como completado.
 10. Ambas partes pueden calificarse de forma opcional.
-11. Desde la aceptación, cualquiera de los participantes puede abrir un caso de moderación.
+11. En cualquier momento desde que existe la solicitud, cualquiera de los participantes puede abrir un caso de moderación.
 12. Un administrador revisa el caso, registra su resultado y su resolución y, si corresponde, aplica una medida administrativa.
 
 ## 15. Fuera del alcance del MVP
@@ -636,7 +682,7 @@ Estas funciones podrán evaluarse para versiones futuras sin comprometer el alca
 6. El MVP opera en el departamento de Managua; cada prestador y cada solicitud se relacionan con un municipio.
 7. Un perfil de prestador tiene un municipio principal y una descripción libre de cobertura.
 8. Un prestador no disponible no recibe nuevas solicitudes y sus servicios no aparecen habilitados para contratación.
-9. Los medios de contacto son entradas libres, sin clasificación por plataforma, y se revelan después de aceptar la solicitud.
+9. Los medios de contacto son entradas libres, sin clasificación por plataforma. Se revelan al cliente que contrata y, si el prestador lo elige, a cualquiera que vea su perfil público.
 10. El portafolio forma parte del perfil y contiene múltiples trabajos; cada trabajo puede tener varias imágenes.
 11. La verificación se aplica al perfil de prestador; las cuentas que solo actúan como clientes no presentan documentación.
 12. Todo perfil nace `SIN_VERIFICAR` y puede completarse y prepararse sin restricción, pero no aparece públicamente, no puede activar servicios ni recibe solicitudes hasta obtener la verificación básica. Todo servicio nace `INACTIVO`.
@@ -644,25 +690,25 @@ Estas funciones podrán evaluarse para versiones futuras sin comprometer el alca
 14. La verificación profesional es opcional, exige una verificación básica vigente y solo añade una insignia superior.
 15. Solo puede existir una solicitud de verificación abierta del mismo nivel por perfil; una solicitud rechazada puede volver a presentarse con documentos corregidos y el perfil conserva el nivel que ya tenía.
 16. Toda resolución de verificación es manual y exige rol administrativo con segundo factor verificado; un rechazo o una revocación exige registrar una observación.
-17. Al revocarse la verificación básica, el perfil deja de ser público, sus servicios dejan de mostrarse y de admitir nuevas solicitudes aunque conserven el estado `ACTIVO`, y el nivel profesional deja de surtir efecto; las solicitudes ya aceptadas conservan su flujo normal y las recibidas pendientes se cancelan en la misma transacción. Revocar solo la profesional no cancela solicitudes.
+17. Al revocarse la verificación básica, el perfil deja de ser público, sus servicios dejan de mostrarse y de admitir nuevas solicitudes aunque conserven el estado `ACTIVO`, y el nivel profesional deja de surtir efecto; las solicitudes ya contratadas conservan su flujo normal y las recibidas pendientes se cancelan, con o sin oferta, en la misma transacción. Revocar solo la profesional no cancela solicitudes.
 18. Los documentos del expediente son privados: solo su propietario consulta los metadatos y solo un administrador con segundo factor verificado abre los archivos; la insignia es lo único público.
 19. Un prestador puede publicar múltiples servicios.
 20. Cada servicio pertenece a una subcategoría principal, admite una categoría secundaria y puede incluir varias imágenes.
 21. Un servicio se publica con precio fijo, desde un mínimo o a convenir. Los dos primeros exigen importe en córdobas y unidad; el tercero no lleva ninguno de los dos.
 22. Un servicio solo puede estar activo o inactivo, y nunca se elimina físicamente.
 23. Solo un servicio activo de un prestador disponible, con cuenta activa y con verificación básica vigente puede mostrarse públicamente y recibir nuevas solicitudes; activarlo exige esas mismas condiciones.
-24. Solo el prestador destinatario puede aceptar o rechazar una solicitud pendiente.
+24. La primera oferta la envía el prestador destinatario; una solicitud pendiente se contrata solo cuando la contraparte acepta la última oferta vigente, y ahí se registra el acuerdo 1. Solo el prestador puede rechazar la solicitud completa.
 25. El cliente puede cancelar una solicitud pendiente sin indicar motivo.
-26. Cualquiera de los participantes puede cancelar una solicitud aceptada, pero debe indicar el motivo.
+26. Cualquiera de los participantes puede cancelar una solicitud contratada, pero debe indicar el motivo.
 27. Solo el prestador puede marcar una solicitud aceptada como completada.
 28. Las solicitudes rechazadas, canceladas y completadas no se reabren.
 29. Las solicitudes pendientes no expiran automáticamente en el MVP.
 30. Cada cambio de estado de la solicitud queda registrado en su historial.
-31. El chat y los contactos se habilitan únicamente después de la aceptación; los contactos se revelan solo al cliente.
-32. Al cancelar o completar una solicitud que llegó a estar aceptada, el historial del chat queda visible pero no admite mensajes nuevos, y los contactos siguen visibles para el cliente.
+31. El chat se habilita al contratar o antes, si una parte lo pide y la otra lo autoriza. Autorizarlo no contrata ni revela los contactos externos, que la solicitud muestra solo al cliente y solo tras contratar.
+32. Al cerrarse una solicitud, el historial del chat que tuviera queda visible pero no admite mensajes nuevos; si se había contratado, los contactos siguen visibles para el cliente.
 33. Cada parte puede emitir como máximo una calificación por solicitud completada.
 34. Las calificaciones son opcionales y la reputación se calcula por separado como cliente y como prestador; la reputación como cliente solo la consulta el prestador destinatario de una solicitud.
-35. Solo se puede reportar a la contraparte desde que la solicitud haya sido aceptada.
+35. Se puede reportar a la contraparte desde que existe la solicitud, en cualquier estado.
 36. Cada participante puede abrir como máximo un caso de moderación por solicitud.
 37. Los casos de moderación no generan sanciones automáticas ni alteran el estado de la solicitud.
 38. El caso conserva su resultado, su resolución y su medida vigentes, y cada cambio queda registrado como una nueva versión de su historial.
@@ -675,6 +721,7 @@ Estas funciones podrán evaluarse para versiones futuras sin comprometer el alca
 45. Cada inicio de sesión crea una sesión registrada, con fecha de expiración propia.
 46. Una sesión puede revocarse antes de expirar al cerrar sesión, al cambiar las credenciales o al aplicarse a la cuenta una medida de suspensión temporal o permanente.
 47. El segundo factor TOTP es obligatorio para las cuentas con rol administrativo y opcional para el resto; `/admin` solo admite sesiones que lo hayan verificado.
+48. La solicitud conserva el precio publicado que vio el cliente. Si cambia antes de enviarla, hay que revisar el nuevo; si cambia después, se muestran ambos.
 
 ## 17. Dirección técnica preliminar
 
@@ -705,7 +752,7 @@ El chat almacenará los mensajes en PostgreSQL y protegerá su tránsito mediant
 
 ## 19. Criterio de éxito del MVP
 
-Moica tendrá un MVP demostrable cuando una cuenta pueda crear su perfil de prestador, obtener la verificación básica mediante la revisión de un administrador y publicar un servicio, y otra pueda descubrirlo, solicitarlo, comunicarse después de la aceptación y completar el ciclo con una calificación opcional. Además, deberá existir un mecanismo funcional para abrir casos de moderación y permitir que un administrador los revise y los resuelva desde el área `/admin`.
+Moica tendrá un MVP demostrable cuando una cuenta pueda crear su perfil de prestador, obtener la verificación básica mediante la revisión de un administrador y publicar un servicio, y otra pueda descubrirlo, solicitarlo, acordar condiciones, comunicarse y completar el ciclo con una calificación opcional. Además, deberá existir un mecanismo funcional para abrir casos de moderación y permitir que un administrador los revise y los resuelva desde el área `/admin`.
 
 ---
 

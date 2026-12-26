@@ -11,7 +11,7 @@ import {
   sesionDeEjemplo,
 } from '../pruebas/apiFalsa';
 import { renderizarConProveedores } from '../pruebas/utilidades';
-import { CLAVE_DE_PERFIL } from './prestador/hooks/usePerfilPrestador';
+import { claveDePerfil } from './prestador/hooks/usePerfilPrestador';
 
 const PERFIL = 'GET /api/prestador/perfil';
 const SESION = 'GET /api/auth/sesion';
@@ -253,7 +253,7 @@ describe('un clic hecho mientras se revalida la sesión', () => {
     );
     const soltar = retener('/api/prestador/perfil');
     api.responder(PERFIL, respuesta);
-    void cliente.invalidateQueries({ queryKey: CLAVE_DE_PERFIL });
+    void cliente.invalidateQueries({ queryKey: claveDePerfil(1) });
     await waitFor(() => expect(control).not.toHaveAttribute('href'));
 
     await persona.click(control);

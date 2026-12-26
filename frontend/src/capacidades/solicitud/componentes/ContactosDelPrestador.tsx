@@ -9,9 +9,9 @@ import type { DatosDeSolicitudServicio } from '../tipos';
 import propios from '../paginas/solicitudes.module.css';
 
 /**
- * Los contactos externos del prestador, revelados al cliente después de la aceptación.
+ * Los contactos externos del prestador, revelados al cliente después de contratar.
  *
- * Solo se monta para el cliente participante de una solicitud que llegó a estar aceptada; para
+ * Solo se monta para el cliente participante de una solicitud que se contrató; para
  * cualquier otra persona ni siquiera se pide el recurso. Quien autoriza de verdad es el backend,
  * que responde 404 al prestador y a un tercero.
  *
@@ -37,8 +37,8 @@ export default function ContactosDelPrestador({
         Contactos de {solicitud.nombrePublicoPrestador}
       </h2>
       <p className={propios.explicacion}>
-        Se muestran porque el prestador aceptó tu solicitud. Son las entradas que publicó en su
-        perfil; Moica no verifica a dónde llevan.
+        Se muestran porque ya contrataste este servicio. Son las entradas que guardó en su perfil;
+        Moica no verifica a dónde llevan.
       </p>
 
       {contactos.isPending ? (

@@ -97,6 +97,12 @@ export interface TrabajoPublico {
   fechaActualizacion: string;
 }
 
+export interface ContactoPublico {
+  idMedioContactoPrestador: number;
+  contenido: string;
+  ordenVisualizacion: number;
+}
+
 export interface PerfilPublico {
   prestador: PrestadorPublico;
   portafolio: TrabajoPublico[];
@@ -105,6 +111,8 @@ export interface PerfilPublico {
   reputacionPrestador: ReputacionPorRol;
   /** Solicitudes completadas como prestador; no depende del portafolio ni de las calificaciones. */
   trabajosCompletados: number;
+  /** Los medios externos si el prestador eligió publicarlos; `null` si los reserva. */
+  contactos: ContactoPublico[] | null;
 }
 
 export interface FiltrosDeBusqueda {

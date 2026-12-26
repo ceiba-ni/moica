@@ -35,28 +35,28 @@ export const RECORRIDO_DE_CLIENTE: readonly PasoDeRecorrido[] = [
     titulo: 'Envía la solicitud',
     quien: 'Cliente, con cuenta activa',
     texto:
-      'Cuenta qué necesitas, en qué municipio y una referencia del lugar. Enviar no es contratar: solo le avisa al prestador. No puedes pedir un servicio publicado por tu propia cuenta.',
+      'Cuenta qué necesitas, en qué municipio y una referencia del lugar. Enviar no es contratar: guarda el precio que viste y le avisa al prestador. Podés pedirle a más de uno para comparar. No puedes pedir un servicio publicado por tu propia cuenta.',
     enlace: { etiqueta: 'Crear mi cuenta', destino: RUTA_REGISTRO },
   },
   {
-    titulo: 'Espera la respuesta',
-    quien: 'El prestador decide',
+    titulo: 'Compará las ofertas',
+    quien: 'El prestador propone, vos decidís',
     texto:
-      'El prestador puede aceptar o rechazar. Mientras esté pendiente no hay chat ni contactos. La solicitud no vence por tiempo. Mientras esté pendiente, podés cancelarla sin dar motivo. Si al prestador le revocan la verificación básica, Moica la cancela.',
+      'Cada prestador te responde con precio, qué incluye y horario. Podés rechazar, contraofertar o pedir conversar para aclarar algo: el chat se abre si la otra persona lo autoriza. La solicitud no vence por tiempo y podés cancelarla sin dar motivo mientras esté pendiente. Si al prestador le revocan la verificación básica, Moica la cancela.',
     enlace: { etiqueta: 'Mis solicitudes', destino: RUTA_SOLICITUDES },
   },
   {
-    titulo: 'Conversa',
-    quien: 'Cliente y prestador',
+    titulo: 'Contratá',
+    quien: 'Quien recibió la última oferta',
     texto:
-      'Cuando el prestador acepta se abre el chat de texto y ves sus medios de contacto. Ahí acuerdan los detalles y el precio: Moica no cobra ni procesa pagos.',
+      'Se contrata al aceptar la última oferta. Moica guarda el acuerdo con precio, alcance y horario, deja abierto el chat y te muestra los medios de contacto del prestador. Moica no cobra ni procesa pagos.',
     enlace: { etiqueta: 'Mis mensajes', destino: RUTA_MENSAJES },
   },
   {
     titulo: 'Completa',
     quien: 'Solo el prestador',
     texto:
-      'Cuando el trabajo termina, el prestador marca la solicitud como completada. El chat queda en solo lectura. Si algo no sigue, cualquiera de los dos puede cancelar una solicitud aceptada indicando el motivo.',
+      'Cuando el trabajo termina, el prestador marca la solicitud como completada. El chat queda en solo lectura. Si algo no sigue, cualquiera de los dos puede cancelar un servicio contratado indicando el motivo.',
   },
   {
     titulo: 'Califica',
@@ -93,7 +93,7 @@ export const RECORRIDO_DE_PRESTADOR: readonly PasoDeRecorrido[] = [
     titulo: 'Atiende las solicitudes',
     quien: 'Prestador destinatario',
     texto:
-      'Decides si aceptas o rechazas, y antes de decidir puedes ver la reputación como cliente de quien pide. Al aceptar se abre el chat y esa persona ve tus medios de contacto.',
+      'Respondés con tu precio, qué incluye y el horario; antes podés ver la reputación como cliente de quien pide y pedirle conversar. Se contrata cuando esa persona acepta tu oferta o vos aceptás la suya. También podés rechazar el caso completo.',
     enlace: { etiqueta: 'Mis solicitudes', destino: RUTA_SOLICITUDES },
   },
   {

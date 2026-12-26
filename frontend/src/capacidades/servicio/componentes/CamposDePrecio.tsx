@@ -7,6 +7,7 @@ import {
   MAXIMO_DE_UNIDAD,
   negociacionVisible,
   precioVisible,
+  UNIDADES_PARA_ELEGIR,
 } from '../../../comun/precio';
 import { leerPrecio, type CamposDeServicio, type DatosValidadosDeServicio } from '../esquemas';
 import propios from '../paginas/servicios.module.css';
@@ -15,15 +16,6 @@ const MODALIDADES = [
   { valor: 'FIJO', titulo: 'Precio fijo', detalle: 'Cobrás exactamente ese importe.' },
   { valor: 'DESDE', titulo: 'Desde', detalle: 'Es un mínimo: el total puede ser mayor.' },
   { valor: 'A_CONVENIR', titulo: 'A convenir', detalle: 'No publicás un importe.' },
-] as const;
-
-const UNIDADES = [
-  { valor: 'TRABAJO', etiqueta: 'Por trabajo' },
-  { valor: 'HORA', etiqueta: 'Por hora' },
-  { valor: 'DIA', etiqueta: 'Por día' },
-  { valor: 'UNIDAD', etiqueta: 'Por unidad' },
-  { valor: 'METRO_CUADRADO', etiqueta: 'Por metro cuadrado (m²)' },
-  { valor: 'OTRA', etiqueta: 'Otra' },
 ] as const;
 
 /**
@@ -148,7 +140,7 @@ export default function CamposDePrecio({
               {...register('unidadPrecio', { onChange: alCambiarUnidad })}
             >
               <option value="">Elegí una unidad</option>
-              {UNIDADES.map((unidad) => (
+              {UNIDADES_PARA_ELEGIR.map((unidad) => (
                 <option key={unidad.valor} value={unidad.valor}>
                   {unidad.etiqueta}
                 </option>

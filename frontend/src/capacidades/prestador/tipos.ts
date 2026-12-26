@@ -12,6 +12,8 @@ export type TipoPrestador = 'INDEPENDIENTE' | 'EMPRENDIMIENTO' | 'PYME';
 export type EstadoDisponibilidad = 'DISPONIBLE' | 'NO_DISPONIBLE';
 
 /** Coincide con el dominio `NivelVerificacionPrestador` del diccionario. */
+export type VisibilidadContactos = 'TRAS_CONTRATAR' | 'SIEMPRE';
+
 export type NivelVerificacion = 'SIN_VERIFICAR' | 'VERIFICADO_BASICO' | 'PROFESIONAL_VERIFICADO';
 
 /** El municipio principal ya descrito con su departamento, listo para mostrarse. */
@@ -33,6 +35,8 @@ export interface PerfilPrestador {
   disponibilidad: EstadoDisponibilidad;
   /** Proyección del flujo de verificación (P4V): aquí solo se lee y se explica. */
   nivelVerificacion: NivelVerificacion;
+  /** Quién ve sus medios externos: cualquiera, o solo el cliente que contrató. */
+  visibilidadContactos: VisibilidadContactos;
   fechaCreacion: string;
   fechaActualizacion: string;
 }
@@ -46,7 +50,7 @@ export interface DatosDePerfil {
   descripcionCobertura: string;
 }
 
-/** Un medio de contacto propio, oculto para terceros hasta que haya una solicitud aceptada. */
+/** Un medio de contacto propio, público solo si el prestador lo eligió; si no, lo ve quien lo contrató. */
 export interface MedioContacto {
   idMedioContactoPrestador: number;
   contenido: string;

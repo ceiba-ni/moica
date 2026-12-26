@@ -33,6 +33,18 @@ public interface SolicitudServicioRepository extends JpaRepository<SolicitudServ
       """)
   List<SolicitudServicio> bloquearPendientes(@Param("servicios") Collection<Long> servicios);
 
+  /** Lo que nunca cambia de una solicitud. Ver {@link #buscarPartes}. */
+  record PartesDeSolicitud(Long idCliente, Long idServicioPublicado) {}
+
+  /** Lee las partes sin traer la entidad, que así se carga por primera vez ya bloqueada. */
+  @Query(
+      """
+      SELECT new com.moica.solicitud.repository.SolicitudServicioRepository$PartesDeSolicitud(
+          s.idCliente, s.idServicioPublicado)
+      FROM SolicitudServicio s WHERE s.idSolicitudServicio = :id
+      """)
+  Optional<PartesDeSolicitud> buscarPartes(@Param("id") Long id);
+
   /**
    * La solicitud con su fila bloqueada hasta el final de la transacción.
    *

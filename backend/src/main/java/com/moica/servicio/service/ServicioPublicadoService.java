@@ -25,6 +25,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -33,7 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Toda consulta lleva la cadena de propiedad —servicio por prestador, imagen por servicio—, de
  * modo que un recurso ajeno no se encuentra y se responde como inexistente. Crear deja el servicio
  * {@code INACTIVO}. Activar bloquea el perfil para no competir con un cambio de disponibilidad o
- * una revocación.
+ * una revocación. Editar, activar y desactivar cargan el servicio ya bloqueado, siempre después del
+ * perfil, para que ninguno restaure datos que otro acaba de cambiar.
  *
  * <p>Los objetos del almacén no se tocan aquí: los métodos que dejan filas sin imagen devuelven las
  * URL desreferenciadas y {@link ImagenDeServicioService} retira los objetos cuando la transacción
@@ -101,7 +103,7 @@ public class ServicioPublicadoService {
       UsuarioAutenticado sujeto, Long idServicio, SolicitudDeServicio solicitud) {
     perfiles.exigirQuePuedaModificarSuPerfil(sujeto);
 
-    ServicioPublicado servicio = servicioPropio(sujeto, idServicio);
+    ServicioPublicado servicio = bloquearServicioPropio(sujeto, idServicio);
     ClasificacionDeServicio clasificacion =
         catalogo.exigirClasificacion(
             solicitud.idSubcategoriaServicio(), solicitud.idCategoriaSecundaria());
@@ -128,7 +130,10 @@ public class ServicioPublicadoService {
       UsuarioAutenticado sujeto, Long idServicio, SolicitudDeEstadoDeServicio solicitud) {
     perfiles.exigirQuePuedaModificarSuPerfil(sujeto);
 
-    ServicioPublicado servicio = servicioPropio(sujeto, idServicio);
+    // Solo la propiedad: cargar aquí la entidad la dejaría obsoleta tras esperar por el perfil.
+    if (servicios.buscarIdPrestador(idServicio).filter(sujeto.idUsuario()::equals).isEmpty()) {
+      throw servicioNoEncontrado();
+    }
 
     if (solicitud.estado() == EstadoServicio.ACTIVO) {
       CondicionDePublicacion condicion = perfiles.bloquearParaPublicarServicio(sujeto.idUsuario());
@@ -146,6 +151,7 @@ public class ServicioPublicadoService {
       }
     }
 
+    ServicioPublicado servicio = bloquearServicioPropio(sujeto, idServicio);
     servicio.cambiarEstado(solicitud.estado());
     return aDatos(servicio);
   }
@@ -245,6 +251,29 @@ public class ServicioPublicadoService {
     return servicios.findById(idServicioPublicado).map(ReferenciaDeServicio::de);
   }
 
+  /**
+   * De quién es un servicio, sin dejarlo cargado en la transacción.
+   *
+   * <p>Contratar y solicitar bloquean el perfil antes que nada y para eso necesitan saber cuál es.
+   * Cargar aquí la entidad dejaría obsoleto todo lo que se lea de ella después de la espera.
+   */
+  @Transactional(readOnly = true)
+  public Optional<Long> idPrestadorDe(Long idServicioPublicado) {
+    return servicios.buscarIdPrestador(idServicioPublicado);
+  }
+
+  /**
+   * Las condiciones vigentes de un servicio, que nadie puede editar hasta que termine la
+   * transacción de quien llama.
+   *
+   * <p>Debe invocarse con el perfil del prestador ya bloqueado y sin haber cargado antes el
+   * servicio: el orden es siempre perfil y después servicio, el mismo que sigue activar.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Optional<ReferenciaDeServicio> bloquearParaSolicitar(Long idServicioPublicado) {
+    return servicios.bloquearParaLeer(idServicioPublicado).map(ReferenciaDeServicio::de);
+  }
+
   /** Identificadores de los servicios de un prestador, para armar su bandeja de recibidas. */
   @Transactional(readOnly = true)
   public List<Long> idsDeServiciosDe(Long idPrestador) {
@@ -277,6 +306,13 @@ public class ServicioPublicadoService {
   private ServicioPublicado servicioPropio(UsuarioAutenticado sujeto, Long idServicio) {
     return servicios
         .findByIdServicioPublicadoAndIdPrestador(idServicio, sujeto.idUsuario())
+        .orElseThrow(ServicioPublicadoService::servicioNoEncontrado);
+  }
+
+  /** El servicio propio, reservado para modificarlo. No debe haberse cargado antes. */
+  private ServicioPublicado bloquearServicioPropio(UsuarioAutenticado sujeto, Long idServicio) {
+    return servicios
+        .bloquearPropio(idServicio, sujeto.idUsuario())
         .orElseThrow(ServicioPublicadoService::servicioNoEncontrado);
   }
 

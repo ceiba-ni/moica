@@ -325,7 +325,7 @@
 }
 
 .pildoraAceptada {
-  color: var(--color-secondary-500);
+  color: var(--color-secondary-700);
   background-color: var(--color-secondary-50);
 }
 
@@ -389,31 +389,50 @@
   order: 1;
 }
 
-.panelAcciones {
+.bloqueOferta {
   order: 2;
 }
 
-.bloqueContactos {
+.bloqueContactoPrevio {
   order: 3;
 }
 
-.bloqueChat {
+.bloqueContactos {
   order: 4;
 }
 
-.bloqueHistorial {
+.bloqueChat {
   order: 5;
 }
 
-.bloqueCalificacion {
+.panelAcciones {
   order: 6;
 }
 
-.bloqueReporte {
+.bloqueHistorial {
   order: 7;
 }
 
+.bloqueCalificacion {
+  order: 8;
+}
+
+.bloqueReporte {
+  order: 9;
+}
+
+/* Un bloque sin contenido no debe dejar un hueco doble entre tarjetas. */
+.bloqueOferta:empty,
+.bloqueContactoPrevio:empty,
+.bloqueContactos:empty,
+.bloqueChat:empty,
+.bloqueCalificacion:empty {
+  display: none;
+}
+
 .tarjetaInfo,
+.tarjetaOferta,
+.tarjetaContactoPrevio,
 .panelAcciones,
 .bloqueHistorial,
 .tarjetaContactos,
@@ -464,6 +483,49 @@
 .bloqueReporte {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* ─── Oferta y acuerdo ─── */
+
+.condiciones,
+.preciosDelCaso {
+  display: grid;
+  gap: var(--gap-sm);
+  margin: 0;
+}
+
+.condiciones dd,
+.preciosDelCaso dd {
+  margin: 0;
+}
+
+.ofertaVigente {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  padding: var(--gap-md);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-neutral-50);
+}
+
+.situacionDeOferta {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-neutral-900);
+}
+
+.importeDeOferta {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-neutral-900);
+}
+
+.ofertaEnBandeja {
+  color: var(--color-neutral-900);
+  font-weight: var(--font-weight-medium);
+}
+
+.ofertaEnBandeja:empty {
+  display: none;
 }
 
 /* ─── Acciones contextuales ─── */
@@ -650,6 +712,10 @@
 }
 
 @media (min-width: 48rem) {
+  .preciosDelCaso {
+    grid-template-columns: 1fr 1fr;
+  }
+
   .principalAsistente {
     padding: var(--gap-xl);
   }
@@ -672,6 +738,8 @@
   }
 
   .tarjetaInfo,
+  .tarjetaOferta,
+  .tarjetaContactoPrevio,
   .panelAcciones,
   .bloqueHistorial,
   .tarjetaContactos,

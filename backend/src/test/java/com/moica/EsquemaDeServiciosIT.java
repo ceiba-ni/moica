@@ -30,6 +30,7 @@ class EsquemaDeServiciosIT extends PruebaDeIntegracionConPostgres {
     jdbc.update("DELETE FROM calificacion_usuario");
     jdbc.update("DELETE FROM mensaje_solicitud");
     jdbc.update("DELETE FROM cambio_estado_solicitud");
+    jdbc.execute("TRUNCATE oferta_solicitud, peticion_contacto, acuerdo_servicio");
     jdbc.update("DELETE FROM solicitud_servicio");
     jdbc.update("DELETE FROM solicitud_verificacion_prestador");
     jdbc.update("DELETE FROM imagen_servicio_publicado");

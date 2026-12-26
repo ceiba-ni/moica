@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import type { PrecioPublicado } from '../comun/precio';
+import type { PrecioPublicado, UnidadPrecio } from '../comun/precio';
 
 /**
  * Un backend de mentira para las pruebas del navegador.
@@ -250,6 +250,7 @@ function perfilBase() {
     descripcionCobertura: 'Distritos I y II de Managua.',
     disponibilidad: 'DISPONIBLE',
     nivelVerificacion: 'SIN_VERIFICAR',
+    visibilidadContactos: 'TRAS_CONTRATAR' as 'TRAS_CONTRATAR' | 'SIEMPRE',
     fechaCreacion: '2026-08-25T10:00:00-06:00',
     fechaActualizacion: '2026-08-25T10:00:00-06:00',
   };
@@ -529,6 +530,65 @@ function servicioPropioBase() {
   };
 }
 
+/** La oferta que envió el prestador (cuenta 1) y todavía nadie respondió. */
+export function ofertaDeEjemplo(cambios: Partial<ReturnType<typeof ofertaBase>> = {}) {
+  return { ...ofertaBase(), ...cambios };
+}
+
+function condicionesDeEjemplo() {
+  return {
+    importe: 750,
+    moneda: 'NIO' as const,
+    unidadPrecio: 'TRABAJO' as UnidadPrecio,
+    unidadPersonalizada: null as string | null,
+    cantidad: null as number | null,
+    total: '750.00' as string | null,
+    alcance: 'Cambiar el sifón y sellar la fuga.',
+    // Con otro desfase a propósito: la pantalla siempre lo muestra en hora de Nicaragua.
+    fechaServicio: '2099-01-20T15:00:00Z',
+  };
+}
+
+function ofertaBase() {
+  return {
+    ...condicionesDeEjemplo(),
+    revision: 1,
+    idAutor: 1,
+    estado: 'VIGENTE' as 'VIGENTE' | 'RECHAZADA' | 'ACEPTADA',
+    fechaPropuesta: '2026-08-29T10:30:00-06:00',
+    fechaRespuesta: null as string | null,
+  };
+}
+
+export function acuerdoDeEjemplo() {
+  return {
+    ...condicionesDeEjemplo(),
+    idAcuerdoServicio: 5,
+    numero: 1,
+    idCliente: 2,
+    idPrestador: 1,
+    idAutor: 1,
+    idAceptante: 2,
+    revisionAceptada: 1,
+    nombreServicio: 'Reparación de fugas',
+    fechaPropuesta: '2026-08-29T10:30:00-06:00',
+    fechaAceptacion: '2026-08-29T11:00:00-06:00',
+  };
+}
+
+export function peticionDeContactoDeEjemplo(
+  idSolicitante: number,
+  estado: 'PENDIENTE' | 'AUTORIZADA' | 'RECHAZADA' = 'PENDIENTE'
+) {
+  return {
+    idPeticionContacto: 7,
+    idSolicitante,
+    estado,
+    fechaPeticion: '2026-08-29T10:20:00-06:00',
+    fechaRespuesta: estado === 'PENDIENTE' ? null : '2026-08-29T10:25:00-06:00',
+  };
+}
+
 /** Una solicitud de servicio tal como la ven sus participantes. */
 export function solicitudDeServicioDeEjemplo(
   cambios: Partial<ReturnType<typeof solicitudDeServicioBase>> = {}
@@ -555,6 +615,15 @@ function solicitudDeServicioBase() {
       'PENDIENTE' | 'ACEPTADA' | 'RECHAZADA' | 'CANCELADA' | 'COMPLETADA',
     fechaCreacion: '2026-08-29T10:00:00-06:00',
     fechaActualizacion: '2026-08-29T10:00:00-06:00',
+    precioVisto: precioDeEjemplo() as PrecioPublicado | null,
+    precioVigente: precioDeEjemplo(),
+    precioCambio: false,
+    oferta: null as ReturnType<typeof ofertaDeEjemplo> | null,
+    acuerdo: null as ReturnType<typeof acuerdoDeEjemplo> | null,
+    peticionContacto: null as ReturnType<typeof peticionDeContactoDeEjemplo> | null,
+    puedePedirContacto: true,
+    tieneChat: false,
+    admiteMensajes: false,
     historial: [
       {
         porRevocacionBasica: false,
@@ -573,7 +642,9 @@ function solicitudDeServicioBase() {
 export function resumenDeSolicitudDeEjemplo(
   cambios: Partial<ReturnType<typeof resumenDeSolicitudBase>> = {}
 ) {
-  return { ...resumenDeSolicitudBase(), ...cambios };
+  // Contratada siempre tiene hilo; una pendiente o cancelada, solo si la prueba lo dice.
+  const tieneChat = cambios.estadoActual === 'ACEPTADA' || cambios.estadoActual === 'COMPLETADA';
+  return { ...resumenDeSolicitudBase(), tieneChat, ...cambios };
 }
 
 function resumenDeSolicitudBase() {
@@ -591,6 +662,8 @@ function resumenDeSolicitudBase() {
     estadoActual: detalle.estadoActual,
     fechaPreferida: detalle.fechaPreferida,
     fechaCreacion: detalle.fechaCreacion,
+    tieneChat: detalle.tieneChat,
+    oferta: detalle.oferta,
   };
 }
 
@@ -643,7 +716,15 @@ export function historialConAceptacion() {
 export function solicitudConHiloDeEjemplo(
   estadoActual: 'ACEPTADA' | 'CANCELADA' | 'COMPLETADA' = 'ACEPTADA'
 ) {
-  return solicitudDeServicioDeEjemplo({ estadoActual, historial: historialConAceptacion() });
+  return solicitudDeServicioDeEjemplo({
+    estadoActual,
+    historial: historialConAceptacion(),
+    oferta: ofertaDeEjemplo({ estado: 'ACEPTADA' }),
+    acuerdo: acuerdoDeEjemplo(),
+    puedePedirContacto: false,
+    tieneChat: true,
+    admiteMensajes: estadoActual === 'ACEPTADA',
+  });
 }
 
 /** Un mensaje del hilo tal como lo devuelve la API. */
@@ -755,7 +836,6 @@ export function estadoDeReporteDeEjemplo(
 function estadoDeReporteBase() {
   return {
     idSolicitudServicio: 21,
-    solicitudReportable: true,
     idReportado: 1,
     nombreReportado: 'Taller La Esperanza',
     puedeReportar: true,

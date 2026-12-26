@@ -1,9 +1,11 @@
 package com.moica.servicio.repository;
 
 import com.moica.servicio.entity.ServicioPublicado;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,6 +16,40 @@ public interface ServicioPublicadoRepository extends JpaRepository<ServicioPubli
   /** Buscar por clave y propietario a la vez es lo que impide operar sobre un servicio ajeno. */
   Optional<ServicioPublicado> findByIdServicioPublicadoAndIdPrestador(
       Long idServicioPublicado, Long idPrestador);
+
+  /** De quién es un servicio, sin traer la entidad: así se carga por primera vez ya bloqueada. */
+  @Query(
+      "SELECT servicio.idPrestador FROM ServicioPublicado servicio"
+          + " WHERE servicio.idServicioPublicado = :idServicioPublicado")
+  Optional<Long> buscarIdPrestador(@Param("idServicioPublicado") Long idServicioPublicado);
+
+  /**
+   * El servicio con su fila protegida contra ediciones hasta el final de la transacción.
+   *
+   * <p>El bloqueo es compartido: varias personas pueden solicitar a la vez el mismo servicio, y
+   * solo espera quien vaya a editarlo.
+   */
+  @Lock(LockModeType.PESSIMISTIC_READ)
+  @Query(
+      "SELECT servicio FROM ServicioPublicado servicio"
+          + " WHERE servicio.idServicioPublicado = :idServicioPublicado")
+  Optional<ServicioPublicado> bloquearParaLeer(
+      @Param("idServicioPublicado") Long idServicioPublicado);
+
+  /**
+   * Un servicio propio con su fila reservada para modificarla hasta el final de la transacción.
+   *
+   * <p>Guardar escribe la fila completa. Por eso la entidad se carga aquí por primera vez: si ya
+   * estuviera en la transacción, la espera no la refrescaría y se perdería el cambio de otro.
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      "SELECT servicio FROM ServicioPublicado servicio"
+          + " WHERE servicio.idServicioPublicado = :idServicioPublicado"
+          + " AND servicio.idPrestador = :idPrestador")
+  Optional<ServicioPublicado> bloquearPropio(
+      @Param("idServicioPublicado") Long idServicioPublicado,
+      @Param("idPrestador") Long idPrestador);
 
   /**
    * Servicios que un visitante puede ver: activos, de cuenta operativa, prestador disponible y

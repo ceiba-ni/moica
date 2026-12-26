@@ -34,7 +34,7 @@ describe('Detalle de solicitud', () => {
     });
     api.responder('GET /api/solicitudes/21/caso-moderacion', {
       estado: 200,
-      cuerpo: estadoDeReporteDeEjemplo({ solicitudReportable: false, puedeReportar: false }),
+      cuerpo: estadoDeReporteDeEjemplo({ puedeReportar: false }),
     });
   });
 
@@ -42,7 +42,7 @@ describe('Detalle de solicitud', () => {
     vi.unstubAllGlobals();
   });
 
-  it('el prestador ve aceptar y rechazar en una pendiente', async () => {
+  it('el prestador ve ofertar y rechazar en una pendiente, pero no contratar', async () => {
     api.responder('GET /api/auth/sesion', {
       estado: 200,
       cuerpo: sesionDeEjemplo({ idUsuario: 1 }),
@@ -54,13 +54,14 @@ describe('Detalle de solicitud', () => {
 
     renderizarConProveedores(<App />, '/solicitudes/21');
 
-    expect(await screen.findByRole('button', { name: 'Aceptar' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Rechazar' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Enviar una oferta' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Rechazar solicitud' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Aceptar oferta' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancelar solicitud' })).not.toBeInTheDocument();
     expect(screen.getAllByText('Pendiente').length).toBeGreaterThan(0);
   });
 
-  it('el cliente ve cancelar y no aceptar', async () => {
+  it('el cliente ve cancelar y espera la oferta del prestador', async () => {
     api.responder('GET /api/auth/sesion', {
       estado: 200,
       cuerpo: sesionDeEjemplo({ idUsuario: 2 }),
@@ -73,7 +74,7 @@ describe('Detalle de solicitud', () => {
     renderizarConProveedores(<App />, '/solicitudes/21');
 
     expect(await screen.findByRole('button', { name: 'Cancelar solicitud' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Aceptar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /oferta/ })).not.toBeInTheDocument();
   });
 
   it.each([1, 2])(
@@ -110,7 +111,7 @@ describe('Detalle de solicitud', () => {
       expect(screen.getByText(motivo)).toBeVisible();
       expect(screen.getByRole('list', { name: 'Historial' })).toHaveTextContent('Ana Cliente ·');
       expect(
-        screen.queryByRole('button', { name: /^(Aceptar|Rechazar|Cancelar solicitud)$/ })
+        screen.queryByRole('button', { name: /oferta|Rechazar|Cancelar solicitud|conversar/ })
       ).not.toBeInTheDocument();
     }
   );
@@ -142,7 +143,7 @@ describe('Detalle de solicitud', () => {
     api.responder('POST /api/solicitudes/21/rechazo', { estado: 200, cuerpo: rechazada });
 
     renderizarConProveedores(<App />, '/solicitudes/21');
-    await persona.click(await screen.findByRole('button', { name: 'Rechazar' }));
+    await persona.click(await screen.findByRole('button', { name: 'Rechazar solicitud' }));
     api.responder('GET /api/solicitudes/21', { estado: 200, cuerpo: rechazada });
     await persona.click(screen.getByRole('button', { name: 'Sí, rechazar' }));
 
@@ -150,45 +151,6 @@ describe('Detalle de solicitud', () => {
       expect(api.ultima('POST /api/solicitudes/21/rechazo')).toBeDefined();
     });
     expect(await screen.findByText(/ya está cerrada/)).toBeVisible();
-  });
-
-  it('acepta y actualiza el estado', async () => {
-    const persona = userEvent.setup();
-    const pendiente = solicitudDeServicioDeEjemplo();
-    const aceptada = solicitudDeServicioDeEjemplo({
-      estadoActual: 'ACEPTADA',
-      historial: [
-        ...pendiente.historial,
-        {
-          porRevocacionBasica: false,
-          idCambioEstadoSolicitud: 2,
-          estadoAnterior: 'PENDIENTE',
-          estadoNuevo: 'ACEPTADA',
-          idActor: 1,
-          nombreActor: 'Erving Miranda',
-          motivo: null,
-          fechaCambio: '2026-08-29T11:00:00-06:00',
-        },
-      ],
-    });
-    api.responder('GET /api/auth/sesion', {
-      estado: 200,
-      cuerpo: sesionDeEjemplo({ idUsuario: 1 }),
-    });
-    api.responder('GET /api/solicitudes/21', { estado: 200, cuerpo: pendiente });
-    api.responder('POST /api/solicitudes/21/aceptacion', { estado: 200, cuerpo: aceptada });
-
-    renderizarConProveedores(<App />, '/solicitudes/21');
-    await persona.click(await screen.findByRole('button', { name: 'Aceptar' }));
-    api.responder('GET /api/solicitudes/21', { estado: 200, cuerpo: aceptada });
-    await persona.click(screen.getByRole('button', { name: 'Sí, aceptar' }));
-
-    await waitFor(() => {
-      expect(api.ultima('POST /api/solicitudes/21/aceptacion')).toBeDefined();
-    });
-    expect(await screen.findByText('Aceptada')).toBeVisible();
-    expect(await screen.findByRole('button', { name: 'Marcar como completada' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Cancelar con motivo' })).toBeVisible();
   });
 
   it('exige motivo al cancelar una aceptada', async () => {
@@ -312,7 +274,7 @@ describe('Detalle de solicitud', () => {
     expect(screen.getByRole('link', { name: 'Volver a mis solicitudes' })).toBeVisible();
   });
 
-  it('un prestador restringido no ve aceptar ni rechazar una pendiente', async () => {
+  it('un prestador restringido no ve ofertar ni rechazar una pendiente', async () => {
     api.responder('GET /api/auth/sesion', {
       estado: 200,
       cuerpo: sesionDeEjemplo({ idUsuario: 1, estadoCuenta: 'RESTRINGIDA_TEMPORAL' }),
@@ -326,11 +288,11 @@ describe('Detalle de solicitud', () => {
 
     expect(
       await screen.findByText(
-        'Tu cuenta está restringida y por ahora no puede aceptar ni rechazar solicitudes.'
+        'Tu cuenta está restringida y por ahora no puede rechazar solicitudes.'
       )
     ).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Aceptar' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Rechazar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /oferta/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rechazar solicitud' })).not.toBeInTheDocument();
     expect(api.ultima('POST /api/solicitudes/21/rechazo')).toBeUndefined();
     expect(api.ultima('POST /api/solicitudes/21/aceptacion')).toBeUndefined();
   });
@@ -348,8 +310,8 @@ describe('Detalle de solicitud', () => {
     renderizarConProveedores(<App />, '/solicitudes/21');
 
     expect(await screen.findByRole('button', { name: 'Cancelar solicitud' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Aceptar' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Rechazar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /oferta/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rechazar solicitud' })).not.toBeInTheDocument();
   });
 
   it('un prestador restringido conserva cancelar y no completa una aceptada', async () => {
@@ -389,6 +351,6 @@ describe('Detalle de solicitud', () => {
     renderizarConProveedores(<App />, '/solicitudes/21');
 
     expect(await screen.findByText(/ya está cerrada/)).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Aceptar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /oferta/ })).not.toBeInTheDocument();
   });
 });

@@ -56,12 +56,12 @@ export const GRUPOS_DE_PREGUNTAS: readonly GrupoDePreguntas[] = [
         id: 'cuando-escribir',
         pregunta: '¿Cuándo puedo escribirle al prestador?',
         respuesta: [
-          'Cuando el prestador acepta tu solicitud. Mientras está pendiente no hay chat ni contactos, porque todavía no decidió. Si la solicitud se cierra sin que el prestador la acepte, tampoco los habrá.',
-          'Al aceptar se abre un chat de texto solo entre ustedes dos y ves sus medios de contacto externos. Si después se completa o se cancela, puedes leer el historial pero ya no escribir.',
+          'Antes de contratar, cualquiera de los dos puede pedir conversar desde el detalle de la solicitud. El chat se abre solo si la otra persona lo autoriza, y conversar no los compromete a nada. Si prefiere no hacerlo, la negociación sigue igual y podés volver a pedírselo cuando te envíe una nueva oferta.',
+          'Al contratar, el chat queda abierto y el cliente ve los medios de contacto externos del prestador. Si después se completa o se cancela, pueden leer el historial pero ya no escribir.',
         ],
         siguiente: {
           texto:
-            'Abre tu solicitud: si su estado es «Aceptada», ya puedes escribir. Tus conversaciones están en Mensajes.',
+            'Abrí tu solicitud y usá «Pedir conversar». Las conversaciones autorizadas están en Mensajes.',
           enlaces: [
             { etiqueta: 'Mis solicitudes', destino: RUTA_SOLICITUDES },
             { etiqueta: 'Mensajes', destino: RUTA_MENSAJES },
@@ -73,9 +73,9 @@ export const GRUPOS_DE_PREGUNTAS: readonly GrupoDePreguntas[] = [
         pregunta: '¿Cómo cancelo una solicitud?',
         respuesta: [],
         puntos: [
-          'Pendiente: no vence por tiempo. Mientras esté pendiente, podés cancelarla con «Cancelar solicitud» desde su detalle, sin dar motivo. Es definitivo: para volver a intentarlo hay que enviar otra solicitud.',
+          'Pendiente: no vence por tiempo. Mientras esté pendiente, podés cancelarla con «Cancelar solicitud» desde su detalle, sin dar motivo y aunque haya una oferta. Es definitivo: para volver a intentarlo hay que enviar otra solicitud.',
           'Si a un prestador le revocan la verificación básica, Moica cancela las solicitudes pendientes que había recibido: ambas partes ven en el historial «Solicitud cancelada por Moica» y que el prestador dejó de tener la verificación básica. Las aceptadas siguen su curso. Revocar solo la verificación profesional no cancela ninguna, y recuperar la básica no reabre las canceladas.',
-          'Aceptada: cualquiera de las dos partes puede cancelarla, indicando el motivo. El chat queda en solo lectura.',
+          'Aceptada, es decir, contratada: cualquiera de las dos partes puede cancelarla, indicando el motivo. El chat queda en solo lectura.',
           'Rechazada, cancelada o completada: ya está cerrada y no se puede cancelar.',
           'Con una restricción temporal en tu cuenta todavía puedes cancelar las solicitudes que ya tenías.',
         ],
@@ -107,12 +107,24 @@ export const GRUPOS_DE_PREGUNTAS: readonly GrupoDePreguntas[] = [
         id: 'enviar-es-contratar',
         pregunta: '¿Enviar una solicitud es contratar?',
         respuesta: [
-          'No. Enviarla solo le avisa al prestador de que te interesa su servicio. El trato empieza cuando él la acepta.',
-          'Moica no cobra ni procesa pagos: el servicio dice si su precio es fijo, un mínimo («Desde») o «A convenir», y el trato final lo acuerdan ustedes por el chat. La solicitud no vence por tiempo. Mientras esté pendiente, podés cancelarla sin dar motivo.',
+          'No. Enviarla le cuenta al prestador qué necesitás y guarda el precio publicado que viste. El prestador te responde con una oferta: precio, qué incluye y horario.',
+          'Se contrata cuando uno de los dos acepta la última oferta del otro. Hasta entonces podés comparar ofertas de varios prestadores, contraofertar o rechazar. La solicitud no vence por tiempo y podés cancelarla sin dar motivo mientras esté pendiente. Moica no cobra ni procesa pagos.',
         ],
         siguiente: {
           texto: 'Busca un servicio y revisa el perfil de quien lo ofrece antes de enviar.',
           enlaces: [{ etiqueta: 'Explorar servicios', destino: RUTA_EXPLORAR }],
+        },
+      },
+      {
+        id: 'cambio-de-precio',
+        pregunta: '¿Qué pasa si cambia el precio publicado?',
+        respuesta: [
+          'Si cambia antes de que envíes la solicitud, Moica te muestra el nuevo y te pide revisarlo; lo que escribiste no se pierde.',
+          'Si cambia después, tu solicitud conserva el precio que viste y muestra también el actual. Lo que vale al contratar es la oferta que aceptan: una vez acordada, no la cambia el anuncio.',
+        ],
+        siguiente: {
+          texto: 'Abrí la solicitud para ver el precio de cuando la enviaste y la oferta vigente.',
+          enlaces: [{ etiqueta: 'Mis solicitudes', destino: RUTA_SOLICITUDES }],
         },
       },
     ],
@@ -138,11 +150,11 @@ export const GRUPOS_DE_PREGUNTAS: readonly GrupoDePreguntas[] = [
         id: 'responder-solicitudes',
         pregunta: '¿Cómo respondo una solicitud?',
         respuesta: [
-          'Las que te llegan están en tu lista, en la bandeja de recibidas. Al abrir una puedes ver la reputación como cliente de quien la envió, y elegir «Aceptar» o «Rechazar». Rechazar es definitivo y no pide motivo.',
-          'Aceptar exige tener la cuenta activa y la verificación básica vigente. Al aceptar se abre el chat y el cliente ve tus medios de contacto. Cuando termines el trabajo, tú marcas la solicitud como completada.',
+          'Las que te llegan están en tu lista, en la bandeja de recibidas. Al abrir una puedes ver la reputación como cliente de quien la envió, y usar «Enviar una oferta» con tu precio, qué incluye y el horario. Si necesitás aclarar algo antes, pedile conversar. «Rechazar solicitud» cierra el caso completo: es definitivo y no pide motivo.',
+          'El cliente puede aceptar tu oferta, rechazarla o contraofertar, y vos podés aceptar la suya. Se contrata al aceptar la última, y ahí tu cuenta tiene que estar activa y con la verificación básica vigente. Cuando termines el trabajo, marcás la solicitud como completada.',
         ],
         siguiente: {
-          texto: 'Abre la solicitud pendiente y revisa los datos antes de decidir.',
+          texto: 'Abrí la solicitud pendiente y revisá los datos antes de ofertar.',
           enlaces: [{ etiqueta: 'Mis solicitudes', destino: RUTA_SOLICITUDES }],
         },
       },
@@ -150,11 +162,11 @@ export const GRUPOS_DE_PREGUNTAS: readonly GrupoDePreguntas[] = [
         id: 'quien-ve-contactos',
         pregunta: '¿Quién ve mis medios de contacto?',
         respuesta: [
-          'Solo el cliente de una solicitud que aceptaste, y siempre en su versión más reciente: si los editas después, verá los nuevos. No son públicos y se mantienen ocultos mientras la solicitud está pendiente.',
-          'Tú no ves los contactos externos del cliente; para hablar con él tienes el chat.',
+          'Vos lo elegís para todos a la vez. De entrada solo los ve quien te contrata, siempre en su versión más reciente. Si preferís, podés mostrarlos en tu perfil público a cualquier persona, también sin cuenta.',
+          'Autorizar el chat antes de contratar no los muestra. Tú no ves los contactos externos del cliente; para hablar con él tienes el chat.',
         ],
         siguiente: {
-          texto: 'Revisa y edita tus entradas de contacto en tu perfil.',
+          texto: 'Revisá tus medios de contacto y quién puede verlos en tu perfil.',
           enlaces: [{ etiqueta: 'Mi perfil de prestador', destino: RUTA_PRESTADOR }],
         },
       },

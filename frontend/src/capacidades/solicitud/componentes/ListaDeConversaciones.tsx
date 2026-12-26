@@ -87,7 +87,8 @@ export default function ListaDeConversaciones({
 
       {!cargando && conversaciones.length === 0 && error === null ? (
         <p className={estilos.estado} role="status">
-          Todavía no tienes conversaciones. Aparecerán aquí cuando una solicitud sea aceptada.
+          Todavía no tienes conversaciones. Aparecerán aquí cuando contrates o cuando se autorice
+          conversar sobre una solicitud.
         </p>
       ) : null}
 

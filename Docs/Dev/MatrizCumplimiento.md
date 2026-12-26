@@ -699,6 +699,8 @@ Controles que P6 deja funcionando, con el resultado real de cada comprobación.
 
 Una casilla vacía significa que ahí no aplica, no que fallara.
 
+> **Nota posterior al MVP · ficha [`ofertas-contacto`](Evidencia/ofertas-contacto.md):** ya no se acepta una solicitud directamente: se contrata cuando la contraparte acepta la última oferta, y rechazar una oferta no cierra el caso. El texto siguiente se conserva como registro de P6.
+
 | Control | Cómo se comprueba | Local | CI | Evidencia |
 |---|---|---|---|---|
 | Migración `V40` | `EsquemaDeSolicitudesIT` contra PostgreSQL real | Sí | Sí | Crea `solicitud_servicio` y `cambio_estado_solicitud`. El dominio rechaza `BORRADOR` y `ARCHIVADA`. El cambio inicial admite `estado_anterior` nulo. Una transición al mismo estado choca. Las FK son `RESTRICT`. Los índices de bandeja, propiedad, estado e historial existen. `fecha_preferida` es `date`; los instantes, `timestamptz`; los identificadores, `bigint`. En el Compose local, `V90` ya estaba aplicada: Flyway aplicó `V40` fuera de orden (`spring.flyway.out-of-order=true`) |
@@ -737,6 +739,8 @@ Controles que P7 deja funcionando, con el resultado real de cada comprobación.
   agosto de 2026 con el merge `0b17f46`. La rama remota ya no existe.
 
 Una casilla vacía significa que ahí no aplica, no que fallara.
+
+> **Nota posterior al MVP · ficha [`ofertas-contacto`](Evidencia/ofertas-contacto.md):** el hilo también existe antes de contratar si la contraparte lo autoriza, y el prestador puede elegir mostrar siempre sus contactos externos. El texto siguiente se conserva como registro de P7.
 
 | Control | Cómo se comprueba | Local | CI | Evidencia |
 |---|---|---|---|---|
@@ -894,6 +898,8 @@ Controles que P9 deja funcionando, con el resultado real de cada comprobación.
   íntegra junto a la de P9.
 
 Una casilla vacía significa que ahí no aplica, no que fallara.
+
+> **Nota posterior al MVP · ficha [`ofertas-contacto`](Evidencia/ofertas-contacto.md):** se puede reportar desde que existe la solicitud, sin esperar a que se acepte. El texto siguiente se conserva como registro de P9.
 
 | Control | Cómo se comprueba | Local | CI | Evidencia |
 |---|---|---|---|---|

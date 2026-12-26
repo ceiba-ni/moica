@@ -45,8 +45,7 @@ export default function AccionDeSolicitud({
     return (
       <div className={propios.confirmacion}>
         <p className={estilos.aviso} role="status">
-          Inicia sesión para enviar una solicitud. Los contactos siguen ocultos hasta que el
-          prestador acepte.
+          Iniciá sesión para enviar una solicitud y recibir una oferta. Enviarla no te compromete.
         </p>
         <Link className={`${estilos.boton} ${propios.enlaceBoton}`} to={rutaDeInicioSesion()}>
           Iniciar sesión para solicitar
@@ -82,8 +81,8 @@ export default function AccionDeSolicitud({
   return (
     <div className={propios.confirmacion}>
       <p className={estilos.aviso} role="status">
-        Este prestador está disponible. Si acepta tu solicitud, se abrirá el chat y verás sus medios
-        de contacto.
+        Este prestador está disponible. Contale tu caso y te responde con una oferta: solo se
+        contrata cuando la aceptás, así que podés pedirles a varios y comparar.
       </p>
       <Link
         className={`${estilos.boton} ${propios.enlaceBoton}`}

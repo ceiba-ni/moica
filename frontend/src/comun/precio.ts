@@ -18,6 +18,16 @@ export const UNIDADES_DE_PRECIO = [
 ] as const;
 export type UnidadPrecio = (typeof UNIDADES_DE_PRECIO)[number];
 
+/** Las unidades como se ofrecen en un selector, al publicar y al ofertar. */
+export const UNIDADES_PARA_ELEGIR = [
+  { valor: 'TRABAJO', etiqueta: 'Por trabajo' },
+  { valor: 'HORA', etiqueta: 'Por hora' },
+  { valor: 'DIA', etiqueta: 'Por día' },
+  { valor: 'UNIDAD', etiqueta: 'Por unidad' },
+  { valor: 'METRO_CUADRADO', etiqueta: 'Por metro cuadrado (m²)' },
+  { valor: 'OTRA', etiqueta: 'Otra' },
+] as const;
+
 /** El mismo tope que la API y la columna `unidad_personalizada`. */
 export const MAXIMO_DE_UNIDAD = 30;
 
@@ -30,6 +40,23 @@ export interface PrecioPublicado {
   unidadPersonalizada: string | null;
   /** `null` en una `REFERENCIA`: nadie lo indicó. */
   precioNegociable: boolean | null;
+}
+
+/** Solo los datos del precio, para guardar qué tenía delante quien envía una solicitud. */
+export function soloPrecio(origen: PrecioPublicado): PrecioPublicado {
+  return {
+    precioReferencia: origen.precioReferencia,
+    moneda: origen.moneda,
+    modalidadPrecio: origen.modalidadPrecio,
+    unidadPrecio: origen.unidadPrecio,
+    unidadPersonalizada: origen.unidadPersonalizada,
+    precioNegociable: origen.precioNegociable,
+  };
+}
+
+/** C$800 fijo, desde C$800 y C$800 por hora no son el mismo precio. */
+export function esElMismoPrecio(uno: PrecioPublicado, otro: PrecioPublicado): boolean {
+  return JSON.stringify(soloPrecio(uno)) === JSON.stringify(soloPrecio(otro));
 }
 
 const SIMBOLOS: Record<PrecioPublicado['moneda'], string> = { NIO: 'C$' };
@@ -99,13 +126,20 @@ export function leerImporte(escrito: string): number | null {
   return importe > 0 ? importe : null;
 }
 
-/** «C$500», «C$499.99» o «C$1,000»: los centavos aparecen solo si existen. */
-export function importeVisible(importe: number, moneda: PrecioPublicado['moneda'] = 'NIO'): string {
-  const cifra = importe.toLocaleString('es-NI', {
-    minimumFractionDigits: Number.isInteger(importe) ? 0 : 2,
-    maximumFractionDigits: 2,
-  });
-  return `${SIMBOLOS[moneda]}${cifra}`;
+/**
+ * «C$500», «C$499.99» o «C$1,000»: los centavos aparecen solo si existen.
+ *
+ * Un total llega como texto decimal, porque puede tener más cifras de las que un `number` conserva:
+ * se muestra tal cual, sin convertirlo.
+ */
+export function importeVisible(
+  importe: number | string,
+  moneda: PrecioPublicado['moneda'] = 'NIO'
+): string {
+  const exacto = typeof importe === 'number' ? importe.toFixed(2) : importe;
+  const [entero = '0', centavos = '00'] = exacto.split('.');
+  const cifra = BigInt(entero).toLocaleString('es-NI');
+  return `${SIMBOLOS[moneda]}${cifra}${centavos === '00' ? '' : `.${centavos}`}`;
 }
 
 function nombreDeUnidad(precio: PrecioPublicado): string {
@@ -165,6 +199,24 @@ export function negociacionVisible(precio: PrecioPublicado): string | null {
     return null;
   }
   return precio.precioNegociable ? 'Precio negociable' : 'Precio no negociable';
+}
+
+/**
+ * El precio de antes y el de ahora, escritos para que se note qué cambió.
+ *
+ * Si cambió la preferencia de negociar se dice en los dos: con el mismo importe, «C$800 por
+ * trabajo» se leería dos veces igual.
+ */
+export function textosDelCambio(
+  antes: PrecioPublicado,
+  ahora: PrecioPublicado
+): { antes: string; ahora: string } {
+  if (antes.precioNegociable === ahora.precioNegociable) {
+    return { antes: precioVisible(antes), ahora: precioVisible(ahora) };
+  }
+  const conPreferencia = (precio: PrecioPublicado) =>
+    `${precioVisible(precio)} (${negociacionVisible(precio)?.toLowerCase() ?? 'sin indicar si se negocia'})`;
+  return { antes: conPreferencia(antes), ahora: conPreferencia(ahora) };
 }
 
 /** Solo un precio fijo por trabajo se puede comparar con un presupuesto total. */

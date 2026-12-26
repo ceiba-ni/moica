@@ -1,27 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ErrorDeApi } from '../../../comun/api';
+import { useIdUsuario } from '../../auth/hooks/useSesionActual';
 import { enviarReporte, obtenerEstadoDeReporte } from '../api';
 import type { ReporteAPresentar } from '../tipos';
 
-export function claveDeReporte(idSolicitud: number) {
-  return ['solicitud', 'reporte', idSolicitud] as const;
+export function claveDeReporte(idSolicitud: number, idUsuario: number | undefined) {
+  return ['solicitud', 'reporte', idSolicitud, idUsuario] as const;
 }
 
 /**
  * El estado del reporte de la sesión sobre una solicitud.
  *
- * `habilitado` es lo que decide si la consulta existe: en una solicitud que nunca llegó a
- * aceptarse no se pide nada, porque no hay nada que decidir.
- *
- * No lleva `refetchInterval`. Que la solicitud haya llegado a estar aceptada no deja de ser cierto,
- * y el caso propio solo aparece cuando esta misma persona lo abre, lo que ya invalida la clave.
+ * No lleva `refetchInterval`: el caso propio solo aparece cuando esta misma persona lo abre, lo que
+ * ya invalida la clave.
  */
-export function useReporte(idSolicitud: number, habilitado: boolean) {
+export function useReporte(idSolicitud: number) {
+  const idUsuario = useIdUsuario();
   return useQuery({
-    queryKey: claveDeReporte(idSolicitud),
+    queryKey: claveDeReporte(idSolicitud, idUsuario),
     queryFn: () => obtenerEstadoDeReporte(idSolicitud),
-    enabled: habilitado,
+    enabled: idUsuario !== undefined,
     retry: false,
     staleTime: 5 * 60_000,
   });
@@ -34,14 +33,14 @@ export function useReporte(idSolicitud: number, habilitado: boolean) {
  * ninguna reputación, así que invalidar más caché haría recargar pantallas que no cambiaron.
  *
  * Un conflicto se invalida igual que un acierto. Un 409 significa que el servidor sabe algo que
- * esta pantalla ya no: que el caso existe —lo abrió otra pestaña o un envío anterior— o que la
- * solicitud dejó de admitir el reporte. Sin volver a preguntar, la caché seguiría ofreciendo un
+ * esta pantalla no: que el caso ya existe, porque lo abrió otra pestaña o un envío anterior. Sin volver a preguntar, la caché seguiría ofreciendo un
  * formulario que ya no puede funcionar hasta que venciera `staleTime`.
  */
 export function useEnvioDeReporte(idSolicitud: number) {
+  const idUsuario = useIdUsuario();
   const cliente = useQueryClient();
   const volverAPedirElEstado = () =>
-    void cliente.invalidateQueries({ queryKey: claveDeReporte(idSolicitud) });
+    void cliente.invalidateQueries({ queryKey: claveDeReporte(idSolicitud, idUsuario) });
 
   return useMutation({
     mutationFn: (reporte: ReporteAPresentar) => enviarReporte(idSolicitud, reporte),

@@ -37,7 +37,7 @@
 % ====================
 % LÍMITE DEL SISTEMA
 % ====================
-\draw[system] (1.5, -31) rectangle (24.5, 28.5);
+\draw[system] (1.5, -36) rectangle (24.5, 28.5);
 \node[below right, font=\Large\bfseries\sffamily, text=black!70] at (2.5, 28) {MOICA - MVP};
 
 % ====================
@@ -45,7 +45,7 @@
 % ====================
 \node[actor] (V) at (-2, 22.5) {Visitante};
 \node[actor] (C) at (-2, 11) {Cliente};
-\node[actor] (P) at (-2, -14) {Prestador};
+\node[actor] (P) at (-2, -19) {Prestador};
 \node[actor] (A) at (29, -1.5) {Administrador};
 
 % Herencia de actores
@@ -69,8 +69,8 @@
 \node[usecase] (UC_CamCla) at (13, 24) {Cambiar contraseña};
 \node[usecase] (UC_Cerrar) at (13, 21.5) {Cerrar sesión};
 
-\node[usecase] (UC_ConEx) at (7, 16) {Acceder a contactos\\externos del prestador\\(solicitud aceptada)};
-\node[usecase] (UC_Cha) at (7, 13.5) {Conversar por chat\\(solicitud aceptada)};
+\node[usecase] (UC_ConEx) at (7, 16) {Acceder a contactos\\externos (contratado o\\según el prestador)};
+\node[usecase] (UC_Cha) at (7, 13.5) {Conversar por chat\\(contratado o contacto\\autorizado)};
 \node[usecase] (UC_Conf2FA) at (7, 11) {Configurar segundo\\factor (TOTP)};
 \node[usecase] (UC_Env) at (7, 8.5) {Enviar solicitud\\de servicio};
 \node[usecase] (UC_Can) at (7, 6) {Cancelar solicitud};
@@ -78,17 +78,21 @@
 \node[usecase] (UC_Rep) at (7, 1) {Reportar a la contraparte\\(abre caso de moderación)};
 \node[usecase] (UC_EstRep) at (7, -1.5) {Consultar estado\\de su reporte};
 
-\node[usecase] (UC_GP) at (7, -4) {Gestionar perfil\\profesional};
-\node[usecase] (UC_Cont) at (7, -6.5) {Gestionar medios\\de contacto};
-\node[usecase] (UC_GS) at (7, -9) {Administrar servicios\\(Activar/Desactivar)};
-\node[usecase] (UC_GPo) at (7, -11.5) {Gestionar portafolio};
-\node[usecase] (UC_Disp) at (7, -14) {Cambiar disponibilidad\\(Disponible / No Disp.)};
-\node[usecase] (UC_AR) at (7, -16.5) {Gestionar solicitudes\\(Aceptar/Rechazar)};
-\node[usecase] (UC_RepCli) at (7, -19) {Consultar reputación\\del cliente};
-\node[usecase] (UC_Comp) at (7, -21.5) {Marcar solicitud\\como completada};
-\node[usecase] (UC_CalC) at (7, -24) {Calificar al cliente\\(solicitud completada)};
-\node[usecase] (UC_SolV) at (7, -26.5) {Solicitar verificación\\(Básica / Profesional)};
-\node[usecase] (UC_EstV) at (7, -29) {Consultar estado de\\su verificación};
+% De las dos partes de una solicitud: el prestador los hereda del cliente
+\node[usecase] (UC_Neg) at (7, -4) {Negociar oferta\\(Proponer / Aceptar /\\Rechazar)};
+\node[usecase] (UC_Per) at (7, -6.5) {Pedir o autorizar\\contacto antes\\de contratar};
+
+\node[usecase] (UC_GP) at (7, -9) {Gestionar perfil\\profesional};
+\node[usecase] (UC_Cont) at (7, -11.5) {Gestionar medios\\de contacto y quién\\los ve};
+\node[usecase] (UC_GS) at (7, -14) {Administrar servicios\\(Activar/Desactivar)};
+\node[usecase] (UC_GPo) at (7, -16.5) {Gestionar portafolio};
+\node[usecase] (UC_Disp) at (7, -19) {Cambiar disponibilidad\\(Disponible / No Disp.)};
+\node[usecase] (UC_AR) at (7, -21.5) {Rechazar solicitud\\recibida};
+\node[usecase] (UC_RepCli) at (7, -24) {Consultar reputación\\del cliente};
+\node[usecase] (UC_Comp) at (7, -26.5) {Marcar solicitud\\como completada};
+\node[usecase] (UC_CalC) at (7, -29) {Calificar al cliente\\(solicitud completada)};
+\node[usecase] (UC_SolV) at (7, -31.5) {Solicitar verificación\\(Básica / Profesional)};
+\node[usecase] (UC_EstV) at (7, -34) {Consultar estado de\\su verificación};
 
 % --- Columna Derecha (Administrador) ---
 \node[usecase] (UC_Adm) at (19, 21.5) {Acceder al área\\administrativa /admin};
@@ -128,6 +132,9 @@
 \draw[assoc] (C) -- (UC_CalP);
 \draw[assoc] (C) -- (UC_Rep);
 \draw[assoc] (C) -- (UC_EstRep);
+% Negociación y contacto previo: se baja por el lateral para no cruzar los casos de uso
+\draw[assoc, rounded corners=10pt] (C) -- (3.2, 11) |- (UC_Neg.west);
+\draw[assoc, rounded corners=10pt] (C) -- (3.2, 11) |- (UC_Per.west);
 % Cuenta: ruta ortogonal por el hueco que queda entre «Explorar servicios» y
 % «Consultar portafolio», para no atravesar ningún caso de uso.
 \coordinate (Cuenta1) at (3.2, 22.75);
@@ -178,7 +185,7 @@
 
 % Calificar (al cliente y al prestador), conversar y acceder a contactos no
 % extienden ni incluyen otro caso de uso: son casos independientes cuya
-% precondición (solicitud aceptada o completada) se indica en su texto. Lo mismo
+% precondición (contratación, permiso o servicio completado) se indica en su texto. Lo mismo
 % ocurre con «Aprobar o rechazar verificación», que exige haber tomado antes la
 % solicitud, y con «Revocar verificación», que no lo exige.
 

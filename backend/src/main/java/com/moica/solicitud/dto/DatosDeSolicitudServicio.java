@@ -1,7 +1,7 @@
 package com.moica.solicitud.dto;
 
+import com.moica.servicio.dto.DatosDePrecio;
 import com.moica.solicitud.entity.EstadoSolicitud;
-import com.moica.solicitud.entity.SolicitudServicio;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -9,10 +9,18 @@ import java.util.List;
 /**
  * Detalle de una solicitud para sus dos participantes.
  *
- * <p>Incluye la ubicación escrita y el historial cronológico. No lleva correos, contactos externos,
- * documentos ni secretos: los contactos que revela la aceptación viajan por su propia superficie
- * autorizada, {@code GET /api/solicitudes/{id}/contactos}, y no por aquí. El historial es además lo
- * que permite saber si la solicitud llegó a estar aceptada y, por tanto, si tiene hilo.
+ * <p>Incluye la ubicación escrita, el historial y lo que hay en juego: precio visto, precio
+ * publicado hoy, oferta, petición de contacto y acuerdo. No lleva correos, contactos externos,
+ * documentos ni secretos: los contactos viajan por su propia superficie autorizada, {@code GET
+ * /api/solicitudes/{id}/contactos}.
+ *
+ * @param precioVisto el precio al enviar; nulo si no se registró (anteriores a {@code V44})
+ * @param precioVigente el precio publicado ahora
+ * @param precioCambio si ambos se conocen y difieren
+ * @param oferta la última revisión, o nulo si nadie ofertó
+ * @param acuerdo lo que se contrató; nulo sin contratar y en las contratadas antes de {@code V45}
+ * @param peticionContacto la última petición de conversar antes de contratar, o nulo
+ * @param puedePedirContacto si quien consulta puede pedirla ahora
  */
 public record DatosDeSolicitudServicio(
     Long idSolicitudServicio,
@@ -31,38 +39,18 @@ public record DatosDeSolicitudServicio(
     EstadoSolicitud estadoActual,
     OffsetDateTime fechaCreacion,
     OffsetDateTime fechaActualizacion,
+    DatosDePrecio precioVisto,
+    DatosDePrecio precioVigente,
+    boolean precioCambio,
+    DatosDeOferta oferta,
+    DatosDeAcuerdo acuerdo,
+    DatosDePeticionContacto peticionContacto,
+    boolean puedePedirContacto,
+    boolean tieneChat,
+    boolean admiteMensajes,
     List<DatosDeCambioEstadoSolicitud> historial) {
 
   public DatosDeSolicitudServicio {
     historial = List.copyOf(historial);
-  }
-
-  public static DatosDeSolicitudServicio de(
-      SolicitudServicio solicitud,
-      String nombreServicio,
-      String nombreCliente,
-      Long idPrestador,
-      String nombrePublicoPrestador,
-      String nombreMunicipio,
-      String nombreDepartamento,
-      List<DatosDeCambioEstadoSolicitud> historial) {
-    return new DatosDeSolicitudServicio(
-        solicitud.getIdSolicitudServicio(),
-        solicitud.getIdServicioPublicado(),
-        nombreServicio,
-        solicitud.getIdCliente(),
-        nombreCliente,
-        idPrestador,
-        nombrePublicoPrestador,
-        solicitud.getIdMunicipio(),
-        nombreMunicipio,
-        nombreDepartamento,
-        solicitud.getDescripcionNecesidad(),
-        solicitud.getIndicacionUbicacion(),
-        solicitud.getFechaPreferida(),
-        solicitud.getEstadoActual(),
-        solicitud.getFechaCreacion(),
-        solicitud.getFechaActualizacion(),
-        historial);
   }
 }

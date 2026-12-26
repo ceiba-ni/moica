@@ -24,6 +24,7 @@ import {
 } from '../../solicitud/hooks/useSolicitudes';
 import {
   conversacionesDeBandeja,
+  esperaTuRespuesta,
   fechaVisible,
   nombreDelEstado,
 } from '../../solicitud/presentacion';
@@ -104,8 +105,8 @@ export default function PanelUsuario() {
   const tareas = useMemo(
     () =>
       tareasProximas({
-        pendientesRecibidas: (recibidas.data ?? []).filter(
-          (solicitud) => solicitud.estadoActual === 'PENDIENTE'
+        pendientesRecibidas: (recibidas.data ?? []).filter((solicitud) =>
+          esperaTuRespuesta(solicitud, usuario?.idUsuario)
         ).length,
         perfil: perfil.isLoading ? undefined : (perfil.data ?? null),
         cantidadDeServicios: servicios.data?.length ?? 0,
@@ -114,7 +115,7 @@ export default function PanelUsuario() {
         destinoPerfil: RUTA_PRESTADOR,
         destinoNuevoServicio: RUTA_NUEVO_SERVICIO,
       }),
-    [recibidas.data, perfil.isLoading, perfil.data, servicios.data]
+    [recibidas.data, usuario?.idUsuario, perfil.isLoading, perfil.data, servicios.data]
   );
 
   if (perfil.isLoading) {

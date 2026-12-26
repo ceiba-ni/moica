@@ -177,7 +177,8 @@ public abstract class EscenarioDeMedidas extends EscenarioDeRevisionDeCasos {
   protected long otroCasoProcedenteDe(NavegadorDePrueba admin, String correoDelAdmin) {
     NavegadorDePrueba otroCliente = cuentaAutenticada(CORREO_TERCERO);
     long idSolicitud = idDeSolicitud(enviarSolicitud(otroCliente, idServicio));
-    assertThat(aceptar(navegador, idSolicitud).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(contratar(navegador, otroCliente, idSolicitud).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
 
     HttpResponse<String> reporte = reportar(otroCliente, idSolicitud);
     assertThat(reporte.statusCode()).isEqualTo(HttpStatus.CREATED.value());

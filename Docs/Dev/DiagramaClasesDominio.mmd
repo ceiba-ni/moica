@@ -88,8 +88,10 @@ classDiagram
         +String descripcionCobertura
         +EstadoDisponibilidad disponibilidad
         +NivelVerificacionPrestador nivelVerificacion
+        +VisibilidadContactos visibilidadContactos
         +actualizar()
         +cambiarDisponibilidad(EstadoDisponibilidad)
+        +cambiarVisibilidadContactos(VisibilidadContactos)
         +cambiarUrlImagenPerfil(String)
         +proyectarNivelVerificacion(NivelVerificacionPrestador)
     }
@@ -191,6 +193,7 @@ classDiagram
         +String descripcionNecesidad
         +String indicacionUbicacion
         +LocalDate fechaPreferida
+        +PrecioDeServicio precioVisto
         +EstadoSolicitud estadoActual
         +cambiarEstado(EstadoSolicitud)
     }
@@ -202,6 +205,50 @@ classDiagram
         +boolean porRevocacionBasica
         +String motivo
         +OffsetDateTime fechaCambio
+    }
+
+    class CondicionesDeServicio {
+        <<value object>>
+        +BigDecimal importe
+        +Moneda moneda
+        +UnidadPrecio unidad
+        +String unidadPersonalizada
+        +BigDecimal cantidad
+        +String alcance
+        +OffsetDateTime fechaServicio
+        +total() BigDecimal
+    }
+
+    class OfertaSolicitud {
+        +int revision
+        +int revisionDeLaOtraParte
+        +EstadoOferta estado
+        +CondicionesDeServicio condiciones
+        +OffsetDateTime fechaPropuesta
+        +OffsetDateTime fechaRespuesta
+        +proponer(Usuario autor, CondicionesDeServicio)
+        +responder(EstadoOferta)
+        +ultimaRevisionDeLaContraparteDe(Usuario) int
+    }
+
+    class PeticionContacto {
+        +Long id
+        +EstadoPeticionContacto estado
+        +OffsetDateTime fechaPeticion
+        +OffsetDateTime fechaRespuesta
+        +Integer revisionAlResponder
+        +responder(EstadoPeticionContacto, int revisionDeOferta)
+    }
+
+    class AcuerdoServicio {
+        +Long id
+        +int numero
+        +int revisionAceptada
+        +String nombreServicio
+        +CondicionesDeServicio condiciones
+        +OffsetDateTime fechaPropuesta
+        +OffsetDateTime fechaAceptacion
+        +primero(SolicitudServicio, OfertaSolicitud, Usuario aceptante)$ AcuerdoServicio
     }
 
     %% ==========================================
@@ -376,6 +423,26 @@ classDiagram
         COMPLETADA
     }
 
+    class VisibilidadContactos {
+        <<enumeration>>
+        TRAS_CONTRATAR
+        SIEMPRE
+    }
+
+    class EstadoOferta {
+        <<enumeration>>
+        VIGENTE
+        RECHAZADA
+        ACEPTADA
+    }
+
+    class EstadoPeticionContacto {
+        <<enumeration>>
+        PENDIENTE
+        AUTORIZADA
+        RECHAZADA
+    }
+
     class RolCalificado {
         <<enumeration>>
         CLIENTE
@@ -466,6 +533,15 @@ classDiagram
     ServicioPublicado "1" <-- "0..*" SolicitudServicio : solicita
     SolicitudServicio "1" *-- "1..*" CambioEstadoSolicitud : registra
     Usuario "1" --> "0..*" CambioEstadoSolicitud : ejecuta
+    SolicitudServicio "1" *-- "0..1" OfertaSolicitud : negocia
+    Usuario "1" --> "0..*" OfertaSolicitud : propone
+    SolicitudServicio "1" *-- "0..*" PeticionContacto : aclara
+    Usuario "1" --> "0..*" PeticionContacto : pide
+    SolicitudServicio "1" *-- "0..*" AcuerdoServicio : contrata
+    Usuario "1" --> "0..*" AcuerdoServicio : es cliente en
+    Usuario "1" --> "0..*" AcuerdoServicio : es prestador en
+    OfertaSolicitud "1" *-- "1" CondicionesDeServicio : propone
+    AcuerdoServicio "1" *-- "1" CondicionesDeServicio : fija
 
     %% ==========================================
     %% Relaciones — Comunicación

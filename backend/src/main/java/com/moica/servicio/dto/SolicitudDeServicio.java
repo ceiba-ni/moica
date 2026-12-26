@@ -54,7 +54,8 @@ public record SolicitudDeServicio(
     return (valor == null) ? null : valor.strip();
   }
 
-  private static String unaLinea(String valor) {
+  /** Un nombre de unidad en una sola línea, o nulo si no dice nada. */
+  public static String unaLinea(String valor) {
     String limpio = (valor == null) ? "" : INVISIBLES.matcher(valor).replaceAll(" ").strip();
     return limpio.isEmpty() ? null : limpio;
   }

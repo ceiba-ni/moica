@@ -328,6 +328,21 @@
   gap: var(--gap-sm);
 }
 
+.grupoDeVisibilidad {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-xs);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.grupoDeVisibilidad legend {
+  margin-bottom: var(--gap-xs);
+  padding: 0;
+}
+
 .opcionDeTipo {
   display: flex;
   align-items: center;
@@ -346,6 +361,10 @@
 .opcionDeTipo:has(input:checked) {
   border-color: var(--color-primary-500);
   background-color: var(--color-primary-50);
+}
+
+.opcionDeTipo:has(input:checked) .pista {
+  color: var(--color-neutral-800);
 }
 
 .opcionDeTipo input {

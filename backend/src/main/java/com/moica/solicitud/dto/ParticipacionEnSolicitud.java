@@ -3,25 +3,28 @@ package com.moica.solicitud.dto;
 import com.moica.solicitud.entity.EstadoSolicitud;
 
 /**
- * Quiénes participan en una solicitud y en qué condición está su hilo.
+ * Quiénes participan en una solicitud y qué permite hoy a cada uno.
  *
- * <p>Existe para que la regla «quién es cliente, quién es prestador, si la solicitud llegó a estar
- * aceptada y si todavía admite mensajes» se resuelva **una sola vez**, en la capacidad que es dueña
- * del estado, y no se reescriba en cada superficie que la necesite.
+ * <p>Existe para que esas reglas se resuelvan **una sola vez**, en la capacidad que es dueña del
+ * estado. Cada permiso tiene su método: conversar, ver los medios externos y contratar son
+ * decisiones independientes, y autorizar una no concede las demás. Reportar no aparece porque basta
+ * con participar.
  *
  * <p>{@code llegoAAceptada} no se deduce del estado vigente: una solicitud {@code CANCELADA} puede
- * venir de {@code PENDIENTE} —y entonces nunca hubo hilo— o de {@code ACEPTADA}, y en ese caso el
- * historial queda visible en solo lectura. La diferencia solo la conoce {@code
- * CambioEstadoSolicitud}.
+ * venir de {@code PENDIENTE} —y entonces nunca se contrató— o de {@code ACEPTADA}. La diferencia
+ * solo la conoce {@code CambioEstadoSolicitud}.
  *
  * @param idPrestador el prestador destinatario, resuelto desde el servicio publicado
+ * @param llegoAAceptada si alguna vez se contrató
+ * @param contactoAutorizado si la contraparte autorizó conversar antes de contratar
  */
 public record ParticipacionEnSolicitud(
     Long idSolicitudServicio,
     Long idCliente,
     Long idPrestador,
     EstadoSolicitud estadoActual,
-    boolean llegoAAceptada) {
+    boolean llegoAAceptada,
+    boolean contactoAutorizado) {
 
   public boolean esCliente(Long idUsuario) {
     return idCliente.equals(idUsuario);
@@ -31,13 +34,19 @@ public record ParticipacionEnSolicitud(
     return idPrestador.equals(idUsuario);
   }
 
-  /**
-   * Si el hilo admite mensajes nuevos.
-   *
-   * <p>Solo mientras el compromiso sigue vivo. Cancelar o completar lo deja en solo lectura, y eso
-   * es definitivo: ninguno de los dos estados se reabre.
-   */
+  /** Si hay hilo que leer. Una vez abierto, cerrar la solicitud no lo esconde. */
+  public boolean tieneChat() {
+    return llegoAAceptada || contactoAutorizado;
+  }
+
+  /** Si el hilo admite mensajes nuevos: solo mientras la solicitud sigue abierta. */
   public boolean admiteMensajesNuevos() {
-    return estadoActual == EstadoSolicitud.ACEPTADA;
+    return estadoActual == EstadoSolicitud.ACEPTADA
+        || (estadoActual == EstadoSolicitud.PENDIENTE && contactoAutorizado);
+  }
+
+  /** Los medios externos se revelan por contratar, nunca por haber autorizado el chat. */
+  public boolean revelaContactos() {
+    return llegoAAceptada;
   }
 }
