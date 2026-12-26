@@ -52,9 +52,9 @@ La rama incluye `develop` con la navegación por perfil (#154) y el catálogo co
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/capacidades/solicitud/componentes/NegociacionDeSolicitud.test.tsx` › `contrata solo tras confirmar y muestra el acuerdo con su horario`
 - **Origen:** ejecutada
-- **Revisión probada:** 513f900d74616f91ce375e9c2fb55cd308a1b124
-- **Entorno:** Windows, Node 22, tres procesos
-- **Resultado observado:** 721 de 721 pruebas en 63 archivos. Formato, lint, tipos y build correctos.
+- **Revisión probada:** 45ab62804cc7b66f7c16f514e696b10ce426932e
+- **Entorno:** Windows, Node 22, cuatro procesos
+- **Resultado observado:** 739 de 739 pruebas en 64 archivos. Formato, lint, tipos y build correctos.
 - **Evidencia:** La negociación cubre precio visto y vigente, cambio que solo toca la preferencia, total de 19 cifras, oferta sin chat, tarifa sin total, confirmación, oferta que cambia mientras se decide, rechazos, reintento tras un error y cuenta restringida. `cambioDeCuenta.test.tsx` retiene respuestas y cambia de cuenta: ni datos ni efectos alcanzan a la siguiente.
 
 ### C3 · Precio, acuerdo, contacto previo y privacidad por la API
@@ -102,7 +102,7 @@ La rama incluye `develop` con la navegación por perfil (#154) y el catálogo co
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/marketplace.spec.ts` › `Recorrido principal del marketplace`
 - **Origen:** ejecutada
-- **Revisión probada:** 513f900d74616f91ce375e9c2fb55cd308a1b124
+- **Revisión probada:** 45ab62804cc7b66f7c16f514e696b10ce426932e
 - **Entorno:** Compose aislado con base nueva, Chromium
 - **Resultado observado:** 47 de 47 recorridos, incluidos los de navegación y catálogo.
 - **Evidencia:** Incluye contacto previo sin revelar medios, C$800, C$700 y C$750, acuerdo, mensaje sin conexión, cierre, calificación y reporte.
@@ -136,7 +136,7 @@ La rama incluye `develop` con la navegación por perfil (#154) y el catálogo co
 - **Origen:** ejecutada
 - **Revisión probada:** 513f900d74616f91ce375e9c2fb55cd308a1b124
 - **Entorno:** Windows, JDK 21, PostgreSQL 18 en Testcontainers; Spotless y SpotBugs sin hallazgos
-- **Resultado observado:** Pasan las 33 pruebas de la clase, las 48 de `ConcurrenciaDeSolicitudIT` y las 3 de `OfertaSolicitudTest`. Con la regla de `53ed21b`, que aceptaba cualquier revisión, fallan 6 casos: los dos sentidos, el prestador rechazado sin oferta previa, ambos rechazados, los cambios propios sucesivos y la carrera entre insistir y la oferta propia.
+- **Resultado observado:** Pasan las 33 pruebas de la clase, las 48 de `ConcurrenciaDeSolicitudIT` y las 3 de `OfertaSolicitudTest`. Con la regla de `53ed21b`, que aceptaba cualquier revisión, la misma ejecución termina con 5 fallos y 1 error. Los 5 son comprobaciones de la regla que no se cumplen: los dos sentidos, el prestador rechazado sin oferta previa, ambos rechazados y los cambios propios sucesivos. El error es de otra clase: en la carrera entre insistir y la oferta propia, el lector de la prueba busca el código de un rechazo en una respuesta que no lo trae y se interrumpe antes de comprobar nada.
 - **Evidencia:** Quien recibió el rechazo solo puede insistir después de una oferta de la otra persona posterior a ese rechazo. Una contraoferta anterior, tres cambios propios seguidos, hasta C$90,000, y que le rechacen la oferta no lo habilitan. Un cambio propio tampoco le quita el permiso ya devuelto, y otro rechazo vuelve a cerrar. Quien rechazó puede pedirlo siempre y contratar abre el chat. Con la solicitud retenida, oferta y rechazo se ordenan: solo reabre la oferta confirmada después. Cada comprobación mira el dato que recibe la interfaz y la respuesta 409 del servidor.
 
 ### C11 · Foco al contratar y al fallar
@@ -144,7 +144,7 @@ La rama incluye `develop` con la navegación por perfil (#154) y el catálogo co
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/marketplace.spec.ts` › `Recorrido principal del marketplace` › `tras un rechazo solo reabre la contraoferta, y contratar lleva el foco al acuerdo`
 - **Origen:** ejecutada
-- **Revisión probada:** 513f900d74616f91ce375e9c2fb55cd308a1b124
+- **Revisión probada:** 45ab62804cc7b66f7c16f514e696b10ce426932e
 - **Entorno:** Compose aislado con base nueva, Chromium, solo teclado
 - **Resultado observado:** Pasa. En `53ed21b`, el mismo recorrido dejaba el foco en `body` tanto al contratar como al fallar. En `NegociacionDeSolicitud.test.tsx`, quitar el aviso de contratación hace fallar dos pruebas.
 - **Evidencia:** Tras «Sí, contratar» el foco queda en el título «Acuerdo», visible y con contorno, y Tab sigue en el mensaje. Con un error de red el foco se queda en el botón y se puede reintentar. Abrir un acuerdo, recargar o que contrate la otra persona no lo mueven. axe no encuentra problemas en la sección. Capturas comparativas en teléfono, tableta y escritorio adjuntas en el PR.
@@ -154,7 +154,17 @@ La rama incluye `develop` con la navegación por perfil (#154) y el catálogo co
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/capacidades/accesoPrincipal.transitorios.test.tsx` › `la respuesta tardía del perfil anterior no le da su panel a la cuenta nueva`
 - **Origen:** ejecutada
-- **Revisión probada:** 513f900d74616f91ce375e9c2fb55cd308a1b124
+- **Revisión probada:** 45ab62804cc7b66f7c16f514e696b10ce426932e
 - **Entorno:** Windows, Node 22
-- **Resultado observado:** Pasa junto con las otras 52 pruebas de acceso principal, foco y navegación, dentro de las 721.
+- **Resultado observado:** Pasa junto con las otras 52 pruebas de acceso principal, foco y navegación, dentro de las 739.
 - **Evidencia:** La cuenta 1 pide su perfil y, antes de la respuesta, la sesión pasa a la cuenta 2, sin perfil. Al llegar la respuesta tardía, la cuenta 2 sigue viendo «Explorar servicios» y no «Ir a mi panel». Lo protegen dos defensas: la clave por cuenta y la limpieza al cambiar de sesión; por eso la prueba sigue pasando si se retira solo la clave. Una sesión con el segundo factor pendiente no pide el perfil.
+
+### C13 · Una sola orden a la vez por solicitud
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/solicitud/componentes/OrdenesDeSolicitud.test.tsx` › `mientras contrata no se abre la cancelación, y si falla vuelve a estar disponible`
+- **Origen:** ejecutada
+- **Revisión probada:** 45ab62804cc7b66f7c16f514e696b10ce426932e
+- **Entorno:** Windows, Node 22; aparte, Chromium con el build de producción y respuestas simuladas
+- **Resultado observado:** 18 de 18. Con el código de `b8a8e1f` no pasa ninguna: 14 por el comportamiento y 4 porque leen un dato que entonces no existía. En Chromium, un doble clic sin pausa enviaba dos peticiones en 25 de 25 intentos; ahora, una en los 40 de la misma matriz.
+- **Evidencia:** Contratar, ofertar, rechazar la oferta o la solicitud, cancelar con o sin motivo, completar, pedir conversar y responder la petición envían una sola petición aunque se repitan con doble clic, Enter o Espacio. Mientras una espera, ninguna otra de esa solicitud sale, aunque su pregunta ya estuviera abierta, y «Volver» queda bloqueado. Si falla, se puede reintentar. Otra solicitud, otra cuenta y una sesión nueva no quedan bloqueadas; salir de la pantalla y volver no la libera antes de tiempo. Con el servidor real, dos Enter seguidos en «Sí, contratar» envían una sola aceptación (C11).
