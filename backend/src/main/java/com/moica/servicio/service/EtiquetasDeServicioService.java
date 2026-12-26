@@ -32,6 +32,8 @@ public class EtiquetasDeServicioService {
   /** Con una sola letra casi todo coincide y la lista no ayuda a nadie. */
   private static final int MINIMO_PARA_SUGERIR = 2;
 
+  private static final int MINIMO_EN_MEDIO = 3;
+
   private final EtiquetaServicioPublicadoRepository etiquetas;
   private final EquivalenciasDeEtiquetasService equivalencias;
 
@@ -126,6 +128,11 @@ public class EtiquetasDeServicioService {
     if (clave.length() < MINIMO_PARA_SUGERIR) {
       return List.of();
     }
-    return etiquetas.sugerir(clave, PRESTADORES_PARA_SUGERIR, MAXIMO_DE_SUGERENCIAS);
+    // Lo escrito se busca tal cual: sus % y _ no son comodines.
+    String literal = clave.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    // Dos letras en medio de una palabra coinciden con casi todo: solo cuentan al empezarla.
+    String dentro = (clave.length() < MINIMO_EN_MEDIO ? "% " : "%") + literal + "%";
+    return etiquetas.sugerir(
+        clave, literal + "%", dentro, PRESTADORES_PARA_SUGERIR, MAXIMO_DE_SUGERENCIAS);
   }
 }

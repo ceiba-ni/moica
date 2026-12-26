@@ -39,6 +39,13 @@ CREATE TABLE etiqueta_servicio_publicado (
 CREATE INDEX ix_etiqueta_servicio_publicado_clave
     ON etiqueta_servicio_publicado (clave, id_servicio_publicado);
 
+-- Las sugerencias tambien buscan dentro del termino, y un indice normal solo sirve para el
+-- comienzo. Con trigramas se leen las coincidencias y no la tabla entera.
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+CREATE INDEX ix_etiqueta_servicio_publicado_clave_trgm
+    ON etiqueta_servicio_publicado USING GIN (clave gin_trgm_ops);
+
 CREATE TABLE etiqueta_conocida (
     clave VARCHAR(120) NOT NULL,
     nombre VARCHAR(40) NOT NULL,

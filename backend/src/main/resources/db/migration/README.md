@@ -44,7 +44,7 @@ Los rangos evitan que dos ramas elijan el mismo número de versión.
 
 | Rango | Contenido |
 |---|---|
-| `V1`–`V9` | Extensiones, dominios y base común (sin uso: la única extensión, `btree_gist`, la crea `V51`, que es la migración que la necesita) |
+| `V1`–`V9` | Extensiones, dominios y base común (sin uso: cada extensión la crea la migración que la necesita, `btree_gist` en `V51` y `pg_trgm` en `V34`) |
 | `V10`–`V19` | Identidad, autenticación y sesiones |
 | `V20`–`V29` | Territorio, perfiles y portafolio |
 | `V30`–`V39` | Verificación de prestadores, archivos privados, servicios y catálogos |
@@ -71,7 +71,7 @@ adelantado un rango que todavía no hace falta.
 | `V31__crear_categorias_y_servicios_publicados.sql` | P5 | Tablas `categoria_servicio`, `subcategoria_servicio`, `servicio_publicado` e `imagen_servicio_publicado`, con dominio `ACTIVO`/`INACTIVO`, precio opcional `numeric(12,2)` y los índices de propiedad, listado y filtros públicos |
 | `V32__distinguir_modalidad_unidad_y_moneda_del_precio.sql` | #116 | Agrega a `servicio_publicado` `moneda` (`NIO`), `modalidad_precio` (`FIJO`/`DESDE`), `unidad_precio`, `unidad_personalizada` y `precio_negociable`, con sus `CHECK` y la coherencia entre ellos. No reescribe filas: sin modalidad, un importe nulo sigue siendo «A convenir» y uno presente sigue siendo una referencia. Ver «Volver atrás de `V32`» |
 | `V33__agregar_categoria_secundaria_del_servicio.sql` | #114 | `servicio_publicado.id_categoria_secundaria` opcional, con FK `RESTRICT` e índice. No reescribe filas |
-| `V34__crear_etiquetas_de_servicio.sql` | #115 | Tablas `etiqueta_servicio_publicado` —hasta cinco por servicio, con posición y clave únicas y FK `CASCADE`—, `etiqueta_conocida` y `equivalencia_etiqueta`, con sus índices de búsqueda. No toca ninguna fila existente |
+| `V34__crear_etiquetas_de_servicio.sql` | #115 | Tablas `etiqueta_servicio_publicado` —hasta cinco por servicio, con posición y clave únicas y FK `CASCADE`—, `etiqueta_conocida` y `equivalencia_etiqueta`, con sus índices de búsqueda, y la extensión `pg_trgm` idempotente para el de trigramas. No toca ninguna fila existente |
 | `V40__crear_solicitudes_e_historial_de_estados.sql` | P6 | Tablas `solicitud_servicio` y `cambio_estado_solicitud`, dominio `PENDIENTE`/`ACEPTADA`/`RECHAZADA`/`CANCELADA`/`COMPLETADA`, transición inicial con `estado_anterior` nulo e índices de bandeja, propiedad, estado e historial |
 | `V41__crear_mensajes_de_solicitud.sql` | P7 | Tabla `mensaje_solicitud`, con FK `RESTRICT` hacia `solicitud_servicio` y `usuario`, la restricción `ck_mensaje_solicitud_contenido` que rechaza un mensaje en blanco y el índice `ix_mensaje_solicitud_id_solicitud` para leer el hilo en orden estable. Sin tabla `conversacion` |
 | `V42__crear_calificaciones_de_usuario.sql` | P8 | Tabla `calificacion_usuario`, con FK `RESTRICT` hacia `solicitud_servicio` y dos veces hacia `usuario`, las restricciones `uq_calificacion_usuario_solicitud_calificador` y `uq_calificacion_usuario_solicitud_calificado` —una calificación emitida y una recibida por participante y solicitud—, `ck_calificacion_usuario_participantes`, `ck_calificacion_usuario_puntuacion` (1 a 5), el dominio `CLIENTE`/`PRESTADOR` y el índice `ix_calificacion_usuario_calificado_rol` que resuelve la reputación por persona y rol. Sin tabla `reputacion` |
@@ -97,6 +97,7 @@ una migración nueva. En un entorno de prueba, con los mismos pasos previos que 
 ```sql
 BEGIN;
 DROP TABLE etiqueta_servicio_publicado, equivalencia_etiqueta, etiqueta_conocida;
+DROP EXTENSION pg_trgm;
 DELETE FROM flyway_schema_history WHERE version IN ('34', '92');
 COMMIT;
 ```

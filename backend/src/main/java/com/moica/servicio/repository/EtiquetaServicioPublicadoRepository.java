@@ -49,67 +49,93 @@ public interface EtiquetaServicioPublicadoRepository
    *
    * <p>Orden: igual a lo escrito, empieza así, una de sus palabras empieza así, lo contiene. A
    * igual cercanía, más prestadores primero.
+   *
+   * <p>Los dos patrones deciden qué coincide y son los que usa el índice de trigramas de {@code
+   * V34}. Los términos conocidos son pocas filas y se resuelven aparte, con todas sus grafías; los
+   * demás forman cada uno su propio grupo. La grafía visible solo se busca para los elegidos.
+   *
+   * @param clave lo escrito, normalizado
+   * @param inicio patrón {@code LIKE} de lo que empieza así
+   * @param dentro patrón {@code LIKE} de lo que lo lleva en otra posición
    */
-  // ponytail: recorre las claves guardadas porque busca también dentro del término. Si la medición
-  // deja de ser aceptable, el paso siguiente es un índice de trigramas (pg_trgm) sobre `clave`.
   @Query(
       nativeQuery = true,
       value =
           """
-          WITH vistas AS (
-            SELECT clave FROM etiqueta_conocida
-            UNION SELECT clave FROM equivalencia_etiqueta
-            UNION SELECT clave FROM etiqueta_servicio_publicado
-          ), coincidencias AS (
-            SELECT COALESCE(eq.clave_canonica, cercanas.clave) AS grupo,
-                   min(cercanas.cercania) AS cercania
-            FROM (
-              SELECT clave,
-                     CASE
-                       WHEN clave = :clave THEN 0
-                       WHEN starts_with(clave, :clave) THEN 1
-                       WHEN strpos(clave, ' ' || :clave) > 0 THEN 2
-                       WHEN length(:clave) >= 3 AND strpos(clave, :clave) > 0 THEN 3
-                     END AS cercania
-              FROM vistas
-            ) AS cercanas
-            LEFT JOIN equivalencia_etiqueta eq ON eq.clave = cercanas.clave
-            WHERE cercanas.cercania IS NOT NULL
-            GROUP BY 1
-          ), claves AS (
-            SELECT grupo, grupo AS clave FROM coincidencias
-            UNION ALL
-            SELECT c.grupo, eq.clave
-            FROM coincidencias c
-            JOIN equivalencia_etiqueta eq ON eq.clave_canonica = c.grupo
-          ), usos AS (
-            SELECT claves.grupo, e.texto, s.id_prestador
-            FROM claves
-            JOIN etiqueta_servicio_publicado e ON e.clave = claves.clave
-            JOIN servicio_publicado s
-              ON s.id_servicio_publicado = e.id_servicio_publicado AND s.estado = 'ACTIVO'
-            JOIN perfil_prestador p
-              ON p.id_prestador = s.id_prestador
+          WITH visibles AS NOT MATERIALIZED (
+            SELECT s.id_servicio_publicado, s.id_prestador
+            FROM servicio_publicado s
+            JOIN perfil_prestador p ON p.id_prestador = s.id_prestador
+            JOIN usuario u ON u.id_usuario = s.id_prestador
+            WHERE s.estado = 'ACTIVO'
               AND p.disponibilidad = 'DISPONIBLE'
               AND p.nivel_verificacion <> 'SIN_VERIFICAR'
-            JOIN usuario u ON u.id_usuario = p.id_prestador AND u.estado_cuenta = 'ACTIVA'
-          ), popularidad AS (
-            SELECT grupo, count(DISTINCT id_prestador) AS prestadores FROM usos GROUP BY grupo
-          ), grafias AS (
-            SELECT DISTINCT ON (grupo) grupo, texto
-            FROM usos
-            GROUP BY grupo, texto
-            ORDER BY grupo, count(DISTINCT id_prestador) DESC, texto COLLATE "C"
+              AND u.estado_cuenta = 'ACTIVA'
+          ), conocidas AS (
+            SELECT COALESCE(eq.clave_canonica, v.clave) AS grupo,
+                   min(CASE WHEN v.clave = :clave THEN 0
+                            WHEN v.clave LIKE :inicio THEN 1
+                            WHEN strpos(v.clave, ' ' || :clave) > 0 THEN 2
+                            ELSE 3 END) AS cercania
+            FROM (
+              SELECT clave FROM etiqueta_conocida
+              UNION ALL SELECT clave FROM equivalencia_etiqueta
+            ) AS v
+            LEFT JOIN equivalencia_etiqueta eq ON eq.clave = v.clave
+            WHERE v.clave LIKE :inicio OR v.clave LIKE :dentro
+            GROUP BY 1
+          ), usos AS (
+            SELECT c.grupo, c.cercania, e.id_servicio_publicado
+            FROM conocidas c
+            JOIN etiqueta_servicio_publicado e ON e.clave = c.grupo
+            UNION ALL
+            SELECT c.grupo, c.cercania, e.id_servicio_publicado
+            FROM conocidas c
+            JOIN equivalencia_etiqueta eq ON eq.clave_canonica = c.grupo
+            JOIN etiqueta_servicio_publicado e ON e.clave = eq.clave
+            UNION ALL
+            SELECT e.clave,
+                   CASE WHEN e.clave = :clave THEN 0
+                        WHEN e.clave LIKE :inicio THEN 1
+                        WHEN strpos(e.clave, ' ' || :clave) > 0 THEN 2
+                        ELSE 3 END,
+                   e.id_servicio_publicado
+            FROM etiqueta_servicio_publicado e
+            WHERE (e.clave LIKE :inicio OR e.clave LIKE :dentro)
+              AND NOT EXISTS (SELECT 1 FROM etiqueta_conocida k WHERE k.clave = e.clave)
+              AND NOT EXISTS (SELECT 1 FROM equivalencia_etiqueta q WHERE q.clave = e.clave)
+          ), por_prestador AS (
+            SELECT DISTINCT usos.grupo, usos.cercania, visibles.id_prestador
+            FROM usos JOIN visibles USING (id_servicio_publicado)
+          ), elegidas AS (
+            SELECT grupos.grupo, min(grupos.cercania) AS cercania,
+                   count(grupos.id_prestador) AS prestadores
+            FROM (
+              SELECT grupo, cercania, id_prestador FROM por_prestador
+              UNION ALL SELECT grupo, cercania, NULL FROM conocidas
+            ) AS grupos
+            GROUP BY grupos.grupo
+            HAVING count(grupos.id_prestador) >= :minimo
+              OR EXISTS (
+                SELECT 1 FROM etiqueta_conocida k WHERE k.clave = grupos.grupo AND k.inicial)
+            ORDER BY cercania, prestadores DESC, grupos.grupo COLLATE "C"
+            LIMIT :maximo
           )
-          SELECT COALESCE(conocida.nombre, grafias.texto)
-          FROM coincidencias c
-          LEFT JOIN etiqueta_conocida conocida ON conocida.clave = c.grupo
-          LEFT JOIN popularidad ON popularidad.grupo = c.grupo
-          LEFT JOIN grafias ON grafias.grupo = c.grupo
-          WHERE conocida.inicial OR popularidad.prestadores >= :minimo
-          ORDER BY c.cercania, COALESCE(popularidad.prestadores, 0) DESC, c.grupo COLLATE "C"
-          LIMIT :maximo
+          SELECT COALESCE(
+            (SELECT k.nombre FROM etiqueta_conocida k WHERE k.clave = elegidas.grupo),
+            (SELECT e.texto
+             FROM etiqueta_servicio_publicado e JOIN visibles USING (id_servicio_publicado)
+             WHERE e.clave = elegidas.grupo
+             GROUP BY e.texto
+             ORDER BY count(DISTINCT visibles.id_prestador) DESC, e.texto COLLATE "C"
+             LIMIT 1))
+          FROM elegidas
+          ORDER BY elegidas.cercania, elegidas.prestadores DESC, elegidas.grupo COLLATE "C"
           """)
   List<String> sugerir(
-      @Param("clave") String clave, @Param("minimo") int minimo, @Param("maximo") int maximo);
+      @Param("clave") String clave,
+      @Param("inicio") String inicio,
+      @Param("dentro") String dentro,
+      @Param("minimo") int minimo,
+      @Param("maximo") int maximo);
 }

@@ -138,6 +138,40 @@ class SugerenciasDeEtiquetasIT extends EscenarioDeServicio {
   }
 
   @Test
+  void nombraLaGrafiaQueHoyUsanMasPrestadoresVisibles() {
+    for (int i = 1; i <= 5; i++) {
+      servicioVisible(prestador(i), "TERMITAS");
+    }
+    List<Long> otros = new ArrayList<>();
+    for (int i = 6; i <= 11; i++) {
+      otros.add(servicioVisible(prestador(i), "Termitas"));
+    }
+    assertThat(sugerencias("termi")).containsExactly("Termitas");
+
+    // Quedan ocho prestadores, por encima del umbral, pero gana la otra escritura.
+    for (Long servicio : otros.subList(0, 3)) {
+      jdbc.update(
+          "UPDATE servicio_publicado SET estado = 'INACTIVO' WHERE id_servicio_publicado = ?",
+          servicio);
+    }
+    assertThat(sugerencias("termi")).containsExactly("TERMITAS");
+  }
+
+  /** Dos letras solo cuentan al empezar una palabra; los signos no son comodines. */
+  @Test
+  void buscaLoEscritoTalCualAlEmpezarUnaPalabraODentro() {
+    for (int i = 1; i <= 5; i++) {
+      servicioVisible(prestador(i), "Zócalo fino", "F#/OCaml");
+    }
+    assertThat(sugerencias("zo")).containsExactly("Zócalo fino");
+    assertThat(sugerencias("oc")).isEmpty();
+    assertThat(sugerencias("oca")).containsExactly("F#/OCaml", "Zócalo fino");
+    assertThat(sugerencias("f#")).containsExactly("F#/OCaml");
+    assertThat(sugerencias("z_c")).isEmpty();
+    assertThat(sugerencias("z%o")).isEmpty();
+  }
+
+  @Test
   void ordenaPorCercaniaYDespuesPorPrestadoresDistintos() {
     // «Cachorros» es inicial y nadie la usa; «Cachorros grandes» la usan cinco.
     for (int i = 1; i <= 6; i++) {
