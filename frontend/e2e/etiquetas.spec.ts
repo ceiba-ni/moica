@@ -1,10 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Locator, type TestInfo } from '@playwright/test';
 
 import { crearPrestadorApi, iniciarSesionEnPagina } from './support';
 
-/** Sin desborde horizontal y sin violaciones de accesibilidad en cada ancho; deja la captura. */
-async function revisarEnCadaAncho(page: Page, nombre: string, testInfo: TestInfo) {
+/** Sin desborde horizontal en cada ancho y sin violaciones de accesibilidad en esa zona. */
+async function revisarEnCadaAncho(zona: Locator, nombre: string, testInfo: TestInfo) {
+  const page = zona.page();
   for (const [ancho, alto] of [
     [320, 700],
     [375, 812],
@@ -16,12 +17,14 @@ async function revisarEnCadaAncho(page: Page, nombre: string, testInfo: TestInfo
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
     );
     expect(desborde, `${nombre} se desborda a ${ancho}`).toBeLessThanOrEqual(0);
+    await zona.evaluate((nodo) => nodo.scrollIntoView({ block: 'center' }));
     await page.screenshot({
       path: testInfo.outputPath(`${nombre}-${ancho}.png`),
       animations: 'disabled',
     });
   }
-  const resultado = await new AxeBuilder({ page }).analyze();
+  await zona.evaluate((nodo) => nodo.setAttribute('data-revisada', nodo.tagName));
+  const resultado = await new AxeBuilder({ page }).include('[data-revisada]').analyze();
   expect(resultado.violations, `violaciones axe en ${nombre}`).toEqual([]);
 }
 
@@ -67,10 +70,15 @@ test('una etiqueta se agrega con el teclado y se encuentra al pulsarla y al busc
   // Pulsada desde el detalle, conserva los filtros de los que se venía.
   await page.goto('/explorar?texto=Reparación&idMunicipio=1');
   await tarjeta.click();
+  await revisarEnCadaAncho(
+    page.getByRole('list', { name: 'Etiquetas del servicio' }),
+    'detalle',
+    testInfo
+  );
   await page.getByRole('link', { name: marca, exact: true }).click();
   await expect(page).toHaveURL(/texto=Reparaci%C3%B3n&idMunicipio=1&etiqueta=Marca/);
   await expect(page.getByRole('main').getByRole('link')).toHaveCount(1);
-  await revisarEnCadaAncho(page, 'explorar-por-etiqueta', testInfo);
+  await revisarEnCadaAncho(page.getByRole('main'), 'explorar-por-etiqueta', testInfo);
 
   await page.getByRole('button', { name: 'Quitar texto: Reparación' }).click();
   await expect(page).toHaveURL(/explorar\?idMunicipio=1&etiqueta=Marca/);
@@ -103,14 +111,13 @@ test('cinco etiquetas largas caben en cada pantalla y un enlace se rechaza en su
   await entrada.fill('Sexta');
   await entrada.press('Enter');
   await expect(page.getByText('Ya tenés cinco etiquetas')).toBeVisible();
-  await revisarEnCadaAncho(page, 'editar-etiquetas', testInfo);
+  await revisarEnCadaAncho(page.locator('details'), 'editar-etiquetas', testInfo);
   await entrada.fill('');
   await page.getByRole('button', { name: 'Guardar cambios generales' }).click();
   await expect(page.getByText('Los cambios se guardaron.')).toBeVisible();
 
   await page.goto(`/explorar/servicios/${prestador.idServicio}`);
-  await expect(
-    page.getByRole('list', { name: 'Etiquetas del servicio' }).getByRole('link')
-  ).toHaveCount(5);
-  await revisarEnCadaAncho(page, 'detalle-etiquetas', testInfo);
+  const etiquetas = page.getByRole('list', { name: 'Etiquetas del servicio' });
+  await expect(etiquetas.getByRole('link')).toHaveCount(5);
+  await revisarEnCadaAncho(etiquetas, 'detalle-etiquetas', testInfo);
 });

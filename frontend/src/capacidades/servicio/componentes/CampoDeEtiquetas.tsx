@@ -23,7 +23,7 @@ export default function CampoDeEtiquetas({ edicion }: { edicion: EdicionDeEtique
   const etiquetasRef = useRef<HTMLUListElement>(null);
   const porEnfocar = useRef<number | null>(null);
 
-  const hayBorrador = borrador.trim() !== '';
+  const hayBorrador = borrador.trim() !== '' && error === undefined;
   const completa = lista.length >= MAXIMO_DE_ETIQUETAS;
   const sugerencias = useSugerenciasDeEtiquetas(borrador, listaAbierta && !completa).filter(
     (sugerencia) => !lista.includes(sugerencia)
