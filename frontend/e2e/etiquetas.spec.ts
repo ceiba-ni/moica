@@ -1,7 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type TestInfo } from '@playwright/test';
 
-import { crearPrestadorApi, iniciarSesionEnPagina } from './support';
+import {
+  activarSegundoFactorApi,
+  crearAdministradorApi,
+  crearCasoModeracionApi,
+  crearPrestadorApi,
+  identificadorUnico,
+  iniciarSesionEnPagina,
+} from './support';
 
 /** Sin desborde horizontal en cada ancho y sin violaciones de accesibilidad en esa zona. */
 async function revisarEnCadaAncho(zona: Locator, nombre: string, testInfo: TestInfo) {
@@ -120,4 +127,40 @@ test('cinco etiquetas largas caben en cada pantalla y un enlace se rechaza en su
   const etiquetas = page.getByRole('list', { name: 'Etiquetas del servicio' });
   await expect(etiquetas.getByRole('link')).toHaveCount(5);
   await revisarEnCadaAncho(etiquetas, 'detalle-etiquetas', testInfo);
+});
+
+test('el expediente muestra las etiquetas que el servicio tiene ahora, sin poder editarlas', async ({
+  page,
+  browser,
+}, testInfo) => {
+  const { servicio } = await crearCasoModeracionApi(identificadorUnico('etq'));
+  const admin = await crearAdministradorApi('etiquetas');
+  const secreto = await activarSegundoFactorApi(admin);
+
+  // Después del reporte: el expediente enseña lo vigente, no una copia de entonces.
+  const contexto = await browser.newContext();
+  const edicion = await contexto.newPage();
+  await iniciarSesionEnPagina(edicion, servicio);
+  await edicion.goto(`/prestador/servicios/${servicio.idServicio}`);
+  await edicion.getByText('Etiquetas (opcional)').click();
+  for (const etiqueta of ['Lenovo', 'A domicilio']) {
+    await edicion.getByRole('combobox', { name: 'Nueva etiqueta' }).fill(etiqueta);
+    await edicion.getByRole('button', { name: 'Agregar', exact: true }).click();
+  }
+  await edicion.getByRole('button', { name: 'Guardar cambios generales' }).click();
+  await expect(edicion.getByText('Los cambios se guardaron.')).toBeVisible();
+  await contexto.close();
+
+  await iniciarSesionEnPagina(page, admin, secreto);
+  await page.goto('/admin/casos');
+  await page
+    .getByRole('row')
+    .filter({ hasText: servicio.nombre })
+    .getByRole('link', { name: /Trato irrespetuoso/ })
+    .click();
+  const solicitud = page.getByRole('region', { name: 'Solicitud reportada' });
+  await expect(solicitud).toContainText('Etiquetas vigentes del servicio');
+  await expect(solicitud).toContainText('Lenovo, A domicilio');
+  await expect(solicitud.getByRole('textbox')).toHaveCount(0);
+  await revisarEnCadaAncho(solicitud, 'expediente', testInfo);
 });
