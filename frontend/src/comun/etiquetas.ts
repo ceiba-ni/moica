@@ -38,6 +38,15 @@ export function claveDeEtiqueta(visible: string): string {
   );
 }
 
+/** Deja la primera grafía de cada grupo, como hace el servidor al guardar. */
+export function unaPorGrupo(etiquetas: string[], equivalencias: Equivalencias): string[] {
+  const vistos = new Set<string>();
+  return etiquetas.filter((texto) => {
+    const grupo = grupoDeEtiqueta(texto, equivalencias);
+    return !vistos.has(grupo) && vistos.add(grupo);
+  });
+}
+
 /** Dos etiquetas del mismo grupo cuentan como una. */
 export function grupoDeEtiqueta(visible: string, equivalencias: Equivalencias): string {
   const clave = claveDeEtiqueta(visible);

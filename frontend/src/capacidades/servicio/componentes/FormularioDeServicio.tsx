@@ -657,7 +657,11 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
             {etiquetas.lista.length > 0 && (
               <div className={propios.filaDeResumen}>
                 <p className={propios.etiquetaDeResumen}>Etiquetas</p>
-                <p className={propios.valorDeResumen}>{etiquetas.lista.join(', ')}</p>
+                <p className={propios.valorDeResumen}>
+                  {(servicioCreado?.etiquetas?.map(({ texto }) => texto) ?? etiquetas.lista).join(
+                    ', '
+                  )}
+                </p>
               </div>
             )}
             {etiquetas.borrador.trim() !== '' && servicioCreado === null && (

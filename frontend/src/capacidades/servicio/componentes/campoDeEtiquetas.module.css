@@ -29,6 +29,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Vacío no debe separar de más: sigue en la página para que un lector anuncie lo que llegue. */
+.avisos:empty {
+  margin-bottom: calc(-1 * var(--gap-xs));
+}
+
 .rotulo {
   color: var(--color-neutral-900);
   font-size: var(--font-size-sm);

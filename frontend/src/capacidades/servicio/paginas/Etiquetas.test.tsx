@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -22,6 +22,8 @@ type Etiquetas = ReturnType<typeof servicioPropioDeEjemplo>['etiquetas'];
 
 const propias = (...textos: string[]) =>
   textos.map((texto) => ({ texto, tambienEscritas: [] as string[] }));
+const SUGERIR_TE = 'GET /api/catalogos/etiquetas?texto=te';
+const opcion = (name: string) => screen.queryByRole('option', { name });
 const entrada = () => screen.getByRole('combobox', { name: 'Nueva etiqueta' });
 const agregadas = () =>
   screen
@@ -33,6 +35,8 @@ describe('Etiquetas de un servicio', () => {
 
   beforeEach(() => {
     api = instalarApiFalsa();
+    // jsdom no dibuja: que la opción quede de verdad a la vista lo comprueba el E2E.
+    Element.prototype.scrollIntoView = vi.fn();
     document.cookie = 'XSRF-TOKEN=token-de-prueba';
     api.responder('GET /api/auth/sesion', { estado: 200, cuerpo: sesionDeEjemplo() });
     api.responder('GET /api/catalogos/categorias', {
@@ -56,6 +60,10 @@ describe('Etiquetas de un servicio', () => {
     await waitFor(() => expect(screen.getByLabelText('Subcategoría')).toHaveValue('1'));
     return persona;
   }
+
+  const pausa = () => act(() => new Promise<void>((resolver) => setTimeout(resolver, 400)));
+  const vecesQueSugirio = () =>
+    api.peticiones.filter(({ ruta }) => ruta === SUGERIR_TE.slice(4)).length;
 
   async function guardar(persona: Persona) {
     await persona.click(screen.getByRole('button', { name: 'Guardar cambios generales' }));
@@ -173,6 +181,56 @@ describe('Etiquetas de un servicio', () => {
       expect(agregadas()).toEqual(['Bodas', 'HP', 'Samsung', 'Toyota', 'Frenos']);
       expect(entrada()).toHaveValue('Inglés');
     });
+
+    it('sin equivalencias no pierde el quinto cupo y muestra lo que unió el servidor', async () => {
+      api.rechazar(EQUIVALENCIAS);
+      const persona = await editar(propias('Boda', 'HP', 'C#', 'C++'));
+      const guardado = {
+        estado: 200,
+        cuerpo: servicioPropioDeEjemplo({
+          etiquetas: propias('Boda', 'HP', 'C#', 'C++', 'Lenovo'),
+        }),
+      };
+      api.responder(GUARDAR, guardado);
+
+      await persona.type(entrada(), 'Bodas{Enter}');
+      await persona.type(entrada(), 'Lenovo{Enter}');
+      expect(agregadas()).toEqual(['Boda', 'HP', 'C#', 'C++', 'Bodas', 'Lenovo']);
+      expect(screen.getByText(/al guardar se unen las equivalentes/)).toBeVisible();
+      api.responder('GET /api/prestador/servicios/10', guardado);
+      await guardar(persona);
+
+      expect(api.ultima(GUARDAR)?.cuerpo).toMatchObject({
+        etiquetas: ['Boda', 'HP', 'C#', 'C++', 'Bodas', 'Lenovo'],
+      });
+      await waitFor(() => expect(agregadas()).toEqual(['Boda', 'HP', 'C#', 'C++', 'Lenovo']));
+    });
+
+    it('si las equivalencias llegan tarde, une lo agregado y respeta los cinco grupos', async () => {
+      const soltar = api.demorar(EQUIVALENCIAS, { estado: 200, cuerpo: { boda: 'bodas' } });
+      const persona = await editar(propias('Boda', 'HP', 'C#', 'C++'));
+      await persona.type(entrada(), 'Bodas{Enter}');
+      await persona.type(entrada(), 'Lenovo{Enter}');
+      expect(agregadas()).toContain('Lenovo');
+
+      act(soltar);
+      await waitFor(() => expect(agregadas()).toEqual(['Boda', 'HP', 'C#', 'C++', 'Lenovo']));
+      expect(screen.getByText(/«Bodas» cuenta como «Boda»/)).toBeVisible();
+
+      await persona.type(entrada(), 'Samsung{Enter}');
+      expect(screen.getByText(/Ya tenés cinco etiquetas/)).toBeVisible();
+      expect(agregadas()).toHaveLength(5);
+    });
+
+    it('si al llegar las equivalencias sobran grupos, no descarta ninguno y lo explica', async () => {
+      const soltar = api.demorar(EQUIVALENCIAS, { estado: 200, cuerpo: { boda: 'bodas' } });
+      const persona = await editar(propias('Boda', 'HP', 'C#', 'C++', 'Lenovo'));
+      await persona.type(entrada(), 'Samsung{Enter}');
+      act(soltar);
+
+      expect(await screen.findByText(/quitá 1 para poder guardar/)).toBeVisible();
+      expect(agregadas()).toEqual(['Boda', 'HP', 'C#', 'C++', 'Lenovo', 'Samsung']);
+    });
   });
 
   describe('sugerencias', () => {
@@ -190,7 +248,10 @@ describe('Etiquetas de un servicio', () => {
       expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
       expect(entrada()).toHaveValue('Bod');
 
-      await persona.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+      // Reabrirla vuelve a preguntar.
+      await persona.keyboard('{ArrowDown}');
+      await screen.findByRole('option', { name: 'Bodegas' });
+      await persona.keyboard('{ArrowDown}{ArrowDown}');
       expect(entrada()).toHaveAttribute('aria-activedescendant', 'sugerencia-de-etiqueta-1');
       expect(screen.getByRole('option', { name: 'Bodegas' })).toHaveAttribute(
         'aria-selected',
@@ -225,6 +286,106 @@ describe('Etiquetas de un servicio', () => {
       await persona.click(screen.getByRole('button', { name: 'Agregar' }));
 
       expect(agregadas()).toEqual(['HP', 'Lenovo']);
+    });
+
+    it('una retirada no reaparece al volver a consultar', async () => {
+      const persona = await editar(propias('HP'));
+      api.responder(SUGERIR_TE, { estado: 200, cuerpo: ['Telares'] });
+      await persona.type(entrada(), 'te');
+      expect(await screen.findByRole('option', { name: 'Telares' })).toBeVisible();
+
+      // El quinto prestador dejó de ser visible.
+      const soltar = api.demorar(SUGERIR_TE, { estado: 200, cuerpo: [] });
+      await persona.clear(entrada());
+      await persona.type(entrada(), 'te');
+      await waitFor(() => expect(vecesQueSugirio()).toBe(2));
+      // Tampoco se ve mientras se espera la respuesta.
+      expect(opcion('Telares')).not.toBeInTheDocument();
+      act(soltar);
+      await pausa();
+      expect(opcion('Telares')).not.toBeInTheDocument();
+    });
+
+    it('si la nueva consulta falla no vuelve a mostrar la respuesta anterior', async () => {
+      const persona = await editar(propias('HP'));
+      api.responder(SUGERIR_TE, { estado: 200, cuerpo: ['Telares'] });
+      await persona.type(entrada(), 'te');
+      await screen.findByRole('option', { name: 'Telares' });
+
+      api.rechazar(SUGERIR_TE);
+      await persona.keyboard('{Escape}{ArrowDown}');
+      await waitFor(() => expect(vecesQueSugirio()).toBe(2));
+      await pausa();
+      expect(opcion('Telares')).not.toBeInTheDocument();
+    });
+
+    it('muestra la grafía que hoy gana y la que acaba de llegar a cinco', async () => {
+      const persona = await editar(propias('HP'));
+      api.responder(SUGERIR_TE, { estado: 200, cuerpo: ['Telares'] });
+      await persona.type(entrada(), 'te');
+      await screen.findByRole('option', { name: 'Telares' });
+
+      api.responder(SUGERIR_TE, { estado: 200, cuerpo: ['TELARES', 'Tejas'] });
+      await persona.clear(entrada());
+      await pausa();
+      await persona.type(entrada(), 'te');
+
+      expect(await screen.findByRole('option', { name: 'TELARES' })).toBeVisible();
+      expect(opcion('Tejas')).toBeVisible();
+      expect(opcion('Telares')).not.toBeInTheDocument();
+    });
+
+    it('guardar un cambio propio vuelve a consultar las que están a la vista', async () => {
+      const persona = await editar(propias('Telares'));
+      const guardado = { estado: 200, cuerpo: servicioPropioDeEjemplo({ etiquetas: [] }) };
+      await persona.click(screen.getByRole('button', { name: 'Quitar etiqueta Telares' }));
+      const soltar = api.demorar(GUARDAR, guardado);
+      await guardar(persona);
+      api.responder(SUGERIR_TE, { estado: 200, cuerpo: ['Telares'] });
+      await persona.type(entrada(), 'te');
+      await screen.findByRole('option', { name: 'Telares' });
+
+      api.responder(SUGERIR_TE, { estado: 200, cuerpo: [] });
+      api.responder('GET /api/prestador/servicios/10', guardado);
+      act(soltar);
+      await waitFor(() => expect(vecesQueSugirio()).toBe(2));
+      await waitFor(() => expect(opcion('Telares')).not.toBeInTheDocument());
+    });
+
+    it('no ofrece una que ya cuenta entre las agregadas', async () => {
+      const persona = await editar(propias('Boda'));
+      api.responder('GET /api/catalogos/etiquetas?texto=bo', {
+        estado: 200,
+        cuerpo: ['Bodas', 'Bordado'],
+      });
+
+      await persona.type(entrada(), 'bo');
+      expect(await screen.findByRole('option', { name: 'Bordado' })).toBeVisible();
+      expect(opcion('Bodas')).not.toBeInTheDocument();
+      // Escribirla a mano sí explica por qué no se agrega.
+      await persona.type(entrada(), 'das{Enter}');
+      expect(screen.getByText(/Ya agregaste «Boda», que cuenta como la misma/)).toBeVisible();
+    });
+
+    it('con las flechas la opción activa siempre se desplaza a la vista', async () => {
+      const desplazadas: (string | null)[] = [];
+      const desplazar = vi.fn(function (this: Element) {
+        desplazadas.push(this.textContent);
+      });
+      Element.prototype.scrollIntoView = desplazar;
+      const persona = await editar(propias('HP'));
+      const ocho = Array.from({ length: 8 }, (_, i) => `Fibra especial ${i + 1}`);
+      api.responder('GET /api/catalogos/etiquetas?texto=fibra', { estado: 200, cuerpo: ocho });
+      await persona.type(entrada(), 'fibra');
+      await screen.findByRole('option', { name: 'Fibra especial 8' });
+
+      await persona.keyboard('{ArrowDown>8/}{ArrowDown}{ArrowUp}');
+      expect(desplazadas).toEqual([...ocho, 'Fibra especial 1', 'Fibra especial 8']);
+      expect(desplazar).toHaveBeenLastCalledWith({ block: 'nearest' });
+      const activa = screen.getByRole('option', { name: 'Fibra especial 8' });
+      expect(activa).toHaveAttribute('aria-selected', 'true');
+      expect(entrada()).toHaveAttribute('aria-activedescendant', activa.id);
+      expect(entrada()).toHaveFocus();
     });
 
     it('no pregunta por menos de dos caracteres', async () => {

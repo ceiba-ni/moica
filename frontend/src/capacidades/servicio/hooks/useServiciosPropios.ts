@@ -13,6 +13,7 @@ import {
   subirImagenDeServicio,
 } from '../api';
 import type { DatosDeServicio, ServicioPropio } from '../tipos';
+import { CLAVE_DE_SUGERENCIAS } from './useEtiquetas';
 
 export const CLAVE_DE_SERVICIOS_PROPIOS = ['servicio', 'propios'] as const;
 export const CLAVE_DE_CATEGORIAS = ['catalogo', 'categorias'] as const;
@@ -136,5 +137,7 @@ function useInvalidarServicios() {
   return () => {
     void cliente.invalidateQueries({ queryKey: CLAVE_DE_SERVICIOS_PROPIOS });
     void cliente.invalidateQueries({ queryKey: ['servicio', 'propio'] });
+    // Un cambio propio puede sumar o quitar el quinto prestador de un término.
+    void cliente.invalidateQueries({ queryKey: CLAVE_DE_SUGERENCIAS });
   };
 }

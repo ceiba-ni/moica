@@ -164,3 +164,59 @@ test('el expediente muestra las etiquetas que el servicio tiene ahora, sin poder
   await expect(solicitud.getByRole('textbox')).toHaveCount(0);
   await revisarEnCadaAncho(solicitud, 'expediente', testInfo);
 });
+
+test('con las flechas la sugerencia elegida queda siempre a la vista', async ({
+  page,
+}, testInfo) => {
+  const prestador = await crearPrestadorApi('flechas');
+  const ocho = Array.from({ length: 8 }, (_, i) => `Fibra especial ${i + 1}`);
+  await page.route('**/api/catalogos/etiquetas?texto=fibra', (ruta) =>
+    ruta.fulfill({ json: ocho })
+  );
+  await iniciarSesionEnPagina(page, prestador);
+  await page.goto(`/prestador/servicios/${prestador.idServicio}`);
+  await page.getByText('Etiquetas (opcional)').click();
+  const entrada = page.getByRole('combobox', { name: 'Nueva etiqueta' });
+  const lista = page.getByRole('listbox', { name: 'Sugerencias de etiquetas' });
+
+  /** La opción activa, si cabe entera dentro de la parte visible de la lista. */
+  const activaALaVista = () =>
+    lista.evaluate((nodo) => {
+      const opcion = nodo.querySelector('[aria-selected="true"]');
+      const caja = nodo.getBoundingClientRect();
+      const propia = opcion?.getBoundingClientRect();
+      return propia !== undefined && propia.top >= caja.top - 1 && propia.bottom <= caja.bottom + 1
+        ? opcion?.textContent
+        : `fuera de la vista: ${opcion?.textContent}`;
+    });
+
+  for (const [ancho, alto] of [
+    [320, 700],
+    [768, 1024],
+    [1280, 900],
+  ] as const) {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await entrada.fill('');
+    await entrada.fill('fibra');
+    await expect(lista.getByRole('option')).toHaveCount(8);
+    for (const esperada of ocho) {
+      await entrada.press('ArrowDown');
+      expect(await activaALaVista()).toBe(esperada);
+    }
+    await page.screenshot({
+      path: testInfo.outputPath(`octava-${ancho}.png`),
+      animations: 'disabled',
+    });
+    // Al dar la vuelta en cualquiera de los dos sentidos también.
+    await entrada.press('ArrowDown');
+    expect(await activaALaVista()).toBe(ocho[0]);
+    await entrada.press('ArrowUp');
+    expect(await activaALaVista()).toBe(ocho[7]);
+    await expect(entrada).toBeFocused();
+  }
+
+  await entrada.press('Enter');
+  await expect(
+    page.getByRole('button', { name: 'Quitar etiqueta Fibra especial 8' })
+  ).toBeVisible();
+});

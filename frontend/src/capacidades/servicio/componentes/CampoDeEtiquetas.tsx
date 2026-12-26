@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import { Boton, Entrada, IconoX } from '../../../comun/componentes/ui';
-import { MAXIMO_DE_ETIQUETAS } from '../../../comun/etiquetas';
 import { useSugerenciasDeEtiquetas, type EdicionDeEtiquetas } from '../hooks/useEtiquetas';
 import propios from './campoDeEtiquetas.module.css';
 
@@ -18,18 +17,19 @@ export default function CampoDeEtiquetas({ edicion }: { edicion: EdicionDeEtique
   const { lista, borrador, error, guardadas } = edicion;
   const [abierto, setAbierto] = useState(lista.length > 0 || borrador !== '');
   const [listaAbierta, setListaAbierta] = useState(false);
-  const [activa, setActiva] = useState(-1);
+  const [activa, setActiva] = useState<string | null>(null);
   const entradaRef = useRef<HTMLInputElement>(null);
   const etiquetasRef = useRef<HTMLUListElement>(null);
+  const opcionActivaRef = useRef<HTMLLIElement>(null);
   const porEnfocar = useRef<number | null>(null);
 
   const hayBorrador = borrador.trim() !== '' && error === undefined;
-  const completa = lista.length >= MAXIMO_DE_ETIQUETAS;
-  const sugerencias = useSugerenciasDeEtiquetas(borrador, listaAbierta && !completa).filter(
-    (sugerencia) => !lista.includes(sugerencia)
+  const sugerencias = useSugerenciasDeEtiquetas(borrador, listaAbierta && !edicion.completa).filter(
+    (sugerencia) => !edicion.yaCuenta(sugerencia)
   );
   const seVenSugerencias = sugerencias.length > 0;
-  const elegida = seVenSugerencias ? sugerencias[activa] : undefined;
+  const posicionActiva = activa === null ? -1 : sugerencias.indexOf(activa);
+  const elegida = posicionActiva === -1 ? undefined : activa;
 
   // Al quitar una, el botón pulsado desaparece: el foco pasa a la siguiente o a la entrada.
   useEffect(() => {
@@ -49,10 +49,15 @@ export default function CampoDeEtiquetas({ edicion }: { edicion: EdicionDeEtique
     }
   }, [error]);
 
+  // El foco sigue en la entrada, así que el navegador no desplaza la lista por su cuenta.
+  useEffect(() => {
+    opcionActivaRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [elegida]);
+
   function agregar(texto: string) {
     edicion.agregar(texto);
     setListaAbierta(false);
-    setActiva(-1);
+    setActiva(null);
     entradaRef.current?.focus();
   }
 
@@ -68,7 +73,7 @@ export default function CampoDeEtiquetas({ edicion }: { edicion: EdicionDeEtique
     } else if (evento.key === 'Escape' && seVenSugerencias) {
       evento.preventDefault();
       setListaAbierta(false);
-      setActiva(-1);
+      setActiva(null);
     } else if (evento.key === 'ArrowDown' || evento.key === 'ArrowUp') {
       if (!seVenSugerencias) {
         setListaAbierta(true);
@@ -76,8 +81,8 @@ export default function CampoDeEtiquetas({ edicion }: { edicion: EdicionDeEtique
       }
       evento.preventDefault();
       const paso = evento.key === 'ArrowDown' ? 1 : -1;
-      const desde = activa === -1 && paso === -1 ? 0 : activa;
-      setActiva((desde + paso + sugerencias.length) % sugerencias.length);
+      const desde = posicionActiva === -1 && paso === -1 ? 0 : posicionActiva;
+      setActiva(sugerencias[(desde + paso + sugerencias.length) % sugerencias.length] ?? null);
     }
   }
 
@@ -127,6 +132,14 @@ export default function CampoDeEtiquetas({ edicion }: { edicion: EdicionDeEtique
           </p>
         ))}
 
+        <div className={propios.avisos} role="status">
+          {edicion.avisos.map((aviso) => (
+            <p className={propios.pista} key={aviso}>
+              {aviso}
+            </p>
+          ))}
+        </div>
+
         <label className={propios.rotulo} htmlFor={ID_DE_ENTRADA}>
           Nueva etiqueta
         </label>
@@ -142,7 +155,7 @@ export default function CampoDeEtiquetas({ edicion }: { edicion: EdicionDeEtique
               aria-expanded={seVenSugerencias}
               aria-controls="sugerencias-de-etiquetas"
               aria-activedescendant={
-                elegida === undefined ? undefined : `sugerencia-de-etiqueta-${activa}`
+                elegida === undefined ? undefined : `sugerencia-de-etiqueta-${posicionActiva}`
               }
               aria-describedby={
                 hayBorrador ? 'pista-etiquetas pista-de-borrador' : 'pista-etiquetas'
@@ -153,12 +166,12 @@ export default function CampoDeEtiquetas({ edicion }: { edicion: EdicionDeEtique
               onChange={(evento) => {
                 edicion.escribir(evento.target.value);
                 setListaAbierta(true);
-                setActiva(-1);
+                setActiva(null);
               }}
               onKeyDown={alTeclear}
               onBlur={() => {
                 setListaAbierta(false);
-                setActiva(-1);
+                setActiva(null);
               }}
             />
             <ul
@@ -171,10 +184,11 @@ export default function CampoDeEtiquetas({ edicion }: { edicion: EdicionDeEtique
               {sugerencias.map((sugerencia, posicion) => (
                 <li
                   key={sugerencia}
+                  ref={posicion === posicionActiva ? opcionActivaRef : undefined}
                   id={`sugerencia-de-etiqueta-${posicion}`}
                   className={propios.sugerencia}
                   role="option"
-                  aria-selected={posicion === activa}
+                  aria-selected={posicion === posicionActiva}
                   // El foco se queda en la entrada: perderlo cerraría la lista antes del clic.
                   onMouseDown={(evento) => evento.preventDefault()}
                   onClick={() => agregar(sugerencia)}
