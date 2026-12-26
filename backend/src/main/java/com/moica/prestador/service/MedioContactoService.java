@@ -16,6 +16,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -131,8 +133,14 @@ public class MedioContactoService {
    *
    * <p>El permiso y los datos salen de la misma lectura: en cuanto se confirma que son privados,
    * ninguna petición en curso puede publicar los que haya ni los que se agreguen después.
+   *
+   * <p>Siempre abre su propia transacción. Dentro de la de quien llama, el permiso podría salir de
+   * una instantánea anterior a que el prestador los protegiera, o de un cambio sin confirmar.
    */
-  @Transactional(readOnly = true)
+  @Transactional(
+      readOnly = true,
+      propagation = Propagation.REQUIRES_NEW,
+      isolation = Isolation.READ_COMMITTED)
   public Optional<List<ContactoRevelado>> publicadosPor(Long idPrestador) {
     List<MedioContactoPrestador> filas = repositorio.buscarPublicados(idPrestador);
     return filas.isEmpty()

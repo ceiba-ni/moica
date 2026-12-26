@@ -316,7 +316,9 @@ a la vez. Se cambia con `PUT /api/prestador/visibilidad-contactos` y el cuerpo
 `{ "visibilidad": "TRAS_CONTRATAR" | "SIEMPRE" }`; responde el perfil propio
 actualizado. Por omision es `TRAS_CONTRATAR`, también en los perfiles
 anteriores. Con `SIEMPRE`, los contactos se agregan a
-`GET /api/prestadores/{id}` y a ninguna otra respuesta publica.
+`GET /api/prestadores/{id}` y a ninguna otra respuesta publica. El permiso se
+decide al final, con lo vigente en ese instante: si el prestador los protege
+mientras alguien carga su perfil, esa respuesta ya no los lleva.
 
 ### Orden
 

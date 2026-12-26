@@ -194,10 +194,16 @@ public class DescubrimientoDeServiciosService {
    * <p>Si no está disponible, el perfil y el portafolio siguen visibles, los servicios no se listan
    * y {@code admiteContratacion} queda en falso.
    *
-   * <p>No abre una transacción que abarque las dos lecturas: con una de {@code REPEATABLE_READ},
-   * los contactos se decidirían con lo que era público al empezar.
+   * <p>Son dos transacciones propias y seguidas, y nunca la de quien llama, que queda suspendida.
+   * La primera lee el perfil en un solo momento. La segunda decide después si los contactos siguen
+   * siendo públicos. Heredar una transacción abierta rompería una de las dos: con {@code
+   * REPEATABLE_READ} el permiso sería el de una instantánea anterior y con {@code READ_COMMITTED}
+   * el contenido mezclaría momentos.
+   *
+   * <p>Por eso solo se ve lo confirmado: los cambios pendientes de quien llama todavía no son
+   * públicos.
    */
-  @Transactional(propagation = Propagation.SUPPORTS)
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
   public PerfilPublicoDePrestador perfilPublico(Long idPrestador) {
     PerfilPublicoDePrestador perfil =
         Objects.requireNonNull(unSoloMomento.execute(estado -> perfilSinContactos(idPrestador)));
