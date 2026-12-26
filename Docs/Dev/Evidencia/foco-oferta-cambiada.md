@@ -1,7 +1,7 @@
 <!-- ficha-evidencia: 1 -->
 # Foco al cambiar la oferta mientras se contrata
 
-Si la oferta cambia mientras se decide contratarla, la confirmación se descarta y el foco pasa al aviso que lo explica. No se contrata nada. Si entre tanto se volvió a entrar, la decisión de la sesión anterior no mueve el foco de la nueva.
+Si la oferta cambia mientras se decide contratarla, la confirmación se descarta y el foco pasa al aviso que lo explica. No se contrata nada. Si entre tanto se volvió a entrar, el aviso de la decisión anterior no toma el foco en la sesión nueva.
 
 ## Ficha
 
@@ -19,7 +19,7 @@ Si la oferta cambia mientras se decide contratarla, la confirmación se descarta
 
 Antes, el foco quedaba en `body`. Ahora pasa al aviso solo si la confirmación descartada lo tenía, tanto si el cambio llega con el 409 como con la consulta periódica. Además, lo que se estaba decidiendo en una solicitud ya no aparece al pasar a otra que estaba en caché. La sesión se reconoce por `fechaInicio`, no solo por la cuenta: volver a leer la misma sesión conserva la recuperación.
 
-No cambia el rechazo de una oferta, que sigue dejando el foco en `body` cuando llega otra revisión. Tampoco el cierre de la solicitud por la otra persona, ni el éxito: si la aceptación hecha antes de volver a entrar termina bien, el foco sigue yendo a «Acuerdo», como en la base. Si la pestaña aún no leyó la sesión nueva cuando llega el 409, o dos entradas caen en el mismo segundo, se las trata como una sola.
+No cambia el rechazo de una oferta, que sigue dejando el foco en `body` cuando llega otra revisión. Tampoco el cierre de la solicitud por la otra persona, ni el éxito: cuando la aceptación termina bien, el foco va a «Acuerdo» aunque la persona esté en el chat, también si la respuesta es de una aceptación hecha antes de volver a entrar. Es igual en la base `fe6a4d0` (contrastado en Vitest con API, sesión y respuesta simuladas) y queda como residual. Si la pestaña aún no leyó la sesión nueva cuando llega el 409, o dos entradas caen en el mismo segundo, se las trata como una sola.
 
 ## Controles
 
