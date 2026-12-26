@@ -482,6 +482,7 @@ function servicioPublicoBase() {
     nombreSubcategoria: 'Plomería',
     idCategoriaSecundaria: null,
     nombreCategoriaSecundaria: null,
+    etiquetaCoincidente: null as string | null,
     imagenPrincipal: null as ReturnType<typeof imagenDeServicioDeEjemplo> | null,
     prestador: prestadorPublicoDeEjemplo(),
     reputacionPrestador: reputacionDeEjemplo(),
@@ -499,6 +500,7 @@ function detallePublicoBase() {
   const resumen = servicioPublicoBase();
   return {
     ...resumen,
+    etiquetas: [] as string[],
     imagenes: [] as ReturnType<typeof imagenDeServicioDeEjemplo>[],
     admiteContratacion: true,
   };
@@ -524,6 +526,8 @@ function servicioPropioBase() {
     nombreSubcategoria: 'Plomería',
     idCategoriaSecundaria: null,
     nombreCategoriaSecundaria: null,
+    // Sin definir es una API anterior a las etiquetas.
+    etiquetas: [] as { texto: string; tambienEscritas: string[] }[] | undefined,
     imagenes: [] as ReturnType<typeof imagenDeServicioDeEjemplo>[],
     fechaCreacion: '2026-08-28T10:00:00-06:00',
     fechaActualizacion: '2026-08-28T10:00:00-06:00',
@@ -941,6 +945,7 @@ function expedienteDeCasoBase() {
       historial: historialConAceptacion(),
     }),
     imagenesDelServicio: [imagenDeServicioDeEjemplo()] as unknown[],
+    etiquetasDelServicio: [] as string[],
     historial: [versionDeCasoDeEjemplo()] as unknown[],
     puedeResolver: false,
     estadoCuentaReportada: 'ACTIVA' as

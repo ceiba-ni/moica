@@ -141,6 +141,8 @@ export interface ExpedienteDeCaso {
   resolucionActual: string | null;
   solicitud: DatosDeSolicitudServicio;
   imagenesDelServicio: ImagenDeServicio[];
+  /** Las que el servicio muestra ahora, no una copia del momento del reporte. */
+  etiquetasDelServicio?: string[];
   historial: VersionDeCaso[];
   /** Si esta sesión es la responsable y puede, por tanto, revisar y resolver. */
   puedeResolver: boolean;

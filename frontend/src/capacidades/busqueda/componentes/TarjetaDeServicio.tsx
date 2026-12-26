@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import {
   EstrellasCalificacion,
@@ -18,11 +18,17 @@ import estilos from './tarjeta.module.css';
  * muestran la misma cifra.
  */
 export default function TarjetaDeServicio({ servicio }: { servicio: ResumenPublicoDeServicio }) {
+  // El detalle la necesita para que una etiqueta conserve los filtros vigentes.
+  const busqueda = useLocation().search;
   const estaVerificado = servicio.prestador.nivelVerificacion !== 'SIN_VERIFICAR';
 
   return (
     <li>
-      <Link className={estilos.tarjeta} to={rutaDeDetalleDeServicio(servicio.idServicioPublicado)}>
+      <Link
+        className={estilos.tarjeta}
+        to={rutaDeDetalleDeServicio(servicio.idServicioPublicado)}
+        state={{ busqueda }}
+      >
         {servicio.imagenPrincipal === null ? (
           <div className={estilos.sinImagen}>
             <span className={estilos.iconoDeRespaldo}>
@@ -42,6 +48,9 @@ export default function TarjetaDeServicio({ servicio }: { servicio: ResumenPubli
             <h2 className={estilos.nombre}>{servicio.nombre}</h2>
             {estaVerificado ? <InsigniaVerificado /> : null}
           </div>
+          {servicio.etiquetaCoincidente ? (
+            <p className={estilos.etiqueta}>Etiqueta: {servicio.etiquetaCoincidente}</p>
+          ) : null}
           <div className={estilos.filaMeta}>
             <EstrellasCalificacion
               calificacion={servicio.reputacionPrestador.promedio}

@@ -233,6 +233,30 @@
   overflow-wrap: anywhere;
 }
 
+.etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-xs) var(--gap-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.elementoDeEtiqueta {
+  max-width: 100%;
+}
+
+/* Enlaces discretos y no insignias: una etiqueta describe, no certifica. */
+.etiqueta {
+  display: inline-block;
+  max-width: 100%;
+  padding: var(--gap-xs) 0;
+  color: var(--color-primary-700);
+  font-size: var(--font-size-sm);
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+
 .tituloDeServicio {
   font-family: var(--font-family-primary);
   font-size: var(--font-size-2xl);

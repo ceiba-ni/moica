@@ -421,6 +421,55 @@
   overflow-wrap: anywhere;
 }
 
+.filtrosActivos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filtroActivo {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  padding-left: var(--gap-sm);
+  border: var(--border-width-xs) solid var(--color-neutral-200);
+  border-radius: var(--radius-md);
+  background-color: var(--color-neutral-0);
+  font-size: var(--font-size-sm);
+}
+
+.valorDeFiltro {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.quitarFiltro {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-neutral-600);
+  cursor: pointer;
+}
+
+.quitarFiltro:hover {
+  color: var(--color-primary-700);
+}
+
+.quitarFiltro svg {
+  width: 1rem;
+  height: 1rem;
+}
+
 .estado,
 .vacio {
   color: var(--color-neutral-600);

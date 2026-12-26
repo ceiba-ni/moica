@@ -26,9 +26,11 @@ import {
   useCategoriasDeServicio,
   useCreacionDeServicio,
 } from '../hooks/useServiciosPropios';
+import { useEtiquetas } from '../hooks/useEtiquetas';
 import propios from '../paginas/servicios.module.css';
 import { RUTA_SERVICIOS } from '../rutas';
 import type { CategoriaDeServicio, ServicioPropio } from '../tipos';
+import CampoDeEtiquetas from './CampoDeEtiquetas';
 import CamposDePrecio from './CamposDePrecio';
 import IndicadorDePasos, { type PasoDePublicacion } from './IndicadorDePasos';
 
@@ -66,6 +68,7 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
   const navegar = useNavigate();
   const categorias = useCategoriasDeServicio();
   const creacion = useCreacionDeServicio();
+  const etiquetas = useEtiquetas();
   const [paso, setPaso] = useState<PasoDePublicacion>(1);
   const [idCategoria, setIdCategoria] = useState('');
   const [errorDeCategoria, setErrorDeCategoria] = useState<string | undefined>();
@@ -119,6 +122,7 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
   const exitoRef = useRef<HTMLDivElement>(null);
   const falloRef = useRef<HTMLParagraphElement>(null);
   const pasoEnfocado = useRef<PasoDePublicacion>(1);
+  const hayErrorDeEtiquetas = etiquetas.error !== undefined;
   useEffect(() => {
     if (pasoEnfocado.current === paso) {
       return;
@@ -127,12 +131,12 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
     const rechazado = (Object.keys(getValues()) as (keyof CamposDeServicio)[]).find(
       (campo) => pasoDeCampo(campo) === paso && getFieldState(campo).invalid
     );
-    if (rechazado === undefined) {
-      tituloRef.current?.focus();
-    } else {
+    if (rechazado !== undefined) {
       setFocus(rechazado);
+    } else if (paso !== 2 || !hayErrorDeEtiquetas) {
+      tituloRef.current?.focus();
     }
-  }, [paso, getFieldState, getValues, setFocus]);
+  }, [paso, getFieldState, getValues, setFocus, hayErrorDeEtiquetas]);
   useEffect(() => {
     if (servicioCreado !== null) {
       exitoRef.current?.focus();
@@ -202,26 +206,30 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
   }
 
   const publicar = handleSubmit((campos) => {
-    creacion.mutate(campos, {
-      onSuccess: async (creado) => {
-        if (fotos.length > 0) {
-          setSubiendoFotos(true);
-          let fallidas = 0;
-          for (const foto of fotos) {
-            try {
-              await subirImagenDeServicio(creado.idServicioPublicado, foto, '');
-            } catch {
-              // El servicio ya existe: una foto rechazada no lo bloquea, pero se avisa.
-              fallidas += 1;
+    etiquetas.rechazar(undefined);
+    creacion.mutate(
+      { ...campos, etiquetas: etiquetas.cambiadas },
+      {
+        onSuccess: async (creado) => {
+          if (fotos.length > 0) {
+            setSubiendoFotos(true);
+            let fallidas = 0;
+            for (const foto of fotos) {
+              try {
+                await subirImagenDeServicio(creado.idServicioPublicado, foto, '');
+              } catch {
+                // El servicio ya existe: una foto rechazada no lo bloquea, pero se avisa.
+                fallidas += 1;
+              }
             }
+            setFotosFallidas(fallidas);
+            setSubiendoFotos(false);
           }
-          setFotosFallidas(fallidas);
-          setSubiendoFotos(false);
-        }
-        setServicioCreado(creado);
-      },
-      onError: anotarErrores,
-    });
+          setServicioCreado(creado);
+        },
+        onError: anotarErrores,
+      }
+    );
 
     function anotarErrores(fallo: Error) {
       if (!(fallo instanceof ErrorDeApi)) {
@@ -229,7 +237,10 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
       }
       let destino: PasoDePublicacion | undefined;
       fallo.errores.forEach((error) => {
-        if (esCampoDelFormulario(error.campo)) {
+        if (error.campo === 'etiquetas') {
+          etiquetas.rechazar(error.mensaje);
+          destino = Math.min(destino ?? 2, 2) as PasoDePublicacion;
+        } else if (esCampoDelFormulario(error.campo)) {
           setError(error.campo, { message: error.mensaje });
           const pasoDelCampo = pasoDeCampo(error.campo);
           if (destino === undefined || pasoDelCampo < destino) {
@@ -560,6 +571,8 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
               </div>
             )}
           </div>
+
+          <CampoDeEtiquetas edicion={etiquetas} />
         </div>
       )}
 
@@ -603,6 +616,15 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
             </p>
           )}
 
+          {servicioCreado !== null &&
+            etiquetas.cambiadas !== undefined &&
+            servicioCreado.etiquetas === undefined && (
+              <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
+                Tus etiquetas no se guardaron: agregalas desde la edición del servicio en unos
+                minutos.
+              </p>
+            )}
+
           <div className={propios.resumen}>
             <div className={propios.filaDeResumen}>
               <p className={propios.etiquetaDeResumen}>Nombre</p>
@@ -632,6 +654,32 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
               <p className={propios.etiquetaDeResumen}>Descripción</p>
               <p className={propios.extractoDeResumen}>{extracto(descripcion)}</p>
             </div>
+            {etiquetas.lista.length > 0 && (
+              <div className={propios.filaDeResumen}>
+                <p className={propios.etiquetaDeResumen}>Etiquetas</p>
+                <p className={propios.valorDeResumen}>{etiquetas.lista.join(', ')}</p>
+              </div>
+            )}
+            {etiquetas.borrador.trim() !== '' && servicioCreado === null && (
+              <div className={propios.filaDeResumen}>
+                <p className={propios.pistaAsistente}>
+                  «{etiquetas.borrador.trim()}» quedó escrita sin agregar a tus etiquetas.{' '}
+                  {etiquetas.error}
+                </p>
+                <Boton
+                  type="button"
+                  variante="contorno"
+                  onClick={() => {
+                    if (etiquetas.agregar(etiquetas.borrador)) {
+                      // El botón desaparece al usarlo.
+                      tituloRef.current?.focus();
+                    }
+                  }}
+                >
+                  Agregar etiqueta
+                </Boton>
+              </div>
+            )}
             <div className={propios.filaDeResumen}>
               <p className={propios.etiquetaDeResumen}>Fotos</p>
               {fotos.length > 0 ? (
@@ -709,6 +757,8 @@ function AsistenteDeNuevoServicio({ alCrear }: { alCrear?: (creado: ServicioProp
 function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio }) {
   const categorias = useCategoriasDeServicio();
   const actualizacion = useActualizacionDeServicio();
+  const etiquetas = useEtiquetas(servicio.etiquetas);
+  const [etiquetasSinGuardar, setEtiquetasSinGuardar] = useState(false);
 
   const formulario = useForm<CamposDeServicio, unknown, DatosValidadosDeServicio>({
     resolver: zodResolver(esquemaDeServicio),
@@ -788,18 +838,32 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
       return;
     }
 
+    const enviadas = etiquetas.cambiadas;
+    etiquetas.rechazar(undefined);
     actualizacion.mutate(
       {
         idServicio: servicio.idServicioPublicado,
-        datos: campos,
+        datos: { ...campos, etiquetas: enviadas },
       },
-      { onError: anotarErrores }
+      {
+        onError: anotarErrores,
+        onSuccess: (guardado) => {
+          // Una API anterior a las etiquetas las ignora: no se puede decir que quedaron guardadas.
+          const ignoradas = enviadas !== undefined && guardado.etiquetas === undefined;
+          setEtiquetasSinGuardar(ignoradas);
+          if (enviadas !== undefined && !ignoradas) {
+            etiquetas.aceptar(enviadas);
+          }
+        },
+      }
     );
 
     function anotarErrores(fallo: Error) {
       if (fallo instanceof ErrorDeApi) {
         fallo.errores.forEach((error) => {
-          if (esCampoDelFormulario(error.campo)) {
+          if (error.campo === 'etiquetas') {
+            etiquetas.rechazar(error.mensaje);
+          } else if (esCampoDelFormulario(error.campo)) {
             setError(error.campo, { message: error.mensaje }, { shouldFocus: true });
           }
         });
@@ -829,7 +893,9 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
 
       {actualizacion.isSuccess && (
         <p className={estilos.aviso} role="status">
-          Los cambios se guardaron.
+          {etiquetasSinGuardar
+            ? 'Guardamos los demás cambios, pero las etiquetas no. Probá de nuevo en unos minutos.'
+            : 'Los cambios se guardaron.'}
         </p>
       )}
 
@@ -959,6 +1025,8 @@ function FormularioDeEdicionDeServicio({ servicio }: { servicio: ServicioPropio 
             </p>
           )}
         </div>
+
+        <CampoDeEtiquetas edicion={etiquetas} />
 
         <div className={propios.accionesALaDerecha}>
           <Boton

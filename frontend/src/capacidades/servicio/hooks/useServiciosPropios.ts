@@ -54,11 +54,16 @@ export function useCreacionDeServicio() {
 }
 
 export function useActualizacionDeServicio() {
+  const cliente = useQueryClient();
   const invalidar = useInvalidarServicios();
   return useMutation({
     mutationFn: ({ idServicio, datos }: { idServicio: number; datos: DatosDeServicio }) =>
       actualizarServicio(idServicio, datos),
-    onSuccess: invalidar,
+    onSuccess: (guardado) => {
+      // La respuesta ya es lo definitivo: sin esto se vería lo anterior hasta la recarga.
+      cliente.setQueryData(claveDeServicioPropio(guardado.idServicioPublicado), guardado);
+      invalidar();
+    },
   });
 }
 

@@ -59,6 +59,8 @@ export interface ResumenPublicoDeServicio extends PrecioPublicado {
   nombreSubcategoria: string;
   idCategoriaSecundaria: number | null;
   nombreCategoriaSecundaria: string | null;
+  /** La etiqueta que explica por qué aparece en esta búsqueda, si es que lo explica una. */
+  etiquetaCoincidente?: string | null;
   imagenPrincipal: ImagenPublicaDeServicio | null;
   prestador: PrestadorPublico;
   reputacionPrestador: ReputacionPorRol;
@@ -74,6 +76,8 @@ export interface DetallePublicoDeServicio extends PrecioPublicado {
   nombreSubcategoria: string;
   idCategoriaSecundaria: number | null;
   nombreCategoriaSecundaria: string | null;
+  /** Una API anterior a las etiquetas no las envía. */
+  etiquetas?: string[];
   imagenes: ImagenPublicaDeServicio[];
   admiteContratacion: boolean;
   prestador: PrestadorPublico;
@@ -122,6 +126,8 @@ export interface FiltrosDeBusqueda {
   idMunicipio: string;
   /** Tope del total. Se aplica en el navegador, solo a precios fijos por trabajo. */
   precioMaximo?: string;
+  /** Una sola a la vez; incluye sus equivalentes. */
+  etiqueta?: string;
 }
 
 export interface DepartamentoPublico {

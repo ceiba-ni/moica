@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -62,6 +62,38 @@ describe('Detalle de servicio', () => {
     await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
 
     expect(await screen.findByRole('heading', { name: 'Reparación de fugas' })).toBeVisible();
+  });
+
+  it('cada etiqueta abre la búsqueda por ese término', async () => {
+    api.responder('GET /api/servicios/10', {
+      estado: 200,
+      cuerpo: detallePublicoDeServicioDeEjemplo({ etiquetas: ['Lenovo', 'C++ & C#'] }),
+    });
+
+    renderizarConProveedores(<App />, '/explorar/servicios/10');
+
+    const lista = await screen.findByRole('list', { name: 'Etiquetas del servicio' });
+    expect(within(lista).getAllByRole('link')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Lenovo' })).toHaveAttribute(
+      'href',
+      '/explorar?etiqueta=Lenovo'
+    );
+    expect(screen.getByRole('link', { name: 'C++ & C#' })).toHaveAttribute(
+      'href',
+      '/explorar?etiqueta=C%2B%2B+%26+C%23'
+    );
+  });
+
+  it('sin etiquetas no deja un bloque vacío', async () => {
+    api.responder('GET /api/servicios/10', {
+      estado: 200,
+      cuerpo: detallePublicoDeServicioDeEjemplo(),
+    });
+
+    renderizarConProveedores(<App />, '/explorar/servicios/10');
+
+    expect(await screen.findByRole('heading', { name: 'Reparación de fugas' })).toBeVisible();
+    expect(screen.queryByRole('list', { name: 'Etiquetas del servicio' })).not.toBeInTheDocument();
   });
 
   it('pinta migas de pan hacia el inicio y la categoría', async () => {
