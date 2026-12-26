@@ -194,10 +194,10 @@ public class DescubrimientoDeServiciosService {
    * <p>Si no está disponible, el perfil y el portafolio siguen visibles, los servicios no se listan
    * y {@code admiteContratacion} queda en falso.
    *
-   * <p>No admite una transacción de quien llama: los contactos se decidirían con lo que era público
-   * al abrirla.
+   * <p>No abre una transacción que abarque las dos lecturas: con una de {@code REPEATABLE_READ},
+   * los contactos se decidirían con lo que era público al empezar.
    */
-  @Transactional(propagation = Propagation.NEVER)
+  @Transactional(propagation = Propagation.SUPPORTS)
   public PerfilPublicoDePrestador perfilPublico(Long idPrestador) {
     PerfilPublicoDePrestador perfil =
         Objects.requireNonNull(unSoloMomento.execute(estado -> perfilSinContactos(idPrestador)));
