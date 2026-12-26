@@ -212,6 +212,12 @@ V10, V11, V20–V24, V30–V34, V40–V46, V50–V52, V60 y V90–V92. La ultima
 las etiquetas conocidas; comprobar la secuencia completa, incluidas V24, V46 y V52.
 `out-of-order=true` permite actualizar instalaciones que ya tenian V90.
 
+V51 exige que el rol de Flyway pueda instalar `btree_gist`: superusuario o `CREATE` sobre
+la base. V34 usa el mismo permiso para `pg_trgm`, pero sin el solo avisa y deja las
+sugerencias sin indice. Si el registro dice «Sugerencias de etiquetas sin indice de
+trigramas», ver como agregarlo en
+[el README de migraciones](../../backend/src/main/resources/db/migration/README.md).
+
 ```sql
 SELECT version, success FROM flyway_schema_history ORDER BY installed_rank;
 ```

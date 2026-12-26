@@ -22,9 +22,9 @@ Un servicio puede llevar hasta cinco etiquetas libres. Se muestran en su detalle
 - **Tipo:** java
 - **Localizador:** `backend/src/test/java/com/moica/servicio/EtiquetasDeServicioIT.java` › `unaSextaEtiquetaSeRechazaSinCambiarNadaDelServicio`
 - **Origen:** ejecutada
-- **Revisión probada:** aa703ec
+- **Revisión probada:** a4ff016
 - **Entorno:** Windows, Java 21, Testcontainers con PostgreSQL 18, `mvnw verify`
-- **Resultado observado:** Aprobada junto al resto de la clase. La suite completa terminó con 344 pruebas unitarias (1 omitida) y 783 de integración, sin fallos ni hallazgos de SpotBugs.
+- **Resultado observado:** Aprobada junto al resto de la clase. La suite completa terminó con 395 pruebas unitarias (1 omitida) y 796 de integración, sin fallos ni hallazgos de SpotBugs.
 - **Evidencia:** De cero a cinco etiquetas, también en «Otros»; las equivalentes no gastan cupo; omitir el campo conserva y una lista vacía retira; una cuenta ajena o restringida no puede cambiarlas; dos ediciones simultáneas terminan en una de las dos listas.
 
 ### C2 · Búsqueda desde el primer uso, con filtros y un resultado por servicio
@@ -32,7 +32,7 @@ Un servicio puede llevar hasta cinco etiquetas libres. Se muestran en su detalle
 - **Tipo:** java
 - **Localizador:** `backend/src/test/java/com/moica/servicio/EtiquetasDeServicioIT.java` › `seEncuentraDesdeElPrimerUsoPulsandoOEscribiendoLaEtiquetaCompleta`
 - **Origen:** ejecutada
-- **Revisión probada:** aa703ec
+- **Revisión probada:** a4ff016
 - **Entorno:** el de C1
 - **Resultado observado:** Aprobada. También pasan la combinación con todos los filtros, la distinción entre nombres técnicos parecidos, la desaparición al dejar de ser público y el número constante de consultas.
 - **Evidencia:** Al quitar las etiquetas de la búsqueda por texto en una copia desechable, fallaron tres pruebas.
@@ -42,7 +42,7 @@ Un servicio puede llevar hasta cinco etiquetas libres. Se muestran en su detalle
 - **Tipo:** java
 - **Localizador:** `backend/src/test/java/com/moica/servicio/SugerenciasDeEtiquetasIT.java` › `unTerminoNuevoApareceConCincoPrestadoresYDesapareceConCuatro`
 - **Origen:** ejecutada
-- **Revisión probada:** aa703ec
+- **Revisión probada:** a4ff016
 - **Entorno:** el de C1
 - **Resultado observado:** Aprobada. También pasan varios servicios de una cuenta, grafías equivalentes, cambios de visibilidad, restricciones y la reserva de lo escrito en servicios ocultos.
 - **Evidencia:** Cuatro alteraciones en una copia desechable (umbral de cuatro, contar servicios, contar inactivos, contar cuentas restringidas) hicieron fallar entre una y tres pruebas cada una.
@@ -52,17 +52,17 @@ Un servicio puede llevar hasta cinco etiquetas libres. Se muestran en su detalle
 - **Tipo:** java
 - **Localizador:** `backend/src/test/java/com/moica/servicio/service/ReglasDeEtiquetasTest.java` › `rechazaTelefonosEnlacesYSusVariantes`
 - **Origen:** ejecutada
-- **Revisión probada:** aa703ec
+- **Revisión probada:** a4ff016
 - **Entorno:** el de C1
-- **Resultado observado:** Aprobada junto a la admisión de C#, C++, Node.js, marcas y cualquier actividad.
-- **Evidencia:** Límites conocidos: dos bloques de cuatro dígitos unidos por una palabra, los dominios `.io` y un teléfono repartido entre varias etiquetas no se detectan.
+- **Resultado observado:** Aprobada junto a la admisión de C#, C++, ASP.NET, Node.js, Socket.io, marcas y cualquier actividad. Por HTTP también se revisa una escritura nueva aunque su clave ya estuviera guardada.
+- **Evidencia:** Contra el código de `dbdec4a`, 29 de los 154 casos unitarios y las dos pruebas por HTTP fallaron: `asp.com` y «8888 y 7777» se guardaban. Límites conocidos: un teléfono repartido entre varias etiquetas y las terminaciones de dominio menos comunes no se detectan; «Epson 5190 y 3110» puede confundirse con un teléfono.
 
 ### C5 · Los servicios existentes no cambian
 
 - **Tipo:** java
 - **Localizador:** `backend/src/test/java/com/moica/ActualizacionDeEtiquetasIT.java` › `v34YV92NoTocanLosServiciosNiLesInfierenEtiquetas`
 - **Origen:** ejecutada
-- **Revisión probada:** aa703ec
+- **Revisión probada:** a4ff016
 - **Entorno:** el de C1
 - **Resultado observado:** Aprobada.
 - **Evidencia:** Desde el esquema anterior con datos se aplican solo `V34` y `V92`; los servicios quedan iguales y sin etiquetas.
@@ -72,7 +72,7 @@ Un servicio puede llevar hasta cinco etiquetas libres. Se muestran en su detalle
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/etiquetas.spec.ts` › `el expediente muestra las etiquetas que el servicio tiene ahora, sin poder editarlas`
 - **Origen:** ejecutada
-- **Revisión probada:** aa703ec
+- **Revisión probada:** a4ff016
 - **Entorno:** Windows, Docker con las imágenes de producción, Chromium
 - **Resultado observado:** Aprobada a 320, 375, 768 y 1280 píxeles, sin desborde ni hallazgos de axe en la zona.
 - **Evidencia:** Etiquetas añadidas después del reporte aparecen como vigentes y sin controles de edición. Captura adjunta en el PR #165.
@@ -82,7 +82,7 @@ Un servicio puede llevar hasta cinco etiquetas libres. Se muestran en su detalle
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/etiquetas.spec.ts` › `una etiqueta se agrega con el teclado y se encuentra al pulsarla y al buscarla`
 - **Origen:** ejecutada
-- **Revisión probada:** aa703ec
+- **Revisión probada:** a4ff016
 - **Entorno:** el de C6
 - **Resultado observado:** Aprobada, igual que la de cinco etiquetas largas y el enlace rechazado en su campo. axe se limitó a la zona de etiquetas: en la misma pantalla hay un contraste insuficiente anterior a esta entrega en la píldora «ACTIVO».
 - **Evidencia:** Capturas de edición, sugerencias, detalle y búsqueda adjuntas en el PR #165.
@@ -92,9 +92,9 @@ Un servicio puede llevar hasta cinco etiquetas libres. Se muestran en su detalle
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/capacidades/servicio/paginas/Etiquetas.test.tsx` › `un rechazo del servidor conserva lo elegido y lleva el foco al campo`
 - **Origen:** ejecutada
-- **Revisión probada:** aa703ec
+- **Revisión probada:** a4ff016
 - **Entorno:** Windows, Node 22, Vitest
-- **Resultado observado:** 812 pruebas en 66 archivos, todas aprobadas; también formato, lint y tipos.
+- **Resultado observado:** 821 pruebas en 66 archivos, todas aprobadas; también formato, lint y tipos.
 - **Evidencia:** Guardar otra cosa no envía etiquetas; las sugerencias que fallan no impiden agregar; una API anterior no hace perder lo escrito. Cinco alteraciones del código hicieron fallar al menos una prueba cada una.
 
 ### C9 · Smoke de producción local
@@ -102,7 +102,67 @@ Un servicio puede llevar hasta cinco etiquetas libres. Se muestran en su detalle
 - **Tipo:** comando
 - **Localizador:** `cd .. && node scripts/smoke-produccion.mjs` en `scripts`
 - **Origen:** ejecutada
-- **Revisión probada:** 7a9c86e
+- **Revisión probada:** a4ff016
 - **Entorno:** Windows, Docker, puerto propio
 - **Resultado observado:** Terminó con código 0: 26 migraciones sobre una base limpia, rutas, cabeceras, sesión, CSRF y persistencia tras reiniciar. El TLS público y R2 no se prueban en local.
-- **Evidencia:** Los commits posteriores a esa revisión solo cambian documentación y una prueba E2E.
+- **Evidencia:** `V34` se aplicó con el rol de esa base y creó el índice de trigramas.
+
+### C10 · Una lectura pública sale de un solo momento
+
+- **Tipo:** java
+- **Localizador:** `backend/src/test/java/com/moica/servicio/LecturaPublicaCoherenteIT.java` › `elDetalleNoEntregaLoEscritoDespuesDeOcultarse`
+- **Origen:** ejecutada
+- **Revisión probada:** a4ff016
+- **Entorno:** el de C1
+- **Resultado observado:** Aprobada para servicio inactivo, prestador no disponible, verificación retirada y cuenta restringida. También el listado, el perfil público y Guardados.
+- **Evidencia:** Las nueve pruebas de la clase fallaron contra el código de `dbdec4a`: un visitante recibía lo escrito después de ocultar el servicio.
+
+### C11 · Proteger los contactos alcanza a un perfil que ya se estaba cargando
+
+- **Tipo:** java
+- **Localizador:** `backend/src/test/java/com/moica/solicitud/ConcurrenciaDeSolicitudIT.java` › `unPerfilQueYaSeEstabaLeyendoNoPublicaContactosProtegidosDespues`
+- **Origen:** ejecutada
+- **Revisión probada:** a4ff016
+- **Entorno:** el de C1
+- **Resultado observado:** Aprobada en sus tres casos.
+- **Evidencia:** Es una prueba anterior a I2. La primera versión de C10 la hizo fallar en `3db1b40`; por eso los contactos se leen después del perfil, en su propia transacción.
+
+### C12 · Sugerencias al día en el navegador
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/etiquetas.spec.ts` › `una sugerencia que dejó de ser pública no reaparece, tampoco mientras se consulta o si falla`
+- **Origen:** ejecutada
+- **Revisión probada:** a4ff016
+- **Entorno:** el de C6
+- **Resultado observado:** Aprobada con cinco prestadores reales y uno que se oculta. También la que no ofrece una etiqueta que ya cuenta entre las agregadas.
+- **Evidencia:** Con la interfaz de `dbdec4a` fallaron las dos: no volvía a consultar y ofrecía «Bodas» con «Boda» agregada.
+
+### C13 · Quinta etiqueta sin el mapa de equivalencias
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/etiquetas.spec.ts` › `sin las equivalencias se guarda la quinta etiqueta distinta`
+- **Origen:** ejecutada
+- **Revisión probada:** a4ff016
+- **Entorno:** el de C6
+- **Resultado observado:** Aprobada: seis textos que son cinco etiquetas se guardan como cinco. Sin desborde ni hallazgos de axe en la zona.
+- **Evidencia:** Con la interfaz de `dbdec4a` el sexto texto no se podía agregar.
+
+### C14 · La sugerencia elegida con las flechas queda a la vista
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/etiquetas.spec.ts` › `con las flechas la sugerencia elegida queda siempre a la vista`
+- **Origen:** ejecutada
+- **Revisión probada:** a4ff016
+- **Entorno:** el de C6
+- **Resultado observado:** Aprobada con ocho opciones a 320, 768 y 1280 píxeles, también al dar la vuelta.
+- **Evidencia:** Con la interfaz de `dbdec4a` la sexta opción quedaba fuera de la vista. Captura adjunta en el PR #165.
+
+### C15 · La migración no depende de poder instalar `pg_trgm`
+
+- **Tipo:** java
+- **Localizador:** `backend/src/test/java/com/moica/ActualizacionDeEtiquetasIT.java` › `sinPermisoParaLaExtensionV34CreaLasTablasYNoElIndice`
+- **Origen:** ejecutada
+- **Revisión probada:** a4ff016
+- **Entorno:** el de C1
+- **Resultado observado:** Aprobada: un rol sin `CREATE` sobre la base crea las tablas, no el índice, y Flyway deja un aviso con la causa.
+- **Evidencia:** Fuera de la suite se aplicó `V34` en PostgreSQL 15, 17 y 18 con superusuario, dueño de la base, rol limitado, extensión en otro esquema y servidor sin la extensión. Antes de este cambio los tres últimos detenían la migración, sin dejar restos. Con 300 000 etiquetas, siete búsquedas de sugerencias pasaron de 102–588 a 0,4–171 ms con el índice y a 18–168 ms sin él, con iguales resultados. No se consultó producción.
