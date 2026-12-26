@@ -10,6 +10,7 @@ import com.moica.prestador.dto.CondicionDePublicacion;
 import com.moica.prestador.service.PerfilPrestadorService;
 import com.moica.servicio.dto.DatosDeImagenDeServicio;
 import com.moica.servicio.dto.DatosDeServicioPublicado;
+import com.moica.servicio.dto.EtiquetaPropia;
 import com.moica.servicio.dto.ReferenciaDeServicio;
 import com.moica.servicio.dto.SolicitudDeEstadoDeServicio;
 import com.moica.servicio.dto.SolicitudDeServicio;
@@ -48,23 +49,36 @@ public class ServicioPublicadoService {
   private final ImagenServicioPublicadoRepository imagenes;
   private final PerfilPrestadorService perfiles;
   private final CatalogoDeServiciosService catalogo;
+  private final EtiquetasDeServicioService etiquetas;
 
   public ServicioPublicadoService(
       ServicioPublicadoRepository servicios,
       ImagenServicioPublicadoRepository imagenes,
       PerfilPrestadorService perfiles,
-      CatalogoDeServiciosService catalogo) {
+      CatalogoDeServiciosService catalogo,
+      EtiquetasDeServicioService etiquetas) {
     this.servicios = servicios;
     this.imagenes = imagenes;
     this.perfiles = perfiles;
     this.catalogo = catalogo;
+    this.etiquetas = etiquetas;
   }
 
   /** Los servicios propios, activos e inactivos, en orden determinista. */
   @Transactional(readOnly = true)
   public List<DatosDeServicioPublicado> listar(UsuarioAutenticado sujeto) {
     perfiles.exigirQueExistaElPerfil(sujeto.idUsuario());
-    return serviciosDe(sujeto).stream().map(this::aDatos).toList();
+    List<ServicioPublicado> propios = serviciosDe(sujeto);
+    Map<Long, List<EtiquetaPropia>> porServicio =
+        etiquetas.propiasDe(
+            propios.stream().map(ServicioPublicado::getIdServicioPublicado).toList());
+    return propios.stream()
+        .map(
+            servicio ->
+                aDatos(
+                    servicio,
+                    porServicio.getOrDefault(servicio.getIdServicioPublicado(), List.of())))
+        .toList();
   }
 
   /** Un servicio propio. */
@@ -94,10 +108,19 @@ public class ServicioPublicadoService {
             solicitud.descripcion(),
             ReglasDePrecio.resolver(solicitud, null));
 
-    return aDatos(servicios.save(servicio));
+    servicios.save(servicio);
+    if (solicitud.etiquetas() != null) {
+      etiquetas.sustituir(servicio.getIdServicioPublicado(), solicitud.etiquetas());
+    }
+    return aDatos(servicio);
   }
 
-  /** Sustituye nombre, descripción, clasificación y precio de un servicio propio. */
+  /**
+   * Sustituye nombre, descripción, clasificación y precio de un servicio propio.
+   *
+   * <p>Las etiquetas solo se tocan si vienen en la solicitud. Con la fila reservada, dos ediciones
+   * simultáneas se ponen en fila y queda la última lista completa, nunca una mezcla.
+   */
   @Transactional
   public DatosDeServicioPublicado actualizar(
       UsuarioAutenticado sujeto, Long idServicio, SolicitudDeServicio solicitud) {
@@ -114,6 +137,9 @@ public class ServicioPublicadoService {
         solicitud.nombre(),
         solicitud.descripcion(),
         ReglasDePrecio.resolver(solicitud, servicio.getPrecio()));
+    if (solicitud.etiquetas() != null && etiquetas.sustituir(idServicio, solicitud.etiquetas())) {
+      servicio.marcarActualizado();
+    }
 
     return aDatos(servicio);
   }
@@ -242,6 +268,17 @@ public class ServicioPublicadoService {
   }
 
   /**
+   * Las etiquetas que un servicio muestra hoy, para el expediente administrativo de un caso.
+   *
+   * <p><b>No autoriza</b> ni filtra por estado, igual que {@link #describirImagenesDe}. Son las
+   * vigentes, no una copia del momento del reporte.
+   */
+  @Transactional(readOnly = true)
+  public List<String> describirEtiquetasDe(Long idServicioPublicado) {
+    return etiquetas.visiblesDe(idServicioPublicado);
+  }
+
+  /**
    * Identifica un servicio para otra capacidad, exista o no visible en el descubrimiento.
    *
    * <p>Devuelve vacío si no hay fila. Quien pregunta decide si eso es 404 o un rechazo de negocio.
@@ -328,6 +365,12 @@ public class ServicioPublicadoService {
   }
 
   private DatosDeServicioPublicado aDatos(ServicioPublicado servicio) {
+    Long id = servicio.getIdServicioPublicado();
+    return aDatos(servicio, etiquetas.propiasDe(List.of(id)).getOrDefault(id, List.of()));
+  }
+
+  private DatosDeServicioPublicado aDatos(
+      ServicioPublicado servicio, List<EtiquetaPropia> etiquetasPropias) {
     ClasificacionDeServicio clasificacion =
         catalogo
             .describir(servicio.getIdSubcategoriaServicio(), servicio.getIdCategoriaSecundaria())
@@ -340,6 +383,7 @@ public class ServicioPublicadoService {
     return DatosDeServicioPublicado.de(
         servicio,
         clasificacion,
+        etiquetasPropias,
         imagenesDe(servicio.getIdServicioPublicado()).stream()
             .map(DatosDeImagenDeServicio::de)
             .toList());

@@ -5,6 +5,7 @@ import com.moica.calificacion.entity.RolCalificado;
 import com.moica.calificacion.service.ReputacionService;
 import com.moica.catalogo.dto.ClasificacionDeServicio;
 import com.moica.catalogo.service.CatalogoDeServiciosService;
+import com.moica.catalogo.service.EquivalenciasDeEtiquetasService;
 import com.moica.comun.error.ErrorDeAplicacion;
 import com.moica.portafolio.service.TrabajoPortafolioService;
 import com.moica.prestador.dto.DatosPublicosDePrestador;
@@ -25,6 +26,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,6 +60,8 @@ public class DescubrimientoDeServiciosService {
   private final ReputacionService reputaciones;
   private final SolicitudServicioService solicitudes;
   private final MedioContactoService contactos;
+  private final EtiquetasDeServicioService etiquetas;
+  private final EquivalenciasDeEtiquetasService equivalencias;
 
   public DescubrimientoDeServiciosService(
       ServicioPublicadoRepository servicios,
@@ -67,7 +72,9 @@ public class DescubrimientoDeServiciosService {
       UsuarioService usuarios,
       ReputacionService reputaciones,
       SolicitudServicioService solicitudes,
-      MedioContactoService contactos) {
+      MedioContactoService contactos,
+      EtiquetasDeServicioService etiquetas,
+      EquivalenciasDeEtiquetasService equivalencias) {
     this.servicios = servicios;
     this.imagenes = imagenes;
     this.perfiles = perfiles;
@@ -77,14 +84,49 @@ public class DescubrimientoDeServiciosService {
     this.reputaciones = reputaciones;
     this.solicitudes = solicitudes;
     this.contactos = contactos;
+    this.etiquetas = etiquetas;
+    this.equivalencias = equivalencias;
   }
 
-  /** Listado público combinando texto, categoría o subcategoría y municipio. */
+  /**
+   * Listado público combinando texto, categoría o subcategoría, municipio y etiqueta.
+   *
+   * <p>El texto encuentra nombres y descripciones que lo contengan y, si <em>completo</em> equivale
+   * a una etiqueta, también los servicios que la llevan. «maquillaje para bodas» no se interpreta
+   * por partes. Nada de esto cambia el orden.
+   */
   @Transactional(readOnly = true)
   public List<ResumenPublicoDeServicio> buscar(
-      String texto, Short idCategoria, Integer idSubcategoria, Integer idMunicipio) {
+      String texto,
+      Short idCategoria,
+      Integer idSubcategoria,
+      Integer idMunicipio,
+      String etiqueta) {
+    boolean filtraPorEtiqueta = etiqueta != null && !etiqueta.isBlank();
+    Set<String> clavesDeEtiqueta =
+        filtraPorEtiqueta ? equivalencias.clavesDelGrupo(etiqueta) : Set.of();
+    if (filtraPorEtiqueta && clavesDeEtiqueta.isEmpty()) {
+      // «#» pide una etiqueta que no existe: es ningún resultado, no el catálogo entero.
+      return List.of();
+    }
+    String literal = textoDeBusqueda(texto);
+    Set<String> clavesDelTexto = literal == null ? Set.of() : equivalencias.clavesDelGrupo(texto);
+
     List<ServicioPublicado> encontrados =
-        servicios.buscarPublicos(textoDeBusqueda(texto), idCategoria, idSubcategoria, idMunicipio);
+        servicios.buscarPublicos(
+            literal,
+            idCategoria,
+            idSubcategoria,
+            idMunicipio,
+            sinQuedarVacia(clavesDelTexto),
+            filtraPorEtiqueta,
+            sinQuedarVacia(clavesDeEtiqueta));
+    Map<Long, String> coincidentes =
+        filtraPorEtiqueta
+            ? etiquetas.coincidentesEn(idsDe(encontrados.stream()), clavesDeEtiqueta)
+            : etiquetas.coincidentesEn(
+                idsDe(encontrados.stream().filter(servicio -> !contiene(servicio, texto))),
+                clavesDelTexto);
 
     // Una sola consulta agrupada para todos los prestadores de la página, antes
     // de armar las tarjetas. Dos servicios del mismo prestador comparten
@@ -103,7 +145,10 @@ public class DescubrimientoDeServiciosService {
                     .map(
                         prestador ->
                             aResumen(
-                                servicio, prestador, porPrestador.get(servicio.getIdPrestador()))))
+                                servicio,
+                                prestador,
+                                porPrestador.get(servicio.getIdPrestador()),
+                                coincidentes.get(servicio.getIdServicioPublicado()))))
         .toList();
   }
 
@@ -119,6 +164,7 @@ public class DescubrimientoDeServiciosService {
     return DetallePublicoDeServicio.de(
         servicio,
         clasificacionDe(servicio),
+        etiquetas.visiblesDe(idServicio),
         imagenesDe(servicio),
         prestador,
         reputaciones.reputacionDe(servicio.getIdPrestador(), RolCalificado.PRESTADOR));
@@ -145,7 +191,7 @@ public class DescubrimientoDeServiciosService {
                 .findByIdPrestadorAndEstadoOrderByNombreAscIdServicioPublicadoAsc(
                     idPrestador, EstadoServicio.ACTIVO)
                 .stream()
-                .map(servicio -> aResumen(servicio, prestador, reputacion))
+                .map(servicio -> aResumen(servicio, prestador, reputacion, null))
                 .toList()
             : List.of();
 
@@ -173,7 +219,8 @@ public class DescubrimientoDeServiciosService {
                                 servicio,
                                 prestador,
                                 reputaciones.reputacionDe(
-                                    servicio.getIdPrestador(), RolCalificado.PRESTADOR))));
+                                    servicio.getIdPrestador(), RolCalificado.PRESTADOR),
+                                null)));
   }
 
   /** El prestador solo mientras su perfil público exista, esté disponible o no. */
@@ -185,9 +232,33 @@ public class DescubrimientoDeServiciosService {
   }
 
   private ResumenPublicoDeServicio aResumen(
-      ServicioPublicado servicio, DatosPublicosDePrestador prestador, ReputacionPorRol reputacion) {
+      ServicioPublicado servicio,
+      DatosPublicosDePrestador prestador,
+      ReputacionPorRol reputacion,
+      String etiquetaCoincidente) {
     return ResumenPublicoDeServicio.de(
-        servicio, clasificacionDe(servicio), imagenesDe(servicio), prestador, reputacion);
+        servicio,
+        clasificacionDe(servicio),
+        etiquetaCoincidente,
+        imagenesDe(servicio),
+        prestador,
+        reputacion);
+  }
+
+  private static List<Long> idsDe(Stream<ServicioPublicado> encontrados) {
+    return encontrados.map(ServicioPublicado::getIdServicioPublicado).toList();
+  }
+
+  /** Si el nombre o la descripción ya explican el resultado y no hace falta nombrar la etiqueta. */
+  private static boolean contiene(ServicioPublicado servicio, String texto) {
+    String buscado = (texto == null) ? "" : texto.strip().toLowerCase(Locale.ROOT);
+    return servicio.getNombre().toLowerCase(Locale.ROOT).contains(buscado)
+        || servicio.getDescripcion().toLowerCase(Locale.ROOT).contains(buscado);
+  }
+
+  /** Una condición {@code IN} necesita algún valor: la clave vacía no la tiene ninguna fila. */
+  private static Set<String> sinQuedarVacia(Set<String> claves) {
+    return claves.isEmpty() ? Set.of("") : claves;
   }
 
   private ClasificacionDeServicio clasificacionDe(ServicioPublicado servicio) {

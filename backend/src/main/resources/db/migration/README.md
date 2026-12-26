@@ -11,7 +11,7 @@ solicitudes con `V40`, P7 suma sus mensajes con `V41` y P8 añade las calificaci
 en `V42`. La cancelación por revocación básica se identifica desde `V43`. La
 negociación llega con `V24`, `V44`, `V45` y `V46`. P9 abre el de moderación con
 `V50` y `V51`, y P10B añade `V52`. Los guardados por cuenta abren su rango con
-`V60`. El catálogo aprobado y la categoría secundaria llegan con `V33` y `V91` (#114).
+`V60`. El catálogo aprobado y la categoría secundaria llegan con `V33` y `V91` (#114), y las etiquetas con `V34` y `V92` (#115).
 
 ## Reglas
 
@@ -71,6 +71,7 @@ adelantado un rango que todavía no hace falta.
 | `V31__crear_categorias_y_servicios_publicados.sql` | P5 | Tablas `categoria_servicio`, `subcategoria_servicio`, `servicio_publicado` e `imagen_servicio_publicado`, con dominio `ACTIVO`/`INACTIVO`, precio opcional `numeric(12,2)` y los índices de propiedad, listado y filtros públicos |
 | `V32__distinguir_modalidad_unidad_y_moneda_del_precio.sql` | #116 | Agrega a `servicio_publicado` `moneda` (`NIO`), `modalidad_precio` (`FIJO`/`DESDE`), `unidad_precio`, `unidad_personalizada` y `precio_negociable`, con sus `CHECK` y la coherencia entre ellos. No reescribe filas: sin modalidad, un importe nulo sigue siendo «A convenir» y uno presente sigue siendo una referencia. Ver «Volver atrás de `V32`» |
 | `V33__agregar_categoria_secundaria_del_servicio.sql` | #114 | `servicio_publicado.id_categoria_secundaria` opcional, con FK `RESTRICT` e índice. No reescribe filas |
+| `V34__crear_etiquetas_de_servicio.sql` | #115 | Tablas `etiqueta_servicio_publicado` —hasta cinco por servicio, con posición y clave únicas y FK `CASCADE`—, `etiqueta_conocida` y `equivalencia_etiqueta`, con sus índices de búsqueda. No toca ninguna fila existente |
 | `V40__crear_solicitudes_e_historial_de_estados.sql` | P6 | Tablas `solicitud_servicio` y `cambio_estado_solicitud`, dominio `PENDIENTE`/`ACEPTADA`/`RECHAZADA`/`CANCELADA`/`COMPLETADA`, transición inicial con `estado_anterior` nulo e índices de bandeja, propiedad, estado e historial |
 | `V41__crear_mensajes_de_solicitud.sql` | P7 | Tabla `mensaje_solicitud`, con FK `RESTRICT` hacia `solicitud_servicio` y `usuario`, la restricción `ck_mensaje_solicitud_contenido` que rechaza un mensaje en blanco y el índice `ix_mensaje_solicitud_id_solicitud` para leer el hilo en orden estable. Sin tabla `conversacion` |
 | `V42__crear_calificaciones_de_usuario.sql` | P8 | Tabla `calificacion_usuario`, con FK `RESTRICT` hacia `solicitud_servicio` y dos veces hacia `usuario`, las restricciones `uq_calificacion_usuario_solicitud_calificador` y `uq_calificacion_usuario_solicitud_calificado` —una calificación emitida y una recibida por participante y solicitud—, `ck_calificacion_usuario_participantes`, `ck_calificacion_usuario_puntuacion` (1 a 5), el dominio `CLIENTE`/`PRESTADOR` y el índice `ix_calificacion_usuario_calificado_rol` que resuelve la reputación por persona y rol. Sin tabla `reputacion` |
@@ -84,6 +85,21 @@ adelantado un rango que todavía no hace falta.
 | `V60__crear_guardados_por_cuenta.sql` | #119 | Tablas `servicio_guardado` y `prestador_guardado`, con clave primaria compuesta por cuenta y elemento —sin duplicados— y FK `CASCADE`: son preferencias sin valor de evidencia |
 | `V90__cargar_taxonomia_de_demostracion.sql` | P5 | Tres categorías de demostración —hogar, belleza y tecnología— con tres subcategorías cada una. No es una taxonomía exhaustiva |
 | `V91__ampliar_catalogo_de_servicios.sql` | #114 | Renombra y mueve lo que cargó `V90`, identificado por categoría original y nombre, sin cambiar identificadores; si el destino está ocupado, deja la fila como estaba. Completa 11 categorías con 61 subcategorías |
+| `V92__cargar_etiquetas_conocidas.sql` | #115 | 72 etiquetas iniciales, seis nombres conocidos que solo se sugieren por uso y sus equivalencias. No etiqueta ningún servicio |
+
+## Volver atrás de `V34` y `V92`
+
+Solo agregan tablas y su contenido. Como con `V32`, el código anterior no arranca mientras
+figuren en el historial, y retirarlas borra las etiquetas escritas por los prestadores, que
+solo se recuperan del respaldo; los servicios quedan iguales. En producción se corrige con
+una migración nueva. En un entorno de prueba, con los mismos pasos previos que `V32`:
+
+```sql
+BEGIN;
+DROP TABLE etiqueta_servicio_publicado, equivalencia_etiqueta, etiqueta_conocida;
+DELETE FROM flyway_schema_history WHERE version IN ('34', '92');
+COMMIT;
+```
 
 ## Volver atrás de `V33` y `V91`
 

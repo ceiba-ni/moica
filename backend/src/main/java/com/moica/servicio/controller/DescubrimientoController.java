@@ -30,8 +30,9 @@ public class DescubrimientoController {
       @RequestParam(name = "texto", required = false) String texto,
       @RequestParam(name = "idCategoria", required = false) Short idCategoria,
       @RequestParam(name = "idSubcategoria", required = false) Integer idSubcategoria,
-      @RequestParam(name = "idMunicipio", required = false) Integer idMunicipio) {
-    return descubrimiento.buscar(texto, idCategoria, idSubcategoria, idMunicipio);
+      @RequestParam(name = "idMunicipio", required = false) Integer idMunicipio,
+      @RequestParam(name = "etiqueta", required = false) String etiqueta) {
+    return descubrimiento.buscar(texto, idCategoria, idSubcategoria, idMunicipio, etiqueta);
   }
 
   @GetMapping("/api/servicios/{idServicio}")

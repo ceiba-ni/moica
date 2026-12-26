@@ -234,7 +234,7 @@ class DemoIT extends PruebaDeIntegracionConPostgres {
   @Test
   void consultasPublicasFiltrosDetallesYPerfilesVenElContenido() {
     demo.sincronizar();
-    var lista = descubrimiento.buscar("ficticio para demostración", null, null, null);
+    var lista = descubrimiento.buscar("ficticio para demostración", null, null, null, null);
     assertThat(lista).hasSize(9);
     assertThat(lista.stream().filter(s -> s.precioReferencia() == null)).hasSize(3);
     for (var s : lista) {
@@ -250,7 +250,8 @@ class DemoIT extends PruebaDeIntegracionConPostgres {
                       null,
                       detalle.idCategoriaServicio(),
                       detalle.idSubcategoriaServicio(),
-                      detalle.prestador().municipioPrincipal().idMunicipio())
+                      detalle.prestador().municipioPrincipal().idMunicipio(),
+                      null)
                   .stream()
                   .filter(r -> r.descripcion().contains("ficticio para demostración"))
                   .map(r -> r.idServicioPublicado()))
@@ -263,7 +264,8 @@ class DemoIT extends PruebaDeIntegracionConPostgres {
     jdbc.update(
         "UPDATE perfil_prestador SET disponibilidad = 'NO_DISPONIBLE' WHERE id_prestador = ?",
         julio);
-    assertThat(descubrimiento.buscar("ficticio para demostración", null, null, null)).hasSize(7);
+    assertThat(descubrimiento.buscar("ficticio para demostración", null, null, null, null))
+        .hasSize(7);
   }
 
   @Test

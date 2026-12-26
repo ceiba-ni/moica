@@ -98,6 +98,14 @@ public class ServicioPublicado {
     this.estado = estado;
   }
 
+  /**
+   * Deja constancia de un cambio que no toca ninguna columna de esta fila, como sus etiquetas: sin
+   * él, {@code @PreUpdate} no se dispararía.
+   */
+  public void marcarActualizado() {
+    this.fechaActualizacion = OffsetDateTime.now();
+  }
+
   @PrePersist
   void registrarInstanteDeCreacion() {
     OffsetDateTime ahora = OffsetDateTime.now();

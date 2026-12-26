@@ -2,6 +2,7 @@ package com.moica.servicio.repository;
 
 import com.moica.servicio.entity.ServicioPublicado;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -57,6 +58,11 @@ public interface ServicioPublicadoRepository extends JpaRepository<ServicioPubli
    *
    * <p>Los parámetros nulos no filtran. El texto, cuando llega, ya viene en minúsculas y envuelto
    * en {@code %}. El orden es determinista: nombre y, si empatan, identificador.
+   *
+   * <p>Las claves de etiqueta llegan ya resueltas a su grupo de equivalentes. {@code
+   * clavesDelTexto} amplía la búsqueda por texto; {@code clavesDeEtiqueta}, si {@code
+   * filtraPorEtiqueta}, exige una coincidencia. Una lista sin nada que buscar lleva una clave
+   * vacía, que ninguna fila puede tener.
    */
   @Query(
       """
@@ -84,14 +90,26 @@ public interface ServicioPublicadoRepository extends JpaRepository<ServicioPubli
         ))
         AND (:texto IS NULL
           OR LOWER(servicio.nombre) LIKE :texto ESCAPE '\\'
-          OR LOWER(servicio.descripcion) LIKE :texto ESCAPE '\\')
+          OR LOWER(servicio.descripcion) LIKE :texto ESCAPE '\\'
+          OR servicio.idServicioPublicado IN (
+            SELECT etiqueta.idServicioPublicado FROM EtiquetaServicioPublicado etiqueta
+            WHERE etiqueta.clave IN :clavesDelTexto
+        ))
+        AND (:filtraPorEtiqueta = FALSE
+          OR servicio.idServicioPublicado IN (
+            SELECT etiqueta.idServicioPublicado FROM EtiquetaServicioPublicado etiqueta
+            WHERE etiqueta.clave IN :clavesDeEtiqueta
+        ))
       ORDER BY servicio.nombre ASC, servicio.idServicioPublicado ASC
       """)
   List<ServicioPublicado> buscarPublicos(
       @Param("texto") String texto,
       @Param("idCategoria") Short idCategoria,
       @Param("idSubcategoria") Integer idSubcategoria,
-      @Param("idMunicipio") Integer idMunicipio);
+      @Param("idMunicipio") Integer idMunicipio,
+      @Param("clavesDelTexto") Collection<String> clavesDelTexto,
+      @Param("filtraPorEtiqueta") boolean filtraPorEtiqueta,
+      @Param("clavesDeEtiqueta") Collection<String> clavesDeEtiqueta);
 
   @Query(
       """

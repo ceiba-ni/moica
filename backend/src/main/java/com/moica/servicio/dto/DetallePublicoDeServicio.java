@@ -18,6 +18,8 @@ import java.util.List;
  * <p>{@code reputacionPrestador} es el agregado de quien publica el servicio, con su promedio, su
  * cantidad y su desglose por estrellas. No lleva comentarios ni identidades de quienes calificaron:
  * en público solo sale el agregado.
+ *
+ * <p>{@code etiquetas} trae una grafía por grupo de equivalentes, en el orden del prestador.
  */
 public record DetallePublicoDeServicio(
     Long idServicioPublicado,
@@ -35,18 +37,21 @@ public record DetallePublicoDeServicio(
     String nombreSubcategoria,
     Short idCategoriaSecundaria,
     String nombreCategoriaSecundaria,
+    List<String> etiquetas,
     List<DatosDeImagenDeServicio> imagenes,
     boolean admiteContratacion,
     DatosPublicosDePrestador prestador,
     ReputacionPorRol reputacionPrestador) {
 
   public DetallePublicoDeServicio {
+    etiquetas = List.copyOf(etiquetas);
     imagenes = List.copyOf(imagenes);
   }
 
   public static DetallePublicoDeServicio de(
       ServicioPublicado servicio,
       ClasificacionDeServicio clasificacion,
+      List<String> etiquetas,
       List<DatosDeImagenDeServicio> imagenes,
       DatosPublicosDePrestador prestador,
       ReputacionPorRol reputacionPrestador) {
@@ -66,6 +71,7 @@ public record DetallePublicoDeServicio(
         clasificacion.nombreSubcategoria(),
         clasificacion.idCategoriaSecundaria(),
         clasificacion.nombreCategoriaSecundaria(),
+        etiquetas,
         imagenes,
         true,
         prestador,

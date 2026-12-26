@@ -4,10 +4,11 @@ import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
 import tools.jackson.databind.BeanProperty;
 import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.JavaType;
 import tools.jackson.databind.ValueDeserializer;
 
 /**
- * Lee un dato del precio solo si el JSON trae su tipo exacto.
+ * Lee un dato del precio, o cada etiqueta, solo si el JSON trae su tipo exacto.
  *
  * <p>Jackson convierte por su cuenta {@code 0} en el primer valor de un enum y {@code 2} en
  * verdadero: un cuerpo mal armado publicaría un precio que nadie escribió. Se aplica campo por
@@ -29,7 +30,10 @@ final class DatoEstricto extends ValueDeserializer<Object> {
   @Override
   public ValueDeserializer<?> createContextual(
       DeserializationContext contexto, BeanProperty propiedad) {
-    return new DatoEstricto(propiedad.getType().getRawClass());
+    JavaType declarado = propiedad.getType();
+    // En una lista se comprueba cada elemento, no la lista.
+    return new DatoEstricto(
+        (declarado.isContainerType() ? declarado.getContentType() : declarado).getRawClass());
   }
 
   @Override
