@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Boton } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
@@ -34,12 +34,23 @@ export default function NegociacionDeSolicitud({
   solicitud: DatosDeSolicitudServicio;
 }) {
   const contratada = seContrato(solicitud);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const [contratadaAqui, setContratadaAqui] = useState<number | null>(null);
+  // El botón que contrató desaparece con la oferta: sin esto el foco vuelve al principio de la
+  // página. Solo tras contratar desde aquí; abrir un acuerdo o que contrate la otra persona no.
+  const recienContratada = contratada && contratadaAqui === solicitud.idSolicitudServicio;
+  useEffect(() => {
+    if (recienContratada) {
+      titulo.current?.focus();
+    }
+  }, [recienContratada]);
+
   if (!contratada && solicitud.estadoActual !== 'PENDIENTE' && solicitud.oferta === null) {
     return null;
   }
   return contratada ? (
     <section className={propios.tarjetaOferta} aria-labelledby="titulo-oferta">
-      <h2 className={propios.tituloDeSeccion} id="titulo-oferta">
+      <h2 className={propios.tituloDeSeccion} id="titulo-oferta" ref={titulo} tabIndex={-1}>
         Acuerdo
       </h2>
       {solicitud.acuerdo === null ? (
@@ -59,11 +70,20 @@ export default function NegociacionDeSolicitud({
       <PreciosDelCaso solicitud={solicitud} />
     </section>
   ) : (
-    <SinContratar solicitud={solicitud} />
+    <SinContratar
+      solicitud={solicitud}
+      alContratar={() => setContratadaAqui(solicitud.idSolicitudServicio)}
+    />
   );
 }
 
-function SinContratar({ solicitud }: { solicitud: DatosDeSolicitudServicio }) {
+function SinContratar({
+  solicitud,
+  alContratar,
+}: {
+  solicitud: DatosDeSolicitudServicio;
+  alContratar: () => void;
+}) {
   const { oferta, idSolicitudServicio: id } = solicitud;
   const sesion = useSesionActual();
   const idUsuario = sesion.data?.usuario.idUsuario;
@@ -153,7 +173,13 @@ function SinContratar({ solicitud }: { solicitud: DatosDeSolicitudServicio }) {
           }
           textoDeAccion="Sí, contratar"
           enCurso={negociacion.isPending}
-          alConfirmar={() => ejecutar(() => aceptarOferta(id, pasoVigente.revision))}
+          alConfirmar={() =>
+            ejecutar(async () => {
+              const detalle = await aceptarOferta(id, pasoVigente.revision);
+              alContratar();
+              return detalle;
+            })
+          }
           alCancelar={cerrar}
         />
       ) : null}

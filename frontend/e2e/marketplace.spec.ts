@@ -1,7 +1,9 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import {
   crearPrestadorApi,
+  crearSolicitudPendienteApi,
   E2E_PASSWORD,
   type CuentaE2E,
   type ServicioE2E,
@@ -162,5 +164,75 @@ test.describe('Recorrido principal del marketplace', () => {
     await prestadorContexto.close();
     await clienteContexto.close();
     expect(idSolicitud).toBeGreaterThan(0);
+  });
+
+  test('tras un rechazo solo reabre la contraoferta, y contratar lleva el foco al acuerdo', async ({
+    browser,
+  }) => {
+    const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
+    const prestadorPage = await (await browser.newContext()).newPage();
+    const clientePage = await (await browser.newContext()).newPage();
+    await iniciarSesionEnPagina(prestadorPage, servicio);
+    await iniciarSesionEnPagina(clientePage, cliente);
+    const pedir = prestadorPage.getByRole('button', { name: 'Pedir conversar' });
+
+    await prestadorPage.goto(`/solicitudes/${idSolicitud}`);
+    await pedir.click();
+    await expect(prestadorPage.getByText(/Le pediste conversar a/)).toBeVisible();
+    await clientePage.goto(`/solicitudes/${idSolicitud}`);
+    await clientePage.getByRole('button', { name: 'Ahora no' }).click();
+    await expect(clientePage.getByRole('button', { name: 'Pedir conversar' })).toBeVisible();
+
+    // La oferta propia no devuelve el permiso; tampoco si se la pide directo al servidor.
+    await prestadorPage.reload();
+    await proponer(prestadorPage, 'Enviar una oferta', '800');
+    await expect(prestadorPage.getByText(/Tu oferta espera la respuesta/)).toBeVisible();
+    await expect(prestadorPage.getByText(/cuando te envíe una nueva oferta/)).toBeVisible();
+    await expect(pedir).toHaveCount(0);
+    const insistencia = await prestadorPage.evaluate(async (id) => {
+      const token = /XSRF-TOKEN=([^;]+)/.exec(document.cookie)?.[1] ?? '';
+      const respuesta = await fetch(`/api/solicitudes/${id}/contacto`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(token) },
+        body: '{}',
+      });
+      return ((await respuesta.json()) as { codigo: string }).codigo;
+    }, idSolicitud);
+    expect(insistencia).toBe('CONTACTO_RECHAZADO');
+
+    await clientePage.reload();
+    await proponer(clientePage, 'Contraofertar', '700');
+    await expect(clientePage.getByText(/Tu oferta espera la respuesta/)).toBeVisible();
+    await prestadorPage.reload();
+    await expect(pedir).toBeVisible();
+
+    // Solo con teclado. Un fallo no manda el foco al acuerdo; contratar, sí.
+    const titulo = prestadorPage.getByRole('heading', { name: 'Acuerdo' });
+    await prestadorPage.getByRole('button', { name: 'Aceptar oferta' }).press('Enter');
+    const contratar = prestadorPage.getByRole('button', { name: 'Sí, contratar' });
+    await prestadorPage.route('**/aceptacion', (ruta) => ruta.abort());
+    await contratar.press('Enter');
+    await expect(prestadorPage.getByRole('alert')).toBeVisible();
+    await expect(titulo).toHaveCount(0);
+    await expect(contratar).toBeEnabled();
+
+    await prestadorPage.unroute('**/aceptacion');
+    await contratar.press('Enter');
+    await expect(titulo).toBeFocused();
+    await expect(titulo).toBeInViewport();
+    // Contratar abre el chat aunque la conversación se hubiera rechazado.
+    await expect(
+      prestadorPage.getByRole('textbox', { name: 'Mensaje', exact: true })
+    ).toBeVisible();
+    const accesibilidad = await new AxeBuilder({ page: prestadorPage })
+      .include('section[aria-labelledby="titulo-oferta"]')
+      .analyze();
+    expect(accesibilidad.violations).toEqual([]);
+
+    await prestadorPage.reload();
+    await expect(titulo).toBeVisible();
+    await expect(titulo).not.toBeFocused();
+    await prestadorPage.context().close();
+    await clientePage.context().close();
   });
 });

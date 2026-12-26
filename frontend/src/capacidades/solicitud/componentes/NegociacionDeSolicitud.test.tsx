@@ -178,10 +178,64 @@ describe('Negociar y contratar una solicitud', () => {
     await persona.click(within(confirmacion).getByRole('button', { name: 'Sí, contratar' }));
 
     const acuerdo = await screen.findByRole('region', { name: 'Acuerdo' });
+    expect(within(acuerdo).getByRole('heading', { name: 'Acuerdo' })).toHaveFocus();
     expect(acuerdo).toHaveTextContent('C$750');
     expect(acuerdo).toHaveTextContent(/20 de enero de 2099.*9:00/);
     expect(api.ultima(ACEPTACION)?.cuerpo).toEqual({ revision: 3 });
     expect(screen.getByRole('button', { name: 'Cancelar con motivo' })).toBeVisible();
+  });
+
+  it('con el teclado, el foco sigue en «Acuerdo» y no vuelve a saltar', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    (await screen.findByRole('button', { name: 'Aceptar oferta' })).focus();
+    await persona.keyboard('{Enter}');
+    await persona.tab();
+    expect(screen.getByRole('button', { name: 'Sí, contratar' })).toHaveFocus();
+
+    const contratada = solicitudConHiloDeEjemplo();
+    api.responder(ACEPTACION, { estado: 200, cuerpo: contratada });
+    api.responder(DETALLE, { estado: 200, cuerpo: contratada });
+    await persona.keyboard('{Enter}');
+    const titulo = await screen.findByRole('heading', { name: 'Acuerdo' });
+    expect(titulo).toHaveFocus();
+    // Se enfoca por código: no agrega una parada al recorrer la página con Tab.
+    expect(titulo).toHaveAttribute('tabindex', '-1');
+
+    // La revalidación que sigue a contratar no se lo quita a quien ya siguió.
+    await persona.tab();
+    const siguiente = document.activeElement;
+    expect(siguiente).not.toBe(titulo);
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+    expect(siguiente).toHaveFocus();
+  });
+
+  it('si contratar falla, el foco no se va al acuerdo y se puede reintentar', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    await persona.click(await screen.findByRole('button', { name: 'Aceptar oferta' }));
+    api.responder(ACEPTACION, {
+      estado: 500,
+      cuerpo: cuerpoDeError(500, 'ERROR_INTERNO', 'Algo falló en Moica.'),
+    });
+    const contratar = screen.getByRole('button', { name: 'Sí, contratar' });
+    await persona.click(contratar);
+
+    expect(await screen.findByText('Algo falló en Moica.')).toBeVisible();
+    expect(contratar).toHaveFocus();
+    expect(screen.queryByRole('heading', { name: 'Acuerdo' })).not.toBeInTheDocument();
+
+    // Tras el fallo contrata la otra persona: el acuerdo aparece sin llevarse el foco.
+    api.responder(DETALLE, { estado: 200, cuerpo: solicitudConHiloDeEjemplo() });
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+    expect(await screen.findByRole('heading', { name: 'Acuerdo' })).not.toHaveFocus();
+  });
+
+  it('abrir una solicitud ya contratada no mueve el foco', async () => {
+    abrirComo(ID_CLIENTE, solicitudConHiloDeEjemplo());
+
+    expect(await screen.findByRole('heading', { name: 'Acuerdo' })).toBeVisible();
+    expect(document.body).toHaveFocus();
   });
 
   it('si solo cambió la preferencia de negociar, se ve antes de contratar', async () => {
@@ -239,6 +293,7 @@ describe('Negociar y contratar una solicitud', () => {
     await persona.click(screen.getByRole('button', { name: 'Sí, contratar' }));
 
     expect(await screen.findByText(/La oferta cambió mientras la revisabas/)).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Acuerdo' })).not.toBeInTheDocument();
     expect(screen.getByText('C$900 por trabajo')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Sí, contratar' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Aceptar oferta' })).toBeVisible();
