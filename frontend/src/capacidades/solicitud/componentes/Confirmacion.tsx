@@ -40,11 +40,14 @@ export default function Confirmacion({
       </p>
       <p className={propios.avisoDeConfirmacion}>{advertencia}</p>
       <div className={propios.acciones}>
+        {/* `aria-disabled` y no `disabled`: si la acción falla, el foco sigue acá para reintentar. */}
         <Boton
           className={propios.botonDeAccion}
           type="button"
-          disabled={enCurso}
-          onClick={alConfirmar}
+          aria-disabled={enCurso}
+          onClick={() => {
+            if (!enCurso) alConfirmar();
+          }}
         >
           {enCurso ? 'Guardando…' : textoDeAccion}
         </Boton>

@@ -214,7 +214,7 @@ test.describe('Recorrido principal del marketplace', () => {
     await contratar.press('Enter');
     await expect(prestadorPage.getByRole('alert')).toBeVisible();
     await expect(titulo).toHaveCount(0);
-    await expect(contratar).toBeEnabled();
+    await expect(contratar).toBeFocused();
 
     await prestadorPage.unroute('**/aceptacion');
     await contratar.press('Enter');

@@ -231,6 +231,23 @@ describe('Negociar y contratar una solicitud', () => {
     expect(await screen.findByRole('heading', { name: 'Acuerdo' })).not.toHaveFocus();
   });
 
+  it('mientras contrata no se deshabilita, que soltaría el foco, y repetir no envía otra', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    await persona.click(await screen.findByRole('button', { name: 'Aceptar oferta' }));
+    api.colgar(ACEPTACION);
+    await persona.click(screen.getByRole('button', { name: 'Sí, contratar' }));
+
+    const guardando = await screen.findByRole('button', { name: 'Guardando…' });
+    expect(guardando).toHaveAttribute('aria-disabled', 'true');
+    expect(guardando).toBeEnabled();
+    expect(guardando).toHaveFocus();
+    await persona.click(guardando);
+    await persona.keyboard('{Enter}');
+    const envios = api.peticiones.filter(({ metodo, ruta }) => `${metodo} ${ruta}` === ACEPTACION);
+    expect(envios).toHaveLength(1);
+  });
+
   it('abrir una solicitud ya contratada no mueve el foco', async () => {
     abrirComo(ID_CLIENTE, solicitudConHiloDeEjemplo());
 
