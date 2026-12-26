@@ -56,7 +56,7 @@ export const GRUPOS_DE_PREGUNTAS: readonly GrupoDePreguntas[] = [
         id: 'cuando-escribir',
         pregunta: '¿Cuándo puedo escribirle al prestador?',
         respuesta: [
-          'Antes de contratar, cualquiera de los dos puede pedir conversar desde el detalle de la solicitud. El chat se abre solo si la otra persona lo autoriza, y conversar no los compromete a nada. Si prefiere no hacerlo, la oferta sigue disponible.',
+          'Antes de contratar, cualquiera de los dos puede pedir conversar desde el detalle de la solicitud. El chat se abre solo si la otra persona lo autoriza, y conversar no los compromete a nada. Si prefiere no hacerlo, la negociación sigue igual y podés volver a pedírselo cuando te envíe una nueva oferta.',
           'Al contratar, el chat queda abierto y el cliente ve los medios de contacto externos del prestador. Si después se completa o se cancela, pueden leer el historial pero ya no escribir.',
         ],
         siguiente: {

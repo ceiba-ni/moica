@@ -143,7 +143,7 @@ flowchart LR
 * **Monorepo unificado:** Frontend (`frontend/`), backend (`backend/`) y especificaciones (`Docs/`) conviven en el mismo árbol, sincronizando contratos y tipos de forma atómica.
 * **Mismo origen en producción (*Same-Origin*):** Nginx sirve la PWA y enruta `/api/*` hacia el backend en el mismo host. Erradica CORS en producción y habilita cookies de sesión `HttpOnly`, `SameSite=Lax` y `Secure`.
 * **Cloudflare R2 para almacenamiento de objetos:** Sin binarios en PostgreSQL. Dos buckets estrictamente segregados mediante compatibilidad S3: **Público** (imágenes con entrega directa) y **Privado** (expedientes de identidad sin acceso anónimo, servidos exclusivamente mediante URLs temporales prefirmadas de 5 minutos generadas con `S3Presigner`).
-* **Flyway para migraciones versionadas:** 23 scripts SQL versionados (`V10` a `V91`) ejecutados al arranque con validación estricta de Hibernate (`ddl-auto=validate`).
+* **Flyway para migraciones versionadas:** 24 scripts SQL versionados (`V10` a `V91`) ejecutados al arranque con validación estricta de Hibernate (`ddl-auto=validate`).
 * **Docker para construcción y empaquetado:** *Multi-stage builds* reproducibles sobre imágenes base ligeras (Eclipse Temurin JRE 21 y Nginx Alpine).
 
 ---
@@ -199,7 +199,7 @@ moica/
 │       │   ├── solicitud/         # Máquina de estados de contratación e historial
 │       │   ├── usuario/           # Cuentas, roles y estados disciplinarios
 │       │   └── verificacion/      # Expedientes documentales y validación de insignias
-│       └── main/resources/db/     # 23 migraciones Flyway versionadas (V10 a V91)
+│       └── main/resources/db/     # 24 migraciones Flyway versionadas (V10 a V91)
 ├── frontend/                      # Cliente PWA con React 19 y TypeScript
 │   ├── Dockerfile                 # Multi-stage build con Nginx Alpine de producción
 │   ├── package.json               # Dependencias npm y scripts de compilación

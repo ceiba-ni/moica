@@ -27,6 +27,10 @@ public class OfertaSolicitud {
   @Column(name = "revision", nullable = false)
   private int revision;
 
+  /** La última revisión de quien no es el autor vigente, 0 si no propuso ninguna ({@code V46}). */
+  @Column(name = "revision_de_la_otra_parte", nullable = false)
+  private int revisionDeLaOtraParte;
+
   @Column(name = "id_autor", nullable = false)
   private Long idAutor;
 
@@ -51,6 +55,9 @@ public class OfertaSolicitud {
 
   /** Sustituye la propuesta por una revisión nueva, que vuelve a esperar respuesta. */
   public void proponer(Long idAutor, CondicionesDeServicio condiciones, OffsetDateTime instante) {
+    if (this.idAutor != null && !this.idAutor.equals(idAutor)) {
+      this.revisionDeLaOtraParte = this.revision;
+    }
     this.revision++;
     this.idAutor = idAutor;
     this.condiciones = condiciones;
@@ -70,6 +77,11 @@ public class OfertaSolicitud {
 
   public int getRevision() {
     return revision;
+  }
+
+  /** La última revisión que propuso la contraparte de esa persona, 0 si no propuso ninguna. */
+  public int ultimaRevisionDeLaContraparteDe(Long idUsuario) {
+    return idAutor.equals(idUsuario) ? revisionDeLaOtraParte : revision;
   }
 
   public Long getIdAutor() {

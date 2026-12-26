@@ -42,7 +42,7 @@ export default function ContactoPrevio({ solicitud }: { solicitud: DatosDeSolici
             ? `Le pediste conversar a ${contraparte}. El chat se abre si lo autoriza.`
             : solicitud.puedePedirContacto
               ? `Si necesitás aclarar algo, pedile a ${contraparte} que abra el chat. No hace falta para ofertar ni para contratar.`
-              : `${contraparte} prefirió no conversar todavía. Podés volver a pedirlo si cambia la oferta; mientras tanto, la oferta sigue disponible.`}
+              : `${contraparte} prefirió no conversar todavía. Podés volver a pedirlo cuando te envíe una nueva oferta; cambiar la tuya no lo habilita. Mientras tanto, pueden seguir negociando.`}
       </p>
 
       {accion.error !== null ? (

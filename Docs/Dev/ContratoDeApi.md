@@ -708,12 +708,23 @@ primera en bloquear la solicitud y la otra responde 409.
 persona responde **esa** peticion por su identificador. Autorizarla habilita el
 hilo; no contrata ni revela contactos. Rechazarla no toca la oferta.
 
-`puedePedirContacto` dice si la sesion puede pedirlo ahora. Tras un rechazo, quien
-lo pidio debe esperar a una revision posterior de la oferta.
+`puedePedirContacto` dice si la sesion puede pedirlo ahora. Tras un rechazo:
+
+- Quien lo pidio espera a que **la otra persona** presente una oferta o contraoferta
+  posterior al rechazo. Sus propias revisiones no cuentan, ni antes ni despues, y
+  tampoco le quitan el permiso que la otra persona ya le devolvio.
+- Quien rechazo conserva la iniciativa: puede pedirlo cuando quiera.
+- Si no habia oferta, vale la primera que presente la otra persona. Rechazar la
+  oferta no es presentar una.
+- Otro rechazo vuelve a cerrar hasta la siguiente oferta de la otra persona.
+- Contratar abre el hilo sin peticion ni autorizacion, aunque se hubiera rechazado.
+
+La regla se comprueba en el servidor con la solicitud bloqueada: una oferta y un
+rechazo simultaneos se ordenan, y solo cuenta la oferta confirmada despues.
 
 | Situacion | HTTP | Codigo |
 |---|---|---|
-| Insistir tras un rechazo sin una oferta nueva | 409 | `CONTACTO_RECHAZADO` |
+| Insistir tras un rechazo sin una oferta nueva de la otra persona | 409 | `CONTACTO_RECHAZADO` |
 | Pedirlo cuando la otra parte ya lo pidio | 409 | `PETICION_POR_RESPONDER` |
 | Responder la peticion propia | 409 | `PETICION_PROPIA` |
 | Cambiar una respuesta ya dada | 409 | `PETICION_YA_RESPONDIDA` |

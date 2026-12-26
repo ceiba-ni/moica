@@ -216,7 +216,12 @@ public class NegociacionDeSolicitudService {
     return solicitudes.detalleDe(solicitud, sujeto.idUsuario());
   }
 
-  /** Pide conversar antes de contratar. Solo la otra persona puede autorizarlo. */
+  /**
+   * Pide conversar antes de contratar. Solo la otra persona puede autorizarlo.
+   *
+   * <p>Se decide con la solicitud bloqueada, igual que ofertar y rechazar: una oferta simultánea
+   * cuenta entera como anterior o entera como posterior al rechazo.
+   */
   @Transactional
   public DatosDeSolicitudServicio pedirContacto(
       UsuarioAutenticado sujeto, Long idSolicitudServicio) {
@@ -236,8 +241,8 @@ public class NegociacionDeSolicitudService {
       } else {
         throw conflicto(
             "CONTACTO_RECHAZADO",
-            "La otra persona prefirió no conversar todavía. Podés volver a pedirlo si cambia la"
-                + " oferta.");
+            "La otra persona prefirió no conversar todavía. Podés volver a pedirlo cuando te envíe"
+                + " una nueva oferta.");
       }
     }
     return solicitudes.detalleDe(solicitud, sujeto.idUsuario());

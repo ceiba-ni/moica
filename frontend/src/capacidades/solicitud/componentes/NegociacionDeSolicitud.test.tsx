@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,6 +31,7 @@ const fijo = (precioReferencia: number) =>
 
 describe('Negociar y contratar una solicitud', () => {
   let api: ApiFalsa;
+  let cliente: ReturnType<typeof renderizarConProveedores>['cliente'];
 
   beforeEach(() => {
     api = instalarApiFalsa();
@@ -63,7 +64,7 @@ describe('Negociar y contratar una solicitud', () => {
       cuerpo: sesionDeEjemplo({ idUsuario, estadoCuenta }),
     });
     api.responder(DETALLE, { estado: 200, cuerpo: solicitudDeServicioDeEjemplo(cambios) });
-    renderizarConProveedores(<App />, '/solicitudes/21');
+    ({ cliente } = renderizarConProveedores(<App />, '/solicitudes/21'));
   }
 
   // --- Precio --------------------------------------------------------------
@@ -360,8 +361,48 @@ describe('Negociar y contratar una solicitud', () => {
       puedePedirContacto: false,
     });
 
-    expect(await screen.findByText(/Ana Cliente prefirió no conversar todavía/)).toBeVisible();
+    expect(
+      await screen.findByText(
+        /Ana Cliente prefirió no conversar todavía.*cuando te envíe una nueva oferta; cambiar la tuya no lo habilita/
+      )
+    ).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Pedir conversar' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Enviar una oferta' })).toBeVisible();
+  });
+
+  it('su propia oferta no le devuelve el permiso y la de la otra persona sí', async () => {
+    const persona = userEvent.setup();
+    const rechazada = peticionDeContactoDeEjemplo(ID_CLIENTE, 'RECHAZADA');
+    const propia = { idAutor: ID_CLIENTE, revision: 2 };
+    abrirComo(ID_CLIENTE, {
+      oferta: ofertaDeEjemplo(propia),
+      peticionContacto: rechazada,
+      puedePedirContacto: false,
+    });
+    expect(
+      await screen.findByText('Tu oferta espera la respuesta de Taller La Esperanza.')
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Pedir conversar' })).not.toBeInTheDocument();
+
+    api.responder(DETALLE, {
+      estado: 200,
+      cuerpo: solicitudDeServicioDeEjemplo({
+        oferta: ofertaDeEjemplo({ revision: 3 }),
+        peticionContacto: rechazada,
+        puedePedirContacto: true,
+      }),
+    });
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+    expect(await screen.findByRole('button', { name: 'Pedir conversar' })).toBeEnabled();
+    expect(screen.queryByText(/prefirió no conversar/)).not.toBeInTheDocument();
+
+    // Si mientras tanto dejó de valer, manda el servidor y se explica por qué.
+    const motivo = 'La otra persona prefirió no conversar todavía.';
+    api.responder(CONTACTO, {
+      estado: 409,
+      cuerpo: cuerpoDeError(409, 'CONTACTO_RECHAZADO', motivo),
+    });
+    await persona.click(screen.getByRole('button', { name: 'Pedir conversar' }));
+    expect(await screen.findByText(motivo)).toBeVisible();
   });
 });

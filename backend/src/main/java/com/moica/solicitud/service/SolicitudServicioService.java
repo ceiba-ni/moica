@@ -534,9 +534,9 @@ public class SolicitudServicioService {
   /**
    * Si esa persona puede pedir conversar antes de contratar.
    *
-   * <p>Un rechazo cierra la puerta solo a quien lo recibió, y solo hasta que haya una revisión de
-   * la oferta posterior. Una revisión siempre trae condiciones distintas, así que es un cambio
-   * real.
+   * <p>Un rechazo cierra la puerta solo a quien lo recibió, y solo la contraparte la reabre, con
+   * una oferta posterior. Lo que cambie quien fue rechazado no cuenta, por grande que sea; tampoco
+   * le quita el permiso que la contraparte ya le devolvió.
    */
   boolean puedePedirContacto(ParticipacionEnSolicitud participacion, Long idUsuario) {
     if (participacion.estadoActual() != EstadoSolicitud.PENDIENTE
@@ -550,8 +550,13 @@ public class SolicitudServicioService {
             participacion.idSolicitudServicio(), idUsuario)
         .map(
             rechazada ->
-                rechazada.getRevisionAlResponder()
-                    < revisionVigente(participacion.idSolicitudServicio()))
+                ofertas
+                    .findById(participacion.idSolicitudServicio())
+                    .filter(
+                        oferta ->
+                            oferta.ultimaRevisionDeLaContraparteDe(idUsuario)
+                                > rechazada.getRevisionAlResponder())
+                    .isPresent())
         .orElse(true);
   }
 

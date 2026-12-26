@@ -433,7 +433,7 @@ El chat integrado permitirá coordinar el trabajo sin obligar a las partes a aba
 Antes de contratar, cualquiera de los dos puede pedir conversar y el chat se abre solo si la otra persona lo autoriza. Ese permiso es independiente de la oferta y de los contactos externos:
 
 - No hace falta para ofertar ni para contratar, y autorizarlo no contrata nada ni revela teléfonos o correos.
-- Rechazarlo no afecta la oferta. Quien recibió el rechazo puede volver a pedirlo cuando haya una revisión posterior de la oferta; quien rechazó puede pedirlo cuando quiera.
+- Rechazarlo no afecta la oferta. Quien recibió el rechazo solo puede volver a pedirlo cuando la otra persona presente una oferta o contraoferta posterior al rechazo; sus propios cambios nunca se lo devuelven, por grandes que sean. Quien rechazó puede pedirlo cuando quiera.
 - Solo puede haber una petición sin responder o autorizada por solicitud, y cada petición con su respuesta se conserva.
 
 Al contratar se usa el mismo hilo: lo conversado antes sigue ahí.

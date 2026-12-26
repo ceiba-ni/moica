@@ -261,6 +261,7 @@ erDiagram
     OfertaSolicitud {
         bigint idSolicitudServicio PK, FK
         integer revision
+        integer revisionDeLaOtraParte
         bigint idAutor FK
         EstadoOferta estado
         numeric importe "numeric(12,2)"

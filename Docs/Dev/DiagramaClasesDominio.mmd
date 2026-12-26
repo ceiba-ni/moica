@@ -221,12 +221,14 @@ classDiagram
 
     class OfertaSolicitud {
         +int revision
+        +int revisionDeLaOtraParte
         +EstadoOferta estado
         +CondicionesDeServicio condiciones
         +OffsetDateTime fechaPropuesta
         +OffsetDateTime fechaRespuesta
         +proponer(Usuario autor, CondicionesDeServicio)
         +responder(EstadoOferta)
+        +ultimaRevisionDeLaContraparteDe(Usuario) int
     }
 
     class PeticionContacto {

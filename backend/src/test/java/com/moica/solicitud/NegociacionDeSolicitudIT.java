@@ -12,6 +12,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataAccessException;
 import tools.jackson.databind.JsonNode;
 
@@ -440,12 +442,94 @@ class NegociacionDeSolicitudIT extends EscenarioDeChat {
     assertThat(detalle(navegador, id).get("puedePedirContacto").asBoolean()).isFalse();
     assertThat(codigoDeError(pedirContacto(navegador, id))).isEqualTo("CONTACTO_RECHAZADO");
     assertThat(filas("peticion_contacto")).isOne();
-    // Quien rechazó conserva la iniciativa, y una oferta distinta la devuelve al otro.
+    // Quien rechazó conserva la iniciativa, y solo su oferta se la devuelve al otro.
     assertThat(detalle(cliente, id).get("puedePedirContacto").asBoolean()).isTrue();
     ofertar(cliente, id, 1, "700.00");
     assertThat(detalle(navegador, id).get("puedePedirContacto").asBoolean()).isTrue();
     assertThat(pedirContacto(navegador, id).statusCode()).isEqualTo(200);
     assertThat(filas("peticion_contacto")).isEqualTo(2);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void trasUnRechazoSoloLaOfertaDeQuienRechazoPermiteVolverAPedirlo(boolean rechazadoElCliente) {
+    NavegadorDePrueba rechazado = rechazadoElCliente ? cliente : navegador;
+    NavegadorDePrueba quienRechazo = rechazadoElCliente ? navegador : cliente;
+    long id = solicitudPendiente();
+    ofertar(navegador, id, 0, "800.00");
+    // La contraoferta que ya existía al rechazar tampoco cuenta: es anterior.
+    ofertar(cliente, id, 1, "700.00");
+    pedirContacto(rechazado, id);
+    responderContacto(quienRechazo, id, "rechazo");
+    comprobarQueNoPuedeInsistir(rechazado, id);
+
+    // Lo que cambie quien fue rechazado no cuenta, por mucho que cambie.
+    int revision = 2;
+    for (String importe : List.of("750.00", "5000.00", "90000.00")) {
+      dejarPasarLaEspera();
+      assertThat(ofertar(rechazado, id, revision++, importe).statusCode()).isEqualTo(200);
+      comprobarQueNoPuedeInsistir(rechazado, id);
+    }
+    // Responder que no a la oferta tampoco es ofertar.
+    assertThat(rechazarOferta(quienRechazo, id, revision).statusCode()).isEqualTo(200);
+    comprobarQueNoPuedeInsistir(rechazado, id);
+    assertThat(detalle(quienRechazo, id).get("puedePedirContacto").asBoolean()).isTrue();
+    assertThat(filas("peticion_contacto")).isOne();
+
+    assertThat(ofertar(quienRechazo, id, revision++, "810.00").statusCode()).isEqualTo(200);
+    // Un cambio propio posterior no le quita el permiso que la otra persona ya le devolvió.
+    assertThat(ofertar(rechazado, id, revision, "790.00").statusCode()).isEqualTo(200);
+    assertThat(detalle(rechazado, id).get("puedePedirContacto").asBoolean()).isTrue();
+    assertThat(pedirContacto(rechazado, id).statusCode()).isEqualTo(200);
+
+    // Otro rechazo vuelve a cerrar: aquella contraoferta ya quedó atrás.
+    responderContacto(quienRechazo, id, "rechazo");
+    comprobarQueNoPuedeInsistir(rechazado, id);
+  }
+
+  @Test
+  void sinOfertaPreviaElPrestadorRechazadoEsperaLaContraofertaDelCliente() {
+    long id = solicitudPendiente();
+    pedirContacto(navegador, id);
+    responderContacto(cliente, id, "rechazo");
+    comprobarQueNoPuedeInsistir(navegador, id);
+
+    // Su propia primera oferta es un cambio propio.
+    ofertar(navegador, id, 0, "800.00");
+    comprobarQueNoPuedeInsistir(navegador, id);
+
+    ofertar(cliente, id, 1, "700.00");
+    assertThat(pedirContacto(navegador, id).statusCode()).isEqualTo(200);
+  }
+
+  @Test
+  void sinOfertaPreviaElClienteRechazadoEsperaLaPrimeraOfertaDelPrestador() {
+    long id = solicitudPendiente();
+    pedirContacto(cliente, id);
+    responderContacto(navegador, id, "rechazo");
+    comprobarQueNoPuedeInsistir(cliente, id);
+
+    ofertar(navegador, id, 0, "800.00");
+    assertThat(detalle(cliente, id).get("puedePedirContacto").asBoolean()).isTrue();
+    assertThat(pedirContacto(cliente, id).statusCode()).isEqualTo(200);
+  }
+
+  @Test
+  void siLosDosFueronRechazadosCadaUnoEsperaLaOfertaDelOtro() {
+    long id = solicitudPendiente();
+    pedirContacto(cliente, id);
+    responderContacto(navegador, id, "rechazo");
+    pedirContacto(navegador, id);
+    responderContacto(cliente, id, "rechazo");
+    comprobarQueNoPuedeInsistir(cliente, id);
+    comprobarQueNoPuedeInsistir(navegador, id);
+
+    ofertar(navegador, id, 0, "800.00");
+    comprobarQueNoPuedeInsistir(navegador, id);
+    assertThat(detalle(cliente, id).get("puedePedirContacto").asBoolean()).isTrue();
+
+    ofertar(cliente, id, 1, "700.00");
+    assertThat(detalle(navegador, id).get("puedePedirContacto").asBoolean()).isTrue();
   }
 
   @Test
@@ -521,7 +605,7 @@ class NegociacionDeSolicitudIT extends EscenarioDeChat {
   }
 
   @Test
-  void loQueNoSeVeNoEsUnaOfertaNuevaNiPermiteInsistirConElContacto() {
+  void loQueNoSeVeNoEsUnaOfertaNuevaYNingunCambioPropioPermiteInsistir() {
     long id = solicitudPendiente();
     // Los caracteres que unen un emoji también son invisibles y se guardan intactos.
     String alcance = "Visita de la familia \uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67";
@@ -557,7 +641,9 @@ class NegociacionDeSolicitudIT extends EscenarioDeChat {
       seguida.put("importe", new BigDecimal("900.00"));
       assertThat(codigoDeError(ofertar(navegador, id, seguida))).isEqualTo("OFERTAS_MUY_SEGUIDAS");
       dejarPasarLaEspera();
+      comprobarQueNoPuedeInsistir(navegador, id);
     }
+    ofertar(cliente, id, 4, "700.00");
     assertThat(pedirContacto(navegador, id).statusCode()).isEqualTo(200);
   }
 
@@ -586,6 +672,14 @@ class NegociacionDeSolicitudIT extends EscenarioDeChat {
               assertThat(total.isString()).isTrue();
               assertThat(total.asString()).isEqualTo("12345678899987654.32");
             });
+  }
+
+  /** Lo que se anuncia y lo que el servidor permite: ninguna de las dos deja insistir. */
+  private void comprobarQueNoPuedeInsistir(NavegadorDePrueba desde, long idSolicitud) {
+    int antes = filas("peticion_contacto");
+    assertThat(detalle(desde, idSolicitud).get("puedePedirContacto").asBoolean()).isFalse();
+    assertThat(codigoDeError(pedirContacto(desde, idSolicitud))).isEqualTo("CONTACTO_RECHAZADO");
+    assertThat(filas("peticion_contacto")).isEqualTo(antes);
   }
 
   private Map<String, Object> conAlcance(int revisionVista, String alcance) {

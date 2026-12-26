@@ -174,6 +174,60 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
         .isOne();
   }
 
+  /**
+   * El cliente rechaza la conversación desde una pestaña y oferta desde otra. Según cuál se
+   * confirme antes, la oferta es anterior al rechazo y no reabre nada, o es posterior y sí.
+   */
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  @Timeout(180)
+  void soloLaOfertaConfirmadaDespuesDelRechazoPermiteVolverAPedir(boolean ofertaPrimero)
+      throws Exception {
+    assertThat(pedirContacto(navegador, idSolicitud).statusCode()).isEqualTo(200);
+    Callable<HttpResponse<String>> ofertar = () -> ofertar(cliente, idSolicitud, 1, "700.00");
+    Callable<HttpResponse<String>> rechazar =
+        () -> responderContacto(cliente, idSolicitud, "rechazo");
+
+    competir(ofertaPrimero ? ofertar : rechazar, ofertaPrimero ? rechazar : ofertar)
+        .forEach(respuesta -> assertThat(respuesta.statusCode()).isEqualTo(200));
+
+    HttpResponse<String> insistencia = pedirContacto(navegador, idSolicitud);
+    if (ofertaPrimero) {
+      assertThat(codigoDeError(insistencia)).isEqualTo("CONTACTO_RECHAZADO");
+    } else {
+      assertThat(insistencia.statusCode()).isEqualTo(200);
+    }
+    assertThat(peticionesEnBase()).isEqualTo(ofertaPrimero ? 1 : 2);
+  }
+
+  /** Quien fue rechazado insiste mientras llega una oferta, suya o de la contraparte. */
+  @ParameterizedTest
+  @CsvSource({"true, true", "true, false", "false, true", "false, false"})
+  @Timeout(180)
+  void insistirMientrasLleganOfertasSoloVeLasDeLaContraparteYaConfirmadas(
+      boolean ofertaLaContraparte, boolean ofertaPrimero) throws Exception {
+    pedirContacto(navegador, idSolicitud);
+    assertThat(responderContacto(cliente, idSolicitud, "rechazo").statusCode()).isEqualTo(200);
+    jdbc.update(
+        "UPDATE oferta_solicitud SET fecha_propuesta = fecha_propuesta - interval '1 hour'");
+    NavegadorDePrueba autor = ofertaLaContraparte ? cliente : navegador;
+    Callable<HttpResponse<String>> ofertar = () -> ofertar(autor, idSolicitud, 1, "700.00");
+    Callable<HttpResponse<String>> insistir = () -> pedirContacto(navegador, idSolicitud);
+
+    List<HttpResponse<String>> respuestas =
+        competir(ofertaPrimero ? ofertar : insistir, ofertaPrimero ? insistir : ofertar);
+
+    assertThat(respuestas.get(ofertaPrimero ? 0 : 1).statusCode()).isEqualTo(200);
+    HttpResponse<String> insistencia = respuestas.get(ofertaPrimero ? 1 : 0);
+    if (ofertaLaContraparte && ofertaPrimero) {
+      assertThat(insistencia.statusCode()).isEqualTo(200);
+      assertThat(peticionesEnBase()).isEqualTo(2);
+    } else {
+      assertThat(codigoDeError(insistencia)).isEqualTo("CONTACTO_RECHAZADO");
+      assertThat(peticionesEnBase()).isOne();
+    }
+  }
+
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   @Timeout(180)
@@ -692,6 +746,29 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
     }
     assertThat((revocaPrimero ? primera : segunda).get().statusCode()).isEqualTo(200);
     return (revocaPrimero ? segunda : primera).get();
+  }
+
+  /** Dos peticiones que esperan la misma solicitud y se atienden en ese orden. */
+  private List<HttpResponse<String>> competir(
+      Callable<HttpResponse<String>> primera, Callable<HttpResponse<String>> segunda)
+      throws Exception {
+    Future<HttpResponse<String>> antes;
+    Future<HttpResponse<String>> despues;
+    Connection retencion = retenerLaSolicitud();
+    try {
+      antes = enCola(primera);
+      esperarAQueSeBloqueen(1);
+      despues = enCola(segunda);
+      esperarAQueSeBloqueen(2);
+    } finally {
+      soltar(retencion);
+    }
+    return List.of(antes.get(), despues.get());
+  }
+
+  private int peticionesEnBase() {
+    return Objects.requireNonNull(
+        jdbc.queryForObject("SELECT count(*) FROM peticion_contacto", Integer.class));
   }
 
   private int acuerdosEnBase() {

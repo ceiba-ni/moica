@@ -9,7 +9,7 @@ verificación documental con `V30`. P5 abre servicios y catálogos de oficio con
 `V31`, que `V32` amplía con la modalidad del precio, y carga la taxonomía de demostración con `V90`. P6 abre el ciclo de
 solicitudes con `V40`, P7 suma sus mensajes con `V41` y P8 añade las calificaciones
 en `V42`. La cancelación por revocación básica se identifica desde `V43`. La
-negociación llega con `V24`, `V44` y `V45`. P9 abre el de moderación con
+negociación llega con `V24`, `V44`, `V45` y `V46`. P9 abre el de moderación con
 `V50` y `V51`, y P10B añade `V52`. Los guardados por cuenta abren su rango con
 `V60`. El catálogo aprobado y la categoría secundaria llegan con `V33` y `V91` (#114).
 
@@ -77,6 +77,7 @@ adelantado un rango que todavía no hace falta.
 | `V43__identificar_cancelaciones_por_revocacion_basica.sql` | #81 | `cambio_estado_solicitud.por_revocacion_basica` distingue las cancelaciones automáticas. Por defecto es falso para preservar el historial. Si es verdadero, exige el paso de pendiente a cancelada con motivo. |
 | `V44__conservar_el_precio_visto_en_cada_solicitud.sql` | #144 | Agrega a `solicitud_servicio` el precio que vio el cliente (`precio_visto`, `moneda_vista`, `modalidad_vista`, `unidad_vista`, `unidad_personalizada_vista`, `negociable_visto`), con la misma coherencia que `V32`. Las solicitudes anteriores quedan con `moneda_vista` nula: precio no registrado |
 | `V45__crear_ofertas_peticiones_de_contacto_y_acuerdos.sql` | #144 | Tablas `oferta_solicitud` (una por solicitud, con revisión), `peticion_contacto` (índice único parcial `uq_peticion_contacto_abierta`) y `acuerdo_servicio` (único por solicitud y número, autor y aceptante distintos, inmutable por `tr_acuerdo_servicio_inmutable`). No crea filas para solicitudes anteriores |
+| `V46__recordar_la_ultima_oferta_de_cada_parte.sql` | #144 | Agrega a `oferta_solicitud` `revision_de_la_otra_parte`: la última revisión de quien no es el autor vigente. Tras rechazar una conversación, solo una oferta posterior de quien rechazó permite volver a pedirla, y un cambio propio no debe taparla. Las ofertas que ya existan quedan en 0, sin inventar permisos |
 | `V50__crear_casos_medidas_e_historial_scd2.sql` | P9 | Tablas `medida_administrativa`, `caso_moderacion` e `historial_caso`, todas con FK `RESTRICT`. El catálogo de medidas se crea vacío porque las otras dos lo referencian; gestionarlo y aplicarlo es P10B. Incluye `uq_caso_moderacion_solicitud_reportante` —un caso por participante y solicitud, y la que arbitra dos reportes simultáneos—, `ck_caso_moderacion_participantes`, `ck_caso_moderacion_cierre` —resultado, resolución y fecha van juntos—, `ck_caso_moderacion_fecha_fin_medida`, los dominios `EstadoCasoModeracion`, `ResultadoCasoModeracion`, `TipoActorHistorial`, `TipoEventoHistorial` y `EstadoCuenta` como `CHECK`, `uq_historial_caso_version`, `ck_historial_caso_numero_version`, `ck_historial_caso_vigencia`, `ck_historial_caso_actor`, `ck_historial_caso_detalle_cambio` y el índice único parcial `uq_historial_caso_version_actual` |
 | `V51__proteger_vigencias_scd2_con_exclusion_temporal.sql` | P9 | Extensión `btree_gist` idempotente y la restricción `ex_historial_caso_vigencia`, un `EXCLUDE USING GIST` sobre `id_caso_moderacion` y el intervalo semiabierto `[fecha_inicio_vigencia, fecha_fin_vigencia)`: dos versiones del mismo caso no pueden superponerse, y dos consecutivas sí pueden compartir el instante de transición |
 | `V52__exigir_una_sola_medida_vigente_por_cuenta.sql` | P10B | Índice único parcial `uq_caso_moderacion_medida_vigente_por_cuenta` sobre `caso_moderacion (id_reportado)` donde `id_medida_administrativa_actual` no es nulo: una sola medida vigente por cuenta (D-MOD-03). Sin tablas ni columnas nuevas |
@@ -136,9 +137,9 @@ con todo, se restaura el respaldo en una base nueva con `pg_restore`; arrancar s
 restaurar aplica `V32` de nuevo y deja los importes como referencia. En producción no se
 ejecuta: se corrige con una migración nueva.
 
-## Volver atrás de `V24`, `V44` y `V45`
+## Volver atrás de `V24`, `V44`, `V45` y `V46`
 
-Las tres solo agregan: no reescriben ninguna fila anterior. Pasa lo mismo que con `V32`:
+Las cuatro solo agregan: no reescriben ninguna fila anterior. Pasa lo mismo que con `V32`:
 el código previo no arranca mientras figuren en el historial, porque `V90` es mayor.
 
 Retirarlas **borra las ofertas, las autorizaciones y los acuerdos** escritos desde
@@ -159,6 +160,6 @@ ALTER TABLE solicitud_servicio
     DROP COLUMN unidad_personalizada_vista,
     DROP COLUMN negociable_visto;
 ALTER TABLE perfil_prestador DROP COLUMN visibilidad_contactos;
-DELETE FROM flyway_schema_history WHERE version IN ('24', '44', '45');
+DELETE FROM flyway_schema_history WHERE version IN ('24', '44', '45', '46');
 COMMIT;
 ```
