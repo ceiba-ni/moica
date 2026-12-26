@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -31,6 +32,22 @@ class ReglasDeEtiquetasTest {
         "VB.NET",
         "Node.js",
         "Socket.io",
+        "Draw.io",
+        "1º y 2º grado",
+        "ADO.NET",
+        "ML.NET",
+        "ASP .NET",
+        "C# .NET",
+        "ASP.NET/C#",
+        "Vue.js",
+        "C++/CLI",
+        "S.A.",
+        "EE.UU.",
+        "Punto red",
+        "Niños y adultos",
+        "Impresoras HP 1102 y 1020",
+        "Toyota 1990 y 2000",
+        "Hyundai 2010 al 2020",
         "L’Oréal",
         "Diseño/Impresión",
         "R&B",
@@ -70,7 +87,34 @@ class ReglasDeEtiquetasTest {
         "bit.ly/oferta",
         "ｍｉｓｉｔｉｏ．ｃｏｍ",
         "juan arroba correo punto com",
-        "aspnet.com"
+        "aspnet.com",
+        // La excepción de una tecnología es para su nombre exacto.
+        "asp.com",
+        "demo.asp.com",
+        "asp punto com",
+        "asp punto net",
+        "vb.org",
+        "ado.ni",
+        "demo.asp.net",
+        "mi-asp.net",
+        "asp.net.com",
+        "taller.socket.io",
+        // Cualquier letra latina puede terminar el nombre.
+        "tallerñ.com",
+        "tallerß.com",
+        "cañón.org",
+        "taller.nı",
+        "taller..com",
+        "taller-punto-com",
+        "taller.es",
+        "miweb.io",
+        "Tel 8888 y 7777",
+        "Tel 8888 ext 7777",
+        "Tel 8888 cel 7777",
+        "88 y 88 y 77 y 77",
+        "Tel 8888 o 7777",
+        "Cel 8888 guion 7777",
+        "Tel 505 2222 y 3333"
       })
   void rechazaTelefonosEnlacesYSusVariantes(String etiqueta) {
     assertThatThrownBy(() -> exigir(etiqueta))
@@ -82,7 +126,22 @@ class ReglasDeEtiquetasTest {
 
   @ParameterizedTest
   @ValueSource(
-      strings = {"@usuario", "https://x", "Fiesta 🎉", "J\u0430va", "uno,dos", "<b>", "a_b", "ﷺ"})
+      strings = {
+        "@usuario",
+        "https://x",
+        "Fiesta 🎉",
+        "J\u0430va",
+        "uno,dos",
+        "<b>",
+        "a_b",
+        "ﷺ",
+        "Ⓛenovo",
+        "Lenovo\u0336",
+        "C＋＋",
+        "Ｌｅｎｏｖｏ",
+        "taller.ᴄᴏᴍ",
+        "taller。com"
+      })
   void rechazaCaracteresAjenosALaEscrituraLatina(String etiqueta) {
     assertThatThrownBy(() -> exigir(etiqueta)).hasMessageContaining("solo puede llevar letras");
   }
@@ -147,6 +206,24 @@ class ReglasDeEtiquetasTest {
             () ->
                 ReglasDeEtiquetas.exigirAdmisibles(
                     ReglasDeEtiquetas.leer(List.of("24/7", "Bodas")), Set.of("24/7")))
+        .doesNotThrowAnyException();
+  }
+
+  /** Compartir clave con una guardada no autoriza una escritura que nunca se revisó. */
+  @ParameterizedTest
+  @CsvSource({"Lenovo, Ⓛenovo", "Lenovo, Lenovo\u0336", "C++, C＋＋", "Lenovo, Ｌｅｎｏｖｏ"})
+  void unaEscrituraNuevaDeLaMismaEtiquetaTambienSeRevisa(String guardada, String nueva) {
+    assertThat(leer(nueva).clave()).isEqualTo(leer(guardada).clave());
+    assertThatThrownBy(
+            () ->
+                ReglasDeEtiquetas.exigirAdmisibles(
+                    ReglasDeEtiquetas.leer(List.of(nueva)), Set.of(guardada)))
+        .hasMessageContaining("solo puede llevar letras");
+    // La que ya estaba se conserva tal cual, aunque hoy no se admitiera.
+    assertThatCode(
+            () ->
+                ReglasDeEtiquetas.exigirAdmisibles(
+                    ReglasDeEtiquetas.leer(List.of(nueva, "Bodas")), Set.of(nueva)))
         .doesNotThrowAnyException();
   }
 

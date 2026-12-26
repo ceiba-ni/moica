@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -35,27 +36,70 @@ final class ReglasDeEtiquetas {
 
   private static final int MAXIMO_SIN_LIMPIAR = 200;
 
+  /**
+   * Las letras con que se escribe, no todas las del alfabeto latino: las versalitas, las encerradas
+   * en un círculo o las de ancho completo imitan a otras.
+   */
   private static final Pattern CARACTERES_ADMITIDOS =
-      Pattern.compile("[\\p{IsLatin}0-9 +#.&/'\\x{2019}-]+");
+      Pattern.compile(
+          "[A-Za-z\\x{AA}\\x{BA}\\x{C0}-\\x{D6}\\x{D8}-\\x{F6}\\x{F8}-\\x{24F}\\x{1E00}-\\x{1EFF}"
+              + "0-9 +#.&/'\\x{2019}-]+");
+
   private static final Pattern LETRA = Pattern.compile("\\p{L}");
+  private static final Pattern MARCAS = Pattern.compile("\\p{M}+");
+
+  /** Una letra o un número de cualquier alfabeto pegado a lo buscado lo convierte en otra cosa. */
+  private static final String NO_SIGUE_PALABRA = "(?![\\p{L}\\p{N}])";
+
+  private static final String NO_ANTECEDE_PALABRA = "(?<![\\p{L}\\p{N}])";
+  private static final String SIGNOS = "[^\\p{L}\\p{N}]";
 
   /**
    * Ocho dígitos seguidos o separados por signos, o con hasta dos caracteres cualesquiera entre
    * ellos para que «8a8a8a8a8» no pase.
    */
   private static final Pattern TELEFONO =
-      Pattern.compile("[0-9](?:(?:[^\\p{L}0-9]*|[^0-9]{1,2})[0-9]){7}");
+      Pattern.compile("[0-9](?:(?:" + SIGNOS + "*|[^0-9]{1,2})[0-9]){7}");
 
   /**
-   * Direcciones escritas de la forma habitual, separadas o deletreadas. No abarca todos los
-   * dominios: «Node.js» y «Socket.io» son nombres de tecnologías.
+   * Un teléfono de Nicaragua con las palabras con que se suele partir: «8888 y 7777», «8888 cel
+   * 7777». Dos años («2010 al 2020») no lo son.
+   */
+  private static final Pattern TELEFONO_CON_PALABRAS =
+      Pattern.compile(
+          NO_ANTECEDE_PALABRA
+              + "(?!(?:19|20)[0-9]{2}[^0-9]+(?:19|20)[0-9]{2}(?![0-9]))"
+              + "[2578](?:"
+              + SIGNOS
+              + "*(?:(?:y|e|o|u|a|al|mas|luego|guion|punto|espacio|ext|extension|tel|telefono|cel"
+              + "|celular|movil|wa|whatsapp)"
+              + SIGNOS
+              + "*){0,2}[0-9]){7}(?![0-9])");
+
+  /** Tecnologías que se escriben como una dirección. La excepción es para el nombre exacto. */
+  private static final Pattern TECNOLOGIAS =
+      Pattern.compile(
+          "(?<![\\p{L}\\p{N}.-])(?:(?:asp|vb|ado|ml) ?\\. ?net|(?:socket|draw)\\.io)"
+              + NO_SIGUE_PALABRA);
+
+  /**
+   * Direcciones escritas de la forma habitual, separadas o deletreadas.
+   *
+   * <p>No abarca todos los dominios: algunas terminaciones son también palabras. Las que solo se
+   * reconocen sin espacios evitan rechazar una frase normal.
    */
   private static final Pattern ENLACE =
       Pattern.compile(
-          "\\bwww\\b|\\barroba\\b"
-              + "|(?<!\\basp|\\bvb|\\bado)(?<=[a-z0-9])"
-              + "(?: ?\\. ?| punto | dot )"
-              + "(?:com|net|org|info|biz|ni|me|ly|gl|co|shop|store|online|site|link|xyz)\\b");
+          NO_ANTECEDE_PALABRA
+              + "(?:www|arroba)"
+              + NO_SIGUE_PALABRA
+              + "|(?<=[\\p{L}\\p{N}])(?:(?:[ .&/'\\x{2019}-]*\\.[ .&/'\\x{2019}-]*|"
+              + SIGNOS
+              + "+(?:punto|dot)"
+              + SIGNOS
+              + "+)(?:com|net|org|info|biz|ni|me|ly|gl|co|shop|store|online|site|link|xyz)"
+              + "|\\.(?:es|io|app|dev|mx|cr|hn|gt|sv|pa|cc|pro|tech|blog|club|website|page))"
+              + NO_SIGUE_PALABRA);
 
   private ReglasDeEtiquetas() {}
 
@@ -98,21 +142,24 @@ final class ReglasDeEtiquetas {
   /**
    * Exige que la lista ya reducida se pueda guardar.
    *
-   * @param yaGuardadas claves que el servicio ya tenía: no se les vuelve a exigir el contenido, así
-   *     un control más estricto no impide corregir otra etiqueta
+   * @param yaGuardadas textos que el servicio ya tenía: no se les vuelve a exigir el contenido, así
+   *     un control más estricto no impide corregir otra etiqueta. Se compara el texto y no la
+   *     clave: otra forma de escribir la misma etiqueta es contenido nuevo
    */
   static void exigirAdmisibles(List<Escrita> etiquetas, Set<String> yaGuardadas) {
     if (etiquetas.size() > MAXIMO_POR_SERVICIO) {
       throw demasiadas();
     }
     etiquetas.stream()
-        .filter(etiqueta -> !yaGuardadas.contains(etiqueta.clave()))
+        .filter(etiqueta -> !yaGuardadas.contains(etiqueta.texto()))
         .forEach(ReglasDeEtiquetas::exigirContenidoAdmisible);
   }
 
   private static void exigirContenidoAdmisible(Escrita etiqueta) {
-    // Sobre la clave: unifica tildes, mayúsculas y formas anchas antes de buscar un contacto.
-    if (TELEFONO.matcher(etiqueta.clave()).find() || ENLACE.matcher(etiqueta.clave()).find()) {
+    String llano = llano(etiqueta.texto());
+    if (TELEFONO.matcher(llano).find()
+        || TELEFONO_CON_PALABRAS.matcher(llano).find()
+        || ENLACE.matcher(TECNOLOGIAS.matcher(llano).replaceAll("x")).find()) {
       throw error("Las etiquetas no admiten enlaces, correos ni teléfonos.");
     }
     // También en su forma compatible: una variante ancha o ligada no elude el control.
@@ -124,6 +171,18 @@ final class ReglasDeEtiquetas {
     if (!LETRA.matcher(compatible).find()) {
       throw error("«" + etiqueta.texto() + "» necesita al menos una letra.");
     }
+  }
+
+  /**
+   * El texto para buscar un contacto: minúsculas y formas compatibles, sin tildes ni la virgulilla
+   * de la ñ. A diferencia de la clave conserva los guiones, que en una dirección significan algo.
+   */
+  private static String llano(String texto) {
+    String compatible = Normalizer.normalize(texto, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
+    return MARCAS
+        .matcher(Normalizer.normalize(compatible, Normalizer.Form.NFD))
+        .replaceAll("")
+        .replace('\u0131', 'i');
   }
 
   /** Un objeto por grupo, representado por la grafía de menor posición. */

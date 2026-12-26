@@ -165,13 +165,34 @@ class EtiquetasDeServicioIT extends EscenarioDeServicio {
 
   @Test
   void unTelefonoOUnEnlaceSeRechazanEnElCampoEtiquetas() {
-    for (String contacto : List.of("Tel 8888 7777", "misitio.com")) {
+    for (String contacto :
+        List.of("Tel 8888 7777", "misitio.com", "asp.com", "tallerñ.com", "Tel 8888 y 7777")) {
       Map<String, Object> cuerpo = solicitudDeServicio("X", fontaneria());
       cuerpo.put("etiquetas", List.of("Lenovo", contacto));
       comprobarError(
           navegador.post(RUTA_SERVICIOS_PROPIOS, cuerpo),
           "Las etiquetas no admiten enlaces, correos ni teléfonos.");
     }
+  }
+
+  /** Compartir clave con la guardada no autoriza caracteres que se rechazan al crear. */
+  @Test
+  void unaEscrituraNuevaSeRevisaAunqueLaEtiquetaYaExistiera() {
+    long id = crearCon("Original", "Lenovo", "C++");
+    for (List<String> lista : List.of(List.of("Ⓛenovo", "C++"), List.of("Lenovo", "C＋＋"))) {
+      Map<String, Object> cuerpo = solicitudDeServicio("Cambiado", fontaneria());
+      cuerpo.put("etiquetas", lista);
+      HttpResponse<String> respuesta = navegador.put(ruta(id), cuerpo);
+      assertThat(respuesta.statusCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    }
+    assertThat(textosEnBase(id)).containsExactly("Lenovo", "C++");
+
+    // Otra escritura admisible sí se guarda, y una anterior a los controles se conserva.
+    editar(id, List.of("LENOVO", "C++"));
+    jdbc.update("UPDATE etiqueta_servicio_publicado SET texto = 'Ⓛenovo' WHERE texto = 'LENOVO'");
+    editar(id, null);
+    editar(id, List.of("Ⓛenovo", "C#"));
+    assertThat(textosEnBase(id)).containsExactly("Ⓛenovo", "C#");
   }
 
   @Test

@@ -90,7 +90,7 @@ public class EtiquetasDeServicioService {
     }
 
     ReglasDeEtiquetas.exigirAdmisibles(
-        nuevas, guardadas.stream().map(EtiquetaGuardada::clave).collect(Collectors.toSet()));
+        nuevas, guardadas.stream().map(EtiquetaGuardada::texto).collect(Collectors.toSet()));
 
     etiquetas.retirarDe(idServicio);
     List<EtiquetaServicioPublicado> filas = new ArrayList<>();
