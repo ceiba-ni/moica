@@ -6,6 +6,7 @@ import {
   crearAdministradorApi,
   crearCasoModeracionApi,
   crearPrestadorApi,
+  ejecutarSql,
   identificadorUnico,
   iniciarSesionEnPagina,
 } from './support';
@@ -219,4 +220,102 @@ test('con las flechas la sugerencia elegida queda siempre a la vista', async ({
   await expect(
     page.getByRole('button', { name: 'Quitar etiqueta Fibra especial 8' })
   ).toBeVisible();
+});
+
+test('una sugerencia que dejó de ser pública no reaparece, tampoco mientras se consulta o si falla', async ({
+  page,
+}) => {
+  const marca = `Taller ${Date.now().toString(36)}`;
+  const prestadores = [];
+  for (let i = 0; i < 5; i += 1) prestadores.push(await crearPrestadorApi(`cinco${i}`));
+  const ids = prestadores.map((prestador) => prestador.idServicio);
+  await ejecutarSql(
+    `INSERT INTO etiqueta_servicio_publicado (id_servicio_publicado, posicion, texto, clave)
+     SELECT id_servicio_publicado, 1, '${marca}', '${marca.toLowerCase()}'
+     FROM servicio_publicado WHERE id_servicio_publicado IN (${ids.join(', ')});`
+  );
+  const editor = await crearPrestadorApi('editor');
+  await iniciarSesionEnPagina(page, editor);
+  await page.goto(`/prestador/servicios/${editor.idServicio}`);
+  await page.getByText('Etiquetas (opcional)').click();
+  const entrada = page.getByRole('combobox', { name: 'Nueva etiqueta' });
+  const opciones = page
+    .getByRole('listbox', { name: 'Sugerencias de etiquetas' })
+    .getByRole('option');
+  await entrada.fill(marca);
+  await expect(opciones).toHaveText([marca]);
+
+  // Con cuatro prestadores visibles el término deja de ser público.
+  await ejecutarSql(
+    `UPDATE servicio_publicado SET estado = 'INACTIVO' WHERE id_servicio_publicado = ${ids[0]};`
+  );
+  let soltar = () => {};
+  const retenida = new Promise<void>((resolver) => (soltar = resolver));
+  const consulta = '**/api/catalogos/etiquetas?texto=*';
+  await page.route(consulta, async (ruta) => {
+    await retenida;
+    await ruta.continue();
+  });
+  await entrada.fill('');
+  const pedida = page.waitForRequest(consulta);
+  const respondida = page.waitForResponse(consulta);
+  await entrada.fill(marca);
+  await pedida;
+  await expect(opciones).toHaveCount(0);
+  soltar();
+  expect(await (await respondida).json()).toEqual([]);
+  await expect(opciones).toHaveCount(0);
+
+  await page.unroute(consulta);
+  await page.route(consulta, (ruta) => ruta.abort());
+  await entrada.fill('');
+  const fallida = page.waitForEvent('requestfailed');
+  await entrada.fill(marca);
+  await fallida;
+  await expect(opciones).toHaveCount(0);
+});
+
+test('sin las equivalencias se guarda la quinta etiqueta distinta', async ({ page }, testInfo) => {
+  const prestador = await crearPrestadorApi('quinta');
+  const equivalencias = '**/api/catalogos/etiquetas/equivalencias';
+  await page.route(equivalencias, (ruta) => ruta.abort());
+  await iniciarSesionEnPagina(page, prestador);
+  await page.goto(`/prestador/servicios/${prestador.idServicio}`);
+  await page.getByText('Etiquetas (opcional)').click();
+  const entrada = page.getByRole('combobox', { name: 'Nueva etiqueta' });
+  const agregadas = page.getByRole('list', { name: 'Etiquetas agregadas' }).getByRole('listitem');
+
+  // «Boda» y «Bodas» cuentan como una: son seis textos y cinco etiquetas distintas.
+  for (const texto of ['Boda', 'Bodas', 'Lenovo', 'Quinceaños', 'A domicilio', 'Quinta']) {
+    await entrada.fill(texto);
+    await page.getByRole('button', { name: 'Agregar', exact: true }).click();
+  }
+  await expect(agregadas).toHaveCount(6);
+  const bloque = page.locator('details').filter({ hasText: 'Etiquetas (opcional)' });
+  await expect(bloque).toContainText('al guardar se unen las equivalentes');
+  await revisarEnCadaAncho(bloque, 'sin-equivalencias', testInfo);
+  await page.getByRole('button', { name: 'Guardar cambios generales' }).click();
+  await expect(page.getByText('Los cambios se guardaron.')).toBeVisible();
+  await expect(agregadas).toHaveCount(5);
+  await expect(agregadas.last()).toContainText('Quinta');
+});
+
+test('no se ofrece una sugerencia que ya cuenta entre las agregadas', async ({ page }) => {
+  const prestador = await crearPrestadorApi('repetida');
+  await iniciarSesionEnPagina(page, prestador);
+  await page.goto(`/prestador/servicios/${prestador.idServicio}`);
+  await page.getByText('Etiquetas (opcional)').click();
+  const entrada = page.getByRole('combobox', { name: 'Nueva etiqueta' });
+  await entrada.fill('Boda');
+  await page.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Quitar etiqueta Boda' })).toBeVisible();
+
+  const respuesta = page.waitForResponse('**/api/catalogos/etiquetas?texto=boda');
+  await entrada.fill('boda');
+  expect(await (await respuesta).json()).toContain('Bodas');
+  // Da tiempo a que la interfaz pinte la respuesta antes de afirmar que no aparece.
+  await page.waitForTimeout(300);
+  await expect(
+    page.getByRole('listbox', { name: 'Sugerencias de etiquetas' }).getByRole('option')
+  ).toHaveCount(0);
 });
