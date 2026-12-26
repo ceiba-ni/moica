@@ -30,6 +30,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -47,8 +48,16 @@ import org.springframework.transaction.annotation.Transactional;
  * todos los prestadores de la página: pedirla tarjeta por tarjeta añadiría una consulta por
  * tarjeta. Quien todavía no tiene calificaciones recibe el agregado vacío, con promedio nulo; no se
  * inventa un cero que rebajaría una nota inexistente.
+ *
+ * <p>Cada operación lee un <b>único momento</b> de la base ({@code REPEATABLE_READ}). Con el
+ * aislamiento por omisión, la visibilidad se comprobaría en una consulta y el contenido se leería
+ * en otra posterior: si entre ambas el prestador oculta el servicio y lo edita, un visitante
+ * recibiría un texto que nunca fue público. Así recibe lo que ya era público o un 404. Son
+ * transacciones de solo lectura: no toman bloqueos ni pueden fallar por serialización. Quien
+ * muestre este contenido desde una transacción propia debe abrirla con el mismo aislamiento.
  */
 @Service
+@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class DescubrimientoDeServiciosService {
 
   private final ServicioPublicadoRepository servicios;
@@ -95,7 +104,6 @@ public class DescubrimientoDeServiciosService {
    * a una etiqueta, también los servicios que la llevan. «maquillaje para bodas» no se interpreta
    * por partes. Nada de esto cambia el orden.
    */
-  @Transactional(readOnly = true)
   public List<ResumenPublicoDeServicio> buscar(
       String texto,
       Short idCategoria,
@@ -135,9 +143,7 @@ public class DescubrimientoDeServiciosService {
         reputaciones.reputacionesDePrestadores(
             encontrados.stream().map(ServicioPublicado::getIdPrestador).distinct().toList());
 
-    // Cada consulta ve su propia instantánea (READ COMMITTED): si una verificación
-    // se revoca entre la búsqueda y la carga del perfil, ese servicio ya no es
-    // público y se omite, en lugar de tumbar el listado entero.
+    // Un resultado sin perfil publicable se omite, en lugar de tumbar el listado entero.
     return encontrados.stream()
         .flatMap(
             servicio ->
@@ -153,7 +159,6 @@ public class DescubrimientoDeServiciosService {
   }
 
   /** Detalle público de un servicio visible. */
-  @Transactional(readOnly = true)
   public DetallePublicoDeServicio detallar(Long idServicio) {
     ServicioPublicado servicio =
         servicios.buscarPublicoPorId(idServicio).orElseThrow(this::servicioNoEncontrado);
@@ -176,7 +181,6 @@ public class DescubrimientoDeServiciosService {
    * <p>Si no está disponible, el perfil y el portafolio siguen visibles, los servicios no se listan
    * y {@code admiteContratacion} queda en falso.
    */
-  @Transactional(readOnly = true)
   public PerfilPublicoDePrestador perfilPublico(Long idPrestador) {
     DatosPublicosDePrestador prestador =
         prestadorVisible(idPrestador).orElseThrow(this::prestadorNoEncontrado);
@@ -205,7 +209,6 @@ public class DescubrimientoDeServiciosService {
   }
 
   /** La tarjeta de un servicio solo mientras el público pueda verlo. */
-  @Transactional(readOnly = true)
   public Optional<ResumenPublicoDeServicio> resumenVisible(Long idServicio) {
     return servicios
         .buscarPublicoPorId(idServicio)
@@ -224,7 +227,6 @@ public class DescubrimientoDeServiciosService {
   }
 
   /** El prestador solo mientras su perfil público exista, esté disponible o no. */
-  @Transactional(readOnly = true)
   public Optional<DatosPublicosDePrestador> prestadorVisible(Long idPrestador) {
     return perfiles
         .describirPerfilPublicable(idPrestador)
