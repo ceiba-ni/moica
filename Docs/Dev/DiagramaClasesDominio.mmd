@@ -520,6 +520,7 @@ classDiagram
     Usuario "0..*" --> "0..*" PerfilPrestador : guarda
     CategoriaServicio "1" o-- "0..*" SubcategoriaServicio : agrupa
     SubcategoriaServicio "1" o-- "0..*" ServicioPublicado : clasifica
+    CategoriaServicio "0..1" o-- "0..*" ServicioPublicado : clasifica como secundaria
     ServicioPublicado "1" *-- "1" PrecioDeServicio : cobra
     ServicioPublicado "1" *-- "0..*" ImagenServicioPublicado : ilustra
 

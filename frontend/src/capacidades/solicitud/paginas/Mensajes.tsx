@@ -2,24 +2,17 @@ import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { BarraLateral, IconoMensaje } from '../../../comun/componentes/ui';
-import { RUTA_SEGURIDAD, useSesionActual } from '../../auth';
-import { RUTA_PRESTADOR } from '../../prestador';
+import { useSesionActual } from '../../auth';
 import ConversacionActiva from '../componentes/ConversacionActiva';
 import ListaDeConversaciones, {
   type UltimoMensajeDeBandeja,
 } from '../componentes/ListaDeConversaciones';
 import { useSolicitudesEnviadas, useSolicitudesRecibidas } from '../hooks/useSolicitudes';
 import { conversacionesDeBandeja } from '../presentacion';
-import { RUTA_MENSAJES, idSeleccionadoDeParametros } from '../rutas';
+import { idSeleccionadoDeParametros } from '../rutas';
 import type { MensajeSolicitud } from '../tipos';
+import { useDestinosDeBarra } from '../../destinosDeBarra';
 import estilos from './mensajes.module.css';
-
-const DESTINOS_DE_BARRA = {
-  inicio: '/panel',
-  mensajes: RUTA_MENSAJES,
-  perfil: RUTA_PRESTADOR,
-  configuracion: RUTA_SEGURIDAD,
-};
 
 /**
  * Pantalla dedicada de mensajería: bandeja a la izquierda y hilo a la derecha.
@@ -29,6 +22,7 @@ const DESTINOS_DE_BARRA = {
  * del detalle de la solicitud.
  */
 export default function Mensajes() {
+  const destinos = useDestinosDeBarra();
   const sesion = useSesionActual();
   const idUsuario = sesion.data?.usuario.idUsuario;
   const enviadas = useSolicitudesEnviadas();
@@ -81,7 +75,7 @@ export default function Mensajes() {
   return (
     <div className={estilos.pagina}>
       <div className={estilos.barraLateral}>
-        <BarraLateral itemActivo="mensajes" destinos={DESTINOS_DE_BARRA} />
+        <BarraLateral itemActivo="mensajes" destinos={destinos} />
       </div>
       <main
         className={unirClases(estilos.principal, haySeleccion ? estilos.conSeleccion : undefined)}

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { BarraLateral } from '../../../comun/componentes/ui';
-import { DESTINOS_DE_BARRA } from '../../destinosDeBarra';
+import { useDestinosDeBarra } from '../../destinosDeBarra';
 import propios from './servicios.module.css';
 
 /**
@@ -16,10 +16,11 @@ export default function MarcoDeGestionDeServicios({
   children: ReactNode;
   itemActivo?: 'inicio' | 'perfil';
 }) {
+  const destinos = useDestinosDeBarra();
   return (
     <div className={propios.paginaAsistente}>
       <div className={propios.barraLateralDeAsistente}>
-        <BarraLateral itemActivo={itemActivo} destinos={DESTINOS_DE_BARRA} />
+        <BarraLateral itemActivo={itemActivo} destinos={destinos} />
       </div>
       <main className={propios.principalAsistente}>
         <div className={propios.contenidoGestion}>{children}</div>

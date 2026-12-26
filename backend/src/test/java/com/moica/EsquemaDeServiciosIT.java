@@ -59,22 +59,34 @@ class EsquemaDeServiciosIT extends PruebaDeIntegracionConPostgres {
   }
 
   @Test
-  void laTaxonomiaDeDemostracionTieneTresCategoriasConTresSubcategoriasCadaUna() {
-    List<String> categorias =
-        jdbc.queryForList("SELECT nombre FROM categoria_servicio ORDER BY nombre", String.class);
-
-    assertThat(categorias)
-        .containsExactly(
-            "Belleza y cuidado personal",
-            "Hogar y mantenimiento",
-            "Tecnología y servicios digitales");
-
-    assertThat(subcategoriasDe("Hogar y mantenimiento"))
-        .containsExactly("Carpintería", "Electricidad", "Plomería");
-    assertThat(subcategoriasDe("Belleza y cuidado personal"))
-        .containsExactly("Barbería/peluquería", "Maquillaje", "Uñas");
-    assertThat(subcategoriasDe("Tecnología y servicios digitales"))
-        .containsExactly("Diseño gráfico", "Reparación de computadoras", "Soporte técnico");
+  void elCatalogoAprobadoTieneOnceCategoriasYSesentaYUnaOpciones() {
+    assertThat(
+            jdbc.queryForList(
+                """
+                SELECT c.nombre || ' ' || count(*) FROM subcategoria_servicio s
+                JOIN categoria_servicio c USING (id_categoria_servicio)
+                GROUP BY c.nombre ORDER BY c.nombre
+                """,
+                String.class))
+        .containsExactlyInAnyOrder(
+            "Automotriz 5",
+            "Belleza y cuidado personal 4",
+            "Construcción y reparaciones 9",
+            "Diseño y audiovisual 5",
+            "Educación 5",
+            "Eventos 6",
+            "Hogar y cuidados 7",
+            "Limpieza y mantenimiento 7",
+            "Mascotas 4",
+            "Moda y confección 4",
+            "Tecnología 5");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM subcategoria_servicio WHERE nombre = 'Otros'", Integer.class))
+        .isEqualTo(11);
+    assertThat(subcategoriasDe("Construcción y reparaciones"))
+        .contains("Carpintería", "Electricidad", "Fontanería");
+    assertThat(subcategoriasDe("Diseño y audiovisual")).contains("Diseño gráfico", "Fotografía");
   }
 
   @Test
@@ -82,19 +94,19 @@ class EsquemaDeServiciosIT extends PruebaDeIntegracionConPostgres {
     assertThatThrownBy(
             () ->
                 jdbc.update(
-                    "INSERT INTO categoria_servicio (nombre) VALUES ('Hogar y mantenimiento')"))
+                    "INSERT INTO categoria_servicio (nombre) VALUES ('Construcción y reparaciones')"))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
   @Test
   void elNombreDeSubcategoriaNoSeRepiteDentroDeLaMismaCategoria() {
-    Short idHogar = idCategoria("Hogar y mantenimiento");
+    Short idHogar = idCategoria("Construcción y reparaciones");
 
     assertThatThrownBy(
             () ->
                 jdbc.update(
                     "INSERT INTO subcategoria_servicio (id_categoria_servicio, nombre)"
-                        + " VALUES (?, 'Plomería')",
+                        + " VALUES (?, 'Fontanería')",
                     idHogar))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
@@ -106,7 +118,7 @@ class EsquemaDeServiciosIT extends PruebaDeIntegracionConPostgres {
     Integer insertada =
         jdbc.queryForObject(
             "INSERT INTO subcategoria_servicio (id_categoria_servicio, nombre)"
-                + " VALUES (?, 'Plomería') RETURNING id_subcategoria_servicio",
+                + " VALUES (?, 'Fontanería') RETURNING id_subcategoria_servicio",
             Integer.class,
             idBelleza);
 
@@ -126,7 +138,7 @@ class EsquemaDeServiciosIT extends PruebaDeIntegracionConPostgres {
             """,
             Long.class,
             idUsuario,
-            idSubcategoria("Hogar y mantenimiento", "Plomería"));
+            idSubcategoria("Construcción y reparaciones", "Fontanería"));
 
     assertThat(
             jdbc.queryForObject(
@@ -147,13 +159,13 @@ class EsquemaDeServiciosIT extends PruebaDeIntegracionConPostgres {
                     VALUES (?, ?, 'X', 'Y', 'BORRADOR')
                     """,
                     idUsuario,
-                    idSubcategoria("Hogar y mantenimiento", "Plomería")))
+                    idSubcategoria("Construcción y reparaciones", "Fontanería")))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
   @Test
   void elPrecioNuloSeAdmiteYElCeroONegativoNo() {
-    Integer idSub = idSubcategoria("Hogar y mantenimiento", "Plomería");
+    Integer idSub = idSubcategoria("Construcción y reparaciones", "Fontanería");
 
     assertThat(
             jdbc.update(
@@ -202,7 +214,7 @@ class EsquemaDeServiciosIT extends PruebaDeIntegracionConPostgres {
         VALUES (?, ?, 'Visita', 'Diagnóstico', 350.50)
         """,
         idUsuario,
-        idSubcategoria("Hogar y mantenimiento", "Plomería"));
+        idSubcategoria("Construcción y reparaciones", "Fontanería"));
 
     BigDecimal precio =
         jdbc.queryForObject(
@@ -249,7 +261,7 @@ class EsquemaDeServiciosIT extends PruebaDeIntegracionConPostgres {
         """
             .replace(":precio", valores),
         idUsuario,
-        idSubcategoria("Hogar y mantenimiento", "Plomería"));
+        idSubcategoria("Construcción y reparaciones", "Fontanería"));
   }
 
   @Test
@@ -268,7 +280,7 @@ class EsquemaDeServiciosIT extends PruebaDeIntegracionConPostgres {
             () ->
                 jdbc.update(
                     "DELETE FROM subcategoria_servicio WHERE id_subcategoria_servicio = ?",
-                    idSubcategoria("Hogar y mantenimiento", "Plomería")))
+                    idSubcategoria("Construcción y reparaciones", "Fontanería")))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
@@ -330,7 +342,7 @@ class EsquemaDeServiciosIT extends PruebaDeIntegracionConPostgres {
         """,
         Long.class,
         idUsuario,
-        idSubcategoria("Hogar y mantenimiento", "Plomería"),
+        idSubcategoria("Construcción y reparaciones", "Fontanería"),
         nombre,
         estado);
   }

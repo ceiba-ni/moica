@@ -126,6 +126,7 @@ erDiagram
 	SolicitudVerificacionPrestador||--o{DocumentoVerificacionPrestador:"solicitudDocumentoVerificacion"
 	CategoriaServicio||--o{SubcategoriaServicio:"categoriaSubcategoria"
 	SubcategoriaServicio||--o{ServicioPublicado:"subcategoriaServicioPublicado"
+	CategoriaServicio|o--o{ServicioPublicado:"categoriaSecundaria"
 	PerfilPrestador||--o{ServicioPublicado:"perfilServicioPublicado"
 	Usuario }o--o{ ServicioPublicado : guarda
 	Usuario }o--o{ PerfilPrestador : guarda

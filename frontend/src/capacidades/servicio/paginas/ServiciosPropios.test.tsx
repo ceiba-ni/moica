@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../../App';
 import {
   catalogoDeCategoriasDeEjemplo,
+  perfilDeEjemplo,
   cuerpoDeError,
   imagenDeServicioDeEjemplo,
   instalarApiFalsa,
@@ -36,6 +37,7 @@ describe('Servicios propios', () => {
 
   it('muestra el vacío cuando todavía no hay publicaciones', async () => {
     api.responder('GET /api/prestador/servicios', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/prestador/perfil', { estado: 200, cuerpo: perfilDeEjemplo() });
     renderizarConProveedores(<App />, '/prestador/servicios');
 
     expect(await screen.findByRole('heading', { name: 'Mis servicios' })).toBeVisible();

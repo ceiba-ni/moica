@@ -158,6 +158,9 @@ function TarjetaPropia({ servicio }: { servicio: ServicioPropio }) {
         <div className={propios.filaDePildoras}>
           <span className={propios.pildoraCategoria}>{servicio.nombreCategoria}</span>
           <span className={propios.pildoraCategoria}>{servicio.nombreSubcategoria}</span>
+          {servicio.nombreCategoriaSecundaria !== null && (
+            <span className={propios.pildoraCategoria}>{servicio.nombreCategoriaSecundaria}</span>
+          )}
         </div>
         <h2 className={propios.nombre}>{servicio.nombre}</h2>
         <PrecioDeServicio

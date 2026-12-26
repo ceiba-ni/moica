@@ -3,7 +3,7 @@ import { Link, Navigate } from 'react-router';
 
 import logoHorizontal from '../../../assets/logos/moica-horizontal.png';
 import logoIcono from '../../../assets/logos/moica-icono.svg';
-import { DESTINOS_DE_BARRA } from '../../destinosDeBarra';
+import { useDestinosDeBarra } from '../../destinosDeBarra';
 import { RUTA_ADMIN } from '../../admin';
 import {
   RUTA_SEGURIDAD,
@@ -55,6 +55,7 @@ import estilos from './panel.module.css';
  * se le redirige a `/explorar`.
  */
 export default function PanelUsuario() {
+  const destinos = useDestinosDeBarra();
   const sesion = useSesionActual();
   const usuario = sesion.data?.usuario;
   const perfil = usePerfilPrestador();
@@ -121,7 +122,7 @@ export default function PanelUsuario() {
     return (
       <div className={estilos.pagina}>
         <div className={estilos.barraLateral}>
-          <BarraLateral itemActivo="inicio" destinos={DESTINOS_DE_BARRA} />
+          <BarraLateral itemActivo="inicio" destinos={destinos} />
         </div>
         <main className={estilos.principal}>
           <p className={estilos.estadoDeCarga} role="status">
@@ -136,7 +137,7 @@ export default function PanelUsuario() {
     return (
       <div className={estilos.pagina}>
         <div className={estilos.barraLateral}>
-          <BarraLateral itemActivo="inicio" destinos={DESTINOS_DE_BARRA} />
+          <BarraLateral itemActivo="inicio" destinos={destinos} />
         </div>
         <main className={estilos.principal}>
           <AvisoDeFallo
@@ -155,7 +156,7 @@ export default function PanelUsuario() {
   return (
     <div className={estilos.pagina}>
       <div className={estilos.barraLateral}>
-        <BarraLateral itemActivo="inicio" destinos={DESTINOS_DE_BARRA} />
+        <BarraLateral itemActivo="inicio" destinos={destinos} />
       </div>
       <EncabezadoDelPanel
         nombreCompleto={usuario?.nombreCompleto ?? ''}

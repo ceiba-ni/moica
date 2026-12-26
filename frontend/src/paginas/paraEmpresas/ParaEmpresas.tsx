@@ -1,9 +1,8 @@
 import { useEffect } from 'react';
 
-import { RUTA_REGISTRO, useSesionActual } from '../../capacidades/auth';
+import { useAccesoPrincipal } from '../../capacidades/accesoPrincipal';
 import { RUTA_EXPLORAR } from '../../capacidades/busqueda';
-import { RUTA_PANEL } from '../../capacidades/panel';
-import { Boton, PieDePagina } from '../../comun/componentes/ui';
+import { Boton, PieDePagina, TextoEnEspera } from '../../comun/componentes/ui';
 import { RUTA_CONVERTITE_EN_PRESTADOR } from '../../comun/rutas';
 import { EncabezadoDeInicio } from '../EncabezadoDeInicio';
 import cierre from '../sobreMoica/SeccionInvitacion.module.css';
@@ -56,6 +55,26 @@ const PUNTOS = [
   },
 ] as const;
 
+/** Qué dice el cierre según quién lo lee; no promete panel a quien no es prestador. */
+const CIERRES = {
+  'sin-sesion': {
+    titulo: 'Empezá con una cuenta',
+    texto: 'El registro es el mismo para contratar y para ofrecer.',
+  },
+  'segundo-factor': {
+    titulo: 'Ya tenés tu cuenta',
+    texto: 'Falta verificar tu segundo factor para seguir.',
+  },
+  cliente: {
+    titulo: 'Ya tenés tu cuenta',
+    texto: 'Explorá los servicios publicados y enviá una solicitud a quien te convenga.',
+  },
+  prestador: {
+    titulo: 'Ya tenés tu cuenta',
+    texto: 'Desde tu panel gestionás tu actividad como prestador.',
+  },
+} as const;
+
 /**
  * Página institucional «Para empresas».
  *
@@ -64,8 +83,9 @@ const PUNTOS = [
  * explica y deriva a la búsqueda, a «Convertite en prestador» y al registro.
  */
 export default function ParaEmpresas() {
-  const sesion = useSesionActual();
-  const haySesion = Boolean(sesion.data);
+  const acceso = useAccesoPrincipal();
+  const contenido = acceso.mostrado && CIERRES[acceso.mostrado];
+  const pendiente = acceso.control?.pendiente ?? false;
 
   // Se llega desde el pie de página: sin esto la página abriría por el final.
   useEffect(() => {
@@ -133,21 +153,42 @@ export default function ParaEmpresas() {
         <section className={base.seccion} aria-labelledby="titulo-cierre-empresas">
           <div className={`${cierre.panel} ${base.revelar}`}>
             <h2 id="titulo-cierre-empresas" className={cierre.titulo}>
-              {haySesion ? 'Ya tenés tu cuenta' : 'Empezá con una cuenta'}
+              <TextoEnEspera pendiente={pendiente} enEspera="Tu siguiente paso">
+                {contenido?.titulo ?? 'Tu siguiente paso'}
+              </TextoEnEspera>
             </h2>
-            <p className={cierre.texto}>
-              {haySesion
-                ? 'Desde tu panel seguís tus solicitudes y, si ofrecés servicios, administrás tu perfil.'
-                : 'El registro es el mismo para contratar y para ofrecer.'}
-            </p>
+            {contenido ? (
+              <p className={cierre.texto}>
+                <TextoEnEspera
+                  pendiente={pendiente}
+                  enEspera={<span role="status">Comprobando tu cuenta…</span>}
+                >
+                  {contenido.texto}
+                </TextoEnEspera>
+              </p>
+            ) : (
+              <p className={cierre.texto} role={acceso.fallo ? 'alert' : 'status'}>
+                {acceso.fallo ? 'No pudimos comprobar tu cuenta.' : 'Comprobando tu cuenta…'}
+              </p>
+            )}
             <div className={cierre.acciones}>
-              <Boton
-                to={haySesion ? RUTA_PANEL : RUTA_REGISTRO}
-                forma="pildora"
-                className={cierre.accion}
-              >
-                {haySesion ? 'Ir a mi panel' : 'Creá tu cuenta'}
-              </Boton>
+              {acceso.enlace && acceso.control && (
+                <Boton to={acceso.control} forma="pildora" className={cierre.accion}>
+                  <TextoEnEspera pendiente={pendiente} enEspera="Cargando…">
+                    {acceso.enlace.texto}
+                  </TextoEnEspera>
+                </Boton>
+              )}
+              {acceso.fallo && (
+                <Boton
+                  variante="secundario"
+                  forma="pildora"
+                  className={cierre.accion}
+                  onClick={acceso.reintentar}
+                >
+                  Reintentar
+                </Boton>
+              )}
             </div>
           </div>
         </section>

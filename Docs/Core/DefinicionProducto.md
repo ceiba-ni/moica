@@ -283,7 +283,7 @@ Cada publicación representará un servicio concreto ofrecido por un prestador. 
 
 - Nombre del servicio.
 - Descripción.
-- Subcategoría principal.
+- Subcategoría principal y, si aplica, una categoría secundaria.
 - Precio: fijo, desde un mínimo o a convenir.
 - Varias imágenes opcionales.
 - Estado de publicación.
@@ -300,7 +300,25 @@ Un importe publicado antes de que existieran las modalidades se muestra como «C
 
 En la búsqueda, el tope de precio compara solo totales: precios fijos por trabajo. Los mínimos, las tarifas por otra unidad, las referencias y los servicios a convenir quedan fuera de esa comparación, y la página lo avisa.
 
-La clasificación utilizará categorías generales y subcategorías. Cada servicio pertenecerá a una sola subcategoría principal, y cada subcategoría pertenecerá a una categoría general. Esta estructura permitirá búsquedas más precisas sin asignar múltiples categorías al mismo servicio durante el MVP.
+La clasificación utiliza categorías generales y subcategorías (#114). Cada servicio tiene una categoría principal con una subcategoría obligatoria de esa categoría, y puede sumar una categoría secundaria, distinta de la principal y sin subcategoría: como máximo dos categorías por publicación. No hay límite de servicios ni de categorías por prestador para trabajos distintos. El servicio aparece al explorar cualquiera de sus dos categorías, una sola vez por resultado; al filtrar por subcategoría solo cuenta la principal.
+
+El catálogo tiene 11 categorías, 50 subcategorías específicas y «Otros» dentro de cada categoría (61 opciones):
+
+| Categoría | Subcategorías específicas |
+|---|---|
+| Hogar y cuidados | Asistencia doméstica · Lavado y planchado · Cuido de niños · Cuido de adultos mayores · Organización del hogar · Asistencia personal |
+| Construcción y reparaciones | Construcción y remodelación · Albañilería · Electricidad · Fontanería · Carpintería · Herrería y soldadura · Pintura y acabados · Instalación de equipos |
+| Limpieza y mantenimiento | Limpieza residencial · Limpieza comercial e industrial · Limpieza de muebles y tapicería · Jardinería · Control de plagas · Mantenimiento de piscinas |
+| Tecnología | Reparación de equipos · Desarrollo de software · Redes y soporte técnico · Servicios digitales |
+| Belleza y cuidado personal | Peluquería y barbería · Maquillaje y estética · Manicura y pedicura |
+| Moda y confección | Confección de prendas · Arreglos de ropa · Calzado y accesorios |
+| Automotriz | Mecánica · Electricidad automotriz · Carrocería y pintura · Lavado y estética vehicular |
+| Educación | Tutorías académicas · Idiomas · Formación técnica y profesional · Arte, música y deportes |
+| Diseño y audiovisual | Diseño gráfico · Fotografía · Producción audiovisual · Diseño de espacios |
+| Eventos | Organización y decoración · Catering · Música y entretenimiento · Alquiler y montaje de equipos · Personal para eventos |
+| Mascotas | Cuido y paseos · Higiene y estética · Adiestramiento |
+
+Se admiten trabajos personalizados, incluidas artesanías por encargo según el oficio, cocina en el hogar y catering; entregar el mueble fabricado o incluir un pastel dentro del catering es parte del encargo. Quedan fuera la venta de inventario, los pedidos individuales de comida o pasteles, y el transporte, las mudanzas, la mensajería y el reparto como servicio independiente, así como los trabajos que exijan un título o certificación obligatoria. «Otros» no permite eludir estas exclusiones. Moica no verifica acreditaciones.
 
 El estado de un servicio tendrá únicamente dos valores:
 
@@ -580,7 +598,7 @@ El siguiente inventario resume, por área funcional, las entidades del modelo l�
 | Territorio | `Departamento`, `Municipio` | El MVP filtra Managua, pero conserva una estructura ampliable. |
 | Perfil | `MedioContactoPrestador`, `TrabajoPortafolio`, `ImagenTrabajoPortafolio` | Contactos libres y trabajos vinculados directamente al perfil. |
 | Verificación | `SolicitudVerificacionPrestador`, `DocumentoVerificacionPrestador` | Cada intento de verificación conserva su expediente documental privado; el nivel vigente se proyecta en `PerfilPrestador`. |
-| Clasificación | `CategoriaServicio`, `SubcategoriaServicio` | Un servicio elige una subcategoría principal. |
+| Clasificación | `CategoriaServicio`, `SubcategoriaServicio` | Un servicio elige una subcategoría principal y, opcionalmente, una categoría secundaria. |
 | Oferta | `ServicioPublicado`, `ImagenServicioPublicado` | Imágenes opcionales y múltiples; publicación activa o inactiva. |
 | Contratación | `SolicitudServicio`, `CambioEstadoSolicitud` | Se conserva el estado actual y cada transición. |
 | Negociación | `OfertaSolicitud`, `PeticionContacto`, `AcuerdoServicio` | Solo existe la última oferta; cada petición de contacto se conserva y un acuerdo no se modifica. |
@@ -675,7 +693,7 @@ Estas funciones podrán evaluarse para versiones futuras sin comprometer el alca
 17. Al revocarse la verificación básica, el perfil deja de ser público, sus servicios dejan de mostrarse y de admitir nuevas solicitudes aunque conserven el estado `ACTIVO`, y el nivel profesional deja de surtir efecto; las solicitudes ya contratadas conservan su flujo normal y las recibidas pendientes se cancelan, con o sin oferta, en la misma transacción. Revocar solo la profesional no cancela solicitudes.
 18. Los documentos del expediente son privados: solo su propietario consulta los metadatos y solo un administrador con segundo factor verificado abre los archivos; la insignia es lo único público.
 19. Un prestador puede publicar múltiples servicios.
-20. Cada servicio pertenece a una subcategoría principal y puede incluir varias imágenes.
+20. Cada servicio pertenece a una subcategoría principal, admite una categoría secundaria y puede incluir varias imágenes.
 21. Un servicio se publica con precio fijo, desde un mínimo o a convenir. Los dos primeros exigen importe en córdobas y unidad; el tercero no lleva ninguno de los dos.
 22. Un servicio solo puede estar activo o inactivo, y nunca se elimina físicamente.
 23. Solo un servicio activo de un prestador disponible, con cuenta activa y con verificación básica vigente puede mostrarse públicamente y recibir nuevas solicitudes; activarlo exige esas mismas condiciones.

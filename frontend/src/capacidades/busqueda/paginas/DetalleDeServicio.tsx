@@ -280,6 +280,17 @@ function FichaDeContratacion({ servicio }: { servicio: DetallePublicoDeServicio 
       </div>
 
       <p className={estilos.subtitulo}>{servicio.nombreSubcategoria}</p>
+      {servicio.idCategoriaSecundaria !== null && (
+        <p className={estilos.subtitulo}>
+          También en{' '}
+          <Link
+            className={estilos.miga}
+            to={`${RUTA_EXPLORAR}?idCategoria=${servicio.idCategoriaSecundaria}`}
+          >
+            {servicio.nombreCategoriaSecundaria}
+          </Link>
+        </p>
+      )}
 
       <div className={estilos.acciones}>
         <div className={estilos.ctaSolicitud}>

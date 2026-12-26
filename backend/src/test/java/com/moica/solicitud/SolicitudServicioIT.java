@@ -515,7 +515,7 @@ class SolicitudServicioIT extends EscenarioDeSolicitud {
             """,
             Long.class,
             idDe(correo),
-            idSubcategoria("Plomería"));
+            idSubcategoria("Fontanería"));
     return Objects.requireNonNull(idServicioAjeno);
   }
 }

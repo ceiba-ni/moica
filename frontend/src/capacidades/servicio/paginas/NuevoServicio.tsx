@@ -1,19 +1,20 @@
 import { useNavigate } from 'react-router';
 
 import { BarraLateral } from '../../../comun/componentes/ui';
-import { DESTINOS_DE_BARRA } from '../../destinosDeBarra';
+import { useDestinosDeBarra } from '../../destinosDeBarra';
 import FormularioDeServicio from '../componentes/FormularioDeServicio';
 import { rutaDeEdicionDeServicio } from '../rutas';
 import propios from './servicios.module.css';
 
 /** Crea un servicio inactivo y lleva a editarlo para agregar imágenes o activarlo. */
 export default function NuevoServicio() {
+  const destinos = useDestinosDeBarra();
   const navegar = useNavigate();
 
   return (
     <div className={propios.paginaAsistente}>
       <div className={propios.barraLateralDeAsistente}>
-        <BarraLateral itemActivo="inicio" destinos={DESTINOS_DE_BARRA} />
+        <BarraLateral itemActivo="inicio" destinos={destinos} />
       </div>
       <main className={propios.principalAsistente}>
         <div className={propios.tarjetaAsistente}>

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from '../../App';
-import { cuerpoDeError, instalarApiFalsa, sesionDeEjemplo } from '../../pruebas/apiFalsa';
+import { cuerpoDeError, instalarApiFalsa } from '../../pruebas/apiFalsa';
 import { renderizarConProveedores } from '../../pruebas/utilidades';
 
 const TITULO = 'Contratá o ofrecé servicios con la misma cuenta';
@@ -45,23 +45,11 @@ describe('página Para empresas', () => {
     renderizarConProveedores(<App />, '/para-empresas');
 
     expect(screen.getByText(/No hay cuenta empresarial ni planes aparte/)).toBeVisible();
-    const cierre = screen.getByRole('region', { name: 'Empezá con una cuenta' });
+    const cierre = await screen.findByRole('region', { name: 'Empezá con una cuenta' });
     expect(await within(cierre).findByRole('link', { name: 'Creá tu cuenta' })).toHaveAttribute(
       'href',
       '/registro'
     );
-  });
-
-  it('lleva al panel a quien ya tiene sesión, sin pedir otra cuenta', async () => {
-    api.responder('GET /api/auth/sesion', { estado: 200, cuerpo: sesionDeEjemplo() });
-    renderizarConProveedores(<App />, '/para-empresas');
-
-    const cierre = await screen.findByRole('region', { name: 'Ya tenés tu cuenta' });
-    expect(within(cierre).getByRole('link', { name: 'Ir a mi panel' })).toHaveAttribute(
-      'href',
-      '/panel'
-    );
-    expect(screen.queryByRole('link', { name: 'Creá tu cuenta' })).not.toBeInTheDocument();
   });
 
   it('se abre desde el encabezado y desde el pie, marca la página y empieza arriba', async () => {

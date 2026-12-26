@@ -94,9 +94,10 @@ public final class DatosDeDemostracion {
               "Diseño de piezas claras para emprendimientos, menús y redes sociales. Trabajo a partir de tus textos y referencias. Perfil ficticio de demostración.",
               "VERIFICADO_BASICO"));
 
-  private static final String HOGAR = "Hogar y mantenimiento";
+  private static final String HOGAR = "Construcción y reparaciones";
   private static final String BELLEZA = "Belleza y cuidado personal";
-  private static final String TECNOLOGIA = "Tecnología y servicios digitales";
+  private static final String TECNOLOGIA = "Tecnología";
+  private static final String DISENO = "Diseño y audiovisual";
 
   public static final List<Servicio> SERVICIOS =
       List.of(
@@ -104,7 +105,7 @@ public final class DatosDeDemostracion {
               "plomeria",
               "julio",
               HOGAR,
-              "Plomería",
+              "Fontanería",
               "Reparación de fugas y cambio de grifería",
               "Revisión de fugas visibles en lavamanos, fregaderos y sanitarios. Mano de obra desde C$450; materiales y reparaciones adicionales se cotizan después de revisar. Servicio ficticio para demostración.",
               desde(450, UnidadPrecio.TRABAJO, null)),
@@ -128,7 +129,7 @@ public final class DatosDeDemostracion {
               "maquillaje",
               "camila",
               BELLEZA,
-              "Maquillaje",
+              "Maquillaje y estética",
               "Maquillaje social para tus ocasiones especiales",
               "Preparación de piel y maquillaje para graduaciones, cumpleaños y eventos. Desde C$900 por persona; pestañas y traslado fuera de cobertura se acuerdan al reservar. Servicio ficticio para demostración.",
               desde(900, UnidadPrecio.OTRA, "persona")),
@@ -136,7 +137,7 @@ public final class DatosDeDemostracion {
               "barberia",
               "barberia",
               BELLEZA,
-              "Barbería/peluquería",
+              "Peluquería y barbería",
               "Corte de cabello y perfilado de barba",
               "Corte a tijera o máquina y perfilado de barba, con asesoría de estilo. C$250 por el conjunto, atención con cita. Servicio ficticio para demostración.",
               precio(250, ModalidadPrecio.FIJO, UnidadPrecio.TRABAJO, null)),
@@ -144,7 +145,7 @@ public final class DatosDeDemostracion {
               "unas",
               "camila",
               BELLEZA,
-              "Uñas",
+              "Manicura y pedicura",
               "Manicura con esmaltado semipermanente",
               "Limpieza, limado y esmaltado semipermanente en un color desde C$400. Diseños especiales y retiro de producto anterior se cotizan al reservar. Servicio ficticio para demostración.",
               desde(400, UnidadPrecio.TRABAJO, null)),
@@ -152,14 +153,14 @@ public final class DatosDeDemostracion {
               "computadoras",
               "tecnica",
               TECNOLOGIA,
-              "Reparación de computadoras",
+              "Reparación de equipos",
               "Diagnóstico y mantenimiento de laptops",
               "Revisión de fallas, limpieza interna y mantenimiento preventivo desde C$800. Repuestos y recuperación de información requieren presupuesto previo. Servicio ficticio para demostración.",
               desde(800, UnidadPrecio.TRABAJO, null)),
           new Servicio(
               "diseno",
               "lucia",
-              TECNOLOGIA,
+              DISENO,
               "Diseño gráfico",
               "Diseño de menús y piezas para redes sociales",
               "Piezas gráficas para negocios locales con propuesta visual y ajustes acordados. Cotizamos según cantidad de diseños, formatos y contenido disponible. Servicio ficticio para demostración.",
@@ -168,7 +169,7 @@ public final class DatosDeDemostracion {
               "soporte",
               "tecnica",
               TECNOLOGIA,
-              "Soporte técnico",
+              "Redes y soporte técnico",
               "Soporte de Wi-Fi y equipos para pequeñas oficinas",
               "Revisamos conectividad, impresoras y configuración de equipos. Acordamos alcance y precio según cantidad de dispositivos y visita necesaria. Servicio ficticio para demostración.",
               PrecioDeServicio.aConvenir()));

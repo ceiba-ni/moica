@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
 
 import logoHorizontal from '../assets/logos/moica-horizontal.png';
+import { useAccesoPrincipal } from '../capacidades/accesoPrincipal';
 import { RUTA_ADMIN } from '../capacidades/admin';
 import {
   RUTA_INICIO_SESION,
@@ -13,11 +14,10 @@ import {
   useSesionActual,
 } from '../capacidades/auth';
 import { RUTA_EXPLORAR } from '../capacidades/busqueda';
-import { RUTA_PANEL } from '../capacidades/panel';
 import { RUTA_PRESTADOR } from '../capacidades/prestador';
 import { RUTA_SERVICIOS } from '../capacidades/servicio';
 import { RUTA_SOLICITUDES } from '../capacidades/solicitud';
-import { Boton } from '../comun/componentes/ui';
+import { Boton, EnlaceDiferible, TextoEnEspera } from '../comun/componentes/ui';
 import { RUTA_COMO_FUNCIONA, RUTA_PARA_EMPRESAS, RUTA_SOBRE_MOICA } from '../comun/rutas';
 import { RUTA_GUARDADOS } from '../capacidades/guardados/rutas';
 import estilos from './EncabezadoDeInicio.module.css';
@@ -41,6 +41,7 @@ export function EncabezadoDeInicio() {
   const cierre = useCierreSesion();
   const avisoDeCierre = mensajeDeCierreFallido(cierre.error);
   const pendienteDeSegundoFactor = sesion.data?.sesion.pendienteDeSegundoFactor === true;
+  const { enlace: acceso, control } = useAccesoPrincipal();
 
   return (
     <>
@@ -87,9 +88,13 @@ export function EncabezadoDeInicio() {
       {sesion.data?.usuario && !pendienteDeSegundoFactor ? (
         <p className={estilos.bannerDePanel}>
           Bienvenido de nuevo, {primerNombreDe(sesion.data.usuario.nombreCompleto)}.{' '}
-          <Link className={estilos.enlaceDePanel} to={RUTA_PANEL}>
-            Ir a tu Panel principal →
-          </Link>
+          {acceso && control && (
+            <EnlaceDiferible {...control} className={estilos.enlaceDePanel}>
+              <TextoEnEspera pendiente={control.pendiente} enEspera="Cargando…">
+                {acceso.texto} →
+              </TextoEnEspera>
+            </EnlaceDiferible>
+          )}
         </p>
       ) : null}
       {pendienteDeSegundoFactor && (
@@ -135,6 +140,7 @@ function AccionesConSesion({
 }) {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const primerNombre = primerNombreDe(nombreCompleto);
+  const { enlace: acceso, control } = useAccesoPrincipal();
 
   return (
     <div className={estilos.menuDeSesion}>
@@ -157,11 +163,15 @@ function AccionesConSesion({
             </li>
           ) : (
             <>
-              <li>
-                <Link className={estilos.opcionDeSesion} to={RUTA_PANEL}>
-                  Panel principal
-                </Link>
-              </li>
+              {acceso && control && (
+                <li>
+                  <EnlaceDiferible {...control} className={estilos.opcionDeSesion}>
+                    <TextoEnEspera pendiente={control.pendiente} enEspera="Cargando…">
+                      {acceso.texto}
+                    </TextoEnEspera>
+                  </EnlaceDiferible>
+                </li>
+              )}
               <li>
                 <Link className={estilos.opcionDeSesion} to={RUTA_PRESTADOR}>
                   Mi perfil de prestador

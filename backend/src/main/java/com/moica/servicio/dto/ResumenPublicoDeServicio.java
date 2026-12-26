@@ -31,6 +31,8 @@ public record ResumenPublicoDeServicio(
     String nombreCategoria,
     Integer idSubcategoriaServicio,
     String nombreSubcategoria,
+    Short idCategoriaSecundaria,
+    String nombreCategoriaSecundaria,
     DatosDeImagenDeServicio imagenPrincipal,
     DatosPublicosDePrestador prestador,
     ReputacionPorRol reputacionPrestador) {
@@ -55,6 +57,8 @@ public record ResumenPublicoDeServicio(
         clasificacion.nombreCategoria(),
         clasificacion.idSubcategoriaServicio(),
         clasificacion.nombreSubcategoria(),
+        clasificacion.idCategoriaSecundaria(),
+        clasificacion.nombreCategoriaSecundaria(),
         imagenes.isEmpty() ? null : imagenes.get(0),
         prestador,
         reputacionPrestador);

@@ -75,7 +75,9 @@ public interface ServicioPublicadoRepository extends JpaRepository<ServicioPubli
         )
         AND (:idSubcategoria IS NULL
           OR servicio.idSubcategoriaServicio = :idSubcategoria)
-        AND (:idCategoria IS NULL OR EXISTS (
+        AND (:idCategoria IS NULL
+          OR servicio.idCategoriaSecundaria = :idCategoria
+          OR EXISTS (
           SELECT 1 FROM SubcategoriaServicio subcategoria
           WHERE subcategoria.idSubcategoriaServicio = servicio.idSubcategoriaServicio
             AND subcategoria.idCategoriaServicio = :idCategoria

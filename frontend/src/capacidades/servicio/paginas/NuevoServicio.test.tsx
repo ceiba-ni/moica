@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -149,7 +149,7 @@ describe('Asistente de nuevo servicio', () => {
     });
 
     expect(await screen.findByText('¡Fotos subidas y servicio listo!')).toBeVisible();
-    await persona.click(screen.getByRole('button', { name: 'Publicar servicio' }));
+    await persona.click(screen.getByRole('button', { name: 'Administrar servicio' }));
 
     expect(await screen.findByRole('heading', { name: 'Reparación de fugas' })).toBeVisible();
     expect(
@@ -305,6 +305,7 @@ describe('Asistente de nuevo servicio', () => {
         nombre: 'Reparación de fugas',
         descripcion: 'Reparo tuberías y fugas en el hogar.',
         idSubcategoriaServicio: 1,
+        idCategoriaSecundaria: null,
         precioReferencia: 499.99,
         moneda: 'NIO',
         modalidadPrecio: 'DESDE',
@@ -315,12 +316,28 @@ describe('Asistente de nuevo servicio', () => {
     });
 
     expect(await screen.findByText('¡Servicio listo para publicarse!')).toBeVisible();
-    await persona.click(screen.getByRole('button', { name: 'Publicar servicio' }));
+    await persona.click(screen.getByRole('button', { name: 'Administrar servicio' }));
 
     expect(await screen.findByRole('heading', { name: 'Reparación de fugas' })).toBeVisible();
     expect(
       screen.getByRole('switch', { name: 'Publicación de Reparación de fugas' })
     ).toBeVisible();
+  });
+
+  it('ofrece una secundaria distinta de la principal y la retira si pasa a ser principal', async () => {
+    const persona = userEvent.setup();
+    renderizarConProveedores(<App />, RUTA_NUEVO);
+    await completarInformacion(persona);
+    const secundaria = screen.getByLabelText('Categoría secundaria (opcional)');
+
+    expect(
+      within(secundaria).queryByRole('option', { name: 'Hogar y mantenimiento' })
+    ).not.toBeInTheDocument();
+    await persona.selectOptions(secundaria, '2');
+    await persona.selectOptions(screen.getByLabelText('Categoría'), '2');
+
+    expect(secundaria).toHaveValue('');
+    expect(screen.getByLabelText('Subcategoría')).toHaveValue('');
   });
 
   it('conserva los datos al volver atrás y no publica hasta el último paso', async () => {

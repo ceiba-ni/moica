@@ -82,12 +82,14 @@ public class ServicioPublicadoService {
   public DatosDeServicioPublicado crear(UsuarioAutenticado sujeto, SolicitudDeServicio solicitud) {
     perfiles.exigirQuePuedaModificarSuPerfil(sujeto);
     ClasificacionDeServicio clasificacion =
-        catalogo.exigirSubcategoria(solicitud.idSubcategoriaServicio());
+        catalogo.exigirClasificacion(
+            solicitud.idSubcategoriaServicio(), solicitud.idCategoriaSecundaria());
 
     ServicioPublicado servicio =
         new ServicioPublicado(
             sujeto.idUsuario(),
             clasificacion.idSubcategoriaServicio(),
+            clasificacion.idCategoriaSecundaria(),
             solicitud.nombre(),
             solicitud.descripcion(),
             ReglasDePrecio.resolver(solicitud, null));
@@ -95,7 +97,7 @@ public class ServicioPublicadoService {
     return aDatos(servicios.save(servicio));
   }
 
-  /** Sustituye nombre, descripción, subcategoría y precio de un servicio propio. */
+  /** Sustituye nombre, descripción, clasificación y precio de un servicio propio. */
   @Transactional
   public DatosDeServicioPublicado actualizar(
       UsuarioAutenticado sujeto, Long idServicio, SolicitudDeServicio solicitud) {
@@ -103,10 +105,12 @@ public class ServicioPublicadoService {
 
     ServicioPublicado servicio = bloquearServicioPropio(sujeto, idServicio);
     ClasificacionDeServicio clasificacion =
-        catalogo.exigirSubcategoria(solicitud.idSubcategoriaServicio());
+        catalogo.exigirClasificacion(
+            solicitud.idSubcategoriaServicio(), solicitud.idCategoriaSecundaria());
 
     servicio.actualizar(
         clasificacion.idSubcategoriaServicio(),
+        clasificacion.idCategoriaSecundaria(),
         solicitud.nombre(),
         solicitud.descripcion(),
         ReglasDePrecio.resolver(solicitud, servicio.getPrecio()));
@@ -326,7 +330,7 @@ public class ServicioPublicadoService {
   private DatosDeServicioPublicado aDatos(ServicioPublicado servicio) {
     ClasificacionDeServicio clasificacion =
         catalogo
-            .describirSubcategoria(servicio.getIdSubcategoriaServicio())
+            .describir(servicio.getIdSubcategoriaServicio(), servicio.getIdCategoriaSecundaria())
             .orElseThrow(
                 () ->
                     new IllegalStateException(

@@ -19,6 +19,8 @@ export interface ServicioPropio extends PrecioPublicado {
   nombreCategoria: string;
   idSubcategoriaServicio: number;
   nombreSubcategoria: string;
+  idCategoriaSecundaria: number | null;
+  nombreCategoriaSecundaria: string | null;
   imagenes: ImagenDeServicio[];
   fechaCreacion: string;
   fechaActualizacion: string;
@@ -28,6 +30,8 @@ export interface DatosDeServicio extends PrecioPublicado {
   nombre: string;
   descripcion: string;
   idSubcategoriaServicio: number;
+  /** `null` deja el servicio solo en la categoría principal. */
+  idCategoriaSecundaria: number | null;
 }
 
 export interface CategoriaDeServicio {

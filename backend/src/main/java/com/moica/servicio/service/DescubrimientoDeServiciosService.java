@@ -192,7 +192,7 @@ public class DescubrimientoDeServiciosService {
 
   private ClasificacionDeServicio clasificacionDe(ServicioPublicado servicio) {
     return catalogo
-        .describirSubcategoria(servicio.getIdSubcategoriaServicio())
+        .describir(servicio.getIdSubcategoriaServicio(), servicio.getIdCategoriaSecundaria())
         .orElseThrow(
             () ->
                 new IllegalStateException(
