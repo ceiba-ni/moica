@@ -71,6 +71,8 @@ export default function NegociacionDeSolicitud({
     </section>
   ) : (
     <SinContratar
+      // Lo que se estaba decidiendo en una solicitud no pasa a otra.
+      key={solicitud.idSolicitudServicio}
       solicitud={solicitud}
       alContratar={() => setContratadaAqui(solicitud.idSolicitudServicio)}
     />
@@ -92,6 +94,13 @@ function SinContratar({
   const [paso, setPaso] = useState<Paso | null>(null);
   const seccion = useRef<HTMLElement>(null);
 
+  const aviso = useRef<HTMLParagraphElement>(null);
+  const focoPorRecoger = useRef(false);
+  // El instante de entrada identifica la sesión: salir y volver a entrar lo cambia, aun con la misma
+  // cuenta. Comparado como número, el mismo instante escrito con otro desfase sigue siendo el mismo.
+  const inicioDeSesion = Date.parse(sesion.data?.sesion.fechaInicio ?? '');
+  const inicioDeLaDecision = useRef(inicioDeSesion);
+
   const abierta = solicitud.estadoActual === 'PENDIENTE';
   const revision = oferta?.revision ?? 0;
   const cambioAlDecidir =
@@ -104,8 +113,22 @@ function SinContratar({
 
   const cambioDePrecio = cambioDelPublicado(solicitud);
 
+  // La confirmación se descarta si llega otra oferta. Si se llevó el foco, lo recoge el aviso;
+  // si la persona ya estaba en otro control, o decidió antes de volver a entrar, no se le mueve.
+  useEffect(() => {
+    if (
+      cambioAlDecidir &&
+      focoPorRecoger.current &&
+      inicioDeLaDecision.current === inicioDeSesion
+    ) {
+      aviso.current?.focus();
+    }
+  }, [cambioAlDecidir, inicioDeSesion]);
+
   function abrir(tipo: Paso['tipo']) {
     negociacion.reset();
+    focoPorRecoger.current = false;
+    inicioDeLaDecision.current = inicioDeSesion;
     setPaso({ tipo, revision });
   }
 
@@ -148,7 +171,7 @@ function SinContratar({
       )}
 
       {cambioAlDecidir ? (
-        <p className={estilos.aviso} role="alert">
+        <p className={estilos.aviso} role="alert" ref={aviso} tabIndex={-1}>
           La oferta cambió mientras la revisabas. Estas son las condiciones nuevas: decidí otra vez.
         </p>
       ) : null}
@@ -174,14 +197,19 @@ function SinContratar({
           textoDeAccion="Sí, contratar"
           enCurso={negociacion.isPending}
           ocupada={negociacion.ocupada}
-          alConfirmar={() =>
+          alConfirmar={() => {
+            // Confirmar es decidir ahora, aunque la pregunta se abriera antes de volver a entrar.
+            inicioDeLaDecision.current = inicioDeSesion;
             ejecutar(async () => {
               const detalle = await aceptarOferta(id, pasoVigente.revision);
               alContratar();
               return detalle;
-            })
-          }
+            });
+          }}
           alCancelar={cerrar}
+          alDesaparecer={(conElFoco) => {
+            focoPorRecoger.current = conElFoco;
+          }}
         />
       ) : null}
       {pasoVigente?.tipo === 'rechazar' ? (
