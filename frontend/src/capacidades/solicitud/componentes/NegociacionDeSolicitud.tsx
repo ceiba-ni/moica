@@ -96,6 +96,10 @@ function SinContratar({
 
   const aviso = useRef<HTMLParagraphElement>(null);
   const focoPorRecoger = useRef(false);
+  // El instante de entrada identifica la sesión: salir y volver a entrar lo cambia, aun con la misma
+  // cuenta. Comparado como número, el mismo instante escrito con otro desfase sigue siendo el mismo.
+  const inicioDeSesion = Date.parse(sesion.data?.sesion.fechaInicio ?? '');
+  const inicioDeLaDecision = useRef(inicioDeSesion);
 
   const abierta = solicitud.estadoActual === 'PENDIENTE';
   const revision = oferta?.revision ?? 0;
@@ -110,16 +114,21 @@ function SinContratar({
   const cambioDePrecio = cambioDelPublicado(solicitud);
 
   // La confirmación se descarta si llega otra oferta. Si se llevó el foco, lo recoge el aviso;
-  // si la persona ya estaba en otro control, no se le mueve.
+  // si la persona ya estaba en otro control, o decidió antes de volver a entrar, no se le mueve.
   useEffect(() => {
-    if (cambioAlDecidir && focoPorRecoger.current) {
+    if (
+      cambioAlDecidir &&
+      focoPorRecoger.current &&
+      inicioDeLaDecision.current === inicioDeSesion
+    ) {
       aviso.current?.focus();
     }
-  }, [cambioAlDecidir]);
+  }, [cambioAlDecidir, inicioDeSesion]);
 
   function abrir(tipo: Paso['tipo']) {
     negociacion.reset();
     focoPorRecoger.current = false;
+    inicioDeLaDecision.current = inicioDeSesion;
     setPaso({ tipo, revision });
   }
 
@@ -188,13 +197,15 @@ function SinContratar({
           textoDeAccion="Sí, contratar"
           enCurso={negociacion.isPending}
           ocupada={negociacion.ocupada}
-          alConfirmar={() =>
+          alConfirmar={() => {
+            // Confirmar es decidir ahora, aunque la pregunta se abriera antes de volver a entrar.
+            inicioDeLaDecision.current = inicioDeSesion;
             ejecutar(async () => {
               const detalle = await aceptarOferta(id, pasoVigente.revision);
               alContratar();
               return detalle;
-            })
-          }
+            });
+          }}
           alCancelar={cerrar}
           alDesaparecer={(conElFoco) => {
             focoPorRecoger.current = conElFoco;

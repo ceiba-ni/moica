@@ -27,6 +27,13 @@ const CONTACTO = 'POST /api/solicitudes/21/contacto';
 const ID_PRESTADOR = 1;
 const ID_CLIENTE = 2;
 
+/** Cuándo se entró. `fechaInicio` identifica la sesión: salir y volver a entrar la cambia. */
+const INICIO = '2026-08-24T11:02:10-06:00';
+function sesionDesde(opciones: Parameters<typeof sesionDeEjemplo>[0], fechaInicio = INICIO) {
+  const base = sesionDeEjemplo(opciones);
+  return { estado: 200, cuerpo: { ...base, sesion: { ...base.sesion, fechaInicio } } };
+}
+
 const fijo = (precioReferencia: number) =>
   precioDeEjemplo({ modalidadPrecio: 'FIJO', precioReferencia, unidadPrecio: 'TRABAJO' });
 
@@ -60,10 +67,7 @@ describe('Negociar y contratar una solicitud', () => {
     cambios: Parameters<typeof solicitudDeServicioDeEjemplo>[0] = {},
     estadoCuenta?: 'RESTRINGIDA_TEMPORAL'
   ) {
-    api.responder('GET /api/auth/sesion', {
-      estado: 200,
-      cuerpo: sesionDeEjemplo({ idUsuario, estadoCuenta }),
-    });
+    api.responder('GET /api/auth/sesion', sesionDesde({ idUsuario, estadoCuenta }));
     api.responder(DETALLE, { estado: 200, cuerpo: solicitudDeServicioDeEjemplo(cambios) });
     ({ cliente } = renderizarConProveedores(<App />, '/solicitudes/21'));
   }
@@ -319,13 +323,16 @@ describe('Negociar y contratar una solicitud', () => {
 
   // --- Foco cuando la oferta cambia mientras se decide (#157) --------------
 
-  const cambiada = () =>
+  type Cambios = Parameters<typeof solicitudDeServicioDeEjemplo>[0];
+
+  const cambiada = (cambios: Cambios = {}) =>
     solicitudDeServicioDeEjemplo({
       oferta: ofertaDeEjemplo({ revision: 2, importe: 900, total: '900.00' }),
+      ...cambios,
     });
 
   /** La aceptación llega tarde y la rechaza el servidor: la oferta que se miraba ya no vale. */
-  function rechazarPorRevisionVieja(): () => void {
+  function rechazarPorRevisionVieja(cambios: Cambios = {}): () => void {
     api.responder(ACEPTACION, {
       estado: 409,
       cuerpo: cuerpoDeError(409, 'OFERTA_DESACTUALIZADA', 'La oferta cambió.'),
@@ -337,7 +344,7 @@ describe('Negociar y contratar una solicitud', () => {
       const respuesta = await servidor(ruta, opciones);
       if (String(ruta).endsWith('/aceptacion')) {
         await compuerta;
-        api.responder(DETALLE, { estado: 200, cuerpo: cambiada() });
+        api.responder(DETALLE, { estado: 200, cuerpo: cambiada(cambios) });
       }
       return respuesta;
     });
@@ -459,6 +466,117 @@ describe('Negociar y contratar una solicitud', () => {
     expect(screen.getByText('C$900 por trabajo')).toBeVisible();
     expect(screen.queryByText(/La oferta cambió mientras/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sí, contratar' })).not.toBeInTheDocument();
+  });
+
+  // --- Foco y sesión que abrió la pregunta (#157) ---------------------------
+
+  /** Al volver a la pestaña, la vigilancia real vuelve a preguntar quién está. */
+  async function volverALaPestana(respuesta: ReturnType<typeof sesionDesde>) {
+    api.responder('GET /api/auth/sesion', respuesta);
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await waitFor(() => expect(cliente.getQueryData(['auth', 'sesion'])).toEqual(respuesta.cuerpo));
+  }
+
+  const otraEntrada = () => sesionDesde({ idUsuario: ID_CLIENTE }, '2026-08-24T11:05:00-06:00');
+
+  it('si ya se entró de nuevo con la misma cuenta, el 409 anterior no mueve el foco al aviso', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    const responder = rechazarPorRevisionVieja();
+    await confirmarConTeclado(persona);
+    await volverALaPestana(otraEntrada());
+    expect(screen.getByRole('button', { name: 'Guardando…' })).toHaveFocus();
+    await act(async () => responder());
+
+    expect(await avisoDeCambio()).not.toHaveFocus();
+    expect(document.body).toHaveFocus();
+    expect(screen.getByText('C$900 por trabajo')).toBeVisible();
+  });
+
+  it('con otra entrada y el foco en el chat, el 409 anterior lo deja ahí', async () => {
+    const persona = userEvent.setup();
+    const conChat = { tieneChat: true, admiteMensajes: true, puedePedirContacto: false };
+    abrirComo(ID_CLIENTE, {
+      oferta: ofertaDeEjemplo(),
+      peticionContacto: peticionDeContactoDeEjemplo(ID_PRESTADOR, 'AUTORIZADA'),
+      ...conChat,
+    });
+    const responder = rechazarPorRevisionVieja({
+      peticionContacto: peticionDeContactoDeEjemplo(ID_PRESTADOR, 'AUTORIZADA'),
+      ...conChat,
+    });
+    await confirmarConTeclado(persona);
+    const mensaje = screen.getByLabelText('Mensaje');
+    mensaje.focus();
+    await volverALaPestana(otraEntrada());
+    await act(async () => responder());
+
+    expect(await avisoDeCambio()).not.toHaveFocus();
+    expect(mensaje).toHaveFocus();
+  });
+
+  it('releer la misma entrada conserva la recuperación del foco', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    const responder = rechazarPorRevisionVieja();
+    await confirmarConTeclado(persona);
+    // El mismo instante escrito con otro desfase, en un objeto de sesión nuevo.
+    await volverALaPestana(sesionDesde({ idUsuario: ID_CLIENTE }, '2026-08-24T17:02:10Z'));
+    await act(async () => responder());
+
+    expect(await avisoDeCambio()).toHaveFocus();
+  });
+
+  it('una pregunta de la entrada anterior no gobierna el foco, y la siguiente sí', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    await persona.click(await screen.findByRole('button', { name: 'Aceptar oferta' }));
+    await volverALaPestana(otraEntrada());
+    api.responder(DETALLE, { estado: 200, cuerpo: cambiada() });
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+    expect(await avisoDeCambio()).not.toHaveFocus();
+
+    await persona.click(screen.getByRole('button', { name: 'Aceptar oferta' }));
+    api.responder(DETALLE, {
+      estado: 200,
+      cuerpo: cambiada({ oferta: ofertaDeEjemplo({ revision: 3 }) }),
+    });
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+    expect(await avisoDeCambio()).toHaveFocus();
+  });
+
+  it('confirmar ya con la entrada nueva vuelve a recoger el foco', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    await persona.click(await screen.findByRole('button', { name: 'Aceptar oferta' }));
+    await volverALaPestana(otraEntrada());
+    const responder = rechazarPorRevisionVieja();
+    await persona.click(screen.getByRole('button', { name: 'Sí, contratar' }));
+    await act(async () => responder());
+
+    expect(await avisoDeCambio()).toHaveFocus();
+  });
+
+  it.each([
+    ['otra cuenta', sesionDesde({ idUsuario: 3 })],
+    ['la sesión cerrada', { estado: 401, cuerpo: cuerpoDeError(401, 'NO_AUTENTICADO', 'Entrá.') }],
+  ])('con %s, la respuesta tardía no trae el aviso', async (_, respuesta) => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    const responder = rechazarPorRevisionVieja();
+    await confirmarConTeclado(persona);
+    api.responder('GET /api/auth/sesion', respuesta);
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Guardando…' })).not.toBeInTheDocument()
+    );
+    await act(async () => responder());
+
+    expect(screen.queryByText(/La oferta cambió mientras/)).not.toBeInTheDocument();
   });
 
   it('rechazar la oferta no cierra el caso', async () => {
