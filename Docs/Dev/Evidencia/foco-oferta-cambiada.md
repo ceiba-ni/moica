@@ -9,7 +9,7 @@ Si la oferta cambia mientras se decide contratarla, la confirmación se descarta
 - **Capacidad:** Negociación y contratación de una solicitud
 - **Requisito:** issue #157: foco en un aviso visible y accesible tras el 409, sin quitarlo a quien ya está en otro control
 - **Issue:** #157
-- **PR:** pendiente
+- **PR:** #159
 - **Rama inicial:** feature/foco-oferta-409
 - **Decisión:** no aplica: corrección de accesibilidad que no cambia reglas, permisos ni contrato
 - **Base verificada:** fe6a4d03a12dc9b9ad72974e2340dbfaf65218b8
