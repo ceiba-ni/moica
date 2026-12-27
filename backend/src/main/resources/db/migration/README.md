@@ -11,7 +11,7 @@ solicitudes con `V40`, P7 suma sus mensajes con `V41` y P8 añade las calificaci
 en `V42`. La cancelación por revocación básica se identifica desde `V43`. La
 negociación llega con `V24`, `V44`, `V45` y `V46`. P9 abre el de moderación con
 `V50` y `V51`, y P10B añade `V52`. Los guardados por cuenta abren su rango con
-`V60`. El catálogo aprobado y la categoría secundaria llegan con `V33` y `V91` (#114), y las etiquetas con `V34` y `V92` (#115).
+`V60`. El catálogo aprobado y la categoría secundaria llegan con `V33` y `V91` (#114), y las etiquetas con `V34` y `V92` (#115). La búsqueda por relevancia usa `V35` y `V93` (#118).
 
 ## Reglas
 
@@ -72,6 +72,7 @@ adelantado un rango que todavía no hace falta.
 | `V32__distinguir_modalidad_unidad_y_moneda_del_precio.sql` | #116 | Agrega a `servicio_publicado` `moneda` (`NIO`), `modalidad_precio` (`FIJO`/`DESDE`), `unidad_precio`, `unidad_personalizada` y `precio_negociable`, con sus `CHECK` y la coherencia entre ellos. No reescribe filas: sin modalidad, un importe nulo sigue siendo «A convenir» y uno presente sigue siendo una referencia. Ver «Volver atrás de `V32`» |
 | `V33__agregar_categoria_secundaria_del_servicio.sql` | #114 | `servicio_publicado.id_categoria_secundaria` opcional, con FK `RESTRICT` e índice. No reescribe filas |
 | `V34__crear_etiquetas_de_servicio.sql` | #115 | Tablas `etiqueta_servicio_publicado` —hasta cinco por servicio, con posición y clave únicas y FK `CASCADE`—, `etiqueta_conocida` y `equivalencia_etiqueta`, con sus índices de búsqueda, y la extensión `pg_trgm` para el de trigramas, que es opcional. Ver «Índice de trigramas de `V34`». No toca ninguna fila existente |
+| `V35__preparar_la_busqueda_por_relevancia.sql` | #118 | `servicio_publicado.fecha_publicacion`, que `tr_servicio_publicado_fecha_de_publicacion` fija la primera vez que queda `ACTIVO`; las filas anteriores toman `fecha_creacion`, porque no se registró cuándo se publicaron. Función `palabras_de_busqueda` y las columnas calculadas que la usan: `palabras_nombre`, `palabras_descripcion` y `etiqueta_servicio_publicado.palabras`. Tabla `relacion_etiqueta`. Agregar las columnas calculadas reescribe las dos tablas y las bloquea mientras dura |
 | `V40__crear_solicitudes_e_historial_de_estados.sql` | P6 | Tablas `solicitud_servicio` y `cambio_estado_solicitud`, dominio `PENDIENTE`/`ACEPTADA`/`RECHAZADA`/`CANCELADA`/`COMPLETADA`, transición inicial con `estado_anterior` nulo e índices de bandeja, propiedad, estado e historial |
 | `V41__crear_mensajes_de_solicitud.sql` | P7 | Tabla `mensaje_solicitud`, con FK `RESTRICT` hacia `solicitud_servicio` y `usuario`, la restricción `ck_mensaje_solicitud_contenido` que rechaza un mensaje en blanco y el índice `ix_mensaje_solicitud_id_solicitud` para leer el hilo en orden estable. Sin tabla `conversacion` |
 | `V42__crear_calificaciones_de_usuario.sql` | P8 | Tabla `calificacion_usuario`, con FK `RESTRICT` hacia `solicitud_servicio` y dos veces hacia `usuario`, las restricciones `uq_calificacion_usuario_solicitud_calificador` y `uq_calificacion_usuario_solicitud_calificado` —una calificación emitida y una recibida por participante y solicitud—, `ck_calificacion_usuario_participantes`, `ck_calificacion_usuario_puntuacion` (1 a 5), el dominio `CLIENTE`/`PRESTADOR` y el índice `ix_calificacion_usuario_calificado_rol` que resuelve la reputación por persona y rol. Sin tabla `reputacion` |
@@ -86,6 +87,7 @@ adelantado un rango que todavía no hace falta.
 | `V90__cargar_taxonomia_de_demostracion.sql` | P5 | Tres categorías de demostración —hogar, belleza y tecnología— con tres subcategorías cada una. No es una taxonomía exhaustiva |
 | `V91__ampliar_catalogo_de_servicios.sql` | #114 | Renombra y mueve lo que cargó `V90`, identificado por categoría original y nombre, sin cambiar identificadores; si el destino está ocupado, deja la fila como estaba. Completa 11 categorías con 61 subcategorías |
 | `V92__cargar_etiquetas_conocidas.sql` | #115 | 72 etiquetas iniciales, seis nombres conocidos que solo se sugieren por uso y sus equivalencias. No etiqueta ningún servicio |
+| `V93__cargar_relaciones_de_etiquetas.sql` | #118 | 48 relaciones en un solo sentido entre etiquetas de `V92`, elegidas a mano. No cambia ningún servicio |
 
 ## Índice de trigramas de `V34`
 
@@ -103,6 +105,36 @@ disponible:
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX IF NOT EXISTS ix_etiqueta_servicio_publicado_clave_trgm
     ON etiqueta_servicio_publicado USING GIN (clave gin_trgm_ops);
+```
+
+## Cambiar las relaciones entre etiquetas
+
+`V93` es la lista completa y se lee como una tabla: «clave» es la etiqueta que se busca y
+«clave_relacionada», la que se ofrece después. Para que valga en los dos sentidos hacen falta
+dos filas. Una pareja entra si quien contrata lo primero suele necesitar lo segundo para la
+misma ocasión, equipo, vehículo, materia o mascota. Los cambios van en una migración nueva,
+revisada como cualquier otra. Una etiqueta que no esté en `etiqueta_conocida` se rechaza.
+
+## Volver atrás de `V35` y `V93`
+
+No cambian lo que escribió nadie, pero el código anterior no arranca mientras figuren en el
+historial. Retirarlas pierde la fecha de la primera publicación de lo publicado desde entonces;
+las palabras se vuelven a calcular. En producción se corrige con una migración nueva. En un
+entorno de prueba, con los mismos pasos previos que `V32` y **antes** de retirar `V34`:
+
+```sql
+BEGIN;
+DROP TABLE relacion_etiqueta;
+DROP TRIGGER tr_servicio_publicado_fecha_de_publicacion ON servicio_publicado;
+DROP FUNCTION fijar_fecha_de_publicacion();
+ALTER TABLE servicio_publicado
+    DROP COLUMN fecha_publicacion,
+    DROP COLUMN palabras_nombre,
+    DROP COLUMN palabras_descripcion;
+ALTER TABLE etiqueta_servicio_publicado DROP COLUMN palabras;
+DROP FUNCTION palabras_de_busqueda(TEXT);
+DELETE FROM flyway_schema_history WHERE version IN ('35', '93');
+COMMIT;
 ```
 
 ## Volver atrás de `V34` y `V92`

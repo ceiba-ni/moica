@@ -67,7 +67,8 @@ Todos los endpoints de negocio viven bajo `/api`, que es lo que reenvia el proxy
 | `PUT /api/prestador/servicios/{id}/imagenes/orden` | Reordena las imagenes del servicio | Sesion plena con cuenta `ACTIVA` |
 | `PUT /api/prestador/servicios/{id}/imagenes/{idImagen}` | Cambia el texto alternativo de una imagen | Sesion plena con cuenta `ACTIVA` |
 | `DELETE /api/prestador/servicios/{id}/imagenes/{idImagen}` | Elimina una imagen y su objeto | Sesion plena con cuenta `ACTIVA` |
-| `GET /api/servicios` | Lista publica con filtros `texto`, `idCategoria`, `idSubcategoria` e `idMunicipio` | Cualquiera |
+| `GET /api/servicios/busqueda` | Exploracion publica por paginas, con filtros, bloques y orden | Cualquiera |
+| `GET /api/servicios` | Lista publica completa, sin paginas ni relevancia. La interfaz ya no la usa | Cualquiera |
 | `GET /api/servicios/{id}` | Detalle publico de un servicio visible | Cualquiera |
 | `GET /api/prestadores/{id}` | Perfil publico, portafolio, servicios activos y, si el prestador lo eligio, sus contactos | Cualquiera |
 | `POST /api/solicitudes` | Envia una solicitud a un servicio ajeno | Sesion plena con cuenta `ACTIVA` |
@@ -494,11 +495,109 @@ leen hasta veinte) y el limite se aplica despues de unirlas.
 
 ### Descubrimiento publico
 
-Cada lectura publica —listado, detalle, perfil y guardados— ve un unico momento de la
+Cada lectura publica —busqueda, listado, detalle, perfil y guardados— ve un unico momento de la
 base. Si coincide con la retirada de un servicio, responde lo que ya era publico o 404,
 nunca algo escrito despues de ocultarlo.
 
-`GET /api/servicios` combina `texto`, `idCategoria`, `idSubcategoria`,
+#### Exploracion por paginas
+
+`GET /api/servicios/busqueda` filtra, puntua, ordena, cuenta y corta la pagina en la
+base, sobre todo el catalogo visible. Ningun parametro es obligatorio y uno vacio no
+filtra:
+
+| Parametro | Significado |
+|---|---|
+| `texto` | Hasta 150 caracteres. Se separa en conceptos |
+| `idCategoria` | Categoria principal o secundaria |
+| `idSubcategoria` | Subcategoria de la principal |
+| `idMunicipio` | Municipio principal del prestador |
+| `etiqueta` | Una sola, exacta, con sus equivalentes |
+| `precioMaximo` | De 0.01 a 9999999999.99, con dos decimales como maximo. Solo lo cumplen precios `FIJO` por `TRABAJO` |
+| `orden` | `RELEVANCIA`, `CALIFICACION`, `PRECIO_ASC`, `PRECIO_DESC` o `RECIENTES` |
+| `pagina` | Desde 1. Por omision, 1 |
+| `tamano` | De 1 a 50. Por omision, 24 |
+
+Sin `orden` se usa `RELEVANCIA` si hay texto y `RECIENTES` si no. `RELEVANCIA` sin
+texto equivale a `RECIENTES`. Un valor invalido responde 400.
+
+```json
+{
+  "completos": [],
+  "parciales": [],
+  "totalCompletos": 3,
+  "totalParciales": 5,
+  "sinTotalComparable": 0,
+  "orden": "RELEVANCIA",
+  "pagina": 1,
+  "tamano": 24,
+  "etiquetasRelacionadas": []
+}
+```
+
+`completos` y `parciales` llevan las mismas tarjetas que el listado y forman una sola
+secuencia: primero todos los completos y despues todos los parciales. Una pagina puede
+traer el final de un bloque y el comienzo del otro. Los totales son de toda la
+busqueda. Una pagina posterior a la ultima llega vacia, con los totales. Sin texto,
+todo es completo. `sinTotalComparable` cuenta lo que dejo fuera `precioMaximo` por no
+ser un total. `orden` es el que se aplico.
+
+**Conceptos.** «mecanico Toyota a domicilio» son tres. Se comparan palabras enteras,
+sin mayusculas ni tildes: «Java» no encuentra «JavaScript», y C#, C++ y Node.js son una
+palabra cada uno. Valen el singular, el plural, el genero de las palabras de siete
+letras o mas («mecanico» y «Mecanica») y las equivalencias de etiquetas. No hay otros
+sinonimos ni correccion de errores de escritura. Los conectores no cuentan; «busco»,
+«necesito», «ocupo», «quiero» y «servicio» tampoco, salvo que sean lo unico escrito.
+Repetir una palabra no cambia nada. Si solo hay conectores no hay resultados.
+
+**Niveles.** Cada servicio aparece una vez, en el primero que cumpla:
+
+1. Lo escrito, tal cual, esta en el nombre.
+2. Todos los conceptos estan en el nombre, la clasificacion o las etiquetas.
+3. Todos estan, contando la descripcion.
+4. Solo una parte, con al menos un concepto fuera de la descripcion. Son los
+   parciales. Coincidir solo con la descripcion no alcanza.
+
+**Puntos.** Dentro de un nivel, `RELEVANCIA` compara cuantos conceptos cumple, despues
+sus puntos, despues el nombre y por ultimo el identificador mas nuevo. Cada concepto
+suma una vez, por su mejor lugar: nombre 5, subcategoria 4, etiqueta o categoria 2,
+descripcion 1. Con «mecanico Toyota a domicilio»:
+
+| Servicio | Nivel | Puntos |
+|---|---|---|
+| «Mecanico Toyota a domicilio» | 1 | 15 |
+| «Mecanico para Toyota», etiqueta «A domicilio» | 2 | 5 + 5 + 2 = 12 |
+| «Revision de motores» en Mecanica, etiquetas «Toyota» y «A domicilio» | 2 | 4 + 2 + 2 = 8 |
+| «Mecanico para Toyota», «voy a domicilio» en la descripcion | 3 | 5 + 5 + 1 = 11 |
+| «Mecanico general» | 4 | 5 |
+
+El nivel pesa mas que los puntos. No cuentan la antiguedad, los trabajos completados,
+las calificaciones, las repeticiones ni la cantidad de etiquetas.
+
+**Otros ordenes.** Se aplican dentro de cada bloque, sin mezclarlos. Todos empatan por
+publicacion mas reciente y despues por identificador, asi que ningun servicio se repite
+ni se pierde entre paginas mientras el catalogo no cambie.
+
+- `RECIENTES` usa la primera publicacion. Editar, desactivar o reactivar no la cambia.
+- `CALIFICACION` ordena por `P = (v * R + m * C) / (v + m)`: `R` y `v` son el promedio y
+  la cantidad del prestador; `C`, el promedio de todas las calificaciones a
+  prestadores, igual para cualquier filtro o pagina; `m`, 5 por omision
+  (`moica.busqueda.peso-de-la-media`, interno). La respuesta no incluye `P`: la tarjeta
+  lleva el promedio y la cantidad reales. Sin calificaciones va al final del bloque.
+- `PRECIO_ASC` y `PRECIO_DESC` separan, siempre en este orden, `FIJO` por `TRABAJO`;
+  `DESDE` por `TRABAJO`; las demas unidades, una por una y con lo fijo antes que lo
+  minimo; las `REFERENCIA`, y `A_CONVENIR`. Solo se comparan importes dentro de cada
+  grupo; entre referencias no se compara el importe.
+
+**Etiquetas relacionadas.** Con `etiqueta`, hasta cinco para reemplazarla, en el orden
+elegido por Moica (`V93`). Solo salen del vocabulario de Moica y solo si hoy darian algun
+resultado con los demas filtros. No agregan servicios a la busqueda.
+
+En la pantalla, `/explorar` usa los mismos nombres de parametros. Cambiar el texto, un
+filtro o el orden vuelve a la primera pagina.
+
+#### Listado completo
+
+`GET /api/servicios` se conserva para consumidores anteriores. Combina `texto`, `idCategoria`, `idSubcategoria`,
 `idMunicipio` y `etiqueta`. Los parametros ausentes o vacios no filtran. `idCategoria`
 encuentra el servicio por su categoria principal o por la secundaria, una sola
 vez; `idSubcategoria` solo mira la principal. El orden es
@@ -510,22 +609,19 @@ equivalentes; se suma a los demas filtros. Si no queda nada que buscar, como en
 
 `texto` busca en nombre y descripcion. Si **completo** equivale a una etiqueta,
 encuentra ademas los servicios que la llevan; una frase que la contenga no se
-interpreta por partes. Las etiquetas no cambian el orden (relevancia: #118).
+interpreta por partes. Las etiquetas no cambian su orden.
 
 Cada resultado lleva `etiquetaCoincidente`: la etiqueta que lo explica, o `null`.
 Tiene valor al filtrar por etiqueta, o si el texto no esta en el nombre ni en la
 descripcion. En el perfil publico y en los guardados es siempre `null`.
 
-El precio no es un parametro de este endpoint. `/explorar?precioMaximo=500` lo
-aplica el navegador sobre el listado completo y compara solo totales: precios
-`FIJO` por `TRABAJO`. Excluye `DESDE`, otras unidades, `REFERENCIA` y
-`A_CONVENIR`, y avisa cuantos servicios dejo fuera. Como no hay paginas, no se
-pierde ninguna coincidencia. Si algun dia las hay, el tope tendra que pasar al
-servidor. Alternativas al filtro: #117. Orden: #118.
+El precio no es un parametro de este endpoint. Alternativas al tope de la busqueda: #117.
 
-`precioMaximo` es un decimal escrito de 0.01 a 9999999999.99, con dos decimales
-como maximo. Uno que no lo sea (`499.999`, `0.001`, `0x100`, `1e3`) no se
-redondea ni se aplica: sale de la direccion, los demas filtros quedan y la pagina
+#### Reglas comunes
+
+En la direccion de `/explorar`, `precioMaximo` es un decimal escrito de 0.01 a
+9999999999.99, con dos decimales como maximo. Uno que no lo sea (`499.999`, `0.001`, `0x100`, `1e3`) no se
+redondea ni se envia: sale de la direccion, los demas filtros quedan y la pagina
 lo avisa.
 
 Solo aparecen servicios `ACTIVO` de cuentas `ACTIVA`, prestadores `DISPONIBLE` y
