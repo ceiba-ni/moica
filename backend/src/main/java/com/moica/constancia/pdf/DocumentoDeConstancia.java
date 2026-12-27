@@ -227,8 +227,10 @@ final class DocumentoDeConstancia {
       tabla.addCell(bloques.casilla(Lectura.fecha(acuerdo.fechaAceptacion()), rige, false));
       tabla.addCell(
           bloques.casilla(
-              anterior == null ? "" : Lectura.diferencia(anterior, acuerdo), rige, true));
-      tabla.addCell(bloques.casilla(Lectura.monto(acuerdo), rige, true));
+              anterior == null ? "" : imprimible(Lectura.diferencia(anterior, acuerdo)),
+              rige,
+              true));
+      tabla.addCell(bloques.casilla(imprimible(Lectura.monto(acuerdo)), rige, true));
       anterior = acuerdo;
     }
     return tabla;

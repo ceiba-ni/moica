@@ -152,6 +152,19 @@ class GeneradorDeConstanciaTest {
   }
 
   @Test
+  void enLaTablaDeCambiosTampocoSeOmiteEnSilencio() {
+    String texto =
+        texto(
+            EstadoSolicitud.ACEPTADA,
+            porUnidad(1, "180.00", "pared 🧱"),
+            porUnidad(2, "200.00", "pared 🧱"));
+
+    assertThat(texto)
+        .contains("+C$20 por pared □ C$200 por pared □")
+        .contains("Donde aparece □ había un símbolo");
+  }
+
+  @Test
   void enVariasPaginasNoSePierdeNadaYCadaUnaSeIdentifica() {
     List<DatosDeAcuerdo> acuerdos = new ArrayList<>();
     for (int numero = 1; numero <= 6; numero++) {
@@ -225,10 +238,30 @@ class GeneradorDeConstanciaTest {
         motivo(numero));
   }
 
+  /** Una tarifa por una unidad que escribió la persona. */
+  private static DatosDeAcuerdo porUnidad(int numero, String importe, String unidad) {
+    BigDecimal tarifa = new BigDecimal(importe);
+    return acuerdo(
+        numero, tarifa, UnidadPrecio.OTRA, unidad, null, null, "Alcance", motivo(numero));
+  }
+
   private static DatosDeAcuerdo acuerdo(
       int numero,
       BigDecimal importe,
       UnidadPrecio unidad,
+      BigDecimal cantidad,
+      BigDecimal total,
+      String alcance,
+      String motivo) {
+    String propia = unidad == UnidadPrecio.OTRA ? "persona" : null;
+    return acuerdo(numero, importe, unidad, propia, cantidad, total, alcance, motivo);
+  }
+
+  private static DatosDeAcuerdo acuerdo(
+      int numero,
+      BigDecimal importe,
+      UnidadPrecio unidad,
+      String unidadPersonalizada,
       BigDecimal cantidad,
       BigDecimal total,
       String alcance,
@@ -247,7 +280,7 @@ class GeneradorDeConstanciaTest {
         importe,
         Moneda.NIO,
         unidad,
-        unidad == UnidadPrecio.OTRA ? "persona" : null,
+        unidadPersonalizada,
         cantidad,
         total,
         alcance,
