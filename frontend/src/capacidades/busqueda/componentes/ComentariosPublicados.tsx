@@ -131,7 +131,7 @@ function Reporte({ referencia, autor }: { referencia: string; autor: string }) {
       {abierto ? (
         <FormularioDeReporte
           envio={envio}
-          explicacion="Se abrirá un caso para que una persona del equipo revise este comentario. Quien lo escribió no sabrá que fuiste tú. Reportar no lo quita automáticamente y no se puede deshacer."
+          explicacion="Se abrirá un caso para que una persona del equipo revise este comentario. Quien lo escribió no sabrá quién lo reportó. Reportar no lo quita automáticamente y no se puede deshacer."
           alCancelar={() => setAbierto(false)}
         />
       ) : null}
