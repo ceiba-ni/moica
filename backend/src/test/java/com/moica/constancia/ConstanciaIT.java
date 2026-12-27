@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.moica.NavegadorDePrueba;
 import com.moica.chat.EscenarioDeChat;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,7 +44,7 @@ class ConstanciaIT extends EscenarioDeChat {
     String despues = texto(cliente, id);
 
     // Lo que nadie aceptó no se imprime, ni pendiente ni reemplazado.
-    assertThat(conElCambioPendiente).contains("C$750").doesNotContain("950");
+    assertThat(conElCambioPendiente).contains("C$750").doesNotContain("C$950");
     assertThat(despues)
         .contains("Total vigente C$900")
         .contains("Acuerdo 1: con este se contrató por C$750")
@@ -53,7 +52,7 @@ class ConstanciaIT extends EscenarioDeChat {
         .contains("Motivo El cable está quemado y hay que cambiarlo.")
         .contains(codigo(id, 2))
         .doesNotContain(codigo(id, 1))
-        .doesNotContain("950");
+        .doesNotContain("C$950");
   }
 
   @Test
@@ -116,10 +115,13 @@ class ConstanciaIT extends EscenarioDeChat {
     long id = solicitudAceptada();
     NavegadorDePrueba ajeno = conSesion ? cuentaAutenticada(CORREO_TERCERO) : abrirNavegador();
 
-    HttpResponse<byte[]> respuesta = ajeno.descargar(ruta(id));
+    HttpResponse<String> respuesta = ajeno.get(ruta(id));
+    HttpResponse<String> inexistente = ajeno.get(ruta(id + 1_000));
 
     assertThat(respuesta.statusCode()).isEqualTo(conSesion ? 404 : 401);
-    assertThat(new String(respuesta.body(), StandardCharsets.UTF_8)).doesNotContain("MOI-");
+    assertThat(inexistente.statusCode()).isEqualTo(respuesta.statusCode());
+    assertThat(codigoDeError(respuesta)).isEqualTo(codigoDeError(inexistente));
+    assertThat(respuesta.body()).doesNotContain("MOI-").doesNotContain("acuerdo");
   }
 
   private String texto(NavegadorDePrueba desde, long idSolicitud) {

@@ -194,6 +194,22 @@ class GeneradorDeConstanciaTest {
         .satisfies(pagina -> assertThat(pagina).contains("6, ajuste (vigente)"));
   }
 
+  @Test
+  void unSoloAcuerdoMasAltoQueUnaHojaSigueEnLaSiguiente() {
+    StringBuilder lista = new StringBuilder();
+    for (int tarea = 1; tarea <= 120; tarea++) {
+      lista.append("Tarea ").append(tarea).append(".\n");
+    }
+
+    String texto = texto(EstadoSolicitud.ACEPTADA, porTrabajo(1, "750.00", lista.toString(), null));
+
+    for (int tarea = 1; tarea <= 120; tarea++) {
+      assertThat(texto.split("Tarea " + tarea + "\\.", -1))
+          .as("la tarea %d está en lo vigente y en el detalle", tarea)
+          .hasSize(3);
+    }
+  }
+
   private String texto(EstadoSolicitud estado, DatosDeAcuerdo... acuerdos) {
     return LectorDePdf.texto(generar(estado, acuerdos));
   }

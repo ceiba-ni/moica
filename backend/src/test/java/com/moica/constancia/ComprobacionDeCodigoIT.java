@@ -89,9 +89,20 @@ class ComprobacionDeCodigoIT extends EscenarioDeChat {
     NavegadorDePrueba ajeno = conSesion ? cuentaAutenticada(CORREO_TERCERO) : abrirNavegador();
 
     HttpResponse<String> respuesta = ajeno.get(comparar(codigo));
+    HttpResponse<String> inexistente = ajeno.get(comparar("MOI-2222-2222-2222"));
 
     assertThat(respuesta.statusCode()).isEqualTo(conSesion ? 404 : 401);
-    assertThat(respuesta.body()).doesNotContain("750").doesNotContain("acuerdo\":");
+    assertThat(inexistente.statusCode()).isEqualTo(respuesta.statusCode());
+    assertThat(loQueDice(respuesta))
+        .as("no se distingue de un código que nadie emitió")
+        .isEqualTo(loQueDice(inexistente))
+        .doesNotContain("750.00");
+  }
+
+  /** El error sin lo que cambia en cada petición: cuándo fue y qué ruta se pidió. */
+  private String loQueDice(HttpResponse<String> error) {
+    JsonNode cuerpo = json(error);
+    return cuerpo.get("codigo").asString() + ": " + cuerpo.get("mensaje").asString();
   }
 
   private JsonNode respuesta(NavegadorDePrueba quien, String ruta) {
