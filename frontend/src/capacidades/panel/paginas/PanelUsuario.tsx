@@ -68,7 +68,8 @@ export default function PanelUsuario() {
   const primerNombre = primerNombreDe(usuario?.nombreCompleto ?? '');
   // Una consulta fallida no tiene datos: contarla como vacía diría «0» o «Vas al día» sin serlo.
   const solicitudesFallaron = enviadas.isError || recibidas.isError;
-  const solicitudesListas = !enviadas.isLoading && !recibidas.isLoading && !solicitudesFallaron;
+  const solicitudesCargando = enviadas.isLoading || recibidas.isLoading;
+  const solicitudesListas = !solicitudesCargando && !solicitudesFallaron;
   function reintentarSolicitudes() {
     if (enviadas.isError) void enviadas.refetch();
     if (recibidas.isError) void recibidas.refetch();
@@ -272,7 +273,11 @@ export default function PanelUsuario() {
               ) : null}
               {tareas.length === 0 ? (
                 solicitudesFallaron ? null : (
-                  <p className={estilos.vacio}>No tienes tareas pendientes. Vas al día.</p>
+                  <p className={estilos.vacio}>
+                    {solicitudesCargando
+                      ? 'Comprobando si tienes tareas pendientes…'
+                      : 'No tienes tareas pendientes. Vas al día.'}
+                  </p>
                 )
               ) : (
                 <ul className={estilos.listaTareas}>

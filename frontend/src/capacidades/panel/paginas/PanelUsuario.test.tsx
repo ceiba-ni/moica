@@ -317,6 +317,18 @@ describe('Panel de usuario', () => {
     expect(screen.queryByText('No tienes tareas pendientes. Vas al día.')).not.toBeInTheDocument();
   });
 
+  it('no dice «Vas al día» hasta haber leído las enviadas y las recibidas', async () => {
+    conPerfilAlDia();
+    const llegan = api.demorar('GET /api/solicitudes/enviadas', { estado: 200, cuerpo: [] });
+    abrirComo();
+
+    expect(await screen.findByText('Comprobando si tienes tareas pendientes…')).toBeVisible();
+    expect(screen.queryByText(/Vas al día/)).not.toBeInTheDocument();
+
+    llegan();
+    expect(await screen.findByText('No tienes tareas pendientes. Vas al día.')).toBeVisible();
+  });
+
   it('avisa del fallo de las solicitudes en vez de mostrar cero ni «Vas al día»', async () => {
     const persona = userEvent.setup();
     conPerfilAlDia();
