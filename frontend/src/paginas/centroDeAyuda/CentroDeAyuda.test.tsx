@@ -79,6 +79,18 @@ describe('página Centro de ayuda', () => {
     expect(texto).toContain('recuperar la básica no reabre las canceladas');
   });
 
+  it('explica cómo se cambia un acuerdo y qué prueba su constancia', () => {
+    renderizarConProveedores(<App />, '/centro-de-ayuda');
+
+    const grupo = screen.getByRole('region', { name: 'Después de contratar' });
+    expect(grupo).toHaveTextContent('Hasta que lo acepte sigue valiendo lo último que acordaron');
+    expect(grupo).toHaveTextContent('No es una factura ni un comprobante de pago');
+    expect(grupo).toHaveTextContent('ni prueba que nadie haya cambiado la copia');
+    expect(
+      within(grupo).getByRole('link', { name: 'Comprobar una constancia', hidden: true })
+    ).toHaveAttribute('href', '/verificar');
+  });
+
   it('cada respuesta termina en un siguiente paso con enlace', () => {
     renderizarConProveedores(<App />, '/centro-de-ayuda');
 

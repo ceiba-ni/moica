@@ -1,5 +1,6 @@
 import { RUTA_INICIO_SESION, RUTA_SEGURIDAD } from '../../capacidades/auth';
 import { RUTA_EXPLORAR } from '../../capacidades/busqueda';
+import { rutaDeComprobacion } from '../../capacidades/constancia';
 import { RUTA_PRESTADOR } from '../../capacidades/prestador';
 import { RUTA_SERVICIOS } from '../../capacidades/servicio';
 import { RUTA_MENSAJES, RUTA_SOLICITUDES } from '../../capacidades/solicitud';
@@ -125,6 +126,39 @@ export const GRUPOS_DE_PREGUNTAS: readonly GrupoDePreguntas[] = [
         siguiente: {
           texto: 'Abrí la solicitud para ver el precio de cuando la enviaste y la oferta vigente.',
           enlaces: [{ etiqueta: 'Mis solicitudes', destino: RUTA_SOLICITUDES }],
+        },
+      },
+    ],
+  },
+  {
+    id: 'despues-de-contratar',
+    titulo: 'Después de contratar',
+    preguntas: [
+      {
+        id: 'cambiar-acuerdo',
+        pregunta: '¿Se puede cambiar lo que ya acordamos?',
+        respuesta: [
+          'Sí, mientras el servicio siga contratado. Cualquiera de los dos propone otro precio, otro horario u otro detalle de lo que incluye, y explica por qué. La otra persona lo acepta, lo rechaza o responde con otra propuesta.',
+          'Hasta que lo acepte sigue valiendo lo último que acordaron. Los acuerdos anteriores no se borran: quedan en el detalle con su fecha y su motivo.',
+        ],
+        siguiente: {
+          texto: 'Abrí la solicitud contratada y usá «Proponer un cambio».',
+          enlaces: [{ etiqueta: 'Mis solicitudes', destino: RUTA_SOLICITUDES }],
+        },
+      },
+      {
+        id: 'constancia',
+        pregunta: '¿Qué es la constancia de un acuerdo?',
+        respuesta: [
+          'Un PDF con lo que acordaron: precio, horario, qué incluye y cada cambio aceptado. Lo pueden descargar los dos desde la solicitud contratada. No es una factura ni un comprobante de pago: Moica no cobra ni verifica pagos.',
+          'Lleva un código que cualquiera puede comprobar sin cuenta. Eso confirma que Moica la emitió, pero no muestra lo acordado ni prueba que nadie haya cambiado la copia. Para compararla, pedile a una de las dos personas que entre a Moica con su cuenta.',
+        ],
+        siguiente: {
+          texto: 'Descargá la tuya desde la solicitud, o comprobá el código de una que te dieron.',
+          enlaces: [
+            { etiqueta: 'Mis solicitudes', destino: RUTA_SOLICITUDES },
+            { etiqueta: 'Comprobar una constancia', destino: rutaDeComprobacion() },
+          ],
         },
       },
     ],
