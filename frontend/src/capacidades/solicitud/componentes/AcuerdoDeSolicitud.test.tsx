@@ -109,5 +109,6 @@ describe('El acuerdo de una solicitud contratada', () => {
     expect(acuerdo).toHaveTextContent('Acuerdo 1, el último');
     expect(acuerdo).toHaveTextContent('Último total acordado');
     expect(acuerdo).not.toHaveTextContent('vigente');
+    expect(within(acuerdo).getByRole('button', { name: 'Descargar constancia' })).toBeVisible();
   });
 });

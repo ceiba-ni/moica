@@ -85,6 +85,28 @@ export async function obtenerJson<T>(ruta: string, propias?: Record<string, stri
   return (await comoJson(respuesta)) as T;
 }
 
+/** Un archivo que arma el servidor, con el nombre que le puso. */
+export interface ArchivoRecibido {
+  nombre: string;
+  contenido: Blob;
+}
+
+/**
+ * Lee un archivo. Se pide como cualquier otro recurso, y no con un enlace, para poder decir qué
+ * pasó cuando no se puede entregar.
+ */
+export async function obtenerArchivo(
+  ruta: string,
+  nombreDeRespaldo: string
+): Promise<ArchivoRecibido> {
+  const respuesta = await enviar('GET', ruta);
+  if (!respuesta.ok) {
+    throw await comoErrorDeApi(respuesta);
+  }
+  const nombre = /filename="([^"]+)"/.exec(respuesta.headers.get('Content-Disposition') ?? '');
+  return { nombre: nombre?.[1] ?? nombreDeRespaldo, contenido: await respuesta.blob() };
+}
+
 /** Envía un cuerpo JSON y devuelve la respuesta JSON. */
 export async function enviarJson<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
   const respuesta = await enviar(metodo, ruta, cuerpo);

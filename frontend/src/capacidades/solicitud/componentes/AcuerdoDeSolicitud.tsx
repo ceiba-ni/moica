@@ -1,6 +1,7 @@
 import type { RefObject } from 'react';
 
 import { precioVisible } from '../../../comun/precio';
+import { DescargaDeConstancia } from '../../constancia';
 import { useIdUsuario } from '../../auth/hooks/useSesionActual';
 import { cambioPendiente, desgloseDe, firmasDe, montoDe, nombreDelMonto } from '../acuerdos';
 import propios from '../paginas/solicitudes.module.css';
@@ -89,12 +90,22 @@ function Condiciones({
         </Plegable>
       )}
 
+      {abierta ? null : (
+        <p className={propios.explicacion}>
+          El acuerdo ya no admite cambios, pero la constancia sigue disponible.
+        </p>
+      )}
       <CambiosDelAcuerdo
         // Lo que se estaba decidiendo en una solicitud no pasa a otra.
         key={solicitud.idSolicitudServicio}
         solicitud={solicitud}
         vigente={acuerdo}
-      />
+      >
+        <DescargaDeConstancia
+          className={propios.botonDeAccion}
+          idSolicitud={solicitud.idSolicitudServicio}
+        />
+      </CambiosDelAcuerdo>
 
       <Plegable titulo={`Historial del acuerdo (${acuerdos.length})`}>
         <HistorialDeAcuerdos acuerdos={acuerdos} idUsuario={idUsuario} contraparte={contraparte} />
