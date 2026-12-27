@@ -512,6 +512,7 @@ Quien escribe un comentario sobre un prestador elegirá de forma expresa quién 
 - Al elegir la opción anónima, Moica advertirá que lo escrito puede revelar quién es su autor: el prestador sabe a quién atendió.
 - Los comentarios anteriores a esta regla son privados. Solo su autor podrá publicarlos; Moica no los publicará ni pedirá al prestador que lo autorice.
 - El autor podrá cambiar su elección después. Volver a privado será siempre posible, también con la cuenta restringida; publicar exigirá una cuenta `ACTIVA`. El texto y las estrellas seguirán sin poder editarse.
+- El cambio vale desde ese momento. Moica dejará de mostrar la versión anterior y no la enlazará con la nueva, pero no puede borrar lo que alguien ya leyó o copió: el texto, las estrellas y el mes pueden permitir reconocerlo. Se advertirá antes de cambiarla.
 - Una calificación sin comentario no tiene nada que publicar. Lo que un prestador escribe sobre un cliente siempre es privado, porque la reputación como cliente no es pública.
 - Moica conservará siempre la autoría. De un comentario anónimo solo la verá la persona administradora que revise un reporte sobre él, y no podrá comunicarla a nadie.
 - Los avisos de calificaciones ([#122](https://github.com/ceiba-ni/moica/issues/122)) no deberán llevar el texto de un comentario privado, la opción elegida ni el nombre de un autor anónimo.
@@ -619,7 +620,7 @@ El administrador responsable registrará en el caso la apelación recibida por e
 
 Cualquier persona con sesión iniciada podrá reportar un comentario publicado, haya participado o no en la solicitud, una vez por comentario y nunca el propio. Quien visita sin sesión podrá leerlo, pero no reportarlo. Un comentario privado o retirado no se podrá reportar.
 
-El reporte abrirá un caso con el mismo ciclo que los demás, en el que la persona reportada es quien escribió el comentario. El expediente mostrará el comentario, su autor y el prestador, pero no la solicitud ni los mensajes privados. No lo llevará ni lo verá una persona administradora que lo haya escrito, recibido o reportado.
+El reporte abrirá un caso con el mismo ciclo que los demás, en el que la persona reportada es quien escribió el comentario. El expediente mostrará el comentario, su autor y el prestador, pero no la solicitud ni los mensajes privados. No lo llevará ni lo verá una persona administradora que lo haya escrito, recibido o reportado, aunque el caso lo haya abierto otra persona. Si lo reporta cuando ya lo llevaba, dejará de verlo y otra persona administradora deberá continuarlo, también si ya estaba cerrado.
 
 - Reportar no retira el comentario ni sanciona a nadie.
 - Desde un caso `CERRADO` como `PROCEDENTE`, el administrador responsable podrá retirar el comentario del perfil público indicando el motivo, y más tarde volver a mostrarlo.

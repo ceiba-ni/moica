@@ -1012,6 +1012,10 @@ misma no es una peticion formulable —una solicitud sobre un servicio propio ya
 se rechaza al crearse— y `ck_calificacion_usuario_participantes` lo respalda en
 la base.
 
+Esta ruta admite la cabecera `X-Moica-Cuenta` (ver «Guardados»): si llega y no es la
+cuenta de la sesion, 409 `CUENTA_CAMBIADA` sin guardar nada. Es opcional solo aqui, para
+que un cliente anterior siga pudiendo calificar.
+
 La respuesta es 201 con la calificacion creada: identificador, solicitud, las
 dos personas por identificador, rol, puntuacion, comentario, instante,
 `visibilidad`, `revisionVisibilidad` y `retiradoPorModeracion`. Solo la recibe quien
@@ -1062,10 +1066,12 @@ el cliente. No se publican correos, contactos ni datos administrativos.
 `{ "visibilidad": "PUBLICO_ANONIMO", "revision": 0 }` cambia la eleccion de quien
 escribio el comentario y devuelve su calificacion. `revision` es la
 `revisionVisibilidad` que la persona tenia a la vista; volver a `PRIVADO` no la
-exige.
+exige. La cabecera `X-Moica-Cuenta` es obligatoria.
 
 | Situacion | HTTP | Codigo |
 |---|---|---|
+| Falta la cabecera `X-Moica-Cuenta` | 400 | `SOLICITUD_INVALIDA` |
+| La sesion es de otra cuenta | 409 | `CUENTA_CAMBIADA` |
 | Falta `visibilidad`, o `revision` al publicar | 400 | `VALIDACION` |
 | Publicar sin comentario o sobre un cliente | 400 | `VALIDACION`, campo `visibilidad` |
 | Publicar con la cuenta restringida | 403 | `CUENTA_RESTRINGIDA` |
@@ -1087,7 +1093,7 @@ cliente antiguo, que no envia `visibilidad`, sigue funcionando y no publica nada
 
 | Campo | Que dice |
 |---|---|
-| `referencia` | UUID aleatorio, lo unico que lo identifica fuera |
+| `referencia` | UUID aleatorio, lo unico que lo identifica fuera. Vale solo mientras dure esa publicacion |
 | `puntuacion`, `comentario` | Las estrellas y el texto |
 | `mes` | `AAAA-MM` en que se califico, en la hora de Managua; nunca el dia |
 | `nombreAutor` | El nombre de la cuenta si eligio `PUBLICO_CON_NOMBRE`; `null` si es anonimo |
@@ -1099,6 +1105,15 @@ orden es por mes, del mas reciente al mas antiguo, y dentro del mes por la refer
 que no dice cual llego antes. Un prestador que no es visible responde 404
 `RECURSO_NO_ENCONTRADO`, igual que su perfil. Un comentario privado o retirado
 simplemente no aparece.
+
+El permiso del perfil, la pagina y los nombres salen de una sola instantanea de la base:
+la respuesta nunca mezcla un perfil que era visible antes con un comentario que se hizo
+publico despues.
+
+**La `referencia` cambia cada vez que el autor elige otra opcion y cuando se levanta un
+retiro**, y la anterior deja de existir: reportar con ella responde 404. Asi, quien guardo
+la de un comentario firmado no reconoce por ella la version anonima. No borra lo que
+alguien ya leyo o copio: el texto, las estrellas y el mes pueden seguir emparejandolos.
 
 Los avisos de calificacion de #122 deben respetar este limite: ni el texto privado, ni
 la visibilidad elegida, ni el autor de un anonimo.
@@ -1258,14 +1273,17 @@ solo lo lee el area administrativa, dentro del expediente del caso.
 abre un caso en el que la persona reportada es quien escribio el comentario. Reporta
 cualquier sesion plena, participara o no en la solicitud. La respuesta es 201 con
 `idCasoModeracion` y `fechaApertura`, y nada mas: **no dice quien lo escribio**, tampoco
-si es anonimo.
+si es anonimo. La cabecera `X-Moica-Cuenta` es obligatoria: lo que redacto una cuenta no se
+atribuye a otra que entro despues en el mismo navegador.
 
 | Situacion | HTTP | Codigo |
 |---|---|---|
 | Sin sesion | 401 | `NO_AUTENTICADO` |
+| Falta la cabecera `X-Moica-Cuenta` | 400 | `SOLICITUD_INVALIDA` |
+| La sesion es de otra cuenta | 409 | `CUENTA_CAMBIADA` |
 | No existe, es privado, esta retirado o su prestador no es visible | 404 | `COMENTARIO_NO_ENCONTRADO` |
 | El comentario es de quien reporta | 409 | `COMENTARIO_PROPIO` |
-| Esta cuenta ya lo reporto | 409 | `REPORTE_DUPLICADO` |
+| Esta cuenta ya lo reporto, aunque la referencia haya cambiado | 409 | `REPORTE_DUPLICADO` |
 
 Los cuatro motivos del 404 son indistinguibles a proposito. Reportar un comentario no
 gasta el reporte de la solicitud, ni al reves: `V53` separa las dos unicidades. El
@@ -1308,10 +1326,10 @@ aparte y posterior, descrita en «Medidas administrativas», y segun la definici
 
 | Accion | Quien | Regla adicional |
 |---|---|---|
-| Consultar la bandeja y un expediente | Cualquier administrador con TOTP | Revisar exige poder leer lo que aun no se tiene asignado. Los casos sobre un comentario no aparecen, y responden 403 `CASO_PROPIO`, para quien lo escribio, lo recibio o lo reporto |
+| Consultar la bandeja y un expediente | Cualquier administrador con TOTP | Revisar exige poder leer lo que aun no se tiene asignado. Los casos sobre un comentario no aparecen, y responden 403 `CASO_PROPIO`, para quien lo escribio, lo recibio o lo reporto, **aunque ese caso lo haya abierto otra persona** |
 | Consultar los mensajes del caso | Cualquier administrador con TOTP | Solo desde el caso; no existe ruta administrativa por solicitud |
 | Asignar y reasignar | Cualquier administrador con TOTP | Repartir trabajo es coordinacion; queda en el historial. A nadie se le asigna el caso de un comentario del que es parte: 400 `ADMINISTRADOR_NO_VALIDO` |
-| Iniciar la revision y cerrar | **Solo el responsable asignado** | 409 `CASO_SIN_RESPONSABLE` si no hay ninguno; 403 `CASO_DE_OTRO_ADMINISTRADOR` si lo lleva otra persona |
+| Iniciar la revision, cerrar y toda decision posterior | **Solo el responsable asignado** | 403 `CASO_PROPIO` si despues de recibirlo reporto ese comentario; 409 `CASO_SIN_RESPONSABLE` si no hay ninguno; 403 `CASO_DE_OTRO_ADMINISTRADOR` si lo lleva otra persona |
 
 ### Transiciones
 
@@ -1327,7 +1345,10 @@ Cualquier otra responde **409 `TRANSICION_NO_PERMITIDA`** y el mensaje nombra el
 estado real, que es lo que quien revisa necesita para entender que paso mientras
 tenia la pantalla abierta. `CERRADO` a `REABIERTO` nace de aceptar una apelacion
 y vive en `POST /{id}/reapertura`. Un caso cerrado tampoco se reasigna: su
-resolucion dejaria de decir quien la firmo.
+resolucion dejaria de decir quien la firmo. La unica excepcion es que quien lo lleva haya
+reportado despues el comentario (`necesitaOtroResponsable`): ya no puede decidir y, sin
+traspaso, nadie podria restaurarlo, revocar la medida ni atender una apelacion. El
+historial conserva quien firmo la resolucion.
 
 Cada accion es un recurso propio en lugar de un campo de estado que se
 sobrescribe, igual que en la revision de verificaciones. **No existe `PUT`,
@@ -1363,6 +1384,7 @@ vinculado al caso:
 | `etiquetasDelServicio` | Las etiquetas que el servicio muestra ahora, solo para leer |
 | `historial` | Las versiones SCD2 del caso, de la mas antigua a la mas reciente |
 | `puedeResolver` | Si la sesion es la responsable |
+| `necesitaOtroResponsable` | Si quien lo lleva quedo implicado despues de recibirlo y hay que asignarselo a otra persona, tambien con el caso cerrado |
 | `estadoCuentaReportada` | El estado operativo que la cuenta reportada tiene ahora mismo |
 | `medidaVigente` | La unica medida que esa cuenta sostiene, o `null` |
 | `apelacion` | `SIN_APELACION`, `PENDIENTE`, `ACEPTADA` o `RECHAZADA` |
@@ -1424,7 +1446,7 @@ caracteres.
 
 `POST /api/admin/casos/{id}/comentario/retiro` y `.../comentario/restauracion`, con
 `{ "motivo": "..." }` de hasta 2000 caracteres, devuelven el expediente. Solo las
-ejecuta el responsable asignado.
+ejecuta el responsable asignado, y exigen la cabecera `X-Moica-Cuenta` como los guardados.
 
 | Situacion | HTTP | Codigo |
 |---|---|---|
@@ -1595,6 +1617,11 @@ responde **409 `MEDIDA_VIGENTE_EXISTENTE`** y el mensaje dice que expediente la
 impuso, que es lo que la interfaz necesita para advertir antes de preguntar. El
 expediente ya publica lo mismo en `medidaVigente`, con `esDeEsteCaso` para
 distinguir la propia de la de otro caso.
+
+Si la medida nacio del reporte de un comentario, ni el mensaje ni `medidaVigente`
+(`idCasoModeracion` llega `null`) dan el numero del caso a quien es parte de el: lo
+reconoceria de su acuse y sabria quien escribio el comentario. Por lo mismo, el historial
+de la sustitucion dice «otro caso».
 
 Solo un reenvio con `"confirmaReemplazo": true` sustituye, y entonces todo ocurre
 **dentro de la misma transaccion**: se revoca la anterior, se aplica la nueva, se
