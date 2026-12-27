@@ -5,6 +5,7 @@ import com.moica.comun.error.ErrorDeAplicacion;
 import com.moica.constancia.dto.ArchivoDeConstancia;
 import com.moica.constancia.pdf.ConstanciaAEmitir;
 import com.moica.constancia.pdf.GeneradorDeConstancia;
+import com.moica.solicitud.dto.AcuerdoDeUnCodigo;
 import com.moica.solicitud.dto.AcuerdosDeSolicitud;
 import com.moica.solicitud.dto.CodigoReconocido;
 import com.moica.solicitud.service.AcuerdosDeSolicitudService;
@@ -69,6 +70,15 @@ public class ConstanciaService {
    */
   public CodigoReconocido comprobar(String codigo) {
     return acuerdos.reconocer(codigo).orElseThrow(ConstanciaService::codigoDesconocido);
+  }
+
+  /**
+   * Lo que dice el acuerdo de ese código, para comparar la copia renglón por renglón.
+   *
+   * @throws ErrorDeAplicacion 404 si nadie lo lleva o si el sujeto no es una de las dos partes
+   */
+  public AcuerdoDeUnCodigo comparar(UsuarioAutenticado sujeto, String codigo) {
+    return acuerdos.deUnCodigo(sujeto, codigo).orElseThrow(ConstanciaService::codigoDesconocido);
   }
 
   private static ErrorDeAplicacion codigoDesconocido() {

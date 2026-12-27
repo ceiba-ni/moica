@@ -2,6 +2,7 @@ package com.moica.solicitud.service;
 
 import com.moica.auth.seguridad.UsuarioAutenticado;
 import com.moica.comun.error.ErrorDeAplicacion;
+import com.moica.solicitud.dto.AcuerdoDeUnCodigo;
 import com.moica.solicitud.dto.AcuerdosDeSolicitud;
 import com.moica.solicitud.dto.CodigoReconocido;
 import com.moica.solicitud.dto.DatosDeAcuerdo;
@@ -76,6 +77,17 @@ public class AcuerdosDeSolicitudService {
                     acuerdo.getFechaAceptacion(),
                     acuerdos.existsByIdSolicitudServicioAndNumeroGreaterThan(
                         acuerdo.getIdSolicitudServicio(), acuerdo.getNumero())));
+  }
+
+  /** El acuerdo de ese código, solo si el sujeto es una de sus dos partes. */
+  @Transactional(readOnly = true)
+  public Optional<AcuerdoDeUnCodigo> deUnCodigo(UsuarioAutenticado sujeto, String codigo) {
+    return buscar(codigo)
+        .filter(acuerdo -> acuerdo.getPartes().incluye(sujeto.idUsuario()))
+        .map(
+            acuerdo ->
+                new AcuerdoDeUnCodigo(
+                    acuerdo.getIdSolicitudServicio(), DatosDeAcuerdo.de(acuerdo)));
   }
 
   private Optional<AcuerdoServicio> buscar(String codigo) {

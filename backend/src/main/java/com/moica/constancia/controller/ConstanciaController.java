@@ -3,6 +3,7 @@ package com.moica.constancia.controller;
 import com.moica.auth.seguridad.UsuarioAutenticado;
 import com.moica.constancia.dto.ArchivoDeConstancia;
 import com.moica.constancia.service.ConstanciaService;
+import com.moica.solicitud.dto.AcuerdoDeUnCodigo;
 import com.moica.solicitud.dto.CodigoReconocido;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -17,7 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * La constancia de una solicitud y la comprobación de su código.
  *
- * <p>Comprobar un código es público; descargar la constancia, solo para sus dos participantes.
+ * <p>Comprobar un código es público; descargar la constancia o ver qué se acordó, solo para sus dos
+ * participantes.
  */
 @RestController
 public class ConstanciaController {
@@ -43,5 +45,11 @@ public class ConstanciaController {
   @GetMapping("/api/constancias/{codigo}")
   public CodigoReconocido comprobar(@PathVariable String codigo) {
     return constancias.comprobar(codigo);
+  }
+
+  @GetMapping("/api/constancias/{codigo}/acuerdo")
+  public AcuerdoDeUnCodigo comparar(
+      @AuthenticationPrincipal UsuarioAutenticado sujeto, @PathVariable String codigo) {
+    return constancias.comparar(sujeto, codigo);
   }
 }

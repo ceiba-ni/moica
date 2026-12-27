@@ -14,4 +14,9 @@ public record PartesDelAcuerdo(
     @Column(name = "id_cliente", nullable = false) Long idCliente,
     @Column(name = "nombre_cliente", length = 120) String nombreCliente,
     @Column(name = "id_prestador", nullable = false) Long idPrestador,
-    @Column(name = "nombre_prestador", length = 120) String nombrePrestador) {}
+    @Column(name = "nombre_prestador", length = 120) String nombrePrestador) {
+
+  public boolean incluye(Long idUsuario) {
+    return idUsuario.equals(idCliente) || idUsuario.equals(idPrestador);
+  }
+}

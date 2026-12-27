@@ -65,6 +65,35 @@ class ComprobacionDeCodigoIT extends EscenarioDeChat {
     assertThat(codigoDeError(respuesta)).isEqualTo("CODIGO_DESCONOCIDO");
   }
 
+  @Test
+  void lasDosPartesComparanSuCopiaConElAcuerdoDeEseCodigo() {
+    long id = solicitudAceptada();
+    proponerAjuste(navegador, id, ajuste(1, 0, "900.00"));
+    responderAjuste(cliente, id, "aceptacion", 1);
+    completar(navegador, id);
+
+    for (NavegadorDePrueba parte : List.of(cliente, navegador)) {
+      JsonNode anterior = respuesta(parte, comparar(codigo(id, 1)));
+      assertThat(anterior.get("idSolicitudServicio").asLong()).isEqualTo(id);
+      assertThat(anterior.get("acuerdo").get("numero").asInt()).isEqualTo(1);
+      assertThat(anterior.get("acuerdo").get("total").asString()).isEqualTo("750.00");
+      JsonNode ultimo = respuesta(parte, comparar(codigo(id, 2)));
+      assertThat(ultimo.get("acuerdo").get("total").asString()).isEqualTo("900.00");
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void quienNoParticipaNoVeLoAcordadoAunqueTengaElCodigo(boolean conSesion) {
+    String codigo = codigo(solicitudAceptada(), 1);
+    NavegadorDePrueba ajeno = conSesion ? cuentaAutenticada(CORREO_TERCERO) : abrirNavegador();
+
+    HttpResponse<String> respuesta = ajeno.get(comparar(codigo));
+
+    assertThat(respuesta.statusCode()).isEqualTo(conSesion ? 404 : 401);
+    assertThat(respuesta.body()).doesNotContain("750").doesNotContain("acuerdo\":");
+  }
+
   private JsonNode respuesta(NavegadorDePrueba quien, String ruta) {
     HttpResponse<String> respuesta = quien.get(ruta);
     assertThat(respuesta.statusCode()).isEqualTo(200);
@@ -79,6 +108,10 @@ class ComprobacionDeCodigoIT extends EscenarioDeChat {
   private static String comprobar(String codigo) {
     return "/api/constancias/"
         + URLEncoder.encode(codigo, StandardCharsets.UTF_8).replace("+", "%20");
+  }
+
+  private static String comparar(String codigo) {
+    return comprobar(codigo) + "/acuerdo";
   }
 
   private String codigo(long idSolicitud, int numero) {
