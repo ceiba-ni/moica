@@ -14,20 +14,31 @@ import com.moica.prestador.service.MedioContactoService;
 import com.moica.prestador.service.PerfilPrestadorService;
 import com.moica.servicio.dto.DatosDeImagenDeServicio;
 import com.moica.servicio.dto.DetallePublicoDeServicio;
+import com.moica.servicio.dto.FiltrosDeBusqueda;
+import com.moica.servicio.dto.OrdenDeBusqueda;
+import com.moica.servicio.dto.PaginaDeBusqueda;
 import com.moica.servicio.dto.PerfilPublicoDePrestador;
 import com.moica.servicio.dto.ResumenPublicoDeServicio;
 import com.moica.servicio.entity.EstadoServicio;
+import com.moica.servicio.entity.ImagenServicioPublicado;
 import com.moica.servicio.entity.ServicioPublicado;
+import com.moica.servicio.repository.BusquedaDeServiciosRepository;
+import com.moica.servicio.repository.BusquedaDeServiciosRepository.Criterios;
+import com.moica.servicio.repository.BusquedaDeServiciosRepository.Fila;
 import com.moica.servicio.repository.ImagenServicioPublicadoRepository;
 import com.moica.servicio.repository.ServicioPublicadoRepository;
 import com.moica.solicitud.service.SolicitudServicioService;
 import com.moica.usuario.service.UsuarioService;
+import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -49,10 +60,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * el portafolio permanece, los servicios no se listan y {@code admiteContratacion} queda en falso.
  *
  * <p>Cada superficie lleva además la reputación real del prestador, que es de la persona y no del
- * servicio concreto. El listado la resuelve <em>en bloque</em>, con una consulta agrupada para
- * todos los prestadores de la página: pedirla tarjeta por tarjeta añadiría una consulta por
- * tarjeta. Quien todavía no tiene calificaciones recibe el agregado vacío, con promedio nulo; no se
- * inventa un cero que rebajaría una nota inexistente.
+ * servicio concreto. Quien todavía no tiene calificaciones recibe el agregado vacío, con promedio
+ * nulo; no se inventa un cero que rebajaría una nota inexistente.
  *
  * <p>Cada operación lee un <b>único momento</b> de la base ({@code REPEATABLE_READ}). Con el
  * aislamiento por omisión, la visibilidad se comprobaría en una consulta y el contenido se leería
@@ -68,7 +77,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class DescubrimientoDeServiciosService {
 
+  /** Un título completo cabe entero. Más que eso no es una búsqueda. */
+  private static final int MAXIMO_DE_TEXTO = 150;
+
+  static final int MAXIMO_POR_PAGINA = 50;
+
+  /** El mayor importe que admite {@code precio_referencia}. */
+  private static final BigDecimal PRECIO_MAXIMO = new BigDecimal("9999999999.99");
+
   private final ServicioPublicadoRepository servicios;
+  private final BusquedaDeServiciosRepository busquedas;
   private final ImagenServicioPublicadoRepository imagenes;
   private final PerfilPrestadorService perfiles;
   private final CatalogoDeServiciosService catalogo;
@@ -79,10 +97,12 @@ public class DescubrimientoDeServiciosService {
   private final MedioContactoService contactos;
   private final EtiquetasDeServicioService etiquetas;
   private final EquivalenciasDeEtiquetasService equivalencias;
+  private final PropiedadesDeBusqueda propiedades;
   private final TransactionTemplate unSoloMomento;
 
   public DescubrimientoDeServiciosService(
       ServicioPublicadoRepository servicios,
+      BusquedaDeServiciosRepository busquedas,
       ImagenServicioPublicadoRepository imagenes,
       PerfilPrestadorService perfiles,
       CatalogoDeServiciosService catalogo,
@@ -93,8 +113,11 @@ public class DescubrimientoDeServiciosService {
       MedioContactoService contactos,
       EtiquetasDeServicioService etiquetas,
       EquivalenciasDeEtiquetasService equivalencias,
+      PropiedadesDeBusqueda propiedades,
       PlatformTransactionManager transacciones) {
     this.servicios = servicios;
+    this.busquedas = busquedas;
+    this.propiedades = propiedades;
     this.imagenes = imagenes;
     this.perfiles = perfiles;
     this.catalogo = catalogo;
@@ -111,7 +134,124 @@ public class DescubrimientoDeServiciosService {
   }
 
   /**
-   * Listado público combinando texto, categoría o subcategoría, municipio y etiqueta.
+   * Una página de la exploración pública, ya filtrada, separada en bloques y ordenada.
+   *
+   * <p>Todo —filtros, orden, totales y etiquetas relacionadas— se decide en la base sobre el
+   * catálogo visible completo, nunca sobre una página ya cortada. Las reglas de nivel, puntuación y
+   * desempate están en {@link BusquedaDeServiciosRepository}.
+   *
+   * @throws ErrorDeAplicacion si el texto, el tope o la página no son válidos
+   */
+  public PaginaDeBusqueda explorar(FiltrosDeBusqueda filtros) {
+    exigirFiltrosValidos(filtros);
+    boolean hayTexto = filtros.texto() != null && !filtros.texto().isBlank();
+    boolean hayEtiqueta = filtros.etiqueta() != null && !filtros.etiqueta().isBlank();
+    OrdenDeBusqueda orden = ordenPara(filtros.orden(), hayTexto);
+
+    String palabras = hayTexto ? busquedas.palabrasDe(filtros.texto()) : "";
+    List<String> patrones =
+        hayTexto
+            ? ConceptosDeBusqueda.patrones(palabras, busquedas.equivalencias())
+            : List.<String>of();
+    Set<String> clavesDeEtiqueta =
+        hayEtiqueta ? equivalencias.clavesDelGrupo(filtros.etiqueta()) : Set.<String>of();
+    if ((hayTexto && patrones.isEmpty()) || (hayEtiqueta && clavesDeEtiqueta.isEmpty())) {
+      // «para la» y «#» no piden nada concreto: es ningún resultado, no el catálogo entero.
+      return new PaginaDeBusqueda(
+          List.of(), List.of(), 0, 0, 0, orden, filtros.pagina(), filtros.tamano(), List.of());
+    }
+
+    Criterios criterios =
+        new Criterios(
+            palabras,
+            patrones,
+            filtros.idCategoria(),
+            filtros.idSubcategoria(),
+            filtros.idMunicipio(),
+            clavesDeEtiqueta,
+            filtros.precioMaximo());
+    List<Fila> filas =
+        busquedas.pagina(
+            criterios,
+            orden.name(),
+            propiedades.pesoDeLaMedia(),
+            (filtros.pagina() - 1L) * filtros.tamano(),
+            filtros.tamano());
+    Map<Boolean, List<ResumenPublicoDeServicio>> bloques =
+        tarjetasPorBloque(filas, clavesDeEtiqueta);
+    Fila totales = filas.get(0);
+    return new PaginaDeBusqueda(
+        bloques.get(false),
+        bloques.get(true),
+        totales.completos(),
+        totales.parciales(),
+        totales.sinTotalComparable(),
+        orden,
+        filtros.pagina(),
+        filtros.tamano(),
+        hayEtiqueta ? busquedas.relacionadas(criterios) : List.of());
+  }
+
+  /** Sin texto no hay relevancia que medir: se ven primero los más recientes. */
+  private static OrdenDeBusqueda ordenPara(OrdenDeBusqueda pedido, boolean hayTexto) {
+    if (pedido == null || (pedido == OrdenDeBusqueda.RELEVANCIA && !hayTexto)) {
+      return hayTexto ? OrdenDeBusqueda.RELEVANCIA : OrdenDeBusqueda.RECIENTES;
+    }
+    return pedido;
+  }
+
+  private static void exigirFiltrosValidos(FiltrosDeBusqueda filtros) {
+    if (filtros.texto() != null && filtros.texto().strip().length() > MAXIMO_DE_TEXTO) {
+      throw ErrorDeAplicacion.deCampo(
+          "texto", "La búsqueda es muy larga: usá hasta " + MAXIMO_DE_TEXTO + " caracteres.");
+    }
+    BigDecimal tope = filtros.precioMaximo();
+    if (tope != null
+        && (tope.signum() <= 0
+            || tope.scale() < 0
+            || tope.scale() > 2
+            || tope.compareTo(PRECIO_MAXIMO) > 0)) {
+      throw ErrorDeAplicacion.deCampo("precioMaximo", "El precio máximo no es un importe válido.");
+    }
+    if (filtros.pagina() < 1) {
+      throw ErrorDeAplicacion.deCampo("pagina", "La primera página es la 1.");
+    }
+    if (filtros.tamano() < 1 || filtros.tamano() > MAXIMO_POR_PAGINA) {
+      throw ErrorDeAplicacion.deCampo(
+          "tamano", "El tamaño de página va de 1 a " + MAXIMO_POR_PAGINA + ".");
+    }
+  }
+
+  /** Las tarjetas de la página en su orden: en {@code true}, las que cumplen solo una parte. */
+  private Map<Boolean, List<ResumenPublicoDeServicio>> tarjetasPorBloque(
+      List<Fila> filas, Set<String> clavesDeEtiqueta) {
+    List<Fila> conServicio = filas.stream().filter(fila -> fila.id() != null).toList();
+    List<Long> ids = conServicio.stream().map(Fila::id).toList();
+    Map<Long, ServicioPublicado> porId =
+        servicios.findAllById(ids).stream()
+            .collect(
+                Collectors.toMap(ServicioPublicado::getIdServicioPublicado, Function.identity()));
+
+    // Al filtrar por etiqueta se nombra esa; si no, la que explica parte de lo escrito.
+    Map<Long, String> explicadas = new HashMap<>();
+    if (clavesDeEtiqueta.isEmpty()) {
+      conServicio.forEach(fila -> explicadas.put(fila.id(), fila.etiqueta()));
+    } else {
+      explicadas.putAll(etiquetas.coincidentesEn(ids, clavesDeEtiqueta));
+    }
+
+    Set<Long> parciales =
+        conServicio.stream().filter(Fila::parcial).map(Fila::id).collect(Collectors.toSet());
+    return aResumenes(ids.stream().map(porId::get).toList(), explicadas).stream()
+        .collect(
+            Collectors.partitioningBy(
+                resumen -> parciales.contains(resumen.idServicioPublicado())));
+  }
+
+  /**
+   * El listado completo, sin páginas, para los clientes anteriores a {@link #explorar}.
+   *
+   * <p>Combina texto, categoría o subcategoría, municipio y etiqueta.
    *
    * <p>El texto encuentra nombres y descripciones que lo contengan y, si <em>completo</em> equivale
    * a una etiqueta, también los servicios que la llevan. «maquillaje para bodas» no se interpreta
@@ -149,25 +289,52 @@ public class DescubrimientoDeServiciosService {
                 idsDe(encontrados.stream().filter(servicio -> !contiene(servicio, texto))),
                 clavesDelTexto);
 
-    // Una sola consulta agrupada para todos los prestadores de la página, antes
-    // de armar las tarjetas. Dos servicios del mismo prestador comparten
-    // agregado porque la reputación es de la persona.
-    Map<Long, ReputacionPorRol> porPrestador =
-        reputaciones.reputacionesDePrestadores(
-            encontrados.stream().map(ServicioPublicado::getIdPrestador).distinct().toList());
+    return aResumenes(encontrados, coincidentes);
+  }
+
+  /**
+   * Las tarjetas de varios servicios, en el mismo orden.
+   *
+   * <p>Imágenes, perfiles, clasificaciones y reputaciones se leen una vez para todos: el número de
+   * consultas no depende de cuántas tarjetas sean.
+   */
+  private List<ResumenPublicoDeServicio> aResumenes(
+      List<ServicioPublicado> encontrados, Map<Long, String> coincidentes) {
+    if (encontrados.isEmpty()) {
+      return List.of();
+    }
+    List<Long> idsPrestador =
+        encontrados.stream().map(ServicioPublicado::getIdPrestador).distinct().toList();
+    Map<Long, DatosPublicosDePrestador> prestadores =
+        perfiles.describirPerfilesPublicables(idsPrestador);
+    catalogo.precargar(
+        encontrados.stream().map(ServicioPublicado::getIdSubcategoriaServicio).distinct().toList());
+    Map<Long, List<DatosDeImagenDeServicio>> imagenesPorServicio =
+        imagenes
+            .findByIdServicioPublicadoInOrderByOrdenVisualizacionAscIdImagenServicioPublicadoAsc(
+                idsDe(encontrados.stream()))
+            .stream()
+            .collect(
+                Collectors.groupingBy(
+                    ImagenServicioPublicado::getIdServicioPublicado,
+                    Collectors.mapping(DatosDeImagenDeServicio::de, Collectors.toList())));
+
+    // Dos servicios del mismo prestador comparten agregado porque la reputación
+    // es de la persona.
+    Map<Long, ReputacionPorRol> porPrestador = reputaciones.reputacionesDePrestadores(idsPrestador);
 
     // Un resultado sin perfil publicable se omite, en lugar de tumbar el listado entero.
     return encontrados.stream()
-        .flatMap(
+        .filter(servicio -> prestadores.containsKey(servicio.getIdPrestador()))
+        .map(
             servicio ->
-                perfiles.describirPerfilPublicable(servicio.getIdPrestador()).stream()
-                    .map(
-                        prestador ->
-                            aResumen(
-                                servicio,
-                                prestador,
-                                porPrestador.get(servicio.getIdPrestador()),
-                                coincidentes.get(servicio.getIdServicioPublicado()))))
+                ResumenPublicoDeServicio.de(
+                    servicio,
+                    clasificacionDe(servicio),
+                    coincidentes.get(servicio.getIdServicioPublicado()),
+                    imagenesPorServicio.getOrDefault(servicio.getIdServicioPublicado(), List.of()),
+                    prestadores.get(servicio.getIdPrestador()),
+                    porPrestador.get(servicio.getIdPrestador())))
         .toList();
   }
 

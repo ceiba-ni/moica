@@ -15,7 +15,10 @@ import com.moica.prestador.entity.NivelVerificacionPrestador;
 import com.moica.prestador.entity.PerfilPrestador;
 import com.moica.prestador.repository.PerfilPrestadorRepository;
 import com.moica.usuario.entity.EstadoCuenta;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -184,6 +187,22 @@ public class PerfilPrestadorService {
         .findById(idPrestador)
         .filter(perfil -> perfil.getNivelVerificacion() != NivelVerificacionPrestador.SIN_VERIFICAR)
         .map(perfil -> DatosPublicosDePrestador.de(perfil, ubicacionDe(perfil)));
+  }
+
+  /**
+   * Lo mismo que {@link #describirPerfilPublicable} para varios, sin una consulta por cada uno.
+   *
+   * @return solo los que se pueden publicar
+   */
+  @Transactional(readOnly = true)
+  public Map<Long, DatosPublicosDePrestador> describirPerfilesPublicables(
+      Collection<Long> idsPrestador) {
+    return repositorio.findAllById(idsPrestador).stream()
+        .filter(perfil -> perfil.getNivelVerificacion() != NivelVerificacionPrestador.SIN_VERIFICAR)
+        .collect(
+            Collectors.toMap(
+                PerfilPrestador::getIdPrestador,
+                perfil -> DatosPublicosDePrestador.de(perfil, ubicacionDe(perfil))));
   }
 
   /**
