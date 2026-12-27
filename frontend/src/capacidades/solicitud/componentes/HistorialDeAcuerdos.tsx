@@ -1,4 +1,11 @@
-import { cambiaAlcance, cambiaHorario, diferenciaDe, firmasDe, montoDe } from '../acuerdos';
+import {
+  cambiaAlcance,
+  cambiaHorario,
+  comoSeCobra,
+  diferenciaDe,
+  firmasDe,
+  montoDe,
+} from '../acuerdos';
 import propios from '../paginas/solicitudes.module.css';
 import { horarioVisible } from '../presentacion';
 import type { Acuerdo } from '../tipos';
@@ -17,9 +24,12 @@ export default function HistorialDeAcuerdos({
   return (
     <ol className={propios.historial} aria-label="Acuerdos, del más reciente al primero" reversed>
       {acuerdos
-        .map((acuerdo, indice) => ({ acuerdo, previo: acuerdos[indice - 1] }))
+        .map((acuerdo, indice) => {
+          const previo = acuerdos[indice - 1];
+          return { acuerdo, previo, precio: comoSeCobra(previo, acuerdo) };
+        })
         .reverse()
-        .map(({ acuerdo, previo }, indice) => (
+        .map(({ acuerdo, previo, precio }, indice) => (
           <li key={acuerdo.numero} className={propios.cambio}>
             <span
               className={`${propios.nodoDeHistorial} ${indice === 0 ? propios.nodoAceptada : ''}`}
@@ -36,6 +46,11 @@ export default function HistorialDeAcuerdos({
             {acuerdo.motivo !== null ? (
               <p className={propios.motivoDeCambio}>
                 <strong>Motivo:</strong> {acuerdo.motivo}
+              </p>
+            ) : null}
+            {precio !== null ? (
+              <p className={propios.motivoDeCambio}>
+                <strong>Precio:</strong> {precio}
               </p>
             ) : null}
             {previo === undefined || cambiaHorario(previo, acuerdo) ? (

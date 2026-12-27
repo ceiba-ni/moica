@@ -5,6 +5,7 @@ import {
   cambiaAlcance,
   cambiaHorario,
   cambiaPrecio,
+  comoSeCobra,
   conElPrecio,
   desgloseDe,
   diferenciaDe,
@@ -47,6 +48,21 @@ describe('cómo se lee un acuerdo', () => {
     [tarifa(200), tarifa(200, { unidadPrecio: 'DIA' }), 'otra forma de cobro'],
   ])('dice la diferencia solo cuando se puede restar', (antes, despues, texto) => {
     expect(diferenciaDe(antes, despues)).toBe(texto);
+  });
+
+  const cuatroHoras = tarifa(200, { cantidad: 4, total: '800.00' });
+  const ochoHoras = tarifa(100, { cantidad: 8, total: '800.00' });
+
+  it.each([
+    [undefined, total(750), null],
+    [total(750), total(900), null],
+    [undefined, tarifa(200), null],
+    [undefined, cuatroHoras, 'C$200 por hora, por una cantidad de 4'],
+    [cuatroHoras, cuatroHoras, null],
+    [cuatroHoras, ochoHoras, 'C$100 por hora, por una cantidad de 8'],
+    [cuatroHoras, total(800), 'C$800 por trabajo'],
+  ])('dice cómo se cobra solo si el monto no alcanza para entenderlo', (previo, acuerdo, texto) => {
+    expect(comoSeCobra(previo, acuerdo)).toBe(texto);
   });
 
   it('resta totales enormes sin perder un centavo', () => {

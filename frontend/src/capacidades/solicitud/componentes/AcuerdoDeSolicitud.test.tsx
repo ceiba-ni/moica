@@ -95,6 +95,20 @@ describe('El acuerdo de una solicitud contratada', () => {
     expect(primero).toHaveTextContent('Horario:');
   });
 
+  it('con el mismo total, el historial dice qué cambió en el precio', async () => {
+    const persona = userEvent.setup();
+    const porHoras = { unidadPrecio: 'HORA', total: '800.00' } as const;
+    const acuerdo = await abrirComo(ID_CLIENTE, {
+      acuerdo: { ...segundo, ...porHoras, importe: 100, cantidad: 8 },
+      acuerdosAnteriores: [acuerdoDeEjemplo({ ...porHoras, importe: 200, cantidad: 4 })],
+    });
+    await persona.click(within(acuerdo).getByText('Historial del acuerdo (2)'));
+
+    expect(acuerdo).toHaveTextContent('Acuerdo 2: C$800 (mismo total)');
+    expect(acuerdo).toHaveTextContent('Precio: C$100 por hora, por una cantidad de 8');
+    expect(acuerdo).toHaveTextContent('Precio: C$200 por hora, por una cantidad de 4');
+  });
+
   const publicado = (importe: number) =>
     precioDeEjemplo({
       modalidadPrecio: 'FIJO',

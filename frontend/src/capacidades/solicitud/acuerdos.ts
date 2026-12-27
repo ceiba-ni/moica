@@ -40,6 +40,25 @@ export function desgloseDe(condiciones: CondicionesDeServicio): string {
     : `${precioDeCondiciones(condiciones)}, por una cantidad de ${condiciones.cantidad}`;
 }
 
+/**
+ * Cómo se cobra un acuerdo, o `null` si el monto y su diferencia con el anterior ya lo dicen.
+ *
+ * Pasar de C$200 por hora, 4 horas, a C$100 por hora, 8 horas, deja el mismo total: sin esto, en el
+ * historial parecería que no cambió nada.
+ */
+export function comoSeCobra(
+  previo: CondicionesDeServicio | undefined,
+  acuerdo: CondicionesDeServicio
+): string | null {
+  const siemprePorTrabajo =
+    acuerdo.unidadPrecio === 'TRABAJO' && (previo ?? acuerdo).unidadPrecio === 'TRABAJO';
+  const sigueIgual = previo !== undefined && !cambiaPrecio(previo, acuerdo);
+  if (acuerdo.total === null || siemprePorTrabajo || sigueIgual) {
+    return null;
+  }
+  return acuerdo.unidadPrecio === 'TRABAJO' ? precioDeCondiciones(acuerdo) : desgloseDe(acuerdo);
+}
+
 /** El cambio que todavía espera respuesta, si hay uno. */
 export function cambioPendiente(solicitud: { ajuste: Ajuste | null }): Ajuste | null {
   return solicitud.ajuste?.estado === 'VIGENTE' ? solicitud.ajuste : null;
