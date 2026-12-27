@@ -115,14 +115,20 @@
   margin: 0;
 }
 
-/* Dos piezas que encajan: lo que vale hoy y lo que valdría. */
+/* Lo que vale hoy y lo que valdría. */
 .par {
   display: grid;
-  gap: 2px;
+  gap: var(--gap-xs);
 }
 
+/* Dos importes van lado a lado si caben enteros; si no, uno debajo del otro. */
 .parDeMontos {
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.parDeMontos .pieza {
+  flex: 1 1 min-content;
 }
 
 .pieza {
@@ -131,25 +137,10 @@
   gap: 0.125rem;
   min-width: 0;
   padding: var(--gap-sm);
+  border-radius: var(--radius-md);
   background-color: var(--color-neutral-0);
   font-size: var(--font-size-sm);
   overflow-wrap: anywhere;
-}
-
-.pieza:first-child {
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-}
-
-.pieza:last-child {
-  border-radius: 0 0 var(--radius-md) var(--radius-md);
-}
-
-.parDeMontos .pieza:first-child {
-  border-radius: var(--radius-md) 0 0 var(--radius-md);
-}
-
-.parDeMontos .pieza:last-child {
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
 
 .propuesto {
@@ -178,6 +169,8 @@
   font-weight: var(--font-weight-bold);
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
+  /* A diferencia de `anywhere`, reserva el ancho de la cifra: solo se parte si no entra ni sola. */
+  overflow-wrap: break-word;
 }
 
 .diferencia {
@@ -325,14 +318,7 @@
 
   .campos,
   .par {
+    display: grid;
     grid-template-columns: 1fr 1fr;
-  }
-
-  .pieza:first-child {
-    border-radius: var(--radius-md) 0 0 var(--radius-md);
-  }
-
-  .pieza:last-child {
-    border-radius: 0 var(--radius-md) var(--radius-md) 0;
   }
 }
