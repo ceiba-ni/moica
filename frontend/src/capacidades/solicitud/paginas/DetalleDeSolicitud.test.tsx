@@ -247,6 +247,11 @@ describe('Detalle de solicitud', () => {
     await waitFor(() => {
       expect(api.ultima('POST /api/solicitudes/21/completado')).toBeDefined();
     });
+    // Se contrató antes de que se guardaran los acuerdos: no hay ninguno que señalar.
+    expect(api.ultima('POST /api/solicitudes/21/completado')?.cuerpo).toEqual({
+      acuerdoVisto: null,
+      cambioADescartar: null,
+    });
     expect(await screen.findByText(/se marcó como completado/)).toBeVisible();
   });
 

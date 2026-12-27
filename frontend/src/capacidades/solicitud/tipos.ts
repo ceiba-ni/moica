@@ -110,6 +110,15 @@ export interface AjusteAProponer extends CambioAProponer {
   revisionVista: number;
 }
 
+/**
+ * Sobre qué acuerdo se cierra. `cambioADescartar` es la revisión pendiente que la persona aceptó
+ * perder: sin ella, el servidor no completa mientras haya un cambio por responder.
+ */
+export interface CierreDeSolicitud {
+  acuerdoVisto: number | null;
+  cambioADescartar: number | null;
+}
+
 export interface ResumenDeSolicitudServicio {
   idSolicitudServicio: number;
   idServicioPublicado: number;

@@ -124,5 +124,6 @@ export default function AccionesDeSolicitud({
     );
   }
 
-  return <AccionesDeContratada solicitud={solicitud} />;
+  // Con `key`, lo que se estaba decidiendo en una solicitud no pasa a otra.
+  return <AccionesDeContratada key={solicitud.idSolicitudServicio} solicitud={solicitud} />;
 }

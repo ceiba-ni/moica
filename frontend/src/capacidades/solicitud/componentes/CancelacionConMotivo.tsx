@@ -9,10 +9,13 @@ import propios from '../paginas/solicitudes.module.css';
 
 /** Cerrar sin que el servicio se haya hecho. El motivo es obligatorio y lo lee la otra persona. */
 export default function CancelacionConMotivo({
+  cambioPerdido,
   enCurso,
   alConfirmar,
   alCancelar,
 }: {
+  /** El cambio sin responder que también se pierde, si hay uno. */
+  cambioPerdido: string | null;
   enCurso: boolean;
   alConfirmar: (motivo: string) => void;
   alCancelar: () => void;
@@ -36,7 +39,9 @@ export default function CancelacionConMotivo({
         <strong>¿Cancelar este servicio contratado?</strong>
       </p>
       <p className={propios.avisoDeConfirmacion}>
-        Debes indicar el motivo. Esta acción no se puede deshacer.
+        Debes indicar el motivo.{' '}
+        {cambioPerdido === null ? '' : `También se descarta ${cambioPerdido}. `}
+        Esta acción no se puede deshacer.
       </p>
       <div className={estilos.campo}>
         <label className={estilos.etiqueta} htmlFor="motivo-cancelacion">

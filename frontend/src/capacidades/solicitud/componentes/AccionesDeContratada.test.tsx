@@ -1,0 +1,164 @@
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import App from '../../../App';
+import {
+  acuerdoDeEjemplo,
+  ajusteDeEjemplo,
+  cuerpoDeError,
+  estadoDeCalificacionDeEjemplo,
+  estadoDeReporteDeEjemplo,
+  instalarApiFalsa,
+  sesionDeEjemplo,
+  solicitudConHiloDeEjemplo,
+  type ApiFalsa,
+} from '../../../pruebas/apiFalsa';
+import { renderizarConProveedores } from '../../../pruebas/utilidades';
+
+const DETALLE = 'GET /api/solicitudes/21';
+const COMPLETADO = 'POST /api/solicitudes/21/completado';
+const ID_PRESTADOR = 1;
+const ID_CLIENTE = 2;
+const DESCARTAR = 'Descartar cambio y continuar con C$750';
+
+type Detalle = ReturnType<typeof solicitudConHiloDeEjemplo>;
+
+describe('Completar o cancelar lo contratado', () => {
+  let api: ApiFalsa;
+  let cliente: ReturnType<typeof renderizarConProveedores>['cliente'];
+
+  beforeEach(() => {
+    api = instalarApiFalsa();
+    document.cookie = 'XSRF-TOKEN=token-de-prueba';
+    for (const ruta of ['enviadas', 'recibidas', '21/mensajes', '21/contactos']) {
+      api.responder(`GET /api/solicitudes/${ruta}`, { estado: 200, cuerpo: [] });
+    }
+    api.responder('GET /api/solicitudes/21/calificacion', {
+      estado: 200,
+      cuerpo: estadoDeCalificacionDeEjemplo({ puedeCalificar: false }),
+    });
+    api.responder('GET /api/solicitudes/21/caso-moderacion', {
+      estado: 200,
+      cuerpo: estadoDeReporteDeEjemplo(),
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const detalle = (cambios: Partial<Detalle> = {}) => ({
+    estado: 200,
+    cuerpo: { ...solicitudConHiloDeEjemplo(), ...cambios },
+  });
+  const boton = (name: string) => screen.getByRole('button', { name });
+
+  async function abrirComo(idUsuario: number, cambios: Partial<Detalle> = {}) {
+    api.responder('GET /api/auth/sesion', { estado: 200, cuerpo: sesionDeEjemplo({ idUsuario }) });
+    api.responder(DETALLE, detalle(cambios));
+    ({ cliente } = renderizarConProveedores(<App />, '/solicitudes/21'));
+    await screen.findByRole('button', { name: 'Cancelar con motivo' });
+  }
+
+  it('sin nada pendiente, dice por cuánto se completa y cierra ese acuerdo', async () => {
+    const persona = userEvent.setup();
+    await abrirComo(ID_PRESTADOR);
+    await persona.click(boton('Marcar como completada'));
+    expect(screen.getByRole('group', { name: '¿Marcar como completada?' })).toHaveTextContent(
+      'el servicio ya se realizó, por el acuerdo de C$750'
+    );
+
+    api.responder(COMPLETADO, detalle({ estadoActual: 'COMPLETADA' }));
+    api.responder(DETALLE, detalle({ estadoActual: 'COMPLETADA' }));
+    await persona.click(boton('Sí, completar'));
+    expect(await screen.findByText(/se marcó como completado/)).toBeVisible();
+    expect(api.ultima(COMPLETADO)?.cuerpo).toEqual({ acuerdoVisto: 1, cambioADescartar: null });
+  });
+
+  it('con un cambio sin responder lo advierte; volver lo conserva y confirmar lo descarta', async () => {
+    const persona = userEvent.setup();
+    await abrirComo(ID_PRESTADOR, {
+      ajuste: ajusteDeEjemplo({ revision: 3, idAutor: ID_CLIENTE }),
+    });
+    await persona.click(boton('Marcar como completada'));
+    const pregunta = screen.getByRole('group', {
+      name: '¿Completar con C$750 y descartar el cambio?',
+    });
+    expect(pregunta).toHaveFocus();
+    expect(pregunta).toHaveTextContent(
+      'Si continuás, se descartará la propuesta de C$950 y seguirá vigente el acuerdo de C$750.'
+    );
+
+    await persona.click(boton('Volver'));
+    expect(api.ultima(COMPLETADO)).toBeUndefined();
+    expect(boton('Aceptar el cambio')).toBeVisible();
+
+    await persona.click(boton('Marcar como completada'));
+    api.responder(COMPLETADO, detalle({ estadoActual: 'COMPLETADA' }));
+    await persona.click(boton(DESCARTAR));
+    await waitFor(() => expect(api.ultima(COMPLETADO)).toBeDefined());
+    expect(api.ultima(COMPLETADO)?.cuerpo).toEqual({ acuerdoVisto: 1, cambioADescartar: 3 });
+  });
+
+  it('si aceptan el cambio mientras confirma, no completa y muestra el importe vigente', async () => {
+    const persona = userEvent.setup();
+    await abrirComo(ID_PRESTADOR, { ajuste: ajusteDeEjemplo() });
+    await persona.click(boton('Marcar como completada'));
+
+    api.responder(COMPLETADO, {
+      estado: 409,
+      cuerpo: cuerpoDeError(409, 'ACUERDO_DESACTUALIZADO', 'El acuerdo cambió.'),
+    });
+    api.responder(
+      DETALLE,
+      detalle({
+        acuerdo: acuerdoDeEjemplo({ numero: 2, importe: 950, total: '950.00' }),
+        acuerdosAnteriores: [acuerdoDeEjemplo()],
+        ajuste: ajusteDeEjemplo({ estado: 'ACEPTADO' }),
+      })
+    );
+    await persona.click(boton(DESCARTAR));
+
+    const aviso = await screen.findByText(/Algo cambió mientras confirmabas y no se completó/);
+    expect(aviso).toHaveTextContent('El acuerdo vigente es de C$950.');
+    expect(aviso).toHaveFocus();
+    await persona.click(boton('Marcar como completada'));
+    expect(screen.getByRole('group', { name: '¿Marcar como completada?' })).toHaveTextContent(
+      'por el acuerdo de C$950'
+    );
+  });
+
+  it('si llega un cambio mientras confirma, primero hay que verlo', async () => {
+    const persona = userEvent.setup();
+    await abrirComo(ID_PRESTADOR);
+    await persona.click(boton('Marcar como completada'));
+
+    api.responder(DETALLE, detalle({ ajuste: ajusteDeEjemplo({ idAutor: ID_CLIENTE }) }));
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+
+    expect(await screen.findByText(/Algo cambió mientras confirmabas/)).toHaveTextContent(
+      'El acuerdo vigente es de C$750 y el cambio a C$950 espera respuesta.'
+    );
+    expect(screen.queryByRole('button', { name: 'Sí, completar' })).not.toBeInTheDocument();
+  });
+
+  it('al cancelar avisa que el cambio también se pierde, y si llega otro conserva el motivo', async () => {
+    const persona = userEvent.setup();
+    await abrirComo(ID_CLIENTE);
+    await persona.click(boton('Cancelar con motivo'));
+    expect(screen.queryByText(/También se descarta/)).not.toBeInTheDocument();
+    await persona.type(screen.getByLabelText('Motivo'), 'Ya no hace falta.');
+
+    api.responder(DETALLE, detalle({ ajuste: ajusteDeEjemplo() }));
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+
+    expect(await screen.findByText(/También se descarta el cambio a C\$950\./)).toBeVisible();
+    expect(screen.getByLabelText('Motivo')).toHaveValue('Ya no hace falta.');
+  });
+
+  it('el cliente no puede completar', async () => {
+    await abrirComo(ID_CLIENTE);
+    expect(screen.queryByRole('button', { name: 'Marcar como completada' })).toBeNull();
+  });
+});

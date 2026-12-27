@@ -1,6 +1,7 @@
 import { enviarJson, obtenerJson } from '../../comun/api';
 import type {
   AjusteAProponer,
+  CierreDeSolicitud,
   CalificacionAEmitir,
   ContactoRevelado,
   DatosDeCasoModeracion,
@@ -107,8 +108,11 @@ export function cancelarSolicitud(
   );
 }
 
-export function completarSolicitud(idSolicitud: number): Promise<DatosDeSolicitudServicio> {
-  return enviarJson('POST', `${RUTA}/${idSolicitud}/completado`, {});
+export function completarSolicitud(
+  idSolicitud: number,
+  cierre: CierreDeSolicitud
+): Promise<DatosDeSolicitudServicio> {
+  return enviarJson('POST', `${RUTA}/${idSolicitud}/completado`, cierre);
 }
 
 /** El hilo completo de una solicitud, en orden cronológico. */

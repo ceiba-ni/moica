@@ -1,16 +1,29 @@
-import { useState } from 'react';
-
 import { Boton } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
 import { useSesionActual } from '../../auth';
+import {
+  cambiaPrecio,
+  cambioPendiente,
+  comoEstaAhora,
+  montoDe,
+  nombreDelCambio,
+  versionDelAcuerdo,
+} from '../acuerdos';
+import { useDecision } from '../hooks/useDecision';
 import { useCancelacionDeSolicitud, useCompletadoDeSolicitud } from '../hooks/useSolicitudes';
 import propios from '../paginas/solicitudes.module.css';
 import { cuentaEstaActiva } from '../presentacion';
-import type { DatosDeSolicitudServicio } from '../tipos';
+import type { Acuerdo, Ajuste, DatosDeSolicitudServicio } from '../tipos';
 import CancelacionConMotivo from './CancelacionConMotivo';
 import Confirmacion from './Confirmacion';
 
-/** Completar o cancelar lo contratado. */
+/**
+ * Completar o cancelar lo contratado.
+ *
+ * Se completa sobre el acuerdo que la persona tenía delante. Si cambia mientras confirma, la
+ * pregunta se descarta y hay que ver con cuánto queda; si hay un cambio sin responder, confirma
+ * aparte que se pierde.
+ */
 export default function AccionesDeContratada({
   solicitud,
 }: {
@@ -19,79 +32,118 @@ export default function AccionesDeContratada({
   const sesion = useSesionActual();
   const idUsuario = sesion.data?.usuario.idUsuario;
   const cuentaActiva = cuentaEstaActiva(sesion.data?.usuario.estadoCuenta);
-  const esCliente = idUsuario === solicitud.idCliente;
   const esPrestador = idUsuario === solicitud.idPrestador;
-  const [pendiente, setPendiente] = useState<'cancelar' | 'completar' | null>(null);
-
+  const { acuerdo } = solicitud;
+  const pendiente = cambioPendiente(solicitud);
   const cancelacion = useCancelacionDeSolicitud(solicitud.idSolicitudServicio);
   const completado = useCompletadoDeSolicitud(solicitud.idSolicitudServicio);
-  const enCurso = cancelacion.isPending || completado.isPending;
   const { ocupada } = cancelacion;
-  const mensaje = (cancelacion.error ?? completado.error)?.message ?? null;
+  const fallo = cancelacion.error ?? completado.error;
+  const { paso, cambioAlDecidir, aviso, ...decision } = useDecision<'completar' | 'cancelar'>({
+    version: versionDelAcuerdo(solicitud),
+    abierta: true,
+    // Cancelar no depende del acuerdo: un cambio que llega no borra el motivo que se escribía.
+    deEscribir: 'cancelar',
+  });
+
+  function abrir(tipo: 'completar' | 'cancelar') {
+    cancelacion.reset();
+    completado.reset();
+    decision.abrir(tipo);
+  }
 
   return (
     <div className={propios.confirmacion}>
-      {mensaje !== null && (
-        <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
-          {mensaje}
+      {cambioAlDecidir && acuerdo !== null ? (
+        <p className={estilos.aviso} role="alert" ref={aviso} tabIndex={-1}>
+          Algo cambió mientras confirmabas y no se completó. {comoEstaAhora(acuerdo, pendiente)}
         </p>
-      )}
-      {esPrestador && cuentaActiva && pendiente === 'completar' ? (
+      ) : null}
+      {fallo !== null && !cambioAlDecidir ? (
+        <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
+          {fallo.message}
+        </p>
+      ) : null}
+      {esPrestador && cuentaActiva && paso === 'completar' ? (
         <Confirmacion
-          titulo="¿Marcar como completada?"
-          advertencia="Indica que el servicio ya se realizó. Esta acción no se puede deshacer."
-          textoDeAccion="Sí, completar"
-          enCurso={enCurso}
+          {...preguntaAlCompletar(acuerdo, pendiente)}
+          enCurso={completado.isPending}
           ocupada={ocupada}
-          alConfirmar={() =>
-            completado.mutate(undefined, {
-              onSuccess: () => setPendiente(null),
-            })
-          }
-          alCancelar={() => setPendiente(null)}
+          alConfirmar={() => {
+            decision.confirmar();
+            completado.mutate(
+              {
+                acuerdoVisto: acuerdo?.numero ?? null,
+                cambioADescartar: pendiente?.revision ?? null,
+              },
+              { onSuccess: decision.cerrar }
+            );
+          }}
+          alCancelar={decision.cerrar}
+          alDesaparecer={decision.alDesaparecer}
         />
       ) : null}
-      {pendiente === 'cancelar' ? (
+      {paso === 'cancelar' ? (
         <CancelacionConMotivo
-          enCurso={enCurso}
-          alConfirmar={(motivo) =>
-            cancelacion.mutate(motivo, {
-              onSuccess: () => setPendiente(null),
-            })
+          cambioPerdido={
+            acuerdo !== null && pendiente !== null ? nombreDelCambio(acuerdo, pendiente) : null
           }
-          alCancelar={() => setPendiente(null)}
+          enCurso={cancelacion.isPending}
+          alConfirmar={(motivo) => cancelacion.mutate(motivo, { onSuccess: decision.cerrar })}
+          alCancelar={decision.cerrar}
         />
       ) : null}
-      {pendiente === null && esPrestador && !cuentaActiva ? (
+      {paso === null && esPrestador && !cuentaActiva ? (
         <p className={propios.avisoDeConfirmacion} role="status">
           Tu cuenta está restringida y por ahora no puede completar solicitudes.
         </p>
       ) : null}
-      {pendiente === null && (
+      {paso === null ? (
         <div className={propios.acciones}>
           {esPrestador && cuentaActiva ? (
             <Boton
               className={propios.botonDeAccion}
               type="button"
               disabled={ocupada}
-              onClick={() => setPendiente('completar')}
+              onClick={() => abrir('completar')}
             >
               Marcar como completada
             </Boton>
           ) : null}
-          {esCliente || esPrestador ? (
+          {esPrestador || idUsuario === solicitud.idCliente ? (
             <Boton
               className={propios.botonDeAccion}
               variante="secundario"
               type="button"
               disabled={ocupada}
-              onClick={() => setPendiente('cancelar')}
+              onClick={() => abrir('cancelar')}
             >
               Cancelar con motivo
             </Boton>
           ) : null}
         </div>
-      )}
+      ) : null}
     </div>
   );
+}
+
+/** Con qué importe se cierra. Descartar un cambio se pregunta con los dos montos a la vista. */
+function preguntaAlCompletar(acuerdo: Acuerdo | null, pendiente: Ajuste | null) {
+  if (acuerdo === null || pendiente === null) {
+    const conQue = acuerdo === null ? '' : `, por el acuerdo de ${montoDe(acuerdo)}`;
+    return {
+      titulo: '¿Marcar como completada?',
+      advertencia: `Indica que el servicio ya se realizó${conQue}. Esta acción no se puede deshacer.`,
+      textoDeAccion: 'Sí, completar',
+    };
+  }
+  const vigente = montoDe(acuerdo);
+  const propuesta = cambiaPrecio(acuerdo, pendiente)
+    ? `la propuesta de ${montoDe(pendiente)}`
+    : nombreDelCambio(acuerdo, pendiente);
+  return {
+    titulo: `¿Completar con ${vigente} y descartar el cambio?`,
+    advertencia: `Si continuás, se descartará ${propuesta} y seguirá vigente el acuerdo de ${vigente}. No se puede deshacer.`,
+    textoDeAccion: `Descartar cambio y continuar con ${vigente}`,
+  };
 }
