@@ -25,4 +25,11 @@ public record PaginaDeBusqueda(
     OrdenDeBusqueda orden,
     int pagina,
     int tamano,
-    List<String> etiquetasRelacionadas) {}
+    List<String> etiquetasRelacionadas) {
+
+  public PaginaDeBusqueda {
+    completos = List.copyOf(completos);
+    parciales = List.copyOf(parciales);
+    etiquetasRelacionadas = List.copyOf(etiquetasRelacionadas);
+  }
+}

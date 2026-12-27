@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -212,8 +213,14 @@ public class BusquedaDeServiciosRepository {
       Short idCategoria,
       Integer idSubcategoria,
       Integer idMunicipio,
-      Collection<String> clavesDeEtiqueta,
-      BigDecimal precioMaximo) {}
+      Set<String> clavesDeEtiqueta,
+      BigDecimal precioMaximo) {
+
+    public Criterios {
+      patrones = List.copyOf(patrones);
+      clavesDeEtiqueta = Set.copyOf(clavesDeEtiqueta);
+    }
+  }
 
   /**
    * Una fila de la página, con los totales repetidos.
