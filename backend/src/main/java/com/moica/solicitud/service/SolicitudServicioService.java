@@ -20,8 +20,12 @@ import com.moica.solicitud.dto.DatosDeSolicitudServicio;
 import com.moica.solicitud.dto.ParticipacionEnSolicitud;
 import com.moica.solicitud.dto.ResumenDeSolicitudServicio;
 import com.moica.solicitud.dto.SolicitudDeCancelacion;
+import com.moica.solicitud.dto.SolicitudDeCompletado;
 import com.moica.solicitud.dto.SolicitudDeContratacion;
+import com.moica.solicitud.entity.AcuerdoServicio;
+import com.moica.solicitud.entity.AjusteDeAcuerdo;
 import com.moica.solicitud.entity.CambioEstadoSolicitud;
+import com.moica.solicitud.entity.EstadoAjuste;
 import com.moica.solicitud.entity.EstadoPeticionContacto;
 import com.moica.solicitud.entity.EstadoSolicitud;
 import com.moica.solicitud.entity.OfertaSolicitud;
@@ -38,6 +42,7 @@ import com.moica.usuario.entity.EstadoCuenta;
 import com.moica.usuario.service.UsuarioService;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -321,15 +326,48 @@ public class SolicitudServicioService {
     return participacionDe(solicitudBloqueada(sujeto, idSolicitudServicio));
   }
 
-  /** El prestador destinatario marca una solicitud {@code ACEPTADA} como completada. */
+  /**
+   * El prestador destinatario marca una solicitud {@code ACEPTADA} como completada.
+   *
+   * <p>Cierra sobre el acuerdo que tenía delante: si cambió mientras confirmaba, primero tiene que
+   * ver el importe nuevo. Un cambio sin responder se descarta solo si confirmó descartar ese.
+   */
   @Transactional
-  public DatosDeSolicitudServicio completar(UsuarioAutenticado sujeto, Long idSolicitudServicio) {
+  public DatosDeSolicitudServicio completar(
+      UsuarioAutenticado sujeto, Long idSolicitudServicio, SolicitudDeCompletado pedido) {
     exigirCuentaActiva(
         sujeto, "Tu cuenta está restringida y por ahora no puede completar solicitudes.");
     SolicitudServicio solicitud = solicitudBloqueada(sujeto, idSolicitudServicio);
     exigirPrestador(sujeto, solicitud);
+    if (solicitud.getEstadoActual() == EstadoSolicitud.ACEPTADA) {
+      exigirQueVioLoQueCierra(
+          idSolicitudServicio, pedido == null ? new SolicitudDeCompletado(null, null) : pedido);
+    }
     return transicionar(
         solicitud, sujeto, EstadoSolicitud.ACEPTADA, EstadoSolicitud.COMPLETADA, null);
+  }
+
+  private void exigirQueVioLoQueCierra(Long idSolicitudServicio, SolicitudDeCompletado pedido) {
+    Integer vigente =
+        acuerdos
+            .findFirstByIdSolicitudServicioOrderByNumeroDesc(idSolicitudServicio)
+            .map(AcuerdoServicio::getNumero)
+            .orElse(null);
+    if (!Objects.equals(vigente, pedido.acuerdoVisto())) {
+      throw AjusteDeAcuerdoService.acuerdoDesactualizado();
+    }
+    ajustes
+        .findById(idSolicitudServicio)
+        .filter(AjusteDeAcuerdo::esperaRespuesta)
+        .filter(ajuste -> !Objects.equals(ajuste.getRevision(), pedido.cambioADescartar()))
+        .ifPresent(
+            ajuste -> {
+              throw new ErrorDeAplicacion(
+                  HttpStatus.CONFLICT,
+                  "CAMBIO_PENDIENTE",
+                  "Hay un cambio propuesto sin responder. Si continuás, se descarta: revisalo"
+                      + " antes de confirmar.");
+            });
   }
 
   private DatosDeSolicitudServicio transicionar(
@@ -375,6 +413,13 @@ public class SolicitudServicioService {
     }
 
     solicitud.cambiarEstado(destino, instante);
+    if (origen == EstadoSolicitud.ACEPTADA) {
+      // Cerrada la solicitud ya nadie puede responderlo: rige el último acuerdo aceptado.
+      ajustes
+          .findById(solicitud.getIdSolicitudServicio())
+          .filter(AjusteDeAcuerdo::esperaRespuesta)
+          .ifPresent(ajuste -> ajuste.responder(EstadoAjuste.DESCARTADO, instante));
+    }
     cambios.save(
         new CambioEstadoSolicitud(
             solicitud.getIdSolicitudServicio(),

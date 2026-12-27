@@ -308,6 +308,82 @@ class AjusteDeAcuerdoIT extends EscenarioDeChat {
   }
 
   @Test
+  void completarConUnCambioPendienteExigeConfirmarQueSeDescarta() {
+    long id = solicitudAceptada();
+    proponerAjuste(navegador, id, ajuste(1, 0, "950.00"));
+
+    assertThat(codigoDeError(completar(navegador, id))).isEqualTo("CAMBIO_PENDIENTE");
+    JsonNode intacta = detalle(navegador, id);
+    assertThat(intacta.get("estadoActual").asString()).isEqualTo("ACEPTADA");
+    assertThat(intacta.get("ajuste").get("estado").asString()).isEqualTo("VIGENTE");
+
+    JsonNode cerrada =
+        json(completar(navegador, id, Map.of("acuerdoVisto", 1, "cambioADescartar", 1)));
+    assertThat(cerrada.get("estadoActual").asString()).isEqualTo("COMPLETADA");
+    assertThat(cerrada.get("acuerdo").get("total").asString()).isEqualTo("750.00");
+    assertThat(cerrada.get("ajuste").get("estado").asString()).isEqualTo("DESCARTADO");
+    assertThat(cerrada.get("ajuste").get("fechaRespuesta").isNull()).isFalse();
+    assertThat(filas("acuerdo_servicio")).isOne();
+    for (String respuesta : List.of("aceptacion", "rechazo")) {
+      assertThat(codigoDeError(responderAjuste(cliente, id, respuesta, 1)))
+          .isEqualTo("TRANSICION_NO_PERMITIDA");
+    }
+  }
+
+  @Test
+  void noSeCompletaSobreUnAcuerdoOUnCambioQueNoSeVio() {
+    long id = solicitudAceptada();
+    proponerAjuste(navegador, id, ajuste(1, 0, "950.00"));
+    proponerAjuste(cliente, id, ajuste(1, 1, "900.00"));
+
+    // Confirmó descartar C$950, pero lo pendiente ahora es C$900.
+    assertThat(
+            codigoDeError(
+                completar(navegador, id, Map.of("acuerdoVisto", 1, "cambioADescartar", 1))))
+        .isEqualTo("CAMBIO_PENDIENTE");
+    responderAjuste(navegador, id, "aceptacion", 2);
+    for (Map<String, Object> viejo :
+        List.<Map<String, Object>>of(Map.of("acuerdoVisto", 1), Map.of())) {
+      assertThat(codigoDeError(completar(navegador, id, viejo)))
+          .isEqualTo("ACUERDO_DESACTUALIZADO");
+    }
+    assertThat(completar(navegador, id, Map.of("acuerdoVisto", 2)).statusCode()).isEqualTo(200);
+  }
+
+  @Test
+  void siElCambioSeRetiroMientrasConfirmabaSeCompletaIgual() {
+    long id = solicitudAceptada();
+    proponerAjuste(cliente, id, ajuste(1, 0, "700.00"));
+    responderAjuste(cliente, id, "retiro", 1);
+
+    JsonNode cerrada =
+        json(completar(navegador, id, Map.of("acuerdoVisto", 1, "cambioADescartar", 1)));
+
+    assertThat(cerrada.get("estadoActual").asString()).isEqualTo("COMPLETADA");
+    assertThat(cerrada.get("ajuste").get("estado").asString()).isEqualTo("RETIRADO");
+  }
+
+  @Test
+  void cancelarDescartaElCambioPendienteYConservaLoAcordado() {
+    long id = solicitudAceptada();
+    proponerAjuste(navegador, id, ajuste(1, 0, "950.00"));
+
+    JsonNode cancelada = json(cancelarConMotivo(cliente, id, "Me mudé."));
+
+    assertThat(cancelada.get("estadoActual").asString()).isEqualTo("CANCELADA");
+    assertThat(cancelada.get("acuerdo").get("total").asString()).isEqualTo("750.00");
+    assertThat(cancelada.get("ajuste").get("estado").asString()).isEqualTo("DESCARTADO");
+  }
+
+  @Test
+  void unaContratacionSinCondicionesRegistradasSeCompletaComoAntes() {
+    long id = solicitudAceptada();
+    jdbc.execute("TRUNCATE ajuste_acuerdo, acuerdo_servicio");
+
+    assertThat(completar(navegador, id, Map.of()).statusCode()).isEqualTo(200);
+  }
+
+  @Test
   void unTerceroNoVeNiTocaElCambioYSinSesionTampoco() {
     long id = solicitudAceptada();
     proponerAjuste(navegador, id, ajuste(1, 0, "950.00"));

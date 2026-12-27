@@ -221,7 +221,13 @@ public abstract class EscenarioDeSolicitud extends EscenarioDeServicio {
         RUTA_SOLICITUDES + "/" + idSolicitud + "/cancelacion", Map.of("motivo", motivo));
   }
 
+  /** Completa sobre el primer acuerdo y sin cambios pendientes, que es lo habitual. */
   protected HttpResponse<String> completar(NavegadorDePrueba desde, long idSolicitud) {
-    return desde.post(RUTA_SOLICITUDES + "/" + idSolicitud + "/completado", Map.of());
+    return completar(desde, idSolicitud, Map.of("acuerdoVisto", 1));
+  }
+
+  protected HttpResponse<String> completar(
+      NavegadorDePrueba desde, long idSolicitud, Map<String, Object> visto) {
+    return desde.post(RUTA_SOLICITUDES + "/" + idSolicitud + "/completado", visto);
   }
 }

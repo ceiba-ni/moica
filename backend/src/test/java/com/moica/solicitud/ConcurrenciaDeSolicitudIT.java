@@ -766,6 +766,49 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
         .isEqualByComparingTo("950.00");
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  @Timeout(180)
+  void aceptarUnCambioYCompletarNoCierranSobreOtroImporte(boolean aceptaPrimero) throws Exception {
+    contratarYProponer("950.00");
+    Callable<HttpResponse<String>> aceptar =
+        () -> responderAjuste(cliente, idSolicitud, "aceptacion", 1);
+    Callable<HttpResponse<String>> completar =
+        () -> completar(navegador, idSolicitud, Map.of("acuerdoVisto", 1, "cambioADescartar", 1));
+
+    var respuestas =
+        competir(aceptaPrimero ? aceptar : completar, aceptaPrimero ? completar : aceptar);
+
+    assertThat(respuestas.get(0).statusCode()).isEqualTo(200);
+    assertThat(codigoDeError(respuestas.get(1)))
+        .isEqualTo(aceptaPrimero ? "ACUERDO_DESACTUALIZADO" : "TRANSICION_NO_PERMITIDA");
+    assertThat(estadoDelAjuste()).isEqualTo(aceptaPrimero ? "ACEPTADO" : "DESCARTADO");
+    assertThat(acuerdosEnBase()).isEqualTo(aceptaPrimero ? 2 : 1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  @Timeout(180)
+  void aceptarUnCambioYCancelarSeAplicanEnOrden(boolean aceptaPrimero) throws Exception {
+    contratarYProponer("950.00");
+    Callable<HttpResponse<String>> aceptar =
+        () -> responderAjuste(cliente, idSolicitud, "aceptacion", 1);
+    Callable<HttpResponse<String>> cancelar =
+        () -> cancelarConMotivo(navegador, idSolicitud, "Me surgió un imprevisto.");
+
+    var respuestas =
+        competir(aceptaPrimero ? aceptar : cancelar, aceptaPrimero ? cancelar : aceptar);
+
+    assertThat(respuestas.get(0).statusCode()).isEqualTo(200);
+    if (aceptaPrimero) {
+      assertThat(respuestas.get(1).statusCode()).isEqualTo(200);
+    } else {
+      assertThat(codigoDeError(respuestas.get(1))).isEqualTo("TRANSICION_NO_PERMITIDA");
+    }
+    assertThat(estadoDelAjuste()).isEqualTo(aceptaPrimero ? "ACEPTADO" : "DESCARTADO");
+    assertThat(acuerdosEnBase()).isEqualTo(aceptaPrimero ? 2 : 1);
+  }
+
   private void contratarYProponer(String importe) {
     assertThat(aceptar(cliente, idSolicitud, 1).statusCode()).isEqualTo(200);
     assertThat(proponerAjuste(navegador, idSolicitud, ajuste(1, 0, importe)).statusCode())
