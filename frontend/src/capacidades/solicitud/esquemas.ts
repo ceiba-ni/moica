@@ -6,6 +6,7 @@ import {
   unidadEquivalente,
   UNIDADES_DE_PRECIO,
 } from '../../comun/precio';
+import type { PrecioAProponer } from './tipos';
 
 const textoObligatorio = (maximo: number, vacio: string, largo: string) =>
   z.string().trim().min(1, vacio).max(maximo, largo);
@@ -40,18 +41,66 @@ export const esquemaDeContratacion = z.object({
 export type CamposDeContratacion = z.input<typeof esquemaDeContratacion>;
 export type DatosValidadosDeContratacion = z.output<typeof esquemaDeContratacion>;
 
+const camposDelPrecio = {
+  importe: z.string().trim(),
+  unidadPrecio: z.enum(UNIDADES_DE_PRECIO),
+  unidadPersonalizada: z.string(),
+  cantidad: z.string().trim(),
+};
+
+export type CamposDelPrecio = z.input<z.ZodObject<typeof camposDelPrecio>>;
+
+type Fallar = (campo: string, mensaje: string) => void;
+
 /**
- * Una propuesta tal como se escribe y como viaja.
+ * El precio de una oferta o de un cambio, o `null` si algo no se puede leer.
  *
  * El importe y la cantidad se leen del texto, igual que al publicar: `Number` redondearía en
  * silencio y se ofertaría una cifra distinta de la escrita.
  */
+function leerPrecio(campos: CamposDelPrecio, fallar: Fallar): PrecioAProponer | null {
+  const propia = campos.unidadPrecio === 'OTRA';
+  const unidad = campos.unidadPersonalizada.replace(/[\s\p{Z}\p{C}]+/gu, ' ').trim();
+  const importe = leerImporte(campos.importe);
+  const cantidad = campos.cantidad === '' ? null : leerImporte(campos.cantidad);
+
+  if (importe === null) {
+    fallar('importe', 'Escribí un importe mayor que cero, con hasta dos decimales.');
+  }
+  if (campos.cantidad !== '' && (cantidad === null || cantidad > 99_999_999.99)) {
+    fallar('cantidad', 'Escribí una cantidad mayor que cero, con hasta dos decimales.');
+  }
+  if (propia && unidad === '') {
+    fallar('unidadPersonalizada', 'Escribí el nombre de la unidad.');
+  } else if (propia && unidad.length > MAXIMO_DE_UNIDAD) {
+    fallar('unidadPersonalizada', `El nombre no puede pasar de ${MAXIMO_DE_UNIDAD} caracteres.`);
+  } else if (propia && unidadEquivalente(unidad) !== null) {
+    fallar('unidadPersonalizada', 'Esa unidad ya está en la lista: elegila ahí.');
+  }
+  return importe === null
+    ? null
+    : {
+        importe,
+        unidadPrecio: campos.unidadPrecio,
+        unidadPersonalizada: propia ? unidad : null,
+        cantidad: campos.unidadPrecio === 'TRABAJO' ? null : cantidad,
+      };
+}
+
+/** El horario escrito en el campo, como instante. Nicaragua no cambia de hora: siempre UTC-6. */
+function leerHorario(horario: string, fallar: Fallar): string {
+  const fechaServicio = `${horario.slice(0, 16)}:00-06:00`;
+  const instante = new Date(fechaServicio).getTime();
+  if (Number.isNaN(instante) || instante <= Date.now()) {
+    fallar('horario', 'La fecha y la hora deben ser futuras.');
+  }
+  return fechaServicio;
+}
+
+/** Una propuesta tal como se escribe y como viaja. */
 export const esquemaDeOferta = z
   .object({
-    importe: z.string().trim(),
-    unidadPrecio: z.enum(UNIDADES_DE_PRECIO),
-    unidadPersonalizada: z.string(),
-    cantidad: z.string().trim(),
+    ...camposDelPrecio,
     alcance: textoObligatorio(
       3000,
       'Escribí qué incluye el trabajo.',
@@ -60,43 +109,14 @@ export const esquemaDeOferta = z
     horario: z.string().trim().min(1, 'Indicá la fecha y la hora.'),
   })
   .transform((campos, contexto) => {
-    const fallar = (campo: string, message: string) =>
+    const fallar: Fallar = (campo, message) =>
       contexto.addIssue({ code: 'custom', message, path: [campo] });
-    const propia = campos.unidadPrecio === 'OTRA';
-    const unidad = campos.unidadPersonalizada.replace(/[\s\p{Z}\p{C}]+/gu, ' ').trim();
-    const importe = leerImporte(campos.importe);
-    const cantidad = campos.cantidad === '' ? null : leerImporte(campos.cantidad);
-    // Nicaragua no cambia de hora: lo escrito siempre es UTC-6.
-    const fechaServicio = `${campos.horario.slice(0, 16)}:00-06:00`;
-    const instante = new Date(fechaServicio).getTime();
-
-    if (importe === null) {
-      fallar('importe', 'Escribí un importe mayor que cero, con hasta dos decimales.');
-    }
-    if (campos.cantidad !== '' && (cantidad === null || cantidad > 99_999_999.99)) {
-      fallar('cantidad', 'Escribí una cantidad mayor que cero, con hasta dos decimales.');
-    }
-    if (propia && unidad === '') {
-      fallar('unidadPersonalizada', 'Escribí el nombre de la unidad.');
-    } else if (propia && unidad.length > MAXIMO_DE_UNIDAD) {
-      fallar('unidadPersonalizada', `El nombre no puede pasar de ${MAXIMO_DE_UNIDAD} caracteres.`);
-    } else if (propia && unidadEquivalente(unidad) !== null) {
-      fallar('unidadPersonalizada', 'Esa unidad ya está en la lista: elegila ahí.');
-    }
-    if (Number.isNaN(instante) || instante <= Date.now()) {
-      fallar('horario', 'La fecha y la hora deben ser futuras.');
-    }
-    if (contexto.issues.length > 0 || importe === null) {
+    const precio = leerPrecio(campos, fallar);
+    const fechaServicio = leerHorario(campos.horario, fallar);
+    if (contexto.issues.length > 0 || precio === null) {
       return z.NEVER;
     }
-    return {
-      importe,
-      unidadPrecio: campos.unidadPrecio,
-      unidadPersonalizada: propia ? unidad : null,
-      cantidad: campos.unidadPrecio === 'TRABAJO' ? null : cantidad,
-      alcance: campos.alcance,
-      fechaServicio,
-    };
+    return { ...precio, alcance: campos.alcance, fechaServicio };
   });
 
 export type CamposDeOferta = z.input<typeof esquemaDeOferta>;

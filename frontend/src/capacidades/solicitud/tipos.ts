@@ -61,13 +61,16 @@ export interface PeticionContacto {
   fechaRespuesta: string | null;
 }
 
-/** `revisionVista` es la oferta que la persona tenía delante, 0 si no había ninguna. */
-export interface OfertaAProponer {
-  revisionVista: number;
+export interface PrecioAProponer {
   importe: number;
   unidadPrecio: UnidadPrecio;
   unidadPersonalizada: string | null;
   cantidad: number | null;
+}
+
+/** `revisionVista` es la oferta que la persona tenía delante, 0 si no había ninguna. */
+export interface OfertaAProponer extends PrecioAProponer {
+  revisionVista: number;
   alcance: string;
   fechaServicio: string;
 }
