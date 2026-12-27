@@ -82,6 +82,12 @@ Todos los endpoints de negocio viven bajo `/api`, que es lo que reenvia el proxy
 | `POST /api/solicitudes/{id}/rechazo` | El prestador destinatario rechaza la solicitud completa | Sesion plena con cuenta `ACTIVA` |
 | `POST /api/solicitudes/{id}/cancelacion` | Cancela segun actor y estado; motivo si esta `ACEPTADA` | Sesion plena |
 | `POST /api/solicitudes/{id}/completado` | El prestador destinatario marca una aceptada como completada | Sesion plena con cuenta `ACTIVA` |
+| `POST /api/solicitudes/{id}/ajuste` | Propone un cambio sobre el acuerdo vigente, o responde a uno con otro | Sesion plena con cuenta `ACTIVA`; los dos participantes, mientras este `ACEPTADA` |
+| `POST /api/solicitudes/{id}/ajuste/aceptacion` y `.../rechazo` | Responde el ultimo cambio; aceptarlo agrega un acuerdo | Sesion plena con cuenta `ACTIVA`; solo quien no lo propuso |
+| `POST /api/solicitudes/{id}/ajuste/retiro` | Retira el cambio propio sin responder | Sesion plena con cuenta `ACTIVA`; solo quien lo propuso |
+| `GET /api/solicitudes/{id}/constancia` | PDF con lo acordado | Sesion plena, tambien `RESTRINGIDA_TEMPORAL`; solo los dos participantes |
+| `GET /api/constancias/{codigo}` | Si Moica emitio una constancia con ese codigo | Cualquiera |
+| `GET /api/constancias/{codigo}/acuerdo` | El acuerdo de ese codigo, para compararlo con la copia | Sesion plena; solo los dos participantes |
 | `GET /api/solicitudes/{id}/mensajes` | Hilo de mensajes de la solicitud, en orden cronologico | Sesion plena; solo los dos participantes, si se contrato o se autorizo el contacto |
 | `POST /api/solicitudes/{id}/mensajes` | Agrega un mensaje al hilo | Sesion plena con cuenta `ACTIVA`; solo los dos participantes, mientras siga abierta y con el hilo habilitado |
 | `GET /api/solicitudes/{id}/contactos` | Contactos externos del prestador revelados al contratar | Sesion plena; **solo el cliente** participante, y solo si llego a estar `ACEPTADA` |
@@ -686,7 +692,7 @@ No se impide enviar varias solicitudes historicas al mismo servicio.
 | `PENDIENTE` | Cancelar | Cliente solicitante | `CANCELADA` | No |
 | `PENDIENTE` | Revocar la básica del prestador | Moica, dentro de la revocación | `CANCELADA` | Pérdida de la verificación básica |
 | `ACEPTADA` | Cancelar | Cualquiera de los dos | `CANCELADA` | Obligatorio |
-| `ACEPTADA` | Completar | Prestador destinatario con cuenta `ACTIVA` | `COMPLETADA` | No |
+| `ACEPTADA` | Completar | Prestador destinatario con cuenta `ACTIVA`, sobre el acuerdo que vio | `COMPLETADA` | No |
 
 `RECHAZADA`, `CANCELADA` y `COMPLETADA` son definitivos. No se reabren.
 
@@ -700,6 +706,19 @@ Cancelar una `ACEPTADA` sin motivo o con motivo en blanco responde 400
 estado incorrectos responden 409 `TRANSICION_NO_PERMITIDA`. Una cuenta
 restringida que intenta enviar, negociar, contratar, rechazar o completar responde 403
 `CUENTA_RESTRINGIDA` y no escribe historial.
+
+`POST /completado` recibe lo que el prestador tenia delante:
+
+```json
+{ "acuerdoVisto": 1, "cambioADescartar": 2 }
+```
+
+`acuerdoVisto` es el numero del acuerdo que cierra; se omite solo si la solicitud no
+tiene ninguno. `cambioADescartar` es la revision del cambio pendiente que confirmo
+descartar. Si el acuerdo ya es otro responde 409 `ACUERDO_DESACTUALIZADO`, y si hay
+un cambio pendiente que no confirmo, 409 `CAMBIO_PENDIENTE`. En los dos casos la
+solicitud sigue abierta. Completar o cancelar deja `DESCARTADO` el cambio que
+siguiera pendiente, en la misma transaccion.
 
 Crear, contratar y revocar bloquean primero el perfil. Si la contratación gana,
 la solicitud sigue contratada. Si la creación gana, la revocación incluye la
@@ -770,6 +789,94 @@ la respuesta, basta con volver a enviar. Dos aceptaciones simultaneas dejan un
 solo acuerdo; entre una oferta nueva y una aceptacion simultaneas gana la
 primera en bloquear la solicitud y la otra responde 409.
 
+### Cambios sobre un acuerdo
+
+Se llaman `ajuste` en la API y «cambio» en pantalla. Solo existen mientras la
+solicitud esta `ACEPTADA`, no cambian `estadoActual` y no exigen verificacion
+basica. Todas las acciones responden 200 con el detalle actualizado.
+
+`POST /api/solicitudes/{id}/ajuste` con el cuerpo `AjusteAProponer`. Solo viaja lo
+que cambia; lo que falta o llega `null` queda como esta acordado:
+
+| Campo | Obligatorio | Limite |
+|---|---|---|
+| `acuerdoVisto` | Si | El `numero` del acuerdo que la persona tenia delante |
+| `revisionVista` | Si | La ultima propuesta que tenia delante; `0` si no habia |
+| `precio` | No | `importe`, `unidadPrecio`, `unidadPersonalizada` y `cantidad`, con los limites de una oferta |
+| `fechaServicio` | No | Instante futuro con desfase. Si no viaja, se conserva el horario aunque ya haya pasado |
+| `alcance` | No | 3000 caracteres |
+| `motivo` | Si | 500 caracteres |
+
+La respuesta, el detalle y las bandejas llevan `ajuste`: las condiciones completas
+que quedarian, `revision`, `idAutor`, `estado` (`VIGENTE`, `ACEPTADO`, `RECHAZADO`,
+`RETIRADO`, `DESCARTADO`), `motivo`, `total`, `fechaPropuesta` y `fechaRespuesta`.
+Solo existe la ultima revision.
+
+`/ajuste/aceptacion`, `/ajuste/rechazo` y `/ajuste/retiro` reciben
+`{ "revision": n }`, la que la persona vio. Aceptar inserta el acuerdo siguiente con
+las condiciones y el motivo de esa revision; los anteriores no se tocan. `acuerdo` es
+siempre el ultimo aceptado, y el detalle agrega `acuerdosAnteriores`, del primero al
+penultimo. Cada acuerdo lleva `motivo` (`null` en el 1), `nombreCliente` y
+`nombrePrestador`: como se llamaban al aceptarlo, o `null` en los anteriores a `V47`.
+
+| Situacion | HTTP | Codigo |
+|---|---|---|
+| Solicitud inexistente o ajena | 404 | `RECURSO_NO_ENCONTRADO` |
+| Solicitud que no esta `ACEPTADA` | 409 | `TRANSICION_NO_PERMITIDA` |
+| Contratada antes de que se guardaran los acuerdos | 409 | `SIN_ACUERDO_REGISTRADO` |
+| `acuerdoVisto` ya no es el vigente | 409 | `ACUERDO_DESACTUALIZADO` |
+| La revision enviada no es la ultima | 409 | `CAMBIO_DESACTUALIZADO` |
+| No cambia nada, repite lo que rechazaron o lo que ya propuso la otra parte | 409 | `CAMBIO_SIN_DIFERENCIAS` |
+| Volver a proponer antes de la espera configurada, tambien tras retirar | 429 | `CAMBIOS_MUY_SEGUIDOS` |
+| Responder sin que haya un cambio | 409 | `SIN_CAMBIO` |
+| Aceptar o rechazar el cambio propio | 409 | `CAMBIO_PROPIO` |
+| Retirar el cambio de la otra parte | 409 | `CAMBIO_AJENO` |
+| El cambio ya se respondio, o su horario nuevo ya paso | 409 | `CAMBIO_NO_VIGENTE` |
+| Aceptar cuando la otra cuenta no esta `ACTIVA` | 409 | `CONTRAPARTE_NO_DISPONIBLE` |
+| Cuenta propia restringida | 403 | `CUENTA_RESTRINGIDA` |
+
+**Reintentos.** Repetir la misma propuesta o la misma respuesta devuelve el detalle
+sin crear nada. Proponer, responder, cancelar y completar bloquean la solicitud: la
+segunda accion decide sobre lo que dejo la primera.
+
+### Constancia
+
+`GET /api/solicitudes/{id}/constancia` responde `application/pdf` con
+`Content-Disposition: attachment` y el nombre
+`constancia-moica-solicitud-{id}-acuerdo-{numero}.pdf`. Se arma en cada descarga con
+el ultimo acuerdo y el estado de ese momento; no se guarda. Mientras el acuerdo no
+cambie, el codigo es el mismo.
+
+No lleva la direccion, los contactos, el motivo de una cancelacion ni las
+propuestas sin aceptar.
+
+| Situacion | HTTP | Codigo |
+|---|---|---|
+| Solicitud inexistente o ajena | 404 | `RECURSO_NO_ENCONTRADO` |
+| Sin contratar, o contratada antes de `V45` | 409 | `SIN_ACUERDO_REGISTRADO` |
+| Entorno sin `MOICA_URL_PUBLICA` | 503 | `CONSTANCIA_NO_DISPONIBLE` |
+
+El QR abre `{MOICA_URL_PUBLICA}/verificar/{codigo}`. Esa direccion queda impresa:
+la ruta y el dominio no se pueden cambiar sin invalidar lo ya emitido.
+
+`GET /api/constancias/{codigo}` no pide sesion y responde lo mismo a cualquiera:
+
+```json
+{
+  "codigo": "MOI-7K4Q-9XPD-2M3T",
+  "fechaAcuerdo": "2027-01-16T16:52:00Z",
+  "hayUnoPosterior": false
+}
+```
+
+Acepta el codigo sin guiones, sin `MOI` y en minusculas. Tiene doce caracteres
+aleatorios de un alfabeto de 30, asi que no se deduce de otro. No acredita que la
+copia este intacta, ni el pago, ni que el servicio se hiciera.
+
+`GET /api/constancias/{codigo}/acuerdo` devuelve `idSolicitudServicio` y `acuerdo`, el
+de ese codigo aunque despues haya otro. Quien no participa recibe 404
+`CODIGO_DESCONOCIDO`, igual que con un codigo inexistente.
+
 ### Conversar antes de contratar
 
 `POST /api/solicitudes/{id}/contacto`, sin cuerpo, deja una peticion en
@@ -804,12 +911,12 @@ rechazo simultaneos se ordenan, y solo cuenta la oferta confirmada despues.
 
 `GET /api/solicitudes/enviadas` y `GET /api/solicitudes/recibidas` ordenan de
 la mas reciente a la mas antigua. Cada fila lleva `oferta` (o `null`), para comparar
-prestadores sin abrir cada solicitud, y `tieneChat`, que decide si aparece en
-Mensajes.
+prestadores sin abrir cada solicitud; `acuerdo` y `ajuste` (o `null`), para marcar
+un cambio por responder; y `tieneChat`, que decide si aparece en Mensajes.
 
 El detalle agrega `precioVisto` (`null` si no se registro, en las anteriores a
 `V44`), `precioVigente` y `precioCambio`, que solo es verdadero si ambos se
-conocen y difieren; `oferta`, `acuerdo`, `peticionContacto`,
+conocen y difieren; `oferta`, `acuerdo`, `acuerdosAnteriores`, `ajuste`, `peticionContacto`,
 `puedePedirContacto`, `tieneChat` y `admiteMensajes`. También incluye el historial
 cronologico. En los cambios manuales `porRevocacionBasica` es `false` y se
 conservan `idActor` y `nombreActor`. En la cancelación automática ambas partes
@@ -838,17 +945,16 @@ de la seccion siguiente.
 
 ### Puntos de integracion
 
-- **Ajustes posteriores (#145).** El acuerdo 1 se lee de `acuerdo_servicio` por
-  `(id_solicitud_servicio, numero)` y no se modifica. Un ajuste aceptado agrega el
-  numero siguiente. Una contratada anterior a `V45` no tiene acuerdo: `acuerdo` es
-  `null` y no se reconstruye.
-- **Cierre y discrepancias (#146).** Los instantes disponibles son `fechaServicio`,
+- **Cierre y discrepancias (#146).** El cierre se confirma sobre el `numero` del
+  acuerdo que la persona vio, igual que `acuerdoVisto` en `/completado`. La constancia
+  tiene reservado el lugar para sus declaraciones y hoy no imprime nada ahi. Los instantes disponibles son `fechaServicio`,
   `fechaPropuesta` y `fechaAceptacion` del acuerdo, y el historial de la solicitud.
   Un reporte de conducta admite un caso por persona y solicitud, tambien antes de
   contratar. Una discrepancia sobre el trabajo debe registrarse aparte de ese cupo:
   quien ya reporto no puede quedarse sin esa via.
 - **Avisos (#122).** Los hechos que podrian avisarse son oferta nueva, oferta
-  rechazada, contacto pedido, autorizado o rechazado, y contratacion. Hoy no se
+  rechazada, contacto pedido, autorizado o rechazado, contratacion, y cambio de un
+  acuerdo propuesto, aceptado, rechazado, retirado o descartado. Hoy no se
   emite ninguno: cada parte los ve al consultar la solicitud.
 
 ## Chat y contactos de una solicitud
