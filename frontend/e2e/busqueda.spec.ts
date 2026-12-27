@@ -337,6 +337,12 @@ test('al volver no se ve nada retirado, ni mientras carga ni si falla, y la list
   const consulta = '**/api/servicios/busqueda*';
   const relacionadas = page.getByRole('navigation', { name: 'Etiquetas relacionadas' });
   const elegida = page.getByRole('heading', { name: nombres[2], exact: true });
+  // La dirección cambia antes de que se pinte el detalle: hay que llegar a verlo para volver.
+  const abrirDetalle = async () => {
+    await elegida.click();
+    await expect(page).toHaveURL(/\/explorar\/servicios\/\d+/);
+    await expect(tarjetas(page)).toHaveCount(0);
+  };
 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`/explorar?texto=${palabra}&etiqueta=Bodas&orden=RECIENTES`);
@@ -348,8 +354,7 @@ test('al volver no se ve nada retirado, ni mientras carga ni si falla, y la list
   await elegida.scrollIntoViewIfNeeded();
   const lugar = await page.evaluate(() => window.scrollY);
   expect(lugar).toBeGreaterThan(1000);
-  await elegida.click();
-  await expect(page).toHaveURL(/\/explorar\/servicios\/\d+/);
+  await abrirDetalle();
   let responder = () => {};
   const espera = new Promise<void>((resolver) => (responder = resolver));
   await page.route(consulta, async (ruta) => {
@@ -366,8 +371,7 @@ test('al volver no se ve nada retirado, ni mientras carga ni si falla, y la list
   await page.unroute(consulta);
 
   // Volver con un 503, cuando el servicio y la etiqueta sugerida ya no son públicos.
-  await elegida.click();
-  await expect(page).toHaveURL(/\/explorar\/servicios\/\d+/);
+  await abrirDetalle();
   await ejecutarSql(
     `UPDATE servicio_publicado SET estado = 'INACTIVO'
      WHERE nombre IN ('${nombres[2]}', 'Maquillaje ${palabra}');`
