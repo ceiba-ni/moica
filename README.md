@@ -143,7 +143,7 @@ flowchart LR
 * **Monorepo unificado:** Frontend (`frontend/`), backend (`backend/`) y especificaciones (`Docs/`) conviven en el mismo árbol, sincronizando contratos y tipos de forma atómica.
 * **Mismo origen en producción (*Same-Origin*):** Nginx sirve la PWA y enruta `/api/*` hacia el backend en el mismo host. Erradica CORS en producción y habilita cookies de sesión `HttpOnly`, `SameSite=Lax` y `Secure`.
 * **Cloudflare R2 para almacenamiento de objetos:** Sin binarios en PostgreSQL. Dos buckets estrictamente segregados mediante compatibilidad S3: **Público** (imágenes con entrega directa) y **Privado** (expedientes de identidad sin acceso anónimo, servidos exclusivamente mediante URLs temporales prefirmadas de 5 minutos generadas con `S3Presigner`).
-* **Flyway para migraciones versionadas:** 26 scripts SQL versionados (`V10` a `V92`) ejecutados al arranque con validación estricta de Hibernate (`ddl-auto=validate`).
+* **Flyway para migraciones versionadas:** 28 scripts SQL versionados (`V10` a `V92`) ejecutados al arranque con validación estricta de Hibernate (`ddl-auto=validate`).
 * **Docker para construcción y empaquetado:** *Multi-stage builds* reproducibles sobre imágenes base ligeras (Eclipse Temurin JRE 21 y Nginx Alpine).
 
 ---
@@ -192,15 +192,16 @@ moica/
 │       │   ├── catalogo/          # Taxonomía de oficios y división territorial (Managua)
 │       │   ├── chat/              # Mensajería interna e historial por solicitud
 │       │   ├── comun/             # Almacenamiento R2, configuración transversal (perfil prod, reloj, tareas) y errores uniformes
+│       │   ├── constancia/        # Constancia de acuerdo en PDF y comprobación pública de su código
 │       │   ├── demo/              # Seeder explícito de datos ficticios (MOICA_SEED_DEMO_ENABLED)
 │       │   ├── moderacion/        # Casos de disputa, medidas disciplinarias e historial SCD2
 │       │   ├── portafolio/        # Galería de trabajos anteriores del prestador
 │       │   ├── prestador/         # Perfil profesional, cobertura y disponibilidad
 │       │   ├── servicio/          # Publicaciones de servicios y búsqueda pública
-│       │   ├── solicitud/         # Máquina de estados de contratación e historial
+│       │   ├── solicitud/         # Negociación, contratación, acuerdos con sus cambios e historial
 │       │   ├── usuario/           # Cuentas, roles y estados disciplinarios
 │       │   └── verificacion/      # Expedientes documentales y validación de insignias
-│       └── main/resources/db/     # 26 migraciones Flyway versionadas (V10 a V92)
+│       └── main/resources/db/     # 28 migraciones Flyway versionadas (V10 a V92)
 ├── frontend/                      # Cliente PWA con React 19 y TypeScript
 │   ├── Dockerfile                 # Multi-stage build con Nginx Alpine de producción
 │   ├── package.json               # Dependencias npm y scripts de compilación
