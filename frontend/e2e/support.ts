@@ -251,6 +251,26 @@ export async function crearSolicitudPendienteApi(servicio: ServicioE2E) {
   return { cliente, idSolicitud: solicitud.idSolicitudServicio };
 }
 
+/** Deja contratada una solicitud pendiente: el prestador oferta ese importe y el cliente acepta. */
+export async function contratarApi(
+  servicio: ServicioE2E,
+  cliente: CuentaE2E,
+  idSolicitud: number,
+  importe: number
+): Promise<void> {
+  const ruta = `/api/solicitudes/${idSolicitud}`;
+  const pasos = [
+    [servicio, 'oferta', { ...OFERTA_E2E, importe }],
+    [cliente, 'aceptacion', { revision: 1 }],
+  ] as const;
+  for (const [cuenta, paso, cuerpo] of pasos) {
+    const api = await request.newContext({ baseURL });
+    await iniciarSesion(api, cuenta);
+    await mutar(api, 'POST', `${ruta}/${paso}`, cuerpo);
+    await api.dispose();
+  }
+}
+
 export async function seedVerificationRequest(idPrestador: number): Promise<number> {
   const salida = await consultarSql(
     `INSERT INTO solicitud_verificacion_prestador (id_prestador, nivel_solicitado) ` +

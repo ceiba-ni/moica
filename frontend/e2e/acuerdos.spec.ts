@@ -1,0 +1,170 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+
+import {
+  contratarApi,
+  crearPrestadorApi,
+  crearSolicitudPendienteApi,
+  iniciarSesionEnPagina,
+  type CuentaE2E,
+  type ServicioE2E,
+} from './support';
+
+const acuerdoDe = (pagina: Page) => pagina.getByRole('region', { name: 'Acuerdo', exact: true });
+
+async function sinViolaciones(pagina: Page) {
+  const resultado = await new AxeBuilder({ page: pagina })
+    .include('section[aria-labelledby="titulo-acuerdo"]')
+    .analyze();
+  expect(resultado.violations).toEqual([]);
+}
+
+/** Escribe otro importe en el formulario abierto y lo envía. */
+async function enviarImporte(pagina: Page, importe: string, motivo?: string) {
+  const precio = pagina.getByRole('checkbox', { name: /^Precio/ });
+  if (!(await precio.isChecked())) await precio.check();
+  await pagina.getByLabel('Importe en córdobas').fill(importe);
+  if (motivo !== undefined) await pagina.getByLabel('Por qué lo proponés').fill(motivo);
+  await pagina.getByRole('button', { name: 'Enviar la propuesta' }).click();
+}
+
+test.describe('Cambios sobre un acuerdo', () => {
+  let servicio: ServicioE2E;
+
+  test.beforeAll(async () => {
+    servicio = await crearPrestadorApi('cambios');
+  });
+
+  /** Contratada en C$750, con cada parte delante del detalle. */
+  async function contratada(browser: Browser) {
+    const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
+    await contratarApi(servicio, cliente, idSolicitud, 750);
+    const entrar = async (cuenta: CuentaE2E) => {
+      const pagina = await (await browser.newContext()).newPage();
+      await iniciarSesionEnPagina(pagina, cuenta);
+      await pagina.goto(`/solicitudes/${idSolicitud}`);
+      await expect(acuerdoDe(pagina)).toContainText('Acuerdo 1, vigente');
+      return pagina;
+    };
+    return {
+      idSolicitud,
+      clientePage: await entrar(cliente),
+      prestadorPage: await entrar(servicio),
+    };
+  }
+
+  test('de C$750 a C$900 tras una contraoferta: dos acuerdos y una constancia para descargar', async ({
+    browser,
+  }) => {
+    const { clientePage, prestadorPage, idSolicitud } = await contratada(browser);
+
+    await prestadorPage.getByRole('button', { name: 'Proponer un cambio' }).click();
+    await sinViolaciones(prestadorPage);
+    await enviarImporte(prestadorPage, '950', 'Hay que cambiar el cable.');
+    await expect(acuerdoDe(prestadorPage)).toContainText('Propusiste un cambio');
+    await expect(prestadorPage.getByRole('button', { name: 'Aceptar el cambio' })).toHaveCount(0);
+
+    // La otra parte lo encuentra desde su bandeja.
+    await clientePage.goto('/solicitudes');
+    await clientePage.getByRole('link', { name: /Cambio por responder: C\$950/ }).click();
+    await expect(acuerdoDe(clientePage)).toContainText('C$200 más');
+    await expect(acuerdoDe(clientePage)).toContainText('Hay que cambiar el cable.');
+    await sinViolaciones(clientePage);
+    await clientePage.getByRole('button', { name: 'Proponer otra cosa' }).click();
+    await enviarImporte(clientePage, '900');
+    await expect(acuerdoDe(clientePage)).toContainText('Propusiste un cambio');
+
+    await prestadorPage.reload();
+    await prestadorPage.getByRole('button', { name: 'Aceptar el cambio' }).click();
+    await sinViolaciones(prestadorPage);
+    await prestadorPage.getByRole('button', { name: 'Sí, aceptar el cambio' }).click();
+    const acuerdo = acuerdoDe(prestadorPage);
+    await expect(acuerdo).toContainText('Acuerdo 2, vigente');
+    await acuerdo.getByText('Historial del acuerdo (2)').click();
+    await expect(acuerdo).toContainText('Acuerdo 2: C$900 (+C$150)');
+    await expect(acuerdo).toContainText('Acuerdo 1: C$750');
+    // El borrador de C$950 nunca se aceptó: no aparece por ningún lado.
+    await expect(acuerdo).not.toContainText('C$950');
+    await sinViolaciones(prestadorPage);
+
+    const descarga = prestadorPage.waitForEvent('download');
+    await prestadorPage.getByRole('button', { name: 'Descargar constancia' }).click();
+    expect((await descarga).suggestedFilename()).toBe(
+      `constancia-moica-solicitud-${idSolicitud}-acuerdo-2.pdf`
+    );
+    await prestadorPage.context().close();
+    await clientePage.context().close();
+  });
+
+  test('completar con un cambio pendiente: volver lo conserva y confirmar lo descarta', async ({
+    browser,
+  }) => {
+    const { clientePage, prestadorPage } = await contratada(browser);
+    await clientePage.getByRole('button', { name: 'Proponer un cambio' }).click();
+    await enviarImporte(clientePage, '950', 'Quiero sumar otra revisión.');
+    await expect(acuerdoDe(clientePage)).toContainText('Propusiste un cambio');
+
+    await prestadorPage.reload();
+    await prestadorPage.getByRole('button', { name: 'Marcar como completada' }).press('Enter');
+    const descartar = prestadorPage.getByRole('button', {
+      name: 'Descartar cambio y continuar con C$750',
+    });
+    await expect(
+      prestadorPage.getByText(/se descartará la propuesta de C\$950 y seguirá vigente/)
+    ).toBeVisible();
+    await prestadorPage.getByRole('button', { name: 'Volver', exact: true }).press('Enter');
+    await expect(prestadorPage.getByRole('button', { name: 'Aceptar el cambio' })).toBeVisible();
+
+    await prestadorPage.getByRole('button', { name: 'Marcar como completada' }).press('Enter');
+    await descartar.press('Enter');
+    await expect(
+      prestadorPage.locator('header').getByText('Completada', { exact: true })
+    ).toBeVisible();
+    await expect(acuerdoDe(prestadorPage)).toContainText('se descartó el cambio a C$950');
+    await expect(acuerdoDe(prestadorPage)).toContainText('Último total acordadoC$750');
+    await expect(prestadorPage.getByRole('button', { name: 'Proponer un cambio' })).toHaveCount(0);
+    await prestadorPage.context().close();
+    await clientePage.context().close();
+  });
+
+  test('si el cambio se acepta mientras el prestador completa, no se cierra con el importe viejo', async ({
+    browser,
+  }) => {
+    const { clientePage, prestadorPage, idSolicitud } = await contratada(browser);
+    await prestadorPage.getByRole('button', { name: 'Proponer un cambio' }).click();
+    await enviarImporte(prestadorPage, '950', 'Hay que cambiar el cable.');
+    await prestadorPage.getByRole('button', { name: 'Marcar como completada' }).click();
+
+    // El prestador no se entera solo: hasta que responda el cierre, sigue viendo C$750.
+    const detalle = `/api/solicitudes/${idSolicitud}`;
+    const anterior = await (await prestadorPage.request.get(detalle)).text();
+    let respondida = false;
+    await prestadorPage.route(`**${detalle}`, (ruta) =>
+      respondida
+        ? ruta.continue()
+        : ruta.fulfill({ contentType: 'application/json', body: anterior })
+    );
+    await clientePage.reload();
+    await clientePage.getByRole('button', { name: 'Aceptar el cambio' }).click();
+    await clientePage.getByRole('button', { name: 'Sí, aceptar el cambio' }).click();
+    await expect(acuerdoDe(clientePage)).toContainText('Acuerdo 2, vigente');
+
+    const respuesta = prestadorPage.waitForResponse((r) => {
+      const esElCierre = r.url().endsWith('/completado');
+      respondida ||= esElCierre;
+      return esElCierre;
+    });
+    await prestadorPage
+      .getByRole('button', { name: 'Descartar cambio y continuar con C$750' })
+      .press('Enter');
+    expect((await respuesta).status()).toBe(409);
+    const aviso = prestadorPage.getByText(/Algo cambió mientras confirmabas y no se completó/);
+    await expect(aviso).toContainText('El acuerdo vigente es de C$950.');
+    await expect(aviso).toBeFocused();
+    await expect(
+      prestadorPage.locator('header').getByText('Aceptada', { exact: true })
+    ).toBeVisible();
+    await prestadorPage.context().close();
+    await clientePage.context().close();
+  });
+});
