@@ -95,6 +95,10 @@ erDiagram
 
 	}
 
+	AjusteAcuerdo {
+
+	}
+
 	MensajeSolicitud {
 
 	}
@@ -147,6 +151,8 @@ erDiagram
 	SolicitudServicio||--o{AcuerdoServicio:"solicitudAcuerdo"
 	Usuario||--o{AcuerdoServicio:"acuerdoCliente"
 	Usuario||--o{AcuerdoServicio:"acuerdoPrestador"
+	AcuerdoServicio||--o|AjusteAcuerdo:"acuerdoAjuste"
+	Usuario||--o{AjusteAcuerdo:"usuarioAjuste"
 	SolicitudServicio||--o{MensajeSolicitud:"solicitudMensaje"
 	Usuario||--o{MensajeSolicitud:"usuarioMensaje"
 	SolicitudServicio||--o{CalificacionUsuario:"solicitudCalificacion"
@@ -185,6 +191,7 @@ erDiagram
 	OfertaSolicitud:::contratacion
 	PeticionContacto:::contratacion
 	AcuerdoServicio:::contratacion
+	AjusteAcuerdo:::contratacion
 	MensajeSolicitud:::contratacion
 	CalificacionUsuario:::confianza
 	CasoModeracion:::confianza
