@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * Aplica {@code V47} sobre una base desechable que ya tiene acuerdos aceptados.
+ * Aplica {@code V47} y {@code V48} sobre una base desechable que ya tiene acuerdos aceptados.
  *
  * <p>Los acuerdos no admiten {@code UPDATE}: la migración tiene que completarlos sin tocarlos, y
  * dejar sin nombre lo que nunca se guardó.
@@ -55,6 +55,8 @@ class ActualizacionDeAcuerdosIT {
                 "SELECT DISTINCT motivo, nombre_cliente, nombre_prestador FROM acuerdo_servicio"))
         .singleElement()
         .satisfies(fila -> assertThat(fila.values()).allMatch(Objects::isNull));
+
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM ajuste_acuerdo", Integer.class)).isZero();
 
     // Lo que se acepte desde ahora ya no puede quedar sin nombres ni sin código.
     assertThatThrownBy(() -> repetirConNumero(jdbc, "motivo, codigo", "'Cambio', 'MOI-2222-2222'"))

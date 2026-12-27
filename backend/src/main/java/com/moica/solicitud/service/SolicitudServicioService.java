@@ -12,6 +12,7 @@ import com.moica.servicio.dto.ReferenciaDeServicio;
 import com.moica.servicio.entity.EstadoServicio;
 import com.moica.servicio.service.ServicioPublicadoService;
 import com.moica.solicitud.dto.DatosDeAcuerdo;
+import com.moica.solicitud.dto.DatosDeAjuste;
 import com.moica.solicitud.dto.DatosDeCambioEstadoSolicitud;
 import com.moica.solicitud.dto.DatosDeOferta;
 import com.moica.solicitud.dto.DatosDePeticionContacto;
@@ -20,13 +21,14 @@ import com.moica.solicitud.dto.ParticipacionEnSolicitud;
 import com.moica.solicitud.dto.ResumenDeSolicitudServicio;
 import com.moica.solicitud.dto.SolicitudDeCancelacion;
 import com.moica.solicitud.dto.SolicitudDeContratacion;
-import com.moica.solicitud.entity.AcuerdoServicio;
 import com.moica.solicitud.entity.CambioEstadoSolicitud;
 import com.moica.solicitud.entity.EstadoPeticionContacto;
 import com.moica.solicitud.entity.EstadoSolicitud;
 import com.moica.solicitud.entity.OfertaSolicitud;
+import com.moica.solicitud.entity.PartesDelAcuerdo;
 import com.moica.solicitud.entity.SolicitudServicio;
 import com.moica.solicitud.repository.AcuerdoServicioRepository;
+import com.moica.solicitud.repository.AjusteDeAcuerdoRepository;
 import com.moica.solicitud.repository.CambioEstadoSolicitudRepository;
 import com.moica.solicitud.repository.OfertaSolicitudRepository;
 import com.moica.solicitud.repository.PeticionContactoRepository;
@@ -52,8 +54,9 @@ import org.springframework.transaction.annotation.Transactional;
  * recursos propios. Ni los mensajes ni los contactos viajan en estos DTO: viven en su propia
  * superficie autorizada, que atiende la capacidad {@code chat}.
  *
- * <p>Ofertar, autorizar el contacto y contratar viven en {@link NegociacionDeSolicitudService}, que
- * comparte el bloqueo de la fila, el registro de transiciones y el detalle de esta clase.
+ * <p>Ofertar, autorizar el contacto y contratar viven en {@link NegociacionDeSolicitudService}, y
+ * cambiar lo acordado en {@link AjusteDeAcuerdoService}. Los dos comparten el bloqueo de la fila,
+ * el registro de transiciones y el detalle de esta clase.
  */
 @Service
 public class SolicitudServicioService {
@@ -63,6 +66,7 @@ public class SolicitudServicioService {
   private final OfertaSolicitudRepository ofertas;
   private final PeticionContactoRepository peticiones;
   private final AcuerdoServicioRepository acuerdos;
+  private final AjusteDeAcuerdoRepository ajustes;
   private final ServicioPublicadoService servicios;
   private final PerfilPrestadorService perfiles;
   private final CatalogoTerritorialService catalogo;
@@ -74,6 +78,7 @@ public class SolicitudServicioService {
       OfertaSolicitudRepository ofertas,
       PeticionContactoRepository peticiones,
       AcuerdoServicioRepository acuerdos,
+      AjusteDeAcuerdoRepository ajustes,
       ServicioPublicadoService servicios,
       PerfilPrestadorService perfiles,
       CatalogoTerritorialService catalogo,
@@ -83,6 +88,7 @@ public class SolicitudServicioService {
     this.ofertas = ofertas;
     this.peticiones = peticiones;
     this.acuerdos = acuerdos;
+    this.ajustes = ajustes;
     this.servicios = servicios;
     this.perfiles = perfiles;
     this.catalogo = catalogo;
@@ -493,6 +499,10 @@ public class SolicitudServicioService {
                             ? null
                             : usuarios.obtener(cambio.getIdActor()).nombreCompleto()))
             .toList();
+    List<DatosDeAcuerdo> acordados =
+        acuerdos.findByIdSolicitudServicioOrderByNumeroAsc(idSolicitud).stream()
+            .map(DatosDeAcuerdo::de)
+            .toList();
     ParticipacionEnSolicitud participacion = participacionDe(solicitud);
     DatosDePrecio precioVisto =
         solicitud.getPrecioVisto() == null ? null : DatosDePrecio.de(solicitud.getPrecioVisto());
@@ -517,10 +527,9 @@ public class SolicitudServicioService {
         DatosDePrecio.de(servicio.precio()),
         precioVisto != null && !precioVisto.describe(servicio.precio()),
         ofertas.findById(idSolicitud).map(DatosDeOferta::de).orElse(null),
-        acuerdos
-            .findByIdSolicitudServicioAndNumero(idSolicitud, AcuerdoServicio.PRIMERO)
-            .map(DatosDeAcuerdo::de)
-            .orElse(null),
+        acordados.isEmpty() ? null : acordados.getLast(),
+        acordados.isEmpty() ? List.of() : acordados.subList(0, acordados.size() - 1),
+        ajustes.findById(idSolicitud).map(DatosDeAjuste::de).orElse(null),
         peticiones
             .findFirstByIdSolicitudServicioOrderByIdPeticionContactoDesc(idSolicitud)
             .map(DatosDePeticionContacto::de)
@@ -558,6 +567,15 @@ public class SolicitudServicioService {
                                 > rechazada.getRevisionAlResponder())
                     .isPresent())
         .orElse(true);
+  }
+
+  /** Las dos personas con el nombre que tienen ahora, que es el que conserva el acuerdo. */
+  PartesDelAcuerdo partesDe(Long idCliente, Long idPrestador) {
+    return new PartesDelAcuerdo(
+        idCliente,
+        usuarios.obtener(idCliente).nombreCompleto(),
+        idPrestador,
+        prestadorDe(idPrestador).nombrePublico());
   }
 
   /** La última revisión de la oferta, 0 si nadie ofertó. */

@@ -167,6 +167,29 @@ public abstract class EscenarioDeSolicitud extends EscenarioDeServicio {
     return aceptar(cliente, idSolicitud, 1);
   }
 
+  /** Un cambio que solo toca el precio. Cada prueba agrega o quita lo que le importa. */
+  protected Map<String, Object> ajuste(int acuerdoVisto, int revisionVista, String importe) {
+    Map<String, Object> cuerpo = new HashMap<>();
+    cuerpo.put("acuerdoVisto", acuerdoVisto);
+    cuerpo.put("revisionVista", revisionVista);
+    cuerpo.put("precio", Map.of("importe", new BigDecimal(importe), "unidadPrecio", "TRABAJO"));
+    cuerpo.put("motivo", "El cable está quemado y hay que cambiarlo.");
+    return cuerpo;
+  }
+
+  protected HttpResponse<String> proponerAjuste(
+      NavegadorDePrueba desde, long idSolicitud, Map<String, Object> ajuste) {
+    return desde.post(RUTA_SOLICITUDES + "/" + idSolicitud + "/ajuste", ajuste);
+  }
+
+  /** {@code respuesta} es aceptacion, rechazo o retiro. */
+  protected HttpResponse<String> responderAjuste(
+      NavegadorDePrueba desde, long idSolicitud, String respuesta, int revision) {
+    return desde.post(
+        RUTA_SOLICITUDES + "/" + idSolicitud + "/ajuste/" + respuesta,
+        Map.of("revision", revision));
+  }
+
   protected HttpResponse<String> pedirContacto(NavegadorDePrueba desde, long idSolicitud) {
     return desde.post(RUTA_SOLICITUDES + "/" + idSolicitud + "/contacto", Map.of());
   }

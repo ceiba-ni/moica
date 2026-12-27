@@ -22,7 +22,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Aplica {@code V24} y de {@code V44} a {@code V47} fuera de orden sobre una base desechable con
+ * Aplica {@code V24} y de {@code V44} a {@code V48} fuera de orden sobre una base desechable con
  * solicitudes en todos los estados, mensajes, un reporte, contactos y guardados.
  *
  * <p>Solo se apartan esas: cualquier otra migración presente, venga de donde venga, queda aplicada
@@ -33,7 +33,8 @@ import tools.jackson.databind.ObjectMapper;
  */
 class ActualizacionDeNegociacionIT {
 
-  private static final List<String> PROPIAS = List.of("V24__", "V44__", "V45__", "V46__", "V47__");
+  private static final List<String> PROPIAS =
+      List.of("V24__", "V44__", "V45__", "V46__", "V47__", "V48__");
   private static final String CLAVE = "Moica2026$segura";
 
   @Test
@@ -171,7 +172,7 @@ class ActualizacionDeNegociacionIT {
       assertThat(
               jdbc.queryForObject(
                   "SELECT count(*) FROM flyway_schema_history WHERE version IN"
-                      + " ('24', '44', '45', '46', '47') AND success",
+                      + " ('24', '44', '45', '46', '47', '48') AND success",
                   Integer.class))
           .isEqualTo(PROPIAS.size());
       assertThat(instantanea(jdbc)).isEqualTo(antes);
@@ -195,7 +196,8 @@ class ActualizacionDeNegociacionIT {
             jdbc.queryForObject(
                 "SELECT (SELECT count(*) FROM oferta_solicitud)"
                     + " + (SELECT count(*) FROM peticion_contacto)"
-                    + " + (SELECT count(*) FROM acuerdo_servicio)",
+                    + " + (SELECT count(*) FROM acuerdo_servicio)"
+                    + " + (SELECT count(*) FROM ajuste_acuerdo)",
                 Integer.class))
         .isZero();
   }
@@ -270,9 +272,10 @@ class ActualizacionDeNegociacionIT {
       boolean tieneChat,
       boolean admiteMensajes) {
     JsonNode detalle = mapeador.readTree(desde.get(ruta).body());
-    for (String dato : List.of("precioVisto", "oferta", "acuerdo", "peticionContacto")) {
+    for (String dato : List.of("precioVisto", "oferta", "acuerdo", "ajuste", "peticionContacto")) {
       assertThat(detalle.get(dato).isNull()).as("%s de %s", dato, ruta).isTrue();
     }
+    assertThat(detalle.get("acuerdosAnteriores")).isEmpty();
     assertThat(detalle.get("precioCambio").asBoolean()).isFalse();
     assertThat(detalle.get("tieneChat").asBoolean()).isEqualTo(tieneChat);
     assertThat(detalle.get("admiteMensajes").asBoolean()).isEqualTo(admiteMensajes);

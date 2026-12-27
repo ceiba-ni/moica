@@ -11,6 +11,7 @@ import java.time.OffsetDateTime;
 /**
  * Un acuerdo aceptado, completo: no hace falta la oferta ni el anuncio para reconstruirlo.
  *
+ * @param revisionAceptada la revisión de la oferta en el primero; la del cambio en los siguientes
  * @param nombreCliente cómo se llamaba la cuenta al aceptar; nulo si no se registró
  * @param nombrePrestador el nombre público de ese momento; nulo si no se registró
  * @param motivo por qué cambió el acuerdo anterior; nulo en el primero

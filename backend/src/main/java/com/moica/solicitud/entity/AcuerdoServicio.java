@@ -91,6 +91,29 @@ public class AcuerdoServicio {
     return acuerdo;
   }
 
+  /**
+   * El acuerdo que sigue a este cuando la contraparte acepta un cambio.
+   *
+   * <p>El servicio es el que se contrató, aunque el anuncio haya cambiado de nombre.
+   */
+  public AcuerdoServicio siguiente(
+      AjusteDeAcuerdo ajuste, PartesDelAcuerdo partes, Long idAceptante, OffsetDateTime instante) {
+    AcuerdoServicio acuerdo = new AcuerdoServicio();
+    acuerdo.idSolicitudServicio = idSolicitudServicio;
+    acuerdo.numero = numero + 1;
+    acuerdo.partes = partes;
+    acuerdo.idAutor = ajuste.getIdAutor();
+    acuerdo.idAceptante = idAceptante;
+    acuerdo.revisionAceptada = ajuste.getRevision();
+    acuerdo.nombreServicio = nombreServicio;
+    acuerdo.condiciones = ajuste.getCondiciones();
+    acuerdo.motivo = ajuste.getMotivo();
+    acuerdo.codigo = CodigoDeConstancia.nuevo();
+    acuerdo.fechaPropuesta = ajuste.getFechaPropuesta();
+    acuerdo.fechaAceptacion = instante;
+    return acuerdo;
+  }
+
   public Long getIdAcuerdoServicio() {
     return idAcuerdoServicio;
   }

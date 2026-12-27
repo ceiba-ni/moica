@@ -698,6 +698,84 @@ class ConcurrenciaDeSolicitudIT extends EscenarioDeSolicitud {
     return creacion.get();
   }
 
+  @Test
+  @Timeout(180)
+  void aceptarElMismoCambioDesdeDosPestanasAgregaUnSoloAcuerdo() throws Exception {
+    contratarYProponer("950.00");
+    NavegadorDePrueba otraSesion = abrirNavegador();
+    iniciarSesion(otraSesion, CORREO_CLIENTE, CLAVE);
+
+    var respuestas =
+        competir(
+            () -> responderAjuste(cliente, idSolicitud, "aceptacion", 1),
+            () -> responderAjuste(otraSesion, idSolicitud, "aceptacion", 1));
+
+    assertThat(respuestas).allMatch(respuesta -> respuesta.statusCode() == 200);
+    assertThat(json(respuestas.get(1))).isEqualTo(json(respuestas.get(0)));
+    assertThat(acuerdosEnBase()).isEqualTo(2);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  @Timeout(180)
+  void aceptarYRetirarUnCambioDejanUnSoloDesenlace(boolean aceptaPrimero) throws Exception {
+    contratarYProponer("950.00");
+    Callable<HttpResponse<String>> aceptar =
+        () -> responderAjuste(cliente, idSolicitud, "aceptacion", 1);
+    Callable<HttpResponse<String>> retirar =
+        () -> responderAjuste(navegador, idSolicitud, "retiro", 1);
+
+    var respuestas = competir(aceptaPrimero ? aceptar : retirar, aceptaPrimero ? retirar : aceptar);
+
+    assertThat(respuestas.get(0).statusCode()).isEqualTo(200);
+    assertThat(codigoDeError(respuestas.get(1))).isEqualTo("CAMBIO_NO_VIGENTE");
+    assertThat(acuerdosEnBase()).isEqualTo(aceptaPrimero ? 2 : 1);
+    assertThat(estadoDelAjuste()).isEqualTo(aceptaPrimero ? "ACEPTADO" : "RETIRADO");
+  }
+
+  @Test
+  @Timeout(180)
+  void quienAceptaMientrasLlegaUnaContraofertaPropiaNoAceptaOtraCifra() throws Exception {
+    contratarYProponer("950.00");
+    NavegadorDePrueba otraSesion = abrirNavegador();
+    iniciarSesion(otraSesion, CORREO_CLIENTE, CLAVE);
+
+    var respuestas =
+        competir(
+            () -> proponerAjuste(otraSesion, idSolicitud, ajuste(1, 1, "900.00")),
+            () -> responderAjuste(cliente, idSolicitud, "aceptacion", 1));
+
+    assertThat(respuestas.get(0).statusCode()).isEqualTo(200);
+    assertThat(codigoDeError(respuestas.get(1))).isEqualTo("CAMBIO_DESACTUALIZADO");
+    assertThat(acuerdosEnBase()).isOne();
+  }
+
+  @Test
+  @Timeout(180)
+  void dosCambiosPropuestosALaVezNoSeTapan() throws Exception {
+    assertThat(aceptar(cliente, idSolicitud, 1).statusCode()).isEqualTo(200);
+
+    var respuestas =
+        competir(
+            () -> proponerAjuste(navegador, idSolicitud, ajuste(1, 0, "950.00")),
+            () -> proponerAjuste(cliente, idSolicitud, ajuste(1, 0, "700.00")));
+
+    assertThat(respuestas.get(0).statusCode()).isEqualTo(200);
+    assertThat(codigoDeError(respuestas.get(1))).isEqualTo("CAMBIO_DESACTUALIZADO");
+    assertThat(jdbc.queryForObject("SELECT importe FROM ajuste_acuerdo", BigDecimal.class))
+        .isEqualByComparingTo("950.00");
+  }
+
+  private void contratarYProponer(String importe) {
+    assertThat(aceptar(cliente, idSolicitud, 1).statusCode()).isEqualTo(200);
+    assertThat(proponerAjuste(navegador, idSolicitud, ajuste(1, 0, importe)).statusCode())
+        .isEqualTo(200);
+  }
+
+  private String estadoDelAjuste() {
+    return jdbc.queryForObject("SELECT estado FROM ajuste_acuerdo", String.class);
+  }
+
   private int solicitudesEnBase() {
     return Objects.requireNonNull(
         jdbc.queryForObject("SELECT count(*) FROM solicitud_servicio", Integer.class));
