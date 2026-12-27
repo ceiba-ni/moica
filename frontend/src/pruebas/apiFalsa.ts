@@ -715,6 +715,8 @@ function resumenDeSolicitudBase() {
     fechaCreacion: detalle.fechaCreacion,
     tieneChat: detalle.tieneChat,
     oferta: detalle.oferta,
+    acuerdo: detalle.acuerdo,
+    ajuste: detalle.ajuste,
   };
 }
 

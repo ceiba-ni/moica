@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from '../../../App';
 import {
+  acuerdoDeEjemplo,
+  ajusteDeEjemplo,
   catalogoDeEjemplo,
   cuerpoDeError,
   instalarApiFalsa,
@@ -60,6 +62,34 @@ describe('Mis solicitudes', () => {
     renderizarConProveedores(<App />, '/solicitudes');
 
     expect((await screen.findAllByText('Cargando solicitudes…')).length).toBeGreaterThan(0);
+  });
+
+  it('marca los cambios de un acuerdo: los que le tocan y los que esperan a la otra parte', async () => {
+    const contratada = (idSolicitudServicio: number, idAutor: number) =>
+      resumenDeSolicitudDeEjemplo({
+        idSolicitudServicio,
+        estadoActual: 'ACEPTADA',
+        acuerdo: acuerdoDeEjemplo(),
+        ajuste: ajusteDeEjemplo({ idAutor }),
+      });
+    api.responder('GET /api/auth/sesion', {
+      estado: 200,
+      cuerpo: sesionDeEjemplo({ idUsuario: 2 }),
+    });
+    api.responder('GET /api/solicitudes/enviadas', {
+      estado: 200,
+      cuerpo: [contratada(21, 1), contratada(22, 2)],
+    });
+    api.responder('GET /api/solicitudes/recibidas', { estado: 200, cuerpo: [] });
+
+    renderizarConProveedores(<App />, '/solicitudes');
+
+    expect(
+      await screen.findByRole('link', { name: /Acordado: C\$750.*Cambio por responder: C\$950/ })
+    ).toHaveAttribute('href', '/solicitudes/21');
+    expect(
+      screen.getByRole('link', { name: /Acordado: C\$750.*Tu cambio, sin respuesta: C\$950/ })
+    ).toHaveAttribute('href', '/solicitudes/22');
   });
 
   it('lista enviadas y recibidas y abre el detalle', async () => {

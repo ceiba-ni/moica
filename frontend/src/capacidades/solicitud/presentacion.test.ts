@@ -13,7 +13,7 @@ import {
   nombreDeContraparte,
   resumenDeOferta,
 } from './presentacion';
-import { ofertaDeEjemplo } from '../../pruebas/apiFalsa';
+import { acuerdoDeEjemplo, ofertaDeEjemplo } from '../../pruebas/apiFalsa';
 import type { ResumenDeSolicitudServicio } from './tipos';
 
 function resumen(cambios: Partial<ResumenDeSolicitudServicio> = {}): ResumenDeSolicitudServicio {
@@ -32,6 +32,8 @@ function resumen(cambios: Partial<ResumenDeSolicitudServicio> = {}): ResumenDeSo
     fechaCreacion: '2026-08-29T10:00:00-06:00',
     tieneChat: true,
     oferta: null,
+    acuerdo: null,
+    ajuste: null,
     ...cambios,
   };
 }
@@ -153,9 +155,12 @@ describe('presentación de una oferta', () => {
   });
 
   it('una contratada resume lo acordado y una histórica no inventa nada', () => {
-    expect(
-      resumenDeOferta(resumen({ oferta: ofertaDeEjemplo({ estado: 'ACEPTADA' }) }), 2)
-    ).toMatch(/^Acordado: C\$750/);
+    const cambiada = resumen({
+      oferta: ofertaDeEjemplo({ estado: 'ACEPTADA' }),
+      acuerdo: acuerdoDeEjemplo({ numero: 2, importe: 900, total: '900.00' }),
+    });
+    // Rige el último acuerdo, no la oferta con la que se contrató.
+    expect(resumenDeOferta(cambiada, 2)).toMatch(/^Acordado: C\$900/);
     expect(resumenDeOferta(resumen(), 2)).toBeNull();
   });
 });

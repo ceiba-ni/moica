@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { acuerdoDeEjemplo } from '../../pruebas/apiFalsa';
+import { acuerdoDeEjemplo, ajusteDeEjemplo } from '../../pruebas/apiFalsa';
 import {
   cambiaAlcance,
   cambiaHorario,
@@ -9,9 +9,11 @@ import {
   desgloseDe,
   diferenciaDe,
   firmasDe,
+  marcaDeCambio,
   montoDe,
   nombreDelCambio,
   nombreDelMonto,
+  tieneCambioPorResponder,
 } from './acuerdos';
 
 const total = (importe: number) =>
@@ -91,6 +93,32 @@ describe('cómo se lee un acuerdo', () => {
     expect(cambiaAlcance(base, { ...base, alcance: 'Otra cosa' })).toBe(true);
     expect(cambiaPrecio(base, { ...base })).toBe(false);
     expect(cambiaPrecio(base, { ...base, cantidad: 2 })).toBe(true);
+  });
+
+  it('marca un cambio pendiente según a quién le toca responder', () => {
+    const conAjuste = (cambios: Parameters<typeof ajusteDeEjemplo>[0]) => ({
+      acuerdo: acuerdoDeEjemplo(),
+      ajuste: ajusteDeEjemplo(cambios),
+    });
+    const soloHorario = conAjuste({
+      importe: 750,
+      total: '750.00',
+      fechaServicio: '2099-02-01T15:00:00Z',
+    });
+    const marcas = (solicitud: ReturnType<typeof conAjuste>) =>
+      [1, 2].map((idUsuario) => marcaDeCambio(solicitud, idUsuario));
+
+    expect(marcas(conAjuste({}))).toEqual([
+      'Tu cambio, sin respuesta: C$950',
+      'Cambio por responder: C$950',
+    ]);
+    expect(marcas(soloHorario)).toEqual([
+      'Tu cambio de horario, sin respuesta',
+      'Cambio de horario por responder',
+    ]);
+    expect(marcas(conAjuste({ estado: 'RECHAZADO' }))).toEqual([null, null]);
+    expect([1, 2].map((id) => tieneCambioPorResponder(soloHorario, id))).toEqual([false, true]);
+    expect(tieneCambioPorResponder(conAjuste({ estado: 'RETIRADO' }), 2)).toBe(false);
   });
 
   it('nombra a cada parte como se llamaba al aceptar, y si no se guardó, como hoy', () => {

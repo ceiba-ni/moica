@@ -45,6 +45,32 @@ export function cambioPendiente(solicitud: { ajuste: Ajuste | null }): Ajuste | 
   return solicitud.ajuste?.estado === 'VIGENTE' ? solicitud.ajuste : null;
 }
 
+/** Si hay un cambio que le toca responder a esta persona. */
+export function tieneCambioPorResponder(
+  solicitud: { ajuste: Ajuste | null },
+  idUsuario: number | undefined
+): boolean {
+  const pendiente = cambioPendiente(solicitud);
+  return pendiente !== null && pendiente.idAutor !== idUsuario;
+}
+
+/** La marca de una solicitud con un cambio pendiente, para verla sin abrirla. */
+export function marcaDeCambio(
+  { acuerdo, ajuste }: Pick<DatosDeSolicitudServicio, 'acuerdo' | 'ajuste'>,
+  idUsuario: number | undefined
+): string | null {
+  const pendiente = cambioPendiente({ ajuste });
+  if (pendiente === null || acuerdo === null) {
+    return null;
+  }
+  const deQue =
+    !cambiaPrecio(acuerdo, pendiente) && cambiaHorario(acuerdo, pendiente) ? ' de horario' : '';
+  const monto = cambiaPrecio(acuerdo, pendiente) ? `: ${montoDe(pendiente)}` : '';
+  return pendiente.idAutor === idUsuario
+    ? `Tu cambio${deQue}, sin respuesta${monto}`
+    : `Cambio${deQue} por responder${monto}`;
+}
+
 /** «el cambio a C$950», para nombrar una propuesta dentro de una frase. */
 export function nombreDelCambio(
   vigente: CondicionesDeServicio,

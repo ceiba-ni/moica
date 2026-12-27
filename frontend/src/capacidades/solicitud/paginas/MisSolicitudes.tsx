@@ -8,7 +8,9 @@ import secciones from '../../../comun/estilos/secciones.module.css';
 import { useSesionActual } from '../../auth';
 import { usePerfilPrestador } from '../../prestador';
 import PildoraDeEstado from '../componentes/PildoraDeEstado';
+import Sello from '../componentes/Sello';
 import { useSolicitudesEnviadas, useSolicitudesRecibidas } from '../hooks/useSolicitudes';
+import { marcaDeCambio, tieneCambioPorResponder } from '../acuerdos';
 import { fechaVisible, resumenDeOferta } from '../presentacion';
 import { rutaDeSolicitud } from '../rutas';
 import type { ResumenDeSolicitudServicio } from '../tipos';
@@ -205,6 +207,7 @@ function Bandeja({
                 <div className={propios.metaDeTarjeta}>
                   <p>{contraparte(item)}</p>
                   <p className={propios.ofertaEnBandeja}>{resumenDeOferta(item, idUsuario)}</p>
+                  <MarcaDeCambio solicitud={item} idUsuario={idUsuario} />
                   <p className={propios.filaDeUbicacion}>
                     <span className={propios.iconoDeMeta} aria-hidden="true">
                       <IconoPin />
@@ -222,5 +225,25 @@ function Bandeja({
         </ul>
       ) : null}
     </section>
+  );
+}
+
+function MarcaDeCambio({
+  solicitud,
+  idUsuario,
+}: {
+  solicitud: ResumenDeSolicitudServicio;
+  idUsuario: number | undefined;
+}) {
+  const marca = marcaDeCambio(solicitud, idUsuario);
+  if (marca === null) {
+    return null;
+  }
+  return (
+    <p>
+      <Sello tono={tieneCambioPorResponder(solicitud, idUsuario) ? 'porResponder' : 'enEspera'}>
+        {marca}
+      </Sello>
+    </p>
   );
 }

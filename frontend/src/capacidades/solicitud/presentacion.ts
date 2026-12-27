@@ -112,32 +112,35 @@ export function esperaTuRespuesta(
   );
 }
 
-/** Una línea para comparar propuestas en la bandeja, o `null` si no hay nada que decir. */
+/** Una línea con lo acordado o lo ofertado para la bandeja, o `null` si no hay nada que decir. */
 export function resumenDeOferta(
   solicitud: ResumenDeSolicitudServicio,
   idUsuario: number | undefined
 ): string | null {
-  const { oferta, estadoActual } = solicitud;
-  if (oferta === null) {
-    return estadoActual === 'PENDIENTE' ? 'Sin oferta todavía' : null;
-  }
-  const total =
-    oferta.total !== null && oferta.cantidad !== null
-      ? ` (total ${importeVisible(oferta.total)})`
-      : '';
-  const texto = `${precioDeCondiciones(oferta)}${total}, ${horarioVisible(oferta.fechaServicio)}`;
-  if (oferta.estado === 'ACEPTADA') {
-    return `Acordado: ${texto}`;
+  const { oferta, acuerdo, estadoActual } = solicitud;
+  if (acuerdo !== null) {
+    return `Acordado: ${enUnaLinea(acuerdo)}`;
   }
   if (estadoActual !== 'PENDIENTE') {
     return null;
   }
+  if (oferta === null) {
+    return 'Sin oferta todavía';
+  }
   if (oferta.estado === 'RECHAZADA') {
-    return `Oferta rechazada: ${texto}`;
+    return `Oferta rechazada: ${enUnaLinea(oferta)}`;
   }
   return oferta.idAutor === idUsuario
-    ? `Tu oferta, sin respuesta: ${texto}`
-    : `Oferta por responder: ${texto}`;
+    ? `Tu oferta, sin respuesta: ${enUnaLinea(oferta)}`
+    : `Oferta por responder: ${enUnaLinea(oferta)}`;
+}
+
+function enUnaLinea(condiciones: CondicionesDeServicio): string {
+  const total =
+    condiciones.total !== null && condiciones.cantidad !== null
+      ? ` (total ${importeVisible(condiciones.total)})`
+      : '';
+  return `${precioDeCondiciones(condiciones)}${total}, ${horarioVisible(condiciones.fechaServicio)}`;
 }
 
 /**

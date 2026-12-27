@@ -135,6 +135,10 @@ export interface ResumenDeSolicitudServicio {
   /** Si hay hilo que leer: lo decide el backend. */
   tieneChat: boolean;
   oferta: Oferta | null;
+  /** El que rige. Nulo sin contratar y en lo contratado antes de que existieran los acuerdos. */
+  acuerdo: Acuerdo | null;
+  /** Nulo si después de contratar nadie propuso un cambio. */
+  ajuste: Ajuste | null;
 }
 
 export interface DatosDeSolicitudServicio extends ResumenDeSolicitudServicio {
@@ -146,12 +150,8 @@ export interface DatosDeSolicitudServicio extends ResumenDeSolicitudServicio {
   precioVisto: PrecioPublicado | null;
   precioVigente: PrecioPublicado;
   precioCambio: boolean;
-  /** Nulo sin contratar y en lo contratado antes de que existieran los acuerdos. */
-  acuerdo: Acuerdo | null;
   /** Los que rigieron antes, del primero al último. */
   acuerdosAnteriores: Acuerdo[];
-  /** Nulo si después de contratar nadie propuso un cambio. */
-  ajuste: Ajuste | null;
   peticionContacto: PeticionContacto | null;
   puedePedirContacto: boolean;
   admiteMensajes: boolean;
