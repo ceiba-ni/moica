@@ -156,6 +156,7 @@ flowchart LR
 | | Jakarta Validation · Spring Data JPA · Flyway 11 | Validación declarativa de DTOs, persistencia relacional ORM y migraciones versionadas. |
 | | Spring Security · JJWT 0.13.0 · BCrypt | Cadena de filtros de seguridad, tokens HMAC-SHA256 y hashing de contraseñas. |
 | | java-otp 0.4.0 · commons-codec | Implementación nativa de RFC 6238 (TOTP) sobre `javax.crypto` y codificación Base32. |
+| | OpenPDF 3.0.6 · qrcodegen 1.8.0 | Constancia de acuerdo en PDF, con su código QR vectorial. |
 | | AWS SDK for Java v2 2.46.7 (`s3`, `apache5-client`) | Integración con Cloudflare R2 y generación de URLs firmadas (`S3Presigner`). |
 | **Frontend** | React 19.2 · TypeScript 6.0 · Vite 8.2 | SPA reactiva con tipado estático riguroso y empaquetado de alto rendimiento. |
 | | vite-plugin-pwa 1.3 (Workbox) | Soporte de Progressive Web App instalable y precarga de activos estáticos. |
