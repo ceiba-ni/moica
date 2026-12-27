@@ -1,0 +1,120 @@
+package com.moica.servicio.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/**
+ * Qué conceptos salen de lo escrito. La entrada ya viene normalizada por la base, que se prueba en
+ * {@code BusquedaPorRelevanciaIT}.
+ */
+class ConceptosDeBusquedaTest {
+
+  private static final Map<String, String> EQUIVALENCIAS =
+      Map.of(
+          "boda", "bodas",
+          "vw", "volkswagen",
+          "js", "javascript",
+          "java script", "javascript",
+          "c #", "c#",
+          "c sharp", "c#",
+          "quince años", "quinceaños",
+          "aires acondicionados", "aire acondicionado",
+          "limpieza postobra", "limpieza post obra");
+
+  @Test
+  void separaConceptosEIgnoraConectoresYPalabrasGenericas() {
+    assertThat(cumplidos("mecanico toyota a domicilio", "mecanico")).containsExactly(0);
+    assertThat(conceptos("mecanico toyota a domicilio")).hasSize(3);
+    assertThat(conceptos("maquillaje para bodas")).hasSize(2);
+    assertThat(conceptos("necesito un servicio de plomeria")).hasSize(1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", " ", "a", "para la", "de el con", "#", "+ #"})
+  void sinNadaConcretoNoHayConceptos(String palabras) {
+    assertThat(conceptos(palabras)).isEmpty();
+  }
+
+  @Test
+  void unaPalabraGenericaCuentaSiEsLoUnicoEscrito() {
+    assertThat(conceptos("servicios")).hasSize(1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"bodas bodas", "boda bodas", "vw volkswagen", "javascript js"})
+  void repetirUnConceptoNoLoExigeDosVeces(String palabras) {
+    assertThat(conceptos(palabras)).hasSize(1);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "mecanico,mecanica",
+    "mecanica,mecanicos",
+    "plomero,plomeras",
+    "boda,bodas",
+    "trajes,traje",
+    "pared,paredes",
+    "paredes,pared",
+    "luces,luz",
+    "luz,luces",
+    "uña,uñas",
+    "vw,volkswagen",
+    "javascript,java script",
+    "java script,js",
+    "c sharp,c#",
+    "c #,c#",
+    "quince años,quinceaños",
+    "limpieza post obra,limpieza postobra",
+  })
+  void cumplenLasFormasDeLaMismaPalabraYSusEquivalentes(String escrito, String texto) {
+    assertThat(cumplidos(escrito, texto)).hasSameSizeAs(conceptos(escrito));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "java,javascript",
+    "javascript,java",
+    "java script,java",
+    "c,c#",
+    "c,c++",
+    "c#,c",
+    "c++,c",
+    "c sharp,c",
+    "js,node.js",
+    "node.js,nodexjs",
+    "c++,ccc",
+    "puerto,puerta",
+    "modo,moda",
+    "ana,anaquel",
+    "plomero,fontaneria",
+  })
+  void noCumplenPalabrasDistintasAunqueSeParezcan(String escrito, String texto) {
+    assertThat(cumplidos(escrito, texto)).isEmpty();
+  }
+
+  @Test
+  void unaEquivalenciaDeVariasPalabrasAdmiteCumplirSoloUna() {
+    assertThat(conceptos("aire acondicionado")).hasSize(2);
+    assertThat(cumplidos("aire acondicionado", "bomba de aire")).containsExactly(0);
+  }
+
+  private static List<String> conceptos(String palabras) {
+    return ConceptosDeBusqueda.patrones(palabras, EQUIVALENCIAS);
+  }
+
+  /** Las posiciones de los conceptos que cumple un texto. La sintaxis usada es común con Java. */
+  private static List<Integer> cumplidos(String escrito, String texto) {
+    List<String> patrones = conceptos(escrito);
+    return java.util.stream.IntStream.range(0, patrones.size())
+        .filter(i -> Pattern.compile(patrones.get(i)).matcher(" " + texto + " ").find())
+        .boxed()
+        .toList();
+  }
+}
