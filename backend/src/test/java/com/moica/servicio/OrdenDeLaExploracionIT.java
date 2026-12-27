@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
@@ -109,7 +110,7 @@ class OrdenDeLaExploracionIT extends EscenarioDeBusqueda {
   private List<String> ordenCon(String peso) {
     return busquedas
         .pagina(
-            new Criterios("", List.of(), null, null, null, List.of(), null),
+            new Criterios("", List.of(), null, null, null, Set.of(), null),
             "CALIFICACION",
             new BigDecimal(peso),
             0,
