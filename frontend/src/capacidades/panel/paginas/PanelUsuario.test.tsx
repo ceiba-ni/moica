@@ -1,9 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from '../../../App';
 import {
+  acuerdoDeEjemplo,
+  ajusteDeEjemplo,
   cuerpoDeError,
   instalarApiFalsa,
   perfilDeEjemplo,
@@ -49,6 +51,22 @@ describe('Panel de usuario', () => {
       cuerpo: sesionDeEjemplo({ idUsuario }),
     });
     return renderizarConProveedores(<App />, '/panel');
+  }
+
+  /** Verificado y con un servicio publicado: el perfil no agrega tareas propias. */
+  function conPerfilAlDia() {
+    api.responder('GET /api/prestador/perfil', {
+      estado: 200,
+      cuerpo: perfilDeEjemplo({ nivelVerificacion: 'VERIFICADO_BASICO' }),
+    });
+    api.responder('GET /api/prestador/servicios', {
+      estado: 200,
+      cuerpo: [servicioPropioDeEjemplo({ estado: 'ACTIVO' })],
+    });
+    api.responder('GET /api/prestadores/1', {
+      estado: 200,
+      cuerpo: perfilPublicoDeEjemplo(reputacionVaciaDeEjemplo()),
+    });
   }
 
   function sinPerfil() {
@@ -256,20 +274,52 @@ describe('Panel de usuario', () => {
     ).toHaveAttribute('href', '/prestador/servicios/nuevo');
   });
 
+  it('pide responder los cambios de acuerdos, reciba o haya enviado la solicitud', async () => {
+    conPerfilAlDia();
+    const conCambio = (idSolicitudServicio: number, idAutor: number) =>
+      resumenDeSolicitudDeEjemplo({
+        idSolicitudServicio,
+        estadoActual: 'ACEPTADA',
+        acuerdo: acuerdoDeEjemplo(),
+        ajuste: ajusteDeEjemplo({ idAutor }),
+      });
+    // La 31 la propuso esta misma cuenta (1): espera a la otra persona, no es una tarea suya.
+    api.responder('GET /api/solicitudes/recibidas', {
+      estado: 200,
+      cuerpo: [conCambio(30, 2), conCambio(31, 1)],
+    });
+    const { cliente } = abrirComo();
+
+    expect(
+      await screen.findByRole('link', { name: 'Tienes 1 cambio de un acuerdo por responder' })
+    ).toHaveAttribute('href', '/solicitudes/30');
+
+    api.responder('GET /api/solicitudes/enviadas', { estado: 200, cuerpo: [conCambio(32, 2)] });
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+    expect(
+      await screen.findByRole('link', { name: 'Tienes 2 cambios de acuerdos por responder' })
+    ).toHaveAttribute('href', '/solicitudes');
+  });
+
+  it('si no se pudieron leer las enviadas, tampoco dice «Vas al día»', async () => {
+    conPerfilAlDia();
+    api.responder('GET /api/solicitudes/enviadas', {
+      estado: 500,
+      cuerpo: cuerpoDeError(500, 'ERROR_INTERNO', 'Algo falló en Moica.'),
+    });
+    abrirComo();
+
+    expect(
+      await screen.findByText('No pudimos comprobar si tienes solicitudes pendientes.', {
+        exact: false,
+      })
+    ).toBeVisible();
+    expect(screen.queryByText('No tienes tareas pendientes. Vas al día.')).not.toBeInTheDocument();
+  });
+
   it('avisa del fallo de las solicitudes en vez de mostrar cero ni «Vas al día»', async () => {
     const persona = userEvent.setup();
-    api.responder('GET /api/prestador/perfil', {
-      estado: 200,
-      cuerpo: perfilDeEjemplo({ nivelVerificacion: 'VERIFICADO_BASICO' }),
-    });
-    api.responder('GET /api/prestador/servicios', {
-      estado: 200,
-      cuerpo: [servicioPropioDeEjemplo({ estado: 'ACTIVO' })],
-    });
-    api.responder('GET /api/prestadores/1', {
-      estado: 200,
-      cuerpo: perfilPublicoDeEjemplo(reputacionVaciaDeEjemplo()),
-    });
+    conPerfilAlDia();
     api.responder('GET /api/solicitudes/recibidas', {
       estado: 500,
       cuerpo: cuerpoDeError(500, 'ERROR_INTERNO', 'Algo falló en Moica.'),

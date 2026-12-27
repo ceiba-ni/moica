@@ -1,4 +1,5 @@
 import { nombreDeContraparte } from '../solicitud/presentacion';
+import { rutaDeSolicitud } from '../solicitud/rutas';
 import type { EstadoSolicitud, ResumenDeSolicitudServicio } from '../solicitud/tipos';
 
 export const LIMITE_DE_ACTIVIDAD = 4;
@@ -28,6 +29,8 @@ export type TareaPendiente = {
  */
 export function tareasProximas(entrada: {
   pendientesRecibidas: number;
+  /** Solicitudes contratadas en las que le toca responder un cambio, sea cliente o prestador. */
+  cambiosPorResponder: number[];
   perfil: { nivelVerificacion: string } | null | undefined;
   cantidadDeServicios: number;
   serviciosConsultados: boolean;
@@ -46,6 +49,18 @@ export function tareasProximas(entrada: {
           ? 'Tienes 1 solicitud pendiente de respuesta'
           : `Tienes ${n} solicitudes pendientes de respuesta`,
       destino: entrada.destinoSolicitudes,
+    });
+  }
+
+  const [primero, ...otros] = entrada.cambiosPorResponder;
+  if (primero !== undefined) {
+    tareas.push({
+      id: 'cambios',
+      texto:
+        otros.length === 0
+          ? 'Tienes 1 cambio de un acuerdo por responder'
+          : `Tienes ${otros.length + 1} cambios de acuerdos por responder`,
+      destino: otros.length === 0 ? rutaDeSolicitud(primero) : entrada.destinoSolicitudes,
     });
   }
 
