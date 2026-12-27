@@ -542,20 +542,23 @@ todo es completo. `sinTotalComparable` cuenta lo que dejo fuera `precioMaximo` p
 ser un total. `orden` es el que se aplico.
 
 **Conceptos.** «mecanico Toyota a domicilio» son tres. Se comparan palabras enteras,
-sin mayusculas ni tildes: «Java» no encuentra «JavaScript», y C#, C++ y Node.js son una
-palabra cada uno. Valen el singular, el plural, el genero de las palabras de siete
+sin mayusculas ni tildes. Un nombre tecnico conocido es una sola palabra aunque se escriba en dos
+partes: «Java» no encuentra «JavaScript» ni «Java Script», «C» no encuentra «C#», «C ++» ni
+«C Sharp», y «JavaScript» no encuentra «Node JS». Valen el singular, el plural, el genero de las palabras de siete
 letras o mas («mecanico» y «Mecanica») y las equivalencias de etiquetas. No hay otros
 sinonimos ni correccion de errores de escritura. Los conectores no cuentan; «busco»,
 «necesito», «ocupo», «quiero» y «servicio» tampoco, salvo que sean lo unico escrito.
-Repetir una palabra no cambia nada. Si solo hay conectores no hay resultados.
+Repetir una palabra o su equivalente no cambia los resultados ni su orden, tampoco en el
+nivel 1: «frenos frenos» busca lo mismo que «frenos». Si solo hay conectores no hay resultados.
 
 **Niveles.** Cada servicio aparece una vez, en el primero que cumpla:
 
-1. Lo escrito, tal cual, esta en el nombre.
+1. Lo escrito, sin las repeticiones, esta seguido y en el mismo orden en el nombre.
 2. Todos los conceptos estan en el nombre, la clasificacion o las etiquetas.
-3. Todos estan, contando la descripcion.
+3. Todos estan, y al menos uno solo en la descripcion. Pueden estar todos solo ahi: es
+   una coincidencia completa.
 4. Solo una parte, con al menos un concepto fuera de la descripcion. Son los
-   parciales. Coincidir solo con la descripcion no alcanza.
+   parciales. Una parte que solo esta en la descripcion no es un resultado.
 
 **Puntos.** Dentro de un nivel, `RELEVANCIA` compara cuantos conceptos cumple, despues
 sus puntos, despues el nombre y por ultimo el identificador mas nuevo. Cada concepto
@@ -586,14 +589,17 @@ ni se pierde entre paginas mientras el catalogo no cambie.
 - `PRECIO_ASC` y `PRECIO_DESC` separan, siempre en este orden, `FIJO` por `TRABAJO`;
   `DESDE` por `TRABAJO`; las demas unidades, una por una y con lo fijo antes que lo
   minimo; las `REFERENCIA`, y `A_CONVENIR`. Solo se comparan importes dentro de cada
-  grupo; entre referencias no se compara el importe.
+  grupo; entre referencias no se compara el importe. Dos unidades propias son la misma si
+  solo cambian las mayusculas, las tildes o los espacios; los signos cuentan, y «1/2 kg» y
+  «1-2 kg» son grupos distintos.
 
 **Etiquetas relacionadas.** Con `etiqueta`, hasta cinco para reemplazarla, en el orden
 elegido por Moica (`V93`). Solo salen del vocabulario de Moica y solo si hoy darian algun
 resultado con los demas filtros. No agregan servicios a la busqueda.
 
 En la pantalla, `/explorar` usa los mismos nombres de parametros. Cambiar el texto, un
-filtro o el orden vuelve a la primera pagina.
+filtro o el orden vuelve a la primera pagina. Al volver del detalle se pregunta otra vez:
+mientras se espera, o si falla, no se muestra ningun resultado ni sugerencia anterior.
 
 #### Listado completo
 
