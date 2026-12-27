@@ -33,6 +33,7 @@ export {
   RUTA_SEGURIDAD,
   RUTA_VERIFICACION_SEGUNDO_FACTOR,
   rutaDeInicioSesion,
+  volverDespuesDeEntrar,
 } from './rutas';
 export type {
   AvisoDeCuenta,

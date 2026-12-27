@@ -1,10 +1,14 @@
 import { Fragment, useState, type ReactNode } from 'react';
-import { Navigate } from 'react-router';
+import { Navigate, useLocation } from 'react-router';
 
 import { Boton } from '../../../comun/componentes/ui';
 import { ErrorDeApi } from '../api';
 import { useSesionActual } from '../hooks/useSesionActual';
-import { RUTA_VERIFICACION_SEGUNDO_FACTOR, rutaDeInicioSesion } from '../rutas';
+import {
+  destinoDespuesDeEntrar,
+  RUTA_VERIFICACION_SEGUNDO_FACTOR,
+  rutaDeInicioSesion,
+} from '../rutas';
 import estilos from '../../../comun/estilos/formulario.module.css';
 
 /**
@@ -47,6 +51,7 @@ export default function RutaProtegida({ children }: { children: ReactNode }) {
  */
 export function RutaDeVerificacion({ children }: { children: ReactNode }) {
   const sesion = useSesionActual();
+  const { state } = useLocation();
   const desaparecio = useSesionDesaparecida(sesion.data);
 
   if (sesion.isPending) {
@@ -62,7 +67,7 @@ export function RutaDeVerificacion({ children }: { children: ReactNode }) {
   }
 
   if (!sesion.data.sesion.pendienteDeSegundoFactor) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={destinoDespuesDeEntrar(state)} replace />;
   }
 
   return <>{children}</>;

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import {
   cerrarSesion,
@@ -12,6 +12,7 @@ import {
 import { fijarSesion, olvidarDatosPrivados, olvidarSesion } from '../cacheDeSesion';
 import { ABRE_SESION } from '../clienteDeConsultas';
 import {
+  destinoDespuesDeEntrar,
   MOTIVO_CUENTA_CREADA,
   RUTA_VERIFICACION_SEGUNDO_FACTOR,
   rutaDeInicioSesion,
@@ -49,6 +50,7 @@ export function useRegistro() {
 export function useInicioSesion() {
   const cliente = useQueryClient();
   const navegar = useNavigate();
+  const { state } = useLocation();
 
   return useMutation({
     mutationFn: iniciarSesion,
@@ -59,7 +61,11 @@ export function useInicioSesion() {
       // oportunidad de comprobarlo.
       olvidarDatosPrivados(cliente);
       fijarSesion(cliente, sesion);
-      navegar(sesion.sesion.pendienteDeSegundoFactor ? RUTA_VERIFICACION_SEGUNDO_FACTOR : '/');
+      if (sesion.sesion.pendienteDeSegundoFactor) {
+        navegar(RUTA_VERIFICACION_SEGUNDO_FACTOR, { state });
+      } else {
+        navegar(destinoDespuesDeEntrar(state));
+      }
     },
   });
 }

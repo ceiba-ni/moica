@@ -34,3 +34,23 @@ export function rutaDeInicioSesion(motivo?: string): string {
     ? RUTA_INICIO_SESION
     : `${RUTA_INICIO_SESION}?${PARAMETRO_MOTIVO}=${motivo}`;
 }
+
+/**
+ * El estado con el que se enlaza a iniciar sesión desde una pantalla a la que hay que volver.
+ *
+ * Va en el estado de la navegación y no en la dirección: ese solo lo escribe Moica, así que un
+ * enlace ajeno no puede elegir a dónde se llega después de entrar.
+ */
+export function volverDespuesDeEntrar(ruta: string): { volverA: string } {
+  return { volverA: ruta };
+}
+
+/** A dónde ir al terminar de entrar: a la pantalla que lo pidió o al inicio. */
+export function destinoDespuesDeEntrar(estado: unknown): string {
+  return typeof estado === 'object' &&
+    estado !== null &&
+    'volverA' in estado &&
+    typeof estado.volverA === 'string'
+    ? estado.volverA
+    : '/';
+}

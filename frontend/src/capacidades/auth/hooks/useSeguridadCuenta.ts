@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import {
   cambiarClave,
@@ -10,7 +10,7 @@ import {
   verificarSegundoFactorDeLaSesion,
 } from '../api';
 import { CLAVE_DE_SESION, fijarSesion, olvidarSesion } from '../cacheDeSesion';
-import { MOTIVO_CREDENCIALES_CAMBIADAS } from '../rutas';
+import { destinoDespuesDeEntrar, MOTIVO_CREDENCIALES_CAMBIADAS } from '../rutas';
 
 /**
  * Las operaciones de la sección de seguridad de la cuenta.
@@ -84,12 +84,13 @@ export function useDesactivacionDeSegundoFactor() {
 export function useVerificacionDeSesion() {
   const cliente = useQueryClient();
   const navegar = useNavigate();
+  const { state } = useLocation();
 
   return useMutation({
     mutationFn: verificarSegundoFactorDeLaSesion,
     onSuccess: (sesion) => {
       fijarSesion(cliente, sesion);
-      navegar('/');
+      navegar(destinoDespuesDeEntrar(state));
     },
     onError: (error) => {
       // Si la sesión provisional muere mientras se verifica, no tiene sentido
