@@ -336,6 +336,8 @@ describe('Cambios sobre un acuerdo', () => {
     await persona.click(screen.getByRole('checkbox', { name: /^Qué incluye/ }));
     await persona.click(boton('Enviar la propuesta'));
     expect(await screen.findByText(/es igual al acuerdo vigente\. Cambiá algo\./)).toBeVisible();
+    await persona.type(screen.getByLabelText('Qué incluye'), ' ');
+    expect(screen.queryByText(/es igual al acuerdo vigente/)).not.toBeInTheDocument();
 
     await persona.click(screen.getByRole('checkbox', { name: /^Horario/ }));
     const horario = screen.getByLabelText('Fecha y hora nuevas');
@@ -401,10 +403,32 @@ describe('Cambios sobre un acuerdo', () => {
     expect(screen.getByLabelText('Por qué lo proponés')).toHaveValue('Falta algo.');
 
     await persona.click(boton('Ya lo revisé, quiero proponer igual'));
+    expect(screen.getByRole('heading', { name: 'Proponer un cambio' })).toHaveFocus();
     api.responder(AJUSTE, detalle());
     await persona.click(boton('Enviar la propuesta'));
     await waitFor(() => expect(api.ultima(AJUSTE)).toBeDefined());
     expect(api.ultima(AJUSTE)?.cuerpo).toMatchObject({ acuerdoVisto: 1, revisionVista: 1 });
+  });
+
+  it('después de revisar lo nuevo no vuelve el error que ya no vale', async () => {
+    const persona = userEvent.setup();
+    await abrirComo(ID_CLIENTE);
+    await persona.click(boton('Proponer un cambio'));
+    await persona.click(screen.getByRole('checkbox', { name: /^Qué incluye/ }));
+    await persona.type(screen.getByLabelText('Qué incluye'), ' Y el tubo.');
+    await persona.type(screen.getByLabelText('Por qué lo proponés'), 'Falta algo.');
+    api.responder(AJUSTE, {
+      estado: 409,
+      cuerpo: cuerpoDeError(409, 'CAMBIO_DESACTUALIZADO', 'La propuesta ya no es la misma.'),
+    });
+    api.responder(DETALLE, detalle({ ajuste: ajusteDeEjemplo({ revision: 1 }) }));
+    await persona.click(boton('Enviar la propuesta'));
+
+    await persona.click(
+      await screen.findByRole('button', { name: 'Ya lo revisé, quiero proponer igual' })
+    );
+    expect(screen.queryByText('La propuesta ya no es la misma.')).not.toBeInTheDocument();
+    expect(boton('Enviar la propuesta')).toBeEnabled();
   });
 
   it('si falla una actualización, no se pierde lo escrito', async () => {

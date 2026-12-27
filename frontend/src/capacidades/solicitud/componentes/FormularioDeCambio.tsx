@@ -28,6 +28,7 @@ export default function FormularioDeCambio({
   ocupada,
   fallo,
   alEnviar,
+  alRevisar,
   alCancelar,
 }: {
   vigente: Acuerdo;
@@ -40,6 +41,8 @@ export default function FormularioDeCambio({
   ocupada: boolean;
   fallo: Error | null;
   alEnviar: (cambio: AjusteAProponer) => void;
+  /** Ya vio lo que cambió mientras escribía: lo que falló antes dejó de valer. */
+  alRevisar: () => void;
   alCancelar: () => void;
 }) {
   const id = useId();
@@ -64,7 +67,7 @@ export default function FormularioDeCambio({
     // El foco va al primer campo con error de la pantalla, no al primero que se registró.
     shouldFocusError: false,
   });
-  const { handleSubmit, setError, formState } = formulario;
+  const { handleSubmit, setError, clearErrors, formState } = formulario;
   const { submitCount } = formState;
 
   useEffect(() => titulo.current?.focus(), []);
@@ -84,12 +87,20 @@ export default function FormularioDeCambio({
     }
   }, [fallo, setError]);
 
+  function revisar() {
+    alRevisar();
+    setVisto(actual);
+    titulo.current?.focus();
+  }
+
   return (
     <FormProvider {...formulario}>
       <form
         className={estilosDeAcuerdo.formulario}
         aria-labelledby={`${id}-titulo`}
         ref={form}
+        // «Es igual al acuerdo vigente» habla de todo el formulario: vale hasta que se toca algo.
+        onChange={() => clearErrors('cambiaPrecio')}
         onSubmit={(evento) =>
           void handleSubmit((propuesta) => {
             if (!cambio && !ocupada) {
@@ -117,11 +128,7 @@ export default function FormularioDeCambio({
               Algo cambió mientras escribías. {comoEstaAhora(vigente, pendiente)} Lo que escribiste
               sigue aquí.
             </p>
-            <button
-              className={estilos.enlaceDeTexto}
-              type="button"
-              onClick={() => setVisto(actual)}
-            >
+            <button className={estilos.enlaceDeTexto} type="button" onClick={revisar}>
               Ya lo revisé, quiero proponer igual
             </button>
           </div>

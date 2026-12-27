@@ -74,7 +74,6 @@ function QueCambia({ vigente, enCurso }: { vigente: CondicionesDeServicio; enCur
   const id = useId();
   const {
     register,
-    clearErrors,
     formState: { errors },
   } = useFormContext<CamposDeCambio>();
   const error = errors.cambiaPrecio?.message;
@@ -96,7 +95,7 @@ function QueCambia({ vigente, enCurso }: { vigente: CondicionesDeServicio; enCur
             type="checkbox"
             disabled={enCurso}
             aria-invalid={campo === 'cambiaPrecio' && error !== undefined}
-            {...register(campo, { onChange: () => clearErrors('cambiaPrecio') })}
+            {...register(campo)}
           />
           <span>
             <strong>{nombre}</strong>

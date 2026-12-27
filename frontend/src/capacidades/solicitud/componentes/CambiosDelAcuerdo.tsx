@@ -165,6 +165,7 @@ export default function CambiosDelAcuerdo({
           ocupada={orden.ocupada}
           fallo={orden.error}
           alEnviar={(cambio) => ejecutar(() => proponerAjuste(id, cambio))}
+          alRevisar={orden.reset}
           alCancelar={cerrar}
         />
       ) : (
