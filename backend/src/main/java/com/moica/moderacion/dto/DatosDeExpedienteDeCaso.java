@@ -1,5 +1,6 @@
 package com.moica.moderacion.dto;
 
+import com.moica.calificacion.dto.ComentarioEnModeracion;
 import com.moica.servicio.dto.DatosDeImagenDeServicio;
 import com.moica.solicitud.dto.DatosDeSolicitudServicio;
 import com.moica.usuario.entity.EstadoCuenta;
@@ -25,6 +26,9 @@ import java.util.List;
  * @param puedeResolver si la sesión que consulta es la responsable y, por tanto, puede iniciar la
  *     revisión o cerrar el caso; la interfaz lo usa para no ofrecer una acción que el backend
  *     rechazaría
+ * @param solicitud nula en un caso nacido de un comentario publicado: para decidir sobre lo que ya
+ *     lee cualquiera no hace falta abrir el trato privado del que salió
+ * @param comentario el comentario reportado con su autoría; nulo en los demás casos
  * @param imagenesDelServicio vacía si el servicio contratado no tiene imágenes
  * @param etiquetasDelServicio las que el servicio muestra <b>ahora</b>, no una copia del momento
  *     del reporte. Solo lectura: corregirlas o retirarlas le toca al propietario desde su edición
@@ -41,6 +45,7 @@ public record DatosDeExpedienteDeCaso(
     String descripcion,
     String resolucionActual,
     DatosDeSolicitudServicio solicitud,
+    ComentarioEnModeracion comentario,
     List<DatosDeImagenDeServicio> imagenesDelServicio,
     List<String> etiquetasDelServicio,
     List<DatosDeVersionDeCaso> historial,

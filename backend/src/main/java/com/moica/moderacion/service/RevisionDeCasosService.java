@@ -1,6 +1,7 @@
 package com.moica.moderacion.service;
 
 import com.moica.auth.seguridad.UsuarioAutenticado;
+import com.moica.calificacion.service.ComentariosPublicosService;
 import com.moica.chat.dto.DatosDeMensajeSolicitud;
 import com.moica.chat.service.HiloDeSolicitudService;
 import com.moica.comun.error.ErrorDeAplicacion;
@@ -82,6 +83,7 @@ public class RevisionDeCasosService {
   private final SolicitudServicioService solicitudes;
   private final HiloDeSolicitudService hilos;
   private final ServicioPublicadoService servicios;
+  private final ComentariosPublicosService comentarios;
   private final AdministradorService administradores;
   private final UsuarioService usuarios;
   private final CatalogoDeMedidasService catalogo;
@@ -94,6 +96,7 @@ public class RevisionDeCasosService {
       SolicitudServicioService solicitudes,
       HiloDeSolicitudService hilos,
       ServicioPublicadoService servicios,
+      ComentariosPublicosService comentarios,
       AdministradorService administradores,
       UsuarioService usuarios,
       CatalogoDeMedidasService catalogo,
@@ -104,6 +107,7 @@ public class RevisionDeCasosService {
     this.solicitudes = solicitudes;
     this.hilos = hilos;
     this.servicios = servicios;
+    this.comentarios = comentarios;
     this.administradores = administradores;
     this.usuarios = usuarios;
     this.catalogo = catalogo;
@@ -136,7 +140,10 @@ public class RevisionDeCasosService {
                     filtro, sujeto.idUsuario())
             : casos.findByEstadoActualInOrderByFechaAperturaAscIdCasoModeracionAsc(filtro);
 
-    return encontrados.stream().map(this::resumir).toList();
+    return encontrados.stream()
+        .filter(caso -> !involucraA(caso, sujeto.idUsuario()))
+        .map(this::resumir)
+        .toList();
   }
 
   /**
@@ -149,7 +156,9 @@ public class RevisionDeCasosService {
   @Transactional(readOnly = true)
   public DatosDeExpedienteDeCaso consultarExpediente(UsuarioAutenticado sujeto, Long idCaso) {
     GuardiasDeCaso.exigirPermisoAdministrativo(sujeto);
-    return describir(buscar(idCaso), sujeto);
+    CasoModeracion caso = buscar(idCaso);
+    exigirQueNoLeInvolucre(caso, sujeto);
+    return describir(caso, sujeto);
   }
 
   /**
@@ -167,7 +176,14 @@ public class RevisionDeCasosService {
   @Transactional(readOnly = true)
   public List<DatosDeMensajeSolicitud> consultarMensajes(UsuarioAutenticado sujeto, Long idCaso) {
     GuardiasDeCaso.exigirPermisoAdministrativo(sujeto);
-    return hilos.mensajesParaModeracion(buscar(idCaso).getIdSolicitudServicio());
+    CasoModeracion caso = buscar(idCaso);
+    if (caso.getIdCalificacionUsuario() != null) {
+      throw new ErrorDeAplicacion(
+          HttpStatus.CONFLICT,
+          "CASO_SIN_CONVERSACION",
+          "Este caso es sobre un comentario publicado y no da acceso a mensajes privados.");
+    }
+    return hilos.mensajesParaModeracion(caso.getIdSolicitudServicio());
   }
 
   /**
@@ -196,6 +212,13 @@ public class RevisionDeCasosService {
     }
 
     CasoModeracion caso = bloquear(idCaso);
+    exigirQueNoLeInvolucre(caso, sujeto);
+    if (involucraA(caso, idAdministrador)) {
+      throw new ErrorDeAplicacion(
+          HttpStatus.BAD_REQUEST,
+          "ADMINISTRADOR_NO_VALIDO",
+          "Esa persona es parte de este caso y no puede llevarlo.");
+    }
     // Un caso cerrado ya tiene decisión vigente: cambiarle el responsable haría
     // que la resolución dejara de decir quién la firmó. Para volver a tocarlo
     // hay que reabrirlo, y eso exige una apelación aceptada.
@@ -319,8 +342,9 @@ public class RevisionDeCasosService {
 
   /** El expediente de un caso ya cargado y con los permisos ya comprobados. */
   private DatosDeExpedienteDeCaso describir(CasoModeracion caso, UsuarioAutenticado sujeto) {
+    boolean sobreComentario = caso.getIdCalificacionUsuario() != null;
     DatosDeSolicitudServicio solicitud =
-        solicitudes.detalleParaModeracion(caso.getIdSolicitudServicio());
+        sobreComentario ? null : solicitudes.detalleParaModeracion(caso.getIdSolicitudServicio());
 
     List<HistorialCaso> historia =
         historial.findByIdCasoModeracionOrderByNumeroVersionAsc(caso.getIdCasoModeracion());
@@ -341,8 +365,13 @@ public class RevisionDeCasosService {
         caso.getDescripcion(),
         caso.getResolucionActual(),
         solicitud,
-        servicios.describirImagenesDe(solicitud.idServicioPublicado()),
-        servicios.describirEtiquetasDe(solicitud.idServicioPublicado()),
+        sobreComentario ? comentarios.paraModeracion(caso.getIdCalificacionUsuario()) : null,
+        sobreComentario
+            ? List.of()
+            : servicios.describirImagenesDe(solicitud.idServicioPublicado()),
+        sobreComentario
+            ? List.of()
+            : servicios.describirEtiquetasDe(solicitud.idServicioPublicado()),
         versiones,
         esResponsable(caso, sujeto),
         usuarios.obtener(caso.getIdReportado()).estadoCuenta(),
@@ -402,6 +431,28 @@ public class RevisionDeCasosService {
    */
   private String nombreDeCuenta(Long idUsuario) {
     return idUsuario == null ? null : usuarios.obtener(idUsuario).nombreCompleto();
+  }
+
+  /**
+   * Si el caso es sobre un comentario y esa cuenta lo escribió, lo recibió o lo reportó.
+   *
+   * <p>El expediente dice quién escribió un comentario anónimo. Una persona administradora que
+   * además es el prestador comentado se enteraría por ahí, así que sus propios casos los lleva
+   * otra. Como tampoco se le pueden asignar, no llega a ninguna acción que exija ser responsable.
+   */
+  private boolean involucraA(CasoModeracion caso, Long idUsuario) {
+    return caso.getIdCalificacionUsuario() != null
+        && (caso.getIdReportante().equals(idUsuario)
+            || comentarios.paraModeracion(caso.getIdCalificacionUsuario()).involucraA(idUsuario));
+  }
+
+  private void exigirQueNoLeInvolucre(CasoModeracion caso, UsuarioAutenticado sujeto) {
+    if (involucraA(caso, sujeto.idUsuario())) {
+      throw new ErrorDeAplicacion(
+          HttpStatus.FORBIDDEN,
+          "CASO_PROPIO",
+          "Eres parte de este caso, así que lo tiene que llevar otra persona administradora.");
+    }
   }
 
   private static boolean esResponsable(CasoModeracion caso, UsuarioAutenticado sujeto) {

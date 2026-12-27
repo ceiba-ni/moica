@@ -2,6 +2,7 @@ package com.moica.calificacion.controller;
 
 import com.moica.auth.seguridad.UsuarioAutenticado;
 import com.moica.calificacion.dto.CalificacionAEmitir;
+import com.moica.calificacion.dto.CambioDeVisibilidad;
 import com.moica.calificacion.dto.DatosDeCalificacion;
 import com.moica.calificacion.dto.EstadoDeCalificacion;
 import com.moica.calificacion.dto.ReputacionPorRol;
@@ -13,6 +14,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,8 +27,8 @@ import org.springframework.web.bind.annotation.RestController;
  * de una solicitud propia. La reputación pública del prestador no vive aquí; viaja en las
  * superficies de descubrimiento que ya la muestran.
  *
- * <p>Solo hay consultar y crear. No existe {@code PUT}, {@code PATCH} ni {@code DELETE}: en el MVP
- * una calificación no se edita ni se borra.
+ * <p>Una calificación se consulta y se crea; no se edita ni se borra. Lo único que su autor puede
+ * cambiar después es quién lee el comentario.
  */
 @RestController
 @RequestMapping("/api/solicitudes/{idSolicitudServicio}")
@@ -53,6 +55,15 @@ public class CalificacionDeSolicitudController {
       @Valid @RequestBody CalificacionAEmitir pedido) {
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(calificaciones.calificar(sujeto, idSolicitudServicio, pedido));
+  }
+
+  /** Decide quién puede leer el comentario propio. Las estrellas y el texto no cambian. */
+  @PutMapping("/calificacion/visibilidad")
+  public DatosDeCalificacion cambiarVisibilidad(
+      @AuthenticationPrincipal UsuarioAutenticado sujeto,
+      @PathVariable Long idSolicitudServicio,
+      @Valid @RequestBody CambioDeVisibilidad pedido) {
+    return calificaciones.cambiarVisibilidad(sujeto, idSolicitudServicio, pedido);
   }
 
   /** La reputación como cliente de quien contrató, visible solo para el prestador participante. */

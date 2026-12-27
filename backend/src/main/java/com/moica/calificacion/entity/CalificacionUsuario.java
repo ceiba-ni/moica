@@ -9,20 +9,23 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
+import java.util.UUID;
 
 /**
  * Valoración que un participante emite sobre el otro tras completar una solicitud.
  *
- * <p>Corresponde con la tabla {@code calificacion_usuario} que crea la migración {@code V42}. No
- * existe una entidad {@code Reputacion}: la definición 10 establece que el promedio y la cantidad
- * se calculan a partir de estas filas, separados por rol.
+ * <p>Corresponde con la tabla {@code calificacion_usuario} de {@code V42} y {@code V53}. No existe
+ * una entidad {@code Reputacion}: la definición 10 establece que el promedio y la cantidad se
+ * calculan a partir de estas filas, separados por rol.
  *
  * <p>La solicitud y las dos personas se referencian por identificador, igual que en el resto del
  * proyecto: quien necesite sus nombres se los pide a la capacidad que los tiene.
  *
- * <p>No se edita ni se borra. Todos sus campos son {@code updatable = false} a propósito: una
- * calificación es evidencia de una relación que ocurrió, y corregirla a posteriori cambiaría una
- * reputación ya publicada.
+ * <p>Lo que se calificó no se edita ni se borra: esos campos son {@code updatable = false} a
+ * propósito, porque una calificación es evidencia de una relación que ocurrió y corregirla a
+ * posteriori cambiaría una reputación ya publicada. Lo único que se mueve es quién puede leer el
+ * comentario: lo decide su autor con {@link #elegirVisibilidad} y la moderación con {@link
+ * #retirar} y {@link #restaurar}. Son independientes: republicar no deshace un retiro.
  */
 @Entity
 @Table(name = "calificacion_usuario")
@@ -54,6 +57,22 @@ public class CalificacionUsuario {
 
   @Column(name = "fecha_creacion", nullable = false, updatable = false)
   private OffsetDateTime fechaCreacion;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "visibilidad", nullable = false, length = 30)
+  private VisibilidadComentario visibilidad = VisibilidadComentario.PRIVADO;
+
+  @Column(name = "revision_visibilidad", nullable = false)
+  private int revisionVisibilidad;
+
+  @Column(name = "fecha_visibilidad")
+  private OffsetDateTime fechaVisibilidad;
+
+  @Column(name = "referencia_publica", nullable = false, updatable = false)
+  private UUID referenciaPublica = UUID.randomUUID();
+
+  @Column(name = "id_caso_retiro")
+  private Long idCasoRetiro;
 
   /** Constructor que exige JPA. No debe usarse desde el código de la aplicación. */
   protected CalificacionUsuario() {}
@@ -112,5 +131,48 @@ public class CalificacionUsuario {
 
   public OffsetDateTime getFechaCreacion() {
     return fechaCreacion;
+  }
+
+  public VisibilidadComentario getVisibilidad() {
+    return visibilidad;
+  }
+
+  public int getRevisionVisibilidad() {
+    return revisionVisibilidad;
+  }
+
+  public UUID getReferenciaPublica() {
+    return referenciaPublica;
+  }
+
+  public Long getIdCasoRetiro() {
+    return idCasoRetiro;
+  }
+
+  /** Si hoy lo puede leer cualquiera, sin contar con que el perfil del prestador sea visible. */
+  public boolean estaPublicado() {
+    return visibilidad != VisibilidadComentario.PRIVADO && idCasoRetiro == null;
+  }
+
+  /** Si su autor podría publicarlo: tiene texto y habla de un prestador. */
+  public boolean esPublicable() {
+    return comentario != null && rolCalificado == RolCalificado.PRESTADOR;
+  }
+
+  /** Registra la elección expresa del autor. Las estrellas y el texto no cambian. */
+  public void elegirVisibilidad(VisibilidadComentario elegida, OffsetDateTime instante) {
+    this.visibilidad = elegida;
+    this.fechaVisibilidad = instante;
+    this.revisionVisibilidad++;
+  }
+
+  /** Deja de mostrarlo por la decisión de un caso. La elección del autor se conserva. */
+  public void retirar(Long idCasoModeracion) {
+    this.idCasoRetiro = idCasoModeracion;
+  }
+
+  /** Levanta el retiro: vuelve a regir la elección del autor, sea la que sea ahora. */
+  public void restaurar() {
+    this.idCasoRetiro = null;
   }
 }

@@ -21,12 +21,17 @@ public interface CasoModeracionRepository extends JpaRepository<CasoModeracion, 
    * solicitud–reportante y nunca por identificador de caso. Así ninguna petición puede alcanzar un
    * caso ajeno, ni siquiera el que la contraparte presentó sobre la misma solicitud.
    *
-   * <p>La resuelve el índice de {@code uq_caso_moderacion_solicitud_reportante}.
+   * <p>Deja fuera los reportes de comentario, que tienen su propia unicidad. La resuelve el índice
+   * {@code uq_caso_moderacion_solicitud_reportante}.
    */
-  Optional<CasoModeracion> findByIdSolicitudServicioAndIdReportante(
+  Optional<CasoModeracion> findByIdSolicitudServicioAndIdReportanteAndIdCalificacionUsuarioIsNull(
       Long idSolicitudServicio, Long idReportante);
 
-  boolean existsByIdSolicitudServicioAndIdReportante(Long idSolicitudServicio, Long idReportante);
+  boolean existsByIdSolicitudServicioAndIdReportanteAndIdCalificacionUsuarioIsNull(
+      Long idSolicitudServicio, Long idReportante);
+
+  boolean existsByIdCalificacionUsuarioAndIdReportante(
+      Long idCalificacionUsuario, Long idReportante);
 
   /**
    * La bandeja administrativa, de la más antigua a la más reciente.

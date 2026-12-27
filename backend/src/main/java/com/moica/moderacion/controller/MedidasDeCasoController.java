@@ -3,11 +3,13 @@ package com.moica.moderacion.controller;
 import com.moica.auth.seguridad.UsuarioAutenticado;
 import com.moica.moderacion.dto.ApelacionRecibida;
 import com.moica.moderacion.dto.DatosDeExpedienteDeCaso;
+import com.moica.moderacion.dto.DecisionSobreComentario;
 import com.moica.moderacion.dto.MedidaAAplicar;
 import com.moica.moderacion.dto.ReaperturaDeCaso;
 import com.moica.moderacion.dto.ResolucionDeApelacion;
 import com.moica.moderacion.dto.RevocacionDeMedida;
 import com.moica.moderacion.service.ApelacionesDeCasoService;
+import com.moica.moderacion.service.ComentarioDeCasoService;
 import com.moica.moderacion.service.MedidasDeCasoService;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Las medidas y las apelaciones de un caso de moderación.
+ * Las medidas, el retiro del comentario y las apelaciones de un caso de moderación.
  *
  * <p>Cuelga de {@code /api/admin/casos/{id}} porque una sanción no se decide en abstracto: nace de
  * un expediente concreto y con una resolución detrás. No existe ninguna ruta para sancionar una
@@ -41,11 +43,15 @@ public class MedidasDeCasoController {
 
   private final MedidasDeCasoService medidas;
   private final ApelacionesDeCasoService apelaciones;
+  private final ComentarioDeCasoService comentario;
 
   public MedidasDeCasoController(
-      MedidasDeCasoService medidas, ApelacionesDeCasoService apelaciones) {
+      MedidasDeCasoService medidas,
+      ApelacionesDeCasoService apelaciones,
+      ComentarioDeCasoService comentario) {
     this.medidas = medidas;
     this.apelaciones = apelaciones;
+    this.comentario = comentario;
   }
 
   /**
@@ -70,6 +76,24 @@ public class MedidasDeCasoController {
       @PathVariable Long idCasoModeracion,
       @Valid @RequestBody RevocacionDeMedida pedido) {
     return medidas.revocar(sujeto, idCasoModeracion, pedido.motivo());
+  }
+
+  /** Deja de mostrar el comentario que originó el caso. */
+  @PostMapping("/comentario/retiro")
+  public DatosDeExpedienteDeCaso retirarComentario(
+      @AuthenticationPrincipal UsuarioAutenticado sujeto,
+      @PathVariable Long idCasoModeracion,
+      @Valid @RequestBody DecisionSobreComentario pedido) {
+    return comentario.retirar(sujeto, idCasoModeracion, pedido.motivo());
+  }
+
+  /** Levanta el retiro que decidió este caso. */
+  @PostMapping("/comentario/restauracion")
+  public DatosDeExpedienteDeCaso restaurarComentario(
+      @AuthenticationPrincipal UsuarioAutenticado sujeto,
+      @PathVariable Long idCasoModeracion,
+      @Valid @RequestBody DecisionSobreComentario pedido) {
+    return comentario.restaurar(sujeto, idCasoModeracion, pedido.motivo());
   }
 
   /** Registra en el expediente una apelación recibida por el canal externo de soporte. */

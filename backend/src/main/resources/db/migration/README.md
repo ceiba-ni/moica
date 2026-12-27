@@ -10,7 +10,7 @@ verificación documental con `V30`. P5 abre servicios y catálogos de oficio con
 solicitudes con `V40`, P7 suma sus mensajes con `V41` y P8 añade las calificaciones
 en `V42`. La cancelación por revocación básica se identifica desde `V43`. La
 negociación llega con `V24`, `V44`, `V45` y `V46`. P9 abre el de moderación con
-`V50` y `V51`, y P10B añade `V52`. Los guardados por cuenta abren su rango con
+`V50` y `V51`, P10B añade `V52` y la privacidad de los comentarios llega con `V53` (#120). Los guardados por cuenta abren su rango con
 `V60`. El catálogo aprobado y la categoría secundaria llegan con `V33` y `V91` (#114), y las etiquetas con `V34` y `V92` (#115).
 
 ## Reglas
@@ -82,6 +82,7 @@ adelantado un rango que todavía no hace falta.
 | `V50__crear_casos_medidas_e_historial_scd2.sql` | P9 | Tablas `medida_administrativa`, `caso_moderacion` e `historial_caso`, todas con FK `RESTRICT`. El catálogo de medidas se crea vacío porque las otras dos lo referencian; gestionarlo y aplicarlo es P10B. Incluye `uq_caso_moderacion_solicitud_reportante` —un caso por participante y solicitud, y la que arbitra dos reportes simultáneos—, `ck_caso_moderacion_participantes`, `ck_caso_moderacion_cierre` —resultado, resolución y fecha van juntos—, `ck_caso_moderacion_fecha_fin_medida`, los dominios `EstadoCasoModeracion`, `ResultadoCasoModeracion`, `TipoActorHistorial`, `TipoEventoHistorial` y `EstadoCuenta` como `CHECK`, `uq_historial_caso_version`, `ck_historial_caso_numero_version`, `ck_historial_caso_vigencia`, `ck_historial_caso_actor`, `ck_historial_caso_detalle_cambio` y el índice único parcial `uq_historial_caso_version_actual` |
 | `V51__proteger_vigencias_scd2_con_exclusion_temporal.sql` | P9 | Extensión `btree_gist` idempotente y la restricción `ex_historial_caso_vigencia`, un `EXCLUDE USING GIST` sobre `id_caso_moderacion` y el intervalo semiabierto `[fecha_inicio_vigencia, fecha_fin_vigencia)`: dos versiones del mismo caso no pueden superponerse, y dos consecutivas sí pueden compartir el instante de transición |
 | `V52__exigir_una_sola_medida_vigente_por_cuenta.sql` | P10B | Índice único parcial `uq_caso_moderacion_medida_vigente_por_cuenta` sobre `caso_moderacion (id_reportado)` donde `id_medida_administrativa_actual` no es nulo: una sola medida vigente por cuenta (D-MOD-03). Sin tablas ni columnas nuevas |
+| `V53__privacidad_y_reporte_de_comentarios.sql` | #120 | En `calificacion_usuario`: `visibilidad` —`PRIVADO` por omisión, también para todo lo anterior—, `revision_visibilidad`, `fecha_visibilidad`, `referencia_publica` aleatoria e `id_caso_retiro`; `ck_calificacion_usuario_publicacion` impide publicar sin elección registrada, sin texto o cuando la persona calificada es el cliente. En `caso_moderacion`: `id_calificacion_usuario`, y la unicidad por reportante pasa a dos índices parciales, uno por solicitud y otro por comentario. En `historial_caso`: los eventos `COMENTARIO_RETIRADO` y `COMENTARIO_RESTAURADO`. No toca ninguna puntuación ni comentario |
 | `V60__crear_guardados_por_cuenta.sql` | #119 | Tablas `servicio_guardado` y `prestador_guardado`, con clave primaria compuesta por cuenta y elemento —sin duplicados— y FK `CASCADE`: son preferencias sin valor de evidencia |
 | `V90__cargar_taxonomia_de_demostracion.sql` | P5 | Tres categorías de demostración —hogar, belleza y tecnología— con tres subcategorías cada una. No es una taxonomía exhaustiva |
 | `V91__ampliar_catalogo_de_servicios.sql` | #114 | Renombra y mueve lo que cargó `V90`, identificado por categoría original y nombre, sin cambiar identificadores; si el destino está ocupado, deja la fila como estaba. Completa 11 categorías con 61 subcategorías |
@@ -103,6 +104,48 @@ disponible:
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX IF NOT EXISTS ix_etiqueta_servicio_publicado_clave_trgm
     ON etiqueta_servicio_publicado USING GIN (clave gin_trgm_ops);
+```
+
+## Volver atrás de `V53`
+
+<a id="vuelta-atras-v53"></a>
+
+Como con `V32`, el código anterior no arranca mientras figure en el historial. Retirarla
+**borra lo que cada autor eligió y los casos nacidos de un comentario**, que solo se
+recuperan del respaldo; las calificaciones quedan iguales y todo vuelve a ser privado. Los
+casos se retiran porque el código anterior los mostraría como reportes de la solicitud, y
+con eso le diría a quien reportó un anónimo quién lo escribió.
+
+En producción no se ejecuta: se corrige con una migración nueva. Si lo urgente es dejar de
+mostrar comentarios, basta con que todos vuelvan a privado, sin tocar el esquema. En un
+entorno de prueba, con los mismos pasos previos que `V32`:
+
+```sql
+BEGIN;
+ALTER TABLE calificacion_usuario
+    DROP COLUMN visibilidad,
+    DROP COLUMN revision_visibilidad,
+    DROP COLUMN fecha_visibilidad,
+    DROP COLUMN referencia_publica,
+    DROP COLUMN id_caso_retiro;
+DELETE FROM historial_caso WHERE id_caso_moderacion IN (
+    SELECT id_caso_moderacion FROM caso_moderacion WHERE id_calificacion_usuario IS NOT NULL);
+DELETE FROM caso_moderacion WHERE id_calificacion_usuario IS NOT NULL;
+ALTER TABLE caso_moderacion
+    DROP COLUMN id_calificacion_usuario,
+    ADD CONSTRAINT uq_caso_moderacion_solicitud_reportante
+        UNIQUE (id_solicitud_servicio, id_reportante);
+ALTER TABLE historial_caso
+    DROP CONSTRAINT ck_historial_caso_tipo_evento,
+    ADD CONSTRAINT ck_historial_caso_tipo_evento CHECK (
+        tipo_evento IN (
+            'CASO_ABIERTO', 'RESPONSABLE_ASIGNADO', 'ESTADO_CASO_CAMBIADO',
+            'RESOLUCION_REGISTRADA', 'MEDIDA_APLICADA', 'MEDIDA_REVOCADA',
+            'MEDIDA_EXPIRADA', 'ESTADO_CUENTA_CAMBIADO', 'APELACION_PRESENTADA',
+            'APELACION_ACEPTADA', 'APELACION_RECHAZADA', 'CASO_REABIERTO')
+    );
+DELETE FROM flyway_schema_history WHERE version = '53';
+COMMIT;
 ```
 
 ## Volver atrás de `V34` y `V92`

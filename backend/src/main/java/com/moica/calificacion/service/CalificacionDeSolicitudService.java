@@ -2,11 +2,13 @@ package com.moica.calificacion.service;
 
 import com.moica.auth.seguridad.UsuarioAutenticado;
 import com.moica.calificacion.dto.CalificacionAEmitir;
+import com.moica.calificacion.dto.CambioDeVisibilidad;
 import com.moica.calificacion.dto.DatosDeCalificacion;
 import com.moica.calificacion.dto.EstadoDeCalificacion;
 import com.moica.calificacion.dto.ReputacionPorRol;
 import com.moica.calificacion.entity.CalificacionUsuario;
 import com.moica.calificacion.entity.RolCalificado;
+import com.moica.calificacion.entity.VisibilidadComentario;
 import com.moica.calificacion.repository.CalificacionUsuarioRepository;
 import com.moica.comun.error.ErrorDeAplicacion;
 import com.moica.prestador.service.PerfilPrestadorService;
@@ -116,7 +118,8 @@ public class CalificacionDeSolicitudService {
    * eso se encarga la unicidad de la base.
    *
    * @throws ErrorDeAplicacion 403 si la cuenta no está activa; 404 si el sujeto no participa; 409
-   *     {@code SOLICITUD_NO_COMPLETADA} o {@code CALIFICACION_DUPLICADA} según el caso
+   *     {@code SOLICITUD_NO_COMPLETADA} o {@code CALIFICACION_DUPLICADA} según el caso; 400 si pide
+   *     publicar algo que no se publica
    */
   @Transactional
   public DatosDeCalificacion calificar(
@@ -153,6 +156,10 @@ public class CalificacionDeSolicitudService {
             pedido.puntuacion(),
             pedido.comentario(),
             OffsetDateTime.now());
+    if (pedido.visibilidad() != null) {
+      exigirPublicable(calificacion, pedido.visibilidad());
+      calificacion.elegirVisibilidad(pedido.visibilidad(), calificacion.getFechaCreacion());
+    }
 
     try {
       return DatosDeCalificacion.de(calificaciones.saveAndFlush(calificacion));
@@ -161,6 +168,73 @@ public class CalificacionDeSolicitudService {
       // dos que todavía no hay calificación. La unicidad de PostgreSQL decide
       // cuál se queda, y el otro sale por aquí como conflicto y no como fallo.
       throw yaCalificada();
+    }
+  }
+
+  /**
+   * Cambia quién puede leer el comentario que la sesión ya escribió.
+   *
+   * <p>Es también la única vía por la que un comentario anterior a esta función llega a publicarse:
+   * con la elección expresa de su autor.
+   *
+   * <p>Volver a privado se acepta siempre, incluso con la cuenta restringida o con una pantalla
+   * vieja: retirar lo propio no puede perjudicar a nadie. Publicar exige cuenta activa y la
+   * revisión que el autor estaba viendo; así un envío que se quedó atascado no vuelve a publicar lo
+   * que después se hizo privado. Repetir la elección vigente no cambia nada.
+   *
+   * @throws ErrorDeAplicacion 404 si el sujeto no participa o no ha calificado; 403 si publica con
+   *     la cuenta restringida; 409 {@code VISIBILIDAD_DESACTUALIZADA}; 400 si no es publicable
+   */
+  @Transactional
+  public DatosDeCalificacion cambiarVisibilidad(
+      UsuarioAutenticado sujeto, Long idSolicitudServicio, CambioDeVisibilidad pedido) {
+
+    solicitudes.participacionDe(sujeto, idSolicitudServicio);
+    CalificacionUsuario calificacion =
+        calificaciones
+            .bloquearLaEmitida(idSolicitudServicio, sujeto.idUsuario())
+            .orElseThrow(
+                () ->
+                    new ErrorDeAplicacion(
+                        HttpStatus.NOT_FOUND,
+                        "RECURSO_NO_ENCONTRADO",
+                        "Todavía no calificaste esta solicitud."));
+
+    if (calificacion.getVisibilidad() == pedido.visibilidad()) {
+      return DatosDeCalificacion.de(calificacion);
+    }
+    if (pedido.visibilidad() != VisibilidadComentario.PRIVADO) {
+      if (sujeto.estadoCuenta() != EstadoCuenta.ACTIVA) {
+        throw new ErrorDeAplicacion(
+            HttpStatus.FORBIDDEN,
+            "CUENTA_RESTRINGIDA",
+            "Tu cuenta está restringida y por ahora no puede publicar comentarios.");
+      }
+      exigirPublicable(calificacion, pedido.visibilidad());
+      if (pedido.revision() == null) {
+        throw ErrorDeAplicacion.deCampo("revision", "Indica qué versión estabas viendo.");
+      }
+      if (pedido.revision() != calificacion.getRevisionVisibilidad()) {
+        throw new ErrorDeAplicacion(
+            HttpStatus.CONFLICT,
+            "VISIBILIDAD_DESACTUALIZADA",
+            "La privacidad de este comentario cambió desde otra pantalla. Revísala y vuelve a"
+                + " elegir.");
+      }
+    }
+    calificacion.elegirVisibilidad(pedido.visibilidad(), OffsetDateTime.now());
+    return DatosDeCalificacion.de(calificacion);
+  }
+
+  /** {@code ck_calificacion_usuario_publicacion} repite esta regla en PostgreSQL. */
+  private static void exigirPublicable(
+      CalificacionUsuario calificacion, VisibilidadComentario pedida) {
+    if (pedida != VisibilidadComentario.PRIVADO && !calificacion.esPublicable()) {
+      throw ErrorDeAplicacion.deCampo(
+          "visibilidad",
+          calificacion.getComentario() == null
+              ? "Sin comentario no hay nada que publicar."
+              : "Lo que escribes sobre un cliente siempre es privado.");
     }
   }
 
