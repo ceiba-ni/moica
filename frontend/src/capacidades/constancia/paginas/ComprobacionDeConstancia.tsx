@@ -5,6 +5,7 @@ import logo from '../../../assets/logos/moica-horizontal.png';
 import { Boton, IconoCheckCirculo, IconoX } from '../../../comun/componentes/ui';
 import formulario from '../../../comun/estilos/formulario.module.css';
 import { fechaVisible } from '../../solicitud/presentacion';
+import ComparacionConLaCopia from '../componentes/ComparacionConLaCopia';
 import FormularioDeCodigo from '../componentes/FormularioDeCodigo';
 import { useComprobacion } from '../hooks/useComprobacion';
 import type { CodigoReconocido } from '../tipos';
@@ -13,7 +14,7 @@ import estilos from './comprobacion.module.css';
 /**
  * Lo que abre el QR de una constancia, tenga o no cuenta quien la recibió.
  *
- * Dice si Moica emitió ese código y qué no prueba. No muestra nada de lo acordado.
+ * Dice si Moica emitió ese código y qué no prueba. Lo acordado solo lo ven sus dos partes.
  */
 export default function ComprobacionDeConstancia() {
   const { codigo } = useParams();
@@ -114,29 +115,11 @@ function Reconocido({ reconocido }: { reconocido: CodigoReconocido }) {
           </dd>
         </div>
       </dl>
-      <LoQueNoPrueba />
+      <ComparacionConLaCopia reconocido={reconocido} />
       <p className={estilos.suave}>
         La constancia no es una factura. Moica no verifica el pago ni que el servicio se haya hecho.
       </p>
     </>
-  );
-}
-
-function LoQueNoPrueba() {
-  return (
-    <section className={estilos.recuadro} aria-labelledby="titulo-no-prueba">
-      <h2 className={estilos.subtitulo} id="titulo-no-prueba">
-        Esto no confirma lo que dice el papel
-      </h2>
-      <p>
-        Por privacidad no mostramos nombres, montos ni detalles. Alguien pudo cambiar un número en
-        la copia y dejar el mismo código.
-      </p>
-      <p>
-        Para comprobar los montos, pedile a una de las dos personas que abra este enlace con su
-        sesión iniciada.
-      </p>
-    </section>
   );
 }
 

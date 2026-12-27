@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from '../../../App';
-import { cuerpoDeError, instalarApiFalsa, type ApiFalsa } from '../../../pruebas/apiFalsa';
+import {
+  acuerdoDeEjemplo,
+  cuerpoDeError,
+  instalarApiFalsa,
+  sesionDeEjemplo,
+  type ApiFalsa,
+} from '../../../pruebas/apiFalsa';
 import { renderizarConProveedores } from '../../../pruebas/utilidades';
 
 const CODIGO = 'MOI-7K4Q-9XPD-2M3T';
@@ -114,5 +120,110 @@ describe('Comprobar el código de una constancia', () => {
     reconocer();
     await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByRole('heading', { name: 'El código es auténtico' })).toBeVisible();
+  });
+
+  describe('con la sesión iniciada', () => {
+    function entrar(cambios: Parameters<typeof sesionDeEjemplo>[0] = {}) {
+      api.responder('GET /api/auth/sesion', { estado: 200, cuerpo: sesionDeEjemplo(cambios) });
+    }
+
+    function participar(cambios: Parameters<typeof acuerdoDeEjemplo>[0] = {}) {
+      api.responder(`${PEDIDO}/acuerdo`, {
+        estado: 200,
+        cuerpo: { idSolicitudServicio: 21, acuerdo: acuerdoDeEjemplo(cambios) },
+      });
+    }
+
+    it('una de las dos personas ve lo acordado para compararlo', async () => {
+      reconocer();
+      entrar();
+      participar();
+      renderizarConProveedores(<App />, `/verificar/${CODIGO}`);
+
+      const comparar = await screen.findByRole('region', { name: 'Compará con tu copia' });
+      for (const dato of [
+        'C$750',
+        'Reparación de fugas',
+        'Ana Cliente',
+        'Taller La Esperanza',
+        'martes, 20 de enero de 2099',
+        'Cambiar el sifón y sellar la fuga.',
+      ]) {
+        expect(comparar).toHaveTextContent(dato);
+      }
+      expect(screen.getByRole('link', { name: 'Abrir la solicitud' })).toHaveAttribute(
+        'href',
+        '/solicitudes/21'
+      );
+      expect(screen.getByRole('button', { name: 'Descargar constancia' })).toBeVisible();
+      expect(screen.queryByText('Esto no confirma lo que dice el papel')).not.toBeInTheDocument();
+    });
+
+    it('con un código anterior no ofrece descargar otro documento', async () => {
+      reconocer({ hayUnoPosterior: true });
+      entrar();
+      participar({ total: null, nombreCliente: null });
+      renderizarConProveedores(<App />, `/verificar/${CODIGO}`);
+
+      const comparar = await screen.findByRole('region', { name: 'Compará con tu copia' });
+      expect(comparar).toHaveTextContent('Tarifa');
+      expect(comparar).not.toHaveTextContent('Total');
+      expect(comparar).toHaveTextContent('No quedó registrado en el acuerdo.');
+      expect(screen.getByRole('link', { name: 'Abrir la solicitud' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Descargar constancia' })).toBeNull();
+    });
+
+    it('una cuenta que no participa ve lo mismo que cualquiera', async () => {
+      reconocer();
+      entrar();
+      renderizarConProveedores(<App />, `/verificar/${CODIGO}`);
+
+      expect(await screen.findByText(/Tu cuenta no participa en este acuerdo/)).toBeVisible();
+      expect(
+        screen.getByRole('region', { name: 'Esto no confirma lo que dice el papel' })
+      ).toBeVisible();
+      expect(screen.queryByRole('button', { name: /iniciar sesión/ })).not.toBeInTheDocument();
+    });
+
+    it('a medio entrar no pregunta por el acuerdo', async () => {
+      reconocer();
+      entrar({ segundoFactorRequerido: true });
+      renderizarConProveedores(<App />, `/verificar/${CODIGO}`);
+
+      expect(await screen.findByRole('button', { name: /iniciar sesión/ })).toBeVisible();
+      expect(api.ultima(`${PEDIDO}/acuerdo`)).toBeUndefined();
+    });
+
+    it('si no se pudo saber, no dice que no participa', async () => {
+      const persona = userEvent.setup();
+      reconocer();
+      entrar();
+      api.rechazar(`${PEDIDO}/acuerdo`);
+      renderizarConProveedores(<App />, `/verificar/${CODIGO}`);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'No pudimos comprobar si participás en este acuerdo.'
+      );
+      expect(screen.queryByText(/Tu cuenta no participa/)).not.toBeInTheDocument();
+
+      participar();
+      await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
+      expect(await screen.findByRole('region', { name: 'Compará con tu copia' })).toBeVisible();
+    });
+
+    it('quien entra desde acá vuelve al mismo código', async () => {
+      const persona = userEvent.setup();
+      reconocer();
+      participar();
+      api.responder('POST /api/auth/sesion', { estado: 201, cuerpo: sesionDeEjemplo() });
+      renderizarConProveedores(<App />, `/verificar/${CODIGO}`);
+
+      await persona.click(await screen.findByRole('button', { name: /iniciar sesión/ }));
+      await persona.type(screen.getByLabelText('Correo electrónico'), 'erving@moica.test');
+      await persona.type(screen.getByLabelText('Contraseña'), 'Moica2026$segura');
+      await persona.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+
+      expect(await screen.findByRole('region', { name: 'Compará con tu copia' })).toBeVisible();
+    });
   });
 });

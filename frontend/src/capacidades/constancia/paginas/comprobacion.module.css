@@ -103,6 +103,22 @@
   font-weight: var(--font-weight-semibold);
 }
 
+.monto {
+  font-size: var(--font-size-xl);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.alcance {
+  white-space: pre-wrap;
+}
+
+.acciones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+}
+
 @media (min-width: 48rem) {
   .hoja {
     padding: 2rem;
