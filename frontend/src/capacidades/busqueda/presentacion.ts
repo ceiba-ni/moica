@@ -5,7 +5,7 @@
  */
 
 import { leerImporte } from '../../comun/precio';
-import type { ReputacionPorRol } from './tipos';
+import type { FiltrosDeBusqueda, OrdenDeBusqueda, ReputacionPorRol } from './tipos';
 
 /**
  * Cómo se lee una reputación real.
@@ -106,4 +106,24 @@ export function porcentajeDeSatisfaccion(reputacion: ReputacionPorRol): number |
 /** El tope que trae la dirección, o `null` si no es un importe con el que se pueda comparar. */
 export function topeDePrecio(precioMaximo: string | undefined): number | null {
   return leerImporte(precioMaximo ?? '');
+}
+
+export const ORDENES: Array<{ valor: OrdenDeBusqueda; texto: string }> = [
+  { valor: 'RELEVANCIA', texto: 'Relevancia' },
+  { valor: 'CALIFICACION', texto: 'Mejor calificación' },
+  { valor: 'PRECIO_ASC', texto: 'Menor precio' },
+  { valor: 'PRECIO_DESC', texto: 'Mayor precio' },
+  { valor: 'RECIENTES', texto: 'Más recientes' },
+];
+
+/** El que usa la API si no se pide otro. Sin texto no hay relevancia que medir. */
+export function ordenHabitual(texto: string): OrdenDeBusqueda {
+  return texto.trim() === '' ? 'RECIENTES' : 'RELEVANCIA';
+}
+
+/** El orden que se aplica: el pedido, si existe y tiene sentido con esa búsqueda. */
+export function ordenVigente(filtros: Pick<FiltrosDeBusqueda, 'texto' | 'orden'>): OrdenDeBusqueda {
+  const habitual = ordenHabitual(filtros.texto);
+  const pedido = ORDENES.find((orden) => orden.valor === filtros.orden)?.valor ?? habitual;
+  return pedido === 'RELEVANCIA' ? habitual : pedido;
 }

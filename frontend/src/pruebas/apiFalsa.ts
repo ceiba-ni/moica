@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 
+import type { PaginaDeBusqueda } from '../capacidades/busqueda/tipos';
 import type { PrecioPublicado, UnidadPrecio } from '../comun/precio';
 
 /**
@@ -504,6 +505,25 @@ function servicioPublicoBase() {
     imagenPrincipal: null as ReturnType<typeof imagenDeServicioDeEjemplo> | null,
     prestador: prestadorPublicoDeEjemplo(),
     reputacionPrestador: reputacionDeEjemplo(),
+  };
+}
+
+/** Una página de la exploración pública: por omisión, la única y sin coincidencias parciales. */
+export function paginaDeBusquedaDeEjemplo(
+  completos: ReturnType<typeof servicioPublicoDeEjemplo>[] = [],
+  cambios: Partial<PaginaDeBusqueda> = {}
+): PaginaDeBusqueda {
+  return {
+    completos,
+    parciales: [],
+    totalCompletos: completos.length,
+    totalParciales: cambios.parciales?.length ?? 0,
+    sinTotalComparable: 0,
+    orden: 'RECIENTES',
+    pagina: 1,
+    tamano: 24,
+    etiquetasRelacionadas: [],
+    ...cambios,
   };
 }
 

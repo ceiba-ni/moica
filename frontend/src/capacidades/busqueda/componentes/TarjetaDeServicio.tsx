@@ -17,7 +17,14 @@ import estilos from './tarjeta.module.css';
  * reputación por servicio, así que todas las tarjetas de un mismo prestador
  * muestran la misma cifra.
  */
-export default function TarjetaDeServicio({ servicio }: { servicio: ResumenPublicoDeServicio }) {
+export default function TarjetaDeServicio({
+  servicio,
+  titulo: Titulo = 'h2',
+}: {
+  servicio: ResumenPublicoDeServicio;
+  /** Un nivel por debajo del encabezado bajo el que queda. */
+  titulo?: 'h2' | 'h3' | 'h4';
+}) {
   // El detalle la necesita para que una etiqueta conserve los filtros vigentes.
   const busqueda = useLocation().search;
   const estaVerificado = servicio.prestador.nivelVerificacion !== 'SIN_VERIFICAR';
@@ -45,7 +52,7 @@ export default function TarjetaDeServicio({ servicio }: { servicio: ResumenPubli
         )}
         <div className={estilos.cuerpo}>
           <div className={estilos.titular}>
-            <h2 className={estilos.nombre}>{servicio.nombre}</h2>
+            <Titulo className={estilos.nombre}>{servicio.nombre}</Titulo>
             {estaVerificado ? <InsigniaVerificado /> : null}
           </div>
           {servicio.etiquetaCoincidente ? (

@@ -223,3 +223,23 @@ export function textosDelCambio(
 export function esTotalDelTrabajo(precio: PrecioPublicado): boolean {
   return precio.modalidadPrecio === 'FIJO' && precio.unidadPrecio === 'TRABAJO';
 }
+
+/**
+ * Con qué otros precios se puede comparar este, para separar los que no son comparables.
+ *
+ * Los servicios ordenados por precio llegan ya agrupados: aquí solo se decide cómo se llama el
+ * grupo de cada uno.
+ */
+export function grupoDePrecio(precio: PrecioPublicado): string {
+  if (precio.precioReferencia === null) {
+    return 'A convenir';
+  }
+  if (precio.modalidadPrecio === 'REFERENCIA') {
+    return 'Importe de referencia';
+  }
+  const esDesde = precio.modalidadPrecio === 'DESDE';
+  if (precio.unidadPrecio === 'TRABAJO') {
+    return esDesde ? 'Desde, por trabajo' : 'Total fijo por trabajo';
+  }
+  return `${esDesde ? 'Desde, por' : 'Por'} ${nombreDeUnidad(precio)}`;
+}

@@ -10,6 +10,7 @@ import {
   cuerpoDeError,
   detallePublicoDeServicioDeEjemplo,
   instalarApiFalsa,
+  paginaDeBusquedaDeEjemplo,
   precioDeEjemplo,
   reputacionVaciaDeEjemplo,
   servicioPublicoDeEjemplo,
@@ -55,7 +56,7 @@ describe('Explorar servicios', () => {
   });
 
   it('muestra el estado de carga mientras llega el listado', () => {
-    api.colgar('GET /api/servicios');
+    api.colgar('GET /api/servicios/busqueda');
     renderizarConProveedores(<App />, '/explorar');
 
     expect(screen.getByText('Buscando servicios…')).toBeVisible();
@@ -63,7 +64,7 @@ describe('Explorar servicios', () => {
 
   it('muestra el error y permite reintentar', async () => {
     const persona = userEvent.setup();
-    api.responder('GET /api/servicios', {
+    api.responder('GET /api/servicios/busqueda', {
       estado: 500,
       cuerpo: cuerpoDeError(500, 'ERROR_INTERNO', 'Algo falló en Moica.'),
     });
@@ -72,34 +73,45 @@ describe('Explorar servicios', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Algo falló en Moica.');
 
-    api.responder('GET /api/servicios', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/servicios/busqueda', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
     await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
 
-    expect(await screen.findByText(/No hay servicios que coincidan/)).toBeVisible();
+    expect(await screen.findByText(/Todavía no hay servicios publicados/)).toBeVisible();
   });
 
   it('muestra el vacío cuando no hay resultados', async () => {
-    api.responder('GET /api/servicios', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/servicios/busqueda', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
     renderizarConProveedores(<App />, '/explorar');
 
-    expect(await screen.findByText(/No hay servicios que coincidan/)).toBeVisible();
+    expect(await screen.findByText(/Todavía no hay servicios publicados/)).toBeVisible();
   });
 
   it('pulsar una etiqueta del detalle conserva los filtros de la búsqueda', async () => {
     const persona = userEvent.setup();
     const filtros = 'idCategoria=1&idMunicipio=3&precioMaximo=900';
-    api.responder('GET /api/servicios?idCategoria=1&idMunicipio=3', {
+    api.responder('GET /api/servicios/busqueda?idCategoria=1&idMunicipio=3&precioMaximo=900', {
       estado: 200,
-      cuerpo: [servicioPublicoDeEjemplo({ ...FIJO_POR_TRABAJO })],
+      cuerpo: paginaDeBusquedaDeEjemplo([servicioPublicoDeEjemplo({ ...FIJO_POR_TRABAJO })]),
     });
     api.responder('GET /api/servicios/10', {
       estado: 200,
       cuerpo: detallePublicoDeServicioDeEjemplo({ etiquetas: ['Lenovo'] }),
     });
-    api.responder('GET /api/servicios?idCategoria=1&idMunicipio=3&etiqueta=Lenovo', {
-      estado: 200,
-      cuerpo: [servicioPublicoDeEjemplo({ ...FIJO_POR_TRABAJO, etiquetaCoincidente: 'Lenovo' })],
-    });
+    api.responder(
+      'GET /api/servicios/busqueda?idCategoria=1&idMunicipio=3&etiqueta=Lenovo&precioMaximo=900',
+      {
+        estado: 200,
+        cuerpo: paginaDeBusquedaDeEjemplo([
+          servicioPublicoDeEjemplo({ ...FIJO_POR_TRABAJO, etiquetaCoincidente: 'Lenovo' }),
+        ]),
+      }
+    );
     renderizarConProveedores(
       <>
         <App />
@@ -120,7 +132,10 @@ describe('Explorar servicios', () => {
   it('texto y etiqueta se quitan por separado y el foco no se pierde', async () => {
     const persona = userEvent.setup();
     ['texto=laptops&etiqueta=Lenovo', 'texto=laptops', 'etiqueta=Lenovo'].forEach((consulta) =>
-      api.responder(`GET /api/servicios?${consulta}`, { estado: 200, cuerpo: [] })
+      api.responder(`GET /api/servicios/busqueda?${consulta}`, {
+        estado: 200,
+        cuerpo: paginaDeBusquedaDeEjemplo(),
+      })
     );
     renderizarConProveedores(
       <>
@@ -148,7 +163,10 @@ describe('Explorar servicios', () => {
 
   it('buscar otro texto conserva la etiqueta activa', async () => {
     const persona = userEvent.setup();
-    api.responder('GET /api/servicios?etiqueta=Lenovo', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/servicios/busqueda?etiqueta=Lenovo', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
     renderizarConProveedores(
       <>
         <App />
@@ -168,9 +186,9 @@ describe('Explorar servicios', () => {
   });
 
   it('presenta un precio nulo como A convenir y no muestra contactos', async () => {
-    api.responder('GET /api/servicios', {
+    api.responder('GET /api/servicios/busqueda', {
       estado: 200,
-      cuerpo: [
+      cuerpo: paginaDeBusquedaDeEjemplo([
         servicioPublicoDeEjemplo(),
         servicioPublicoDeEjemplo({
           idServicioPublicado: 11,
@@ -180,7 +198,7 @@ describe('Explorar servicios', () => {
           precioReferencia: 499.99,
           nombreSubcategoria: 'Electricidad',
         }),
-      ],
+      ]),
     });
 
     renderizarConProveedores(<App />, '/explorar');
@@ -194,44 +212,253 @@ describe('Explorar servicios', () => {
     expect(screen.queryByText(/teléfono/i)).not.toBeInTheDocument();
   });
 
-  it('el tope compara solo totales y avisa lo que deja fuera', async () => {
+  it('el tope lo aplica la API y la pantalla avisa lo que deja fuera', async () => {
     const persona = userEvent.setup();
-    const publicado = (id: number, nombre: string, precio: Partial<PrecioPublicado>) =>
-      servicioPublicoDeEjemplo({
-        idServicioPublicado: id,
-        nombre,
-        ...precioDeEjemplo({ modalidadPrecio: 'FIJO', unidadPrecio: 'TRABAJO', ...precio }),
-      });
-    api.responder('GET /api/servicios', {
+    api.responder('GET /api/servicios/busqueda?precioMaximo=500', {
       estado: 200,
-      cuerpo: [
-        publicado(1, 'Total justo', { precioReferencia: 500 }),
-        publicado(2, 'Total mayor', { precioReferencia: 500.01 }),
-        publicado(3, 'Tarifa por hora', { precioReferencia: 150, unidadPrecio: 'HORA' }),
-        publicado(4, 'Mínimo', { precioReferencia: 450, modalidadPrecio: 'DESDE' }),
-        publicado(5, 'Referencia', {
-          precioReferencia: 100,
-          modalidadPrecio: 'REFERENCIA',
-          unidadPrecio: null,
-          precioNegociable: null,
-        }),
-        servicioPublicoDeEjemplo({ idServicioPublicado: 6, nombre: 'Sin importe' }),
-      ],
+      cuerpo: paginaDeBusquedaDeEjemplo(
+        [servicioPublicoDeEjemplo({ ...FIJO_POR_TRABAJO, nombre: 'Total justo' })],
+        { sinTotalComparable: 4 }
+      ),
+    });
+    api.responder('GET /api/servicios/busqueda', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo([servicioPublicoDeEjemplo({ nombre: 'Sin importe' })]),
     });
 
     renderizarConProveedores(<App />, '/explorar?precioMaximo=500');
 
     expect(await screen.findByRole('heading', { name: 'Total justo' })).toBeVisible();
-    for (const fuera of ['Total mayor', 'Tarifa por hora', 'Mínimo', 'Referencia', 'Sin importe']) {
-      expect(screen.queryByRole('heading', { name: fuera })).not.toBeInTheDocument();
-    }
     expect(screen.getByText(/Fuera de la comparación: 4 servicios sin precio fijo/)).toBeVisible();
 
     await persona.click(screen.getByRole('button', { name: 'Quitar el tope' }));
 
     expect(await screen.findByRole('heading', { name: 'Sin importe' })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Tarifa por hora' })).toBeVisible();
     expect(screen.queryByText(/Fuera de la comparación/)).not.toBeInTheDocument();
+  });
+
+  describe('orden, bloques y páginas', () => {
+    const conUbicacion = (
+      <>
+        <App />
+        <Ubicacion />
+      </>
+    );
+    const servicio = (
+      idServicioPublicado: number,
+      nombre: string,
+      precio: Partial<PrecioPublicado> = {}
+    ) => servicioPublicoDeEjemplo({ idServicioPublicado, nombre, ...precio });
+    const responder = (consulta: string, pagina: ReturnType<typeof paginaDeBusquedaDeEjemplo>) =>
+      api.responder(`GET /api/servicios/busqueda${consulta}`, { estado: 200, cuerpo: pagina });
+
+    it('separa los que cumplen solo una parte y explica por qué están', async () => {
+      responder(
+        '?texto=mec%C3%A1nico+Toyota',
+        paginaDeBusquedaDeEjemplo([servicio(1, 'Mecánica para Toyota')], {
+          orden: 'RELEVANCIA',
+          parciales: [servicio(2, 'Mecánica general'), servicio(3, 'Repuestos Toyota')],
+        })
+      );
+      renderizarConProveedores(<App />, '/explorar?texto=mecánico+Toyota');
+
+      const parciales = await screen.findByRole('region', {
+        name: 'Otros resultados relacionados',
+      });
+      expect(
+        within(parciales)
+          .getAllByRole('heading', { level: 3 })
+          .map((titulo) => titulo.textContent)
+      ).toEqual(['Mecánica general', 'Repuestos Toyota']);
+      expect(within(parciales).getByText(/Cumplen solo una parte/)).toBeVisible();
+      expect(screen.getByRole('heading', { level: 2, name: 'Mecánica para Toyota' })).toBeVisible();
+      expect(
+        screen.getByText('1 servicio cumple todo lo que escribiste y 2 cumplen una parte.')
+      ).toBeVisible();
+    });
+
+    it('si nadie cumple todo lo dice antes de mostrar los parciales', async () => {
+      responder(
+        '?texto=mec%C3%A1nico+Tesla',
+        paginaDeBusquedaDeEjemplo([], { parciales: [servicio(2, 'Mecánica general')] })
+      );
+      renderizarConProveedores(<App />, '/explorar?texto=mecánico+Tesla');
+
+      expect(
+        await screen.findByText(
+          'Ningún servicio cumple todo lo que escribiste. Hay 1 que cumple una parte.'
+        )
+      ).toBeVisible();
+      expect(screen.getByRole('heading', { name: 'Mecánica general' })).toBeVisible();
+    });
+
+    it('sin texto no ofrece relevancia y empieza por lo más reciente', async () => {
+      responder('', paginaDeBusquedaDeEjemplo());
+      renderizarConProveedores(<App />, '/explorar?orden=RELEVANCIA');
+
+      const orden = await screen.findByLabelText('Ordenar por');
+      expect(orden).toHaveValue('RECIENTES');
+      expect(within(orden).queryByRole('option', { name: 'Relevancia' })).not.toBeInTheDocument();
+      expect(await screen.findByText(/Todavía no hay servicios publicados/)).toBeVisible();
+    });
+
+    it('cambiar el orden vuelve a la primera página y conserva la consulta', async () => {
+      const persona = userEvent.setup();
+      const dos = { totalCompletos: 40 };
+      responder('?texto=fuga&pagina=2', paginaDeBusquedaDeEjemplo([servicio(1, 'A')], dos));
+      responder(
+        '?texto=fuga&orden=CALIFICACION',
+        paginaDeBusquedaDeEjemplo([servicio(2, 'Mejor')], { ...dos, orden: 'CALIFICACION' })
+      );
+      renderizarConProveedores(conUbicacion, '/explorar?texto=fuga&pagina=2');
+      await screen.findByRole('heading', { name: 'A' });
+
+      await persona.selectOptions(screen.getByLabelText('Ordenar por'), 'CALIFICACION');
+
+      expect(await screen.findByRole('heading', { name: 'Mejor' })).toBeVisible();
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent(
+        /^\/explorar\?texto=fuga&orden=CALIFICACION$/
+      );
+      expect(screen.getByText(/También cuenta cuántas calificaciones/)).toBeVisible();
+
+      // El habitual no se escribe: el enlace queda igual que antes de elegir.
+      responder('?texto=fuga', paginaDeBusquedaDeEjemplo());
+      await persona.selectOptions(screen.getByLabelText('Ordenar por'), 'RELEVANCIA');
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/explorar\?texto=fuga$/);
+    });
+
+    it('por precio nombra cada grupo y no mezcla los que no se comparan', async () => {
+      const fijo = { modalidadPrecio: 'FIJO', unidadPrecio: 'TRABAJO' } as const;
+      const persona = { modalidadPrecio: 'FIJO', unidadPrecio: 'OTRA' } as const;
+      responder(
+        '?orden=PRECIO_ASC',
+        paginaDeBusquedaDeEjemplo(
+          [
+            servicio(1, 'Fijo', { ...fijo, precioReferencia: 500 }),
+            servicio(2, 'Mínimo', { ...fijo, modalidadPrecio: 'DESDE', precioReferencia: 100 }),
+            servicio(3, 'Tarifa', { ...fijo, unidadPrecio: 'HORA', precioReferencia: 80 }),
+            servicio(4, 'Una', {
+              ...persona,
+              unidadPersonalizada: 'persona',
+              precioReferencia: 50,
+            }),
+            servicio(5, 'Otra', {
+              ...persona,
+              unidadPersonalizada: 'Persona',
+              precioReferencia: 60,
+            }),
+            servicio(6, 'Referencia', { modalidadPrecio: 'REFERENCIA', precioReferencia: 10 }),
+            servicio(7, 'Sin importe'),
+          ],
+          { orden: 'PRECIO_ASC' }
+        )
+      );
+      renderizarConProveedores(<App />, '/explorar?orden=PRECIO_ASC');
+
+      await screen.findByRole('heading', { name: 'Fijo' });
+      const principal = screen.getByRole('main');
+      expect(
+        within(principal)
+          .getAllByRole('heading', { level: 2 })
+          .map((titulo) => titulo.textContent)
+      ).toEqual([
+        'Total fijo por trabajo',
+        'Desde, por trabajo',
+        'Por hora',
+        'Por persona',
+        'Importe de referencia',
+        'A convenir',
+      ]);
+      expect(within(principal).getAllByRole('heading', { level: 3 })).toHaveLength(7);
+    });
+
+    it('pasa de página en la dirección, lleva el foco al título y atrás vuelve', async () => {
+      const persona = userEvent.setup();
+      const total = { totalCompletos: 30 };
+      responder('?texto=fuga', paginaDeBusquedaDeEjemplo([servicio(1, 'Primera')], total));
+      responder(
+        '?texto=fuga&pagina=2',
+        paginaDeBusquedaDeEjemplo([servicio(2, 'Segunda')], { ...total, pagina: 2 })
+      );
+      renderizarConProveedores(conUbicacion, '/explorar?texto=fuga');
+
+      await screen.findByText('Página 1 de 2');
+      expect(screen.queryByRole('link', { name: 'Anterior' })).not.toBeInTheDocument();
+      await persona.click(screen.getByRole('link', { name: 'Siguiente' }));
+
+      expect(await screen.findByRole('heading', { name: 'Segunda' })).toBeVisible();
+      expect(screen.getByRole('heading', { name: 'Explorar servicios' })).toHaveFocus();
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent('/explorar?texto=fuga&pagina=2');
+      expect(screen.queryByRole('link', { name: 'Siguiente' })).not.toBeInTheDocument();
+
+      await persona.click(screen.getByRole('link', { name: 'Anterior' }));
+      expect(await screen.findByRole('heading', { name: 'Primera' })).toBeVisible();
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/explorar\?texto=fuga$/);
+    });
+
+    it('una página que ya no existe ofrece volver a la primera', async () => {
+      const persona = userEvent.setup();
+      responder('?pagina=9', paginaDeBusquedaDeEjemplo([], { totalCompletos: 3, pagina: 9 }));
+      responder('', paginaDeBusquedaDeEjemplo([servicio(1, 'Primera')]));
+      renderizarConProveedores(<App />, '/explorar?pagina=9');
+
+      await screen.findByText(/Esta página ya no tiene resultados/);
+      await persona.click(screen.getByRole('link', { name: 'Ir a la primera' }));
+      expect(await screen.findByRole('heading', { name: 'Primera' })).toBeVisible();
+    });
+
+    it('una etiqueta relacionada reemplaza la activa, conserva lo demás y vuelve al inicio', async () => {
+      const persona = userEvent.setup();
+      responder(
+        '?idMunicipio=3&etiqueta=Bodas&orden=CALIFICACION&pagina=2',
+        paginaDeBusquedaDeEjemplo([servicio(1, 'Fotos de boda')], {
+          totalCompletos: 30,
+          pagina: 2,
+          etiquetasRelacionadas: ['Quinceaños'],
+        })
+      );
+      responder(
+        '?idMunicipio=3&etiqueta=Quincea%C3%B1os&orden=CALIFICACION',
+        paginaDeBusquedaDeEjemplo([servicio(2, 'Fotos de quince')])
+      );
+      renderizarConProveedores(
+        conUbicacion,
+        '/explorar?idMunicipio=3&etiqueta=Bodas&orden=CALIFICACION&pagina=2'
+      );
+
+      const relacionadas = await screen.findByRole('navigation', {
+        name: 'Etiquetas relacionadas',
+      });
+      await persona.click(within(relacionadas).getByRole('link', { name: 'Quinceaños' }));
+
+      expect(await screen.findByRole('heading', { name: 'Fotos de quince' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Quitar etiqueta: Quinceaños' })).toBeVisible();
+      expect(screen.getByRole('heading', { name: 'Explorar servicios' })).toHaveFocus();
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent(
+        '/explorar?idMunicipio=3&etiqueta=Quincea%C3%B1os&orden=CALIFICACION'
+      );
+      expect(
+        screen.queryByRole('navigation', { name: 'Etiquetas relacionadas' })
+      ).not.toBeInTheDocument();
+    });
+
+    it('una respuesta que llega tarde no reemplaza a la búsqueda vigente', async () => {
+      const persona = userEvent.setup();
+      const soltar = api.demorar('GET /api/servicios/busqueda?orden=PRECIO_DESC', {
+        estado: 200,
+        cuerpo: paginaDeBusquedaDeEjemplo([servicio(1, 'Tardía')]),
+      });
+      responder('?orden=CALIFICACION', paginaDeBusquedaDeEjemplo([servicio(2, 'Vigente')]));
+      renderizarConProveedores(<App />, '/explorar?orden=PRECIO_DESC');
+
+      await persona.selectOptions(screen.getByLabelText('Ordenar por'), 'CALIFICACION');
+      expect(await screen.findByRole('heading', { name: 'Vigente' })).toBeVisible();
+      soltar();
+      await new Promise((resolver) => setTimeout(resolver, 20));
+
+      expect(screen.getByRole('heading', { name: 'Vigente' })).toBeVisible();
+      expect(screen.queryByRole('heading', { name: 'Tardía' })).not.toBeInTheDocument();
+    });
   });
 
   it.each([
@@ -242,9 +469,9 @@ describe('Explorar servicios', () => {
     ['9999999999.99', '9999999999.99', 'C$9,999,999,999.99'],
   ])('un enlace con precioMaximo=%s aplica lo que muestra', async (enlace, valor, texto) => {
     const importe = Number(enlace);
-    api.responder('GET /api/servicios', {
+    api.responder(`GET /api/servicios/busqueda?precioMaximo=${valor}`, {
       estado: 200,
-      cuerpo: [
+      cuerpo: paginaDeBusquedaDeEjemplo([
         servicioPublicoDeEjemplo({
           ...precioDeEjemplo({
             modalidadPrecio: 'FIJO',
@@ -253,7 +480,7 @@ describe('Explorar servicios', () => {
           }),
           nombre: 'Justo en el tope',
         }),
-      ],
+      ]),
     });
 
     renderizarConProveedores(<App />, `/explorar?precioMaximo=${enlace}`);
@@ -269,9 +496,9 @@ describe('Explorar servicios', () => {
     'un enlace con precioMaximo=%s no filtra, lo avisa y conserva lo demás',
     async (enlace) => {
       const persona = userEvent.setup();
-      api.responder('GET /api/servicios?texto=pared&idMunicipio=1', {
+      api.responder('GET /api/servicios/busqueda?texto=pared&idMunicipio=1', {
         estado: 200,
-        cuerpo: [servicioPublicoDeEjemplo({ nombre: 'Sin importe' })],
+        cuerpo: paginaDeBusquedaDeEjemplo([servicioPublicoDeEjemplo({ nombre: 'Sin importe' })]),
       });
 
       renderizarConProveedores(
@@ -300,36 +527,48 @@ describe('Explorar servicios', () => {
   );
 
   it('lee el texto inicial desde la dirección y pide ese filtro', async () => {
-    api.responder('GET /api/servicios?texto=fuga', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/servicios/busqueda?texto=fuga', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
     renderizarConProveedores(<App />, '/explorar?texto=fuga');
 
     expect(await screen.findByLabelText('Buscar servicios')).toHaveValue('fuga');
-    expect(api.ultima('GET /api/servicios?texto=fuga')).toBeDefined();
+    expect(api.ultima('GET /api/servicios/busqueda?texto=fuga')).toBeDefined();
   });
 
   it('limpia la dirección al quitar filtros', async () => {
     const persona = userEvent.setup();
-    api.responder('GET /api/servicios?texto=fuga', { estado: 200, cuerpo: [] });
-    api.responder('GET /api/servicios', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/servicios/busqueda?texto=fuga', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
+    api.responder('GET /api/servicios/busqueda', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
     renderizarConProveedores(<App />, '/explorar?texto=fuga');
     expect(await screen.findByLabelText('Buscar servicios')).toHaveValue('fuga');
 
     await persona.click(screen.getByRole('button', { name: 'Quitar filtros' }));
 
     expect(screen.getByLabelText('Buscar servicios')).toHaveValue('');
-    expect(api.ultima('GET /api/servicios')).toBeDefined();
+    expect(api.ultima('GET /api/servicios/busqueda')).toBeDefined();
   });
 
   it('combina texto, categoría y municipio al buscar', async () => {
     const persona = userEvent.setup();
-    api.responder('GET /api/servicios', { estado: 200, cuerpo: [] });
-    api.responder('GET /api/servicios?texto=fuga&idCategoria=1&idMunicipio=3', {
+    api.responder('GET /api/servicios/busqueda', {
       estado: 200,
-      cuerpo: [servicioPublicoDeEjemplo()],
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
+    api.responder('GET /api/servicios/busqueda?texto=fuga&idCategoria=1&idMunicipio=3', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo([servicioPublicoDeEjemplo()]),
     });
 
     renderizarConProveedores(<App />, '/explorar');
-    await screen.findByText(/No hay servicios que coincidan/);
+    await screen.findByText(/Todavía no hay servicios publicados/);
 
     await persona.type(screen.getByLabelText('Buscar servicios'), 'fuga');
     await persona.click(screen.getByRole('button', { name: 'Hogar y mantenimiento' }));
@@ -337,16 +576,24 @@ describe('Explorar servicios', () => {
     await persona.click(screen.getByRole('button', { name: 'Buscar' }));
 
     expect(await screen.findByRole('heading', { name: 'Reparación de fugas' })).toBeVisible();
-    expect(api.ultima('GET /api/servicios?texto=fuga&idCategoria=1&idMunicipio=3')).toBeDefined();
+    expect(
+      api.ultima('GET /api/servicios/busqueda?texto=fuga&idCategoria=1&idMunicipio=3')
+    ).toBeDefined();
   });
 
   it('filtra por una subcategoría de la categoría elegida', async () => {
     const persona = userEvent.setup();
-    api.responder('GET /api/servicios', { estado: 200, cuerpo: [] });
-    api.responder('GET /api/servicios?idCategoria=1', { estado: 200, cuerpo: [] });
-    api.responder('GET /api/servicios?idCategoria=1&idSubcategoria=1', {
+    api.responder('GET /api/servicios/busqueda', {
       estado: 200,
-      cuerpo: [servicioPublicoDeEjemplo()],
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
+    api.responder('GET /api/servicios/busqueda?idCategoria=1', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
+    api.responder('GET /api/servicios/busqueda?idCategoria=1&idSubcategoria=1', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo([servicioPublicoDeEjemplo()]),
     });
     renderizarConProveedores(<App />, '/explorar');
     expect(screen.queryByLabelText('Subcategoría')).not.toBeInTheDocument();
@@ -358,7 +605,10 @@ describe('Explorar servicios', () => {
   });
 
   it('lista solo las categorías del catálogo, sin lista de respaldo', async () => {
-    api.responder('GET /api/servicios', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/servicios/busqueda', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
 
     renderizarConProveedores(<App />, '/explorar');
 
@@ -372,7 +622,10 @@ describe('Explorar servicios', () => {
       estado: 500,
       cuerpo: cuerpoDeError(500, 'ERROR_INTERNO', 'Algo falló en Moica.'),
     });
-    api.responder('GET /api/servicios', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/servicios/busqueda', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
 
     renderizarConProveedores(<App />, '/explorar');
 
@@ -382,9 +635,9 @@ describe('Explorar servicios', () => {
 
   it('abre el detalle con la advertencia de la insignia', async () => {
     const persona = userEvent.setup();
-    api.responder('GET /api/servicios', {
+    api.responder('GET /api/servicios/busqueda', {
       estado: 200,
-      cuerpo: [servicioPublicoDeEjemplo()],
+      cuerpo: paginaDeBusquedaDeEjemplo([servicioPublicoDeEjemplo()]),
     });
     api.responder('GET /api/servicios/10', {
       estado: 200,
@@ -402,9 +655,9 @@ describe('Explorar servicios', () => {
     expect(screen.queryByRole('link', { name: 'Solicitar este servicio' })).not.toBeInTheDocument();
   });
   it('la tarjeta muestra la reputación real del prestador', async () => {
-    api.responder('GET /api/servicios', {
+    api.responder('GET /api/servicios/busqueda', {
       estado: 200,
-      cuerpo: [servicioPublicoDeEjemplo()],
+      cuerpo: paginaDeBusquedaDeEjemplo([servicioPublicoDeEjemplo()]),
     });
 
     renderizarConProveedores(<App />, '/explorar');
@@ -416,14 +669,14 @@ describe('Explorar servicios', () => {
   });
 
   it('una tarjeta sin calificaciones lo dice y no inventa un cero', async () => {
-    api.responder('GET /api/servicios', {
+    api.responder('GET /api/servicios/busqueda', {
       estado: 200,
-      cuerpo: [
+      cuerpo: paginaDeBusquedaDeEjemplo([
         servicioPublicoDeEjemplo({
           nombre: 'Cambio de tomacorrientes',
           reputacionPrestador: reputacionVaciaDeEjemplo(),
         }),
-      ],
+      ]),
     });
 
     renderizarConProveedores(<App />, '/explorar');
@@ -435,12 +688,12 @@ describe('Explorar servicios', () => {
   });
 
   it('dos servicios del mismo prestador comparten la misma reputación', async () => {
-    api.responder('GET /api/servicios', {
+    api.responder('GET /api/servicios/busqueda', {
       estado: 200,
-      cuerpo: [
+      cuerpo: paginaDeBusquedaDeEjemplo([
         servicioPublicoDeEjemplo(),
         servicioPublicoDeEjemplo({ idServicioPublicado: 11, nombre: 'Destape de drenajes' }),
-      ],
+      ]),
     });
 
     renderizarConProveedores(<App />, '/explorar');
@@ -450,9 +703,9 @@ describe('Explorar servicios', () => {
   });
 
   it('no queda ninguna cifra ficticia de la maqueta anterior', async () => {
-    api.responder('GET /api/servicios', {
+    api.responder('GET /api/servicios/busqueda', {
       estado: 200,
-      cuerpo: [servicioPublicoDeEjemplo()],
+      cuerpo: paginaDeBusquedaDeEjemplo([servicioPublicoDeEjemplo()]),
     });
 
     renderizarConProveedores(<App />, '/explorar');
@@ -465,7 +718,10 @@ describe('Explorar servicios', () => {
   it('avisa fuera del menú cuando el cierre de sesión falla', async () => {
     const persona = userEvent.setup();
     api.responder('GET /api/auth/sesion', { estado: 200, cuerpo: sesionDeEjemplo() });
-    api.responder('GET /api/servicios', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/servicios/busqueda', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
     api.responder('DELETE /api/auth/sesion', {
       estado: 403,
       cuerpo: cuerpoDeError(

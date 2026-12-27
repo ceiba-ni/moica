@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type SVGProps } from 'react';
+import { useEffect, useRef, useState, type SVGProps } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 
 import logoHorizontal from '../../../assets/logos/moica-horizontal.png';
@@ -26,13 +26,13 @@ import {
   PieDePagina,
   TextoEnEspera,
 } from '../../../comun/componentes/ui';
-import { esTotalDelTrabajo } from '../../../comun/precio';
 import FiltrosPublicos from '../componentes/FiltrosPublicos';
-import TarjetaDeServicio from '../componentes/TarjetaDeServicio';
-import lista from '../componentes/tarjeta.module.css';
+import filtrosCss from '../componentes/filtros.module.css';
+import ResultadosDeBusqueda from '../componentes/ResultadosDeBusqueda';
 import { useDepartamentosPublicos, useServiciosPublicos } from '../hooks/useBusquedaPublica';
-import { topeDePrecio } from '../presentacion';
-import type { FiltrosDeBusqueda } from '../tipos';
+import { ORDENES, ordenHabitual, ordenVigente, topeDePrecio } from '../presentacion';
+import { RUTA_EXPLORAR, rutaDeEtiqueta } from '../rutas';
+import type { FiltrosDeBusqueda, OrdenDeBusqueda } from '../tipos';
 import { RUTA_GUARDADOS } from '../../guardados/rutas';
 import propios from './explorar.module.css';
 
@@ -46,16 +46,22 @@ const FILTROS_VACIOS: FiltrosDeBusqueda = {
 };
 
 function filtrosDesdeParametros(params: URLSearchParams): FiltrosDeBusqueda {
+  const texto = params.get('texto') ?? '';
+  const orden = ordenVigente({ texto, orden: params.get('orden') as OrdenDeBusqueda });
+  const pagina = params.get('pagina') ?? '';
   return {
-    texto: params.get('texto') ?? '',
+    texto,
     idCategoria: params.get('idCategoria') ?? '',
     idSubcategoria: params.get('idSubcategoria') ?? '',
     idMunicipio: params.get('idMunicipio') ?? '',
     precioMaximo: String(topeDePrecio(params.get('precioMaximo') ?? '') ?? ''),
     etiqueta: (params.get('etiqueta') ?? '').trim(),
+    orden: orden === ordenHabitual(texto) ? undefined : orden,
+    pagina: /^[1-9]\d{0,5}$/.test(pagina) ? Number(pagina) : 1,
   };
 }
 
+/** Sin la página: todo lo que cambia lo que se busca o su orden vuelve a la primera. */
 function parametrosDesdeFiltros(filtros: FiltrosDeBusqueda): Record<string, string> {
   const parametros: Record<string, string> = {};
   const texto = filtros.texto.trim();
@@ -77,6 +83,10 @@ function parametrosDesdeFiltros(filtros: FiltrosDeBusqueda): Record<string, stri
   }
   if (filtros.etiqueta) {
     parametros.etiqueta = filtros.etiqueta;
+  }
+  const orden = ordenVigente(filtros);
+  if (orden !== ordenHabitual(texto)) {
+    parametros.orden = orden;
   }
   return parametros;
 }
@@ -103,20 +113,7 @@ export default function ExplorarServicios() {
     setBorrador(aplicados);
   }
 
-  // La API devuelve el listado completo, sin páginas, así que filtrar aquí no deja coincidencias
-  // fuera. Un mínimo, una tarifa o una referencia no prometen un total y A convenir no es cero.
   const tope = topeDePrecio(aplicados.precioMaximo);
-  const serviciosFiltrados = useMemo(() => {
-    const todos = resultados.data ?? [];
-    return tope === null
-      ? todos
-      : todos.filter(
-          (servicio) =>
-            esTotalDelTrabajo(servicio) &&
-            servicio.precioReferencia !== null &&
-            servicio.precioReferencia <= tope
-        );
-  }, [resultados.data, tope]);
   // Un tope que no se puede comparar sale de la dirección, que así dice lo que se aplica. El aviso
   // viaja con esa entrada del historial y se va con la próxima búsqueda.
   const topeInvalido = tope === null && (parametros.get('precioMaximo') ?? '') !== '';
@@ -128,10 +125,7 @@ export default function ExplorarServicios() {
       setParametros(limpios, { replace: true, state: { topeDescartado: true } });
     }
   }, [topeInvalido, serialDeUrl, setParametros]);
-  const sinTotalComparable =
-    tope === null
-      ? 0
-      : (resultados.data ?? []).filter((servicio) => !esTotalDelTrabajo(servicio)).length;
+  const sinTotalComparable = resultados.data?.sinTotalComparable ?? 0;
 
   function aplicar(siguientes?: FiltrosDeBusqueda) {
     const destino = siguientes ?? borrador;
@@ -140,13 +134,29 @@ export default function ExplorarServicios() {
   }
 
   const texto = aplicados.texto.trim();
-  const hayOtrosFiltros = Object.keys(parametrosDesdeFiltros(aplicados)).length > 1;
+  const orden = ordenVigente(aplicados);
+  const filtrosActivos = Object.keys(
+    parametrosDesdeFiltros({ ...aplicados, orden: undefined })
+  ).length;
   const tituloRef = useRef<HTMLHeadingElement>(null);
 
-  /** El botón que quita el filtro desaparece con él: el foco pasa al título de los resultados. */
+  /** Lo que se pulsó desaparece con los resultados anteriores: el foco pasa a su título. */
+  function irAlTitulo() {
+    tituloRef.current?.focus();
+  }
+
   function quitarFiltro(cambio: Partial<FiltrosDeBusqueda>) {
     aplicar({ ...aplicados, ...cambio });
-    tituloRef.current?.focus();
+    irAlTitulo();
+  }
+
+  function rutaDePagina(pagina: number): string {
+    const destino = new URLSearchParams(serialDeUrl);
+    destino.delete('pagina');
+    if (pagina > 1) {
+      destino.set('pagina', String(pagina));
+    }
+    return `?${destino}`;
   }
 
   return (
@@ -194,6 +204,24 @@ export default function ExplorarServicios() {
                 El precio máximo del enlace no es un importe válido, así que no se aplicó.
               </p>
             )}
+            {resultados.data !== undefined && resultados.data.etiquetasRelacionadas.length > 0 && (
+              <nav className={propios.relacionadas} aria-labelledby="titulo-relacionadas">
+                <span id="titulo-relacionadas">Etiquetas relacionadas</span>
+                <ul className={propios.filtrosActivos}>
+                  {resultados.data.etiquetasRelacionadas.map((etiqueta) => (
+                    <li key={etiqueta}>
+                      <Link
+                        className={propios.enlaceDeEtiqueta}
+                        to={rutaDeEtiqueta(etiqueta, serialDeUrl)}
+                        onClick={irAlTitulo}
+                      >
+                        {etiqueta}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
             {tope !== null && sinTotalComparable > 0 && (
               <p className={propios.estado} role="status">
                 Fuera de la comparación:{' '}
@@ -208,6 +236,31 @@ export default function ExplorarServicios() {
                 </button>
               </p>
             )}
+            <div className={propios.orden}>
+              <label htmlFor="orden-de-resultados">Ordenar por</label>
+              <select
+                id="orden-de-resultados"
+                className={filtrosCss.desplegable}
+                value={orden}
+                aria-describedby={orden === 'CALIFICACION' ? 'pista-del-orden' : undefined}
+                onChange={(evento) =>
+                  aplicar({ ...aplicados, orden: evento.target.value as OrdenDeBusqueda })
+                }
+              >
+                {ORDENES.filter(({ valor }) => valor !== 'RELEVANCIA' || texto !== '').map(
+                  ({ valor, texto: nombre }) => (
+                    <option key={valor} value={valor}>
+                      {nombre}
+                    </option>
+                  )
+                )}
+              </select>
+              {orden === 'CALIFICACION' && (
+                <p className={propios.estado} id="pista-del-orden">
+                  También cuenta cuántas calificaciones tiene cada prestador.
+                </p>
+              )}
+            </div>
           </header>
 
           {resultados.isPending && (
@@ -231,20 +284,27 @@ export default function ExplorarServicios() {
             </p>
           )}
 
-          {resultados.data !== undefined && serviciosFiltrados.length === 0 && (
-            <p className={propios.vacio}>
-              {aplicados.etiqueta
-                ? `No hay servicios con la etiqueta «${aplicados.etiqueta}»${hayOtrosFiltros ? ' y esos filtros. Probá quitar alguno.' : '.'}`
-                : 'No hay servicios que coincidan con esos filtros. Prueba otra combinación.'}
-            </p>
-          )}
-
-          {serviciosFiltrados.length > 0 && (
-            <ul className={lista.lista}>
-              {serviciosFiltrados.map((servicio) => (
-                <TarjetaDeServicio key={servicio.idServicioPublicado} servicio={servicio} />
-              ))}
-            </ul>
+          {resultados.data !== undefined && (
+            <ResultadosDeBusqueda
+              resultado={resultados.data}
+              hayTexto={texto !== ''}
+              vacio={
+                <>
+                  {aplicados.etiqueta
+                    ? `No hay servicios con la etiqueta «${aplicados.etiqueta}»${filtrosActivos > 1 ? ' y esos filtros. Probá quitar alguno.' : '.'}`
+                    : filtrosActivos === 0
+                      ? 'Todavía no hay servicios publicados.'
+                      : `No hay servicios que coincidan con esos filtros. Probá ${texto === '' ? 'otra combinación' : 'con menos palabras o quitá algún filtro'}.`}{' '}
+                  {filtrosActivos > 0 && (
+                    <Link className={propios.reintentar} to={RUTA_EXPLORAR} onClick={irAlTitulo}>
+                      Ver todos los servicios
+                    </Link>
+                  )}
+                </>
+              }
+              rutaDePagina={rutaDePagina}
+              onCambiarDePagina={irAlTitulo}
+            />
           )}
         </main>
       </div>

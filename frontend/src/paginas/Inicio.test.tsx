@@ -9,6 +9,7 @@ import {
   catalogoDeEjemplo,
   cuerpoDeError,
   instalarApiFalsa,
+  paginaDeBusquedaDeEjemplo,
   sesionDeEjemplo,
   type ApiFalsa,
 } from '../pruebas/apiFalsa';
@@ -317,7 +318,10 @@ describe('estado de acceso en la pantalla de inicio', () => {
     sinSesion();
     api.responder('GET /api/catalogos/categorias', { estado: 200, cuerpo: [] });
     api.responder('GET /api/catalogos/departamentos', { estado: 200, cuerpo: [] });
-    api.responder('GET /api/servicios', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/servicios/busqueda', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
     renderizarConProveedores(<App />);
 
     await persona.click(await screen.findByRole('link', { name: 'Explorar' }));
@@ -336,7 +340,10 @@ describe('estado de acceso en la pantalla de inicio', () => {
       estado: 200,
       cuerpo: catalogoDeEjemplo(),
     });
-    api.responder('GET /api/servicios?texto=fuga', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/servicios/busqueda?texto=fuga', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
     renderizarConProveedores(<App />);
 
     await persona.type(await screen.findByLabelText('Qué servicio necesitas'), 'fuga');
@@ -344,7 +351,7 @@ describe('estado de acceso en la pantalla de inicio', () => {
 
     expect(await screen.findByRole('heading', { name: 'Explorar servicios' })).toBeVisible();
     expect(screen.getByLabelText('Buscar servicios')).toHaveValue('fuga');
-    expect(api.ultima('GET /api/servicios?texto=fuga')).toBeDefined();
+    expect(api.ultima('GET /api/servicios/busqueda?texto=fuga')).toBeDefined();
   });
 
   it('lleva el municipio elegido en el hero a explorar', async () => {
@@ -355,7 +362,10 @@ describe('estado de acceso en la pantalla de inicio', () => {
       estado: 200,
       cuerpo: catalogoDeEjemplo(),
     });
-    api.responder('GET /api/servicios?idMunicipio=8', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/servicios/busqueda?idMunicipio=8', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
     renderizarConProveedores(<App />);
 
     await screen.findByRole('option', { name: 'Tipitapa, NIC' });
@@ -363,7 +373,7 @@ describe('estado de acceso en la pantalla de inicio', () => {
     await persona.click(screen.getByRole('button', { name: 'Buscar' }));
 
     expect(await screen.findByRole('heading', { name: 'Explorar servicios' })).toBeVisible();
-    expect(api.ultima('GET /api/servicios?idMunicipio=8')).toBeDefined();
+    expect(api.ultima('GET /api/servicios/busqueda?idMunicipio=8')).toBeDefined();
   });
 
   it('abre explorar sin consulta cuando el hero se envía vacío', async () => {
@@ -371,14 +381,17 @@ describe('estado de acceso en la pantalla de inicio', () => {
     sinSesion();
     api.responder('GET /api/catalogos/categorias', { estado: 200, cuerpo: [] });
     api.responder('GET /api/catalogos/departamentos', { estado: 200, cuerpo: [] });
-    api.responder('GET /api/servicios', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/servicios/busqueda', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
     renderizarConProveedores(<App />);
 
     await persona.click(await screen.findByRole('button', { name: 'Buscar' }));
 
     expect(await screen.findByRole('heading', { name: 'Explorar servicios' })).toBeVisible();
     expect(screen.getByLabelText('Buscar servicios')).toHaveValue('');
-    expect(api.ultima('GET /api/servicios')).toBeDefined();
+    expect(api.ultima('GET /api/servicios/busqueda')).toBeDefined();
   });
 
   it('ofrece Mis servicios en el menú de una sesión plena', async () => {
