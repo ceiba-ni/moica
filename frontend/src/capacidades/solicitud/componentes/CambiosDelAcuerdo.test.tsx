@@ -238,6 +238,26 @@ describe('Cambios sobre un acuerdo', () => {
     );
   });
 
+  it('anuncia también el resultado de lo que hizo uno mismo', async () => {
+    const persona = userEvent.setup();
+    const cambios = await abrirComo(ID_CLIENTE, { ajuste: ajusteDeEjemplo() });
+    const anuncio = within(cambios).getAllByRole('status')[0];
+    const aceptado = detalle({
+      acuerdo: segundoAcuerdo(),
+      acuerdosAnteriores: [acuerdoDeEjemplo()],
+      ajuste: ajusteDeEjemplo({ estado: 'ACEPTADO' }),
+    });
+    api.responder('POST /api/solicitudes/21/ajuste/aceptacion', aceptado);
+    api.responder(DETALLE, aceptado);
+
+    await persona.click(boton('Aceptar el cambio'));
+    await persona.click(boton('Sí, aceptar el cambio'));
+
+    await waitFor(() =>
+      expect(anuncio).toHaveTextContent('Aceptaste el cambio. El acuerdo es de C$950.')
+    );
+  });
+
   it.each([
     [ID_PRESTADOR, 'RECHAZADO', 'Ana Cliente rechazó el cambio a C$950.'],
     [ID_CLIENTE, 'RECHAZADO', 'Rechazaste el cambio a C$950.'],

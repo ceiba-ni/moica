@@ -180,19 +180,27 @@ export default function CambiosDelAcuerdo({
   );
 }
 
-/** Lo que hizo la otra persona llega solo, sin recargar: hay que decirlo a quien no ve la pantalla. */
+/**
+ * Lo que acaba de pasar, para quien no ve la pantalla: lo de la otra persona llega solo, sin
+ * recargar, y lo propio reemplaza al botón que tenía el foco.
+ */
 function anuncioDe(
   ajuste: Ajuste | null,
   vigente: Acuerdo,
   idUsuario: number | undefined,
   contraparte: string
 ): string {
-  if (ajuste?.estado === 'VIGENTE' && ajuste.idAutor !== idUsuario) {
-    return `${contraparte} propone ${nombreDelCambio(vigente, ajuste)}.`;
+  const esPropio = ajuste?.idAutor === idUsuario;
+  switch (ajuste?.estado) {
+    case 'VIGENTE':
+      return esPropio
+        ? `Propusiste ${nombreDelCambio(vigente, ajuste)}. Falta que responda ${contraparte}.`
+        : `${contraparte} propone ${nombreDelCambio(vigente, ajuste)}.`;
+    case 'ACEPTADO':
+      return `${esPropio ? `${contraparte} aceptó tu propuesta` : 'Aceptaste el cambio'}. El acuerdo es de ${montoDe(vigente)}.`;
+    default:
+      return '';
   }
-  return ajuste?.estado === 'ACEPTADO' && ajuste.idAutor === idUsuario
-    ? `${contraparte} aceptó tu propuesta. El acuerdo es de ${montoDe(vigente)}.`
-    : '';
 }
 
 const RESPUESTAS = { aceptar: 'aceptacion', rechazar: 'rechazo', retirar: 'retiro' } as const;
