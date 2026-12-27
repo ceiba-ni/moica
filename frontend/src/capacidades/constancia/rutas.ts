@@ -2,5 +2,5 @@
 export const RUTA_COMPROBACION = '/verificar/:codigo?';
 
 export function rutaDeComprobacion(codigo = ''): string {
-  return `/verificar/${encodeURIComponent(codigo)}`;
+  return codigo === '' ? '/verificar' : `/verificar/${encodeURIComponent(codigo)}`;
 }
