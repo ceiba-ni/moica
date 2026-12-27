@@ -247,7 +247,7 @@ test('lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo naveg
     await expect(comentario).toBeFocused();
   });
 
-  await autor.getByRole('radio', { name: '2 estrellas' }).check();
+  await autor.getByRole('radio', { name: '2 estrellas' }).press('Space');
   await autor.getByRole('radio', { name: 'Público y anónimo' }).check();
   await autor.getByRole('button', { name: 'Guardar calificación' }).click();
   await expect(autor.getByText('Privacidad del comentario: Público y anónimo.')).toBeVisible();
@@ -266,8 +266,12 @@ test('lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo naveg
     await descripcion.fill('Borrador de Ana.');
 
     const otraPestania = await pagina.context().newPage();
+    const consulta = await retenerSesion(pagina, 'responder');
     await iniciarSesionEnPagina(otraPestania, bruno);
-
+    // Sin recuperar el foco: basta el aviso de la otra pestaña para que se tape y se bloquee.
+    await consulta.enVuelo;
+    await expect(descripcion).toBeHidden();
+    await consulta.soltar();
     await expect(descripcion).toHaveCount(0);
     await reportar.click();
     await expect(pagina.getByRole('textbox', { name: 'Motivo' })).toHaveValue('');
