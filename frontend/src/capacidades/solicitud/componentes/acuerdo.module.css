@@ -1,0 +1,91 @@
+/* Acuerdo, cambio propuesto e historial. */
+
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-xs) var(--gap-sm);
+}
+
+.sello {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25;
+}
+
+.sello svg {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.selloVigente {
+  color: var(--color-secondary-700);
+  background-color: var(--color-secondary-50);
+}
+
+.selloCerrado {
+  color: var(--color-neutral-800);
+  background-color: var(--color-neutral-100);
+}
+
+.monto {
+  color: var(--color-neutral-900);
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.suave {
+  color: var(--color-neutral-600);
+  font-size: var(--font-size-sm);
+}
+
+/* ─── Plegables ─── */
+
+.plegable summary {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-xs);
+  min-height: 2.75rem;
+  color: var(--color-primary-700);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  list-style: none;
+}
+
+.plegable summary::-webkit-details-marker {
+  display: none;
+}
+
+.plegable summary svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+}
+
+.plegable[open] summary svg {
+  transform: rotate(90deg);
+}
+
+.cuerpoPlegable {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+  margin-top: var(--gap-xs);
+}
+
+.referencia {
+  padding-top: var(--gap-sm);
+  border-top: var(--border-width-xs) solid var(--color-neutral-200);
+}

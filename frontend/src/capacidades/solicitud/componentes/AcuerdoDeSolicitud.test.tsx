@@ -1,0 +1,113 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import App from '../../../App';
+import {
+  acuerdoDeEjemplo,
+  estadoDeCalificacionDeEjemplo,
+  estadoDeReporteDeEjemplo,
+  instalarApiFalsa,
+  precioDeEjemplo,
+  sesionDeEjemplo,
+  solicitudConHiloDeEjemplo,
+  type ApiFalsa,
+} from '../../../pruebas/apiFalsa';
+import { renderizarConProveedores } from '../../../pruebas/utilidades';
+
+const ID_PRESTADOR = 1;
+const ID_CLIENTE = 2;
+
+const segundo = acuerdoDeEjemplo({
+  idAcuerdoServicio: 6,
+  numero: 2,
+  importe: 900,
+  total: '900.00',
+  alcance: 'Cambiar el sifón y el tubo.',
+  motivo: 'El tubo está roto.',
+  idAutor: ID_CLIENTE,
+  idAceptante: ID_PRESTADOR,
+});
+
+describe('El acuerdo de una solicitud contratada', () => {
+  let api: ApiFalsa;
+
+  beforeEach(() => {
+    api = instalarApiFalsa();
+    document.cookie = 'XSRF-TOKEN=token-de-prueba';
+    for (const ruta of ['mensajes', 'contactos']) {
+      api.responder(`GET /api/solicitudes/21/${ruta}`, { estado: 200, cuerpo: [] });
+    }
+    api.responder('GET /api/solicitudes/21/calificacion', {
+      estado: 200,
+      cuerpo: estadoDeCalificacionDeEjemplo({ puedeCalificar: false }),
+    });
+    api.responder('GET /api/solicitudes/21/caso-moderacion', {
+      estado: 200,
+      cuerpo: estadoDeReporteDeEjemplo(),
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  type Detalle = ReturnType<typeof solicitudConHiloDeEjemplo>;
+
+  async function abrirComo(idUsuario: number, cambios: Partial<Detalle> = {}) {
+    api.responder('GET /api/auth/sesion', { estado: 200, cuerpo: sesionDeEjemplo({ idUsuario }) });
+    api.responder('GET /api/solicitudes/21', {
+      estado: 200,
+      cuerpo: { ...solicitudConHiloDeEjemplo(), ...cambios },
+    });
+    renderizarConProveedores(<App />, '/solicitudes/21');
+    return screen.findByRole('region', { name: 'Acuerdo' });
+  }
+
+  it('pone lo acordado antes que la necesidad, con quién lo propuso y quién lo aceptó', async () => {
+    const acuerdo = await abrirComo(ID_CLIENTE);
+
+    expect(acuerdo).toHaveTextContent('Acuerdo 1, vigente');
+    expect(acuerdo).toHaveTextContent('Total acordadoC$750por trabajo');
+    expect(acuerdo).toHaveTextContent(/20 de enero de 2099.*9:00/);
+    expect(acuerdo).toHaveTextContent('Lo propuso Taller La Esperanza y lo aceptaste vos');
+    const necesidad = screen.getByRole('region', { name: 'Necesidad' });
+    expect(acuerdo.compareDocumentPosition(necesidad)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('el historial va del más reciente al primero y solo repite lo que cambió', async () => {
+    const persona = userEvent.setup();
+    const acuerdo = await abrirComo(ID_PRESTADOR, {
+      acuerdo: segundo,
+      acuerdosAnteriores: [acuerdoDeEjemplo()],
+      precioVisto: precioDeEjemplo({
+        modalidadPrecio: 'FIJO',
+        precioReferencia: 800,
+        unidadPrecio: 'TRABAJO',
+      }),
+    });
+
+    expect(acuerdo).toHaveTextContent('Acuerdo 2, vigente');
+    await persona.click(within(acuerdo).getByText('Historial del acuerdo (2)'));
+    const [ultimo, primero] = within(
+      within(acuerdo).getByRole('list', { name: 'Acuerdos, del más reciente al primero' })
+    ).getAllByRole('listitem');
+    expect(ultimo).toHaveTextContent('Acuerdo 2: C$900 (+C$150)');
+    expect(ultimo).toHaveTextContent('Motivo: El tubo está roto.');
+    expect(ultimo).toHaveTextContent('Incluye: Cambiar el sifón y el tubo.');
+    expect(ultimo).not.toHaveTextContent('Horario:');
+    expect(primero).toHaveTextContent('Acuerdo 1: C$750Con este se contrató.');
+    expect(primero).toHaveTextContent('Horario:');
+    expect(acuerdo).toHaveTextContent(
+      'el anuncio decía «C$800 por trabajo». Es solo una referencia'
+    );
+  });
+
+  it('cerrada, no llama vigente a lo último que se acordó', async () => {
+    const acuerdo = await abrirComo(ID_CLIENTE, { estadoActual: 'COMPLETADA' });
+
+    expect(acuerdo).toHaveTextContent('Acuerdo 1, el último');
+    expect(acuerdo).toHaveTextContent('Último total acordado');
+    expect(acuerdo).not.toHaveTextContent('vigente');
+  });
+});

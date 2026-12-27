@@ -39,16 +39,21 @@ export interface Oferta extends CondicionesDeServicio {
   fechaRespuesta: string | null;
 }
 
-/** Lo que se contrató. No cambia aunque cambien el anuncio o el perfil. */
+/** Lo que se aceptó. No cambia aunque cambien el anuncio, el perfil o un acuerdo posterior. */
 export interface Acuerdo extends CondicionesDeServicio {
   idAcuerdoServicio: number;
   numero: number;
   idCliente: number;
+  /** Los nombres de ese momento; nulos en lo contratado antes de que se guardaran. */
+  nombreCliente: string | null;
   idPrestador: number;
+  nombrePrestador: string | null;
   idAutor: number;
   idAceptante: number;
   revisionAceptada: number;
   nombreServicio: string;
+  /** Por qué reemplazó al anterior; nulo en el primero. */
+  motivo: string | null;
   fechaPropuesta: string;
   fechaAceptacion: string;
 }
@@ -104,6 +109,8 @@ export interface DatosDeSolicitudServicio extends ResumenDeSolicitudServicio {
   precioCambio: boolean;
   /** Nulo sin contratar y en lo contratado antes de que existieran los acuerdos. */
   acuerdo: Acuerdo | null;
+  /** Los que rigieron antes, del primero al último. */
+  acuerdosAnteriores: Acuerdo[];
   peticionContacto: PeticionContacto | null;
   puedePedirContacto: boolean;
   admiteMensajes: boolean;

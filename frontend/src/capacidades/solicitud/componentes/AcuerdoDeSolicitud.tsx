@@ -1,0 +1,103 @@
+import type { RefObject } from 'react';
+
+import { precioVisible } from '../../../comun/precio';
+import { useIdUsuario } from '../../auth/hooks/useSesionActual';
+import { desgloseDe, firmasDe, montoDe, nombreDelMonto } from '../acuerdos';
+import propios from '../paginas/solicitudes.module.css';
+import { horarioVisible, nombreDeContraparte } from '../presentacion';
+import type { Acuerdo, DatosDeSolicitudServicio } from '../tipos';
+import estilos from './acuerdo.module.css';
+import HistorialDeAcuerdos from './HistorialDeAcuerdos';
+import Plegable from './Plegable';
+import Sello from './Sello';
+
+/** El acuerdo que rige y cómo se llegó a él. */
+export default function AcuerdoDeSolicitud({
+  solicitud,
+  titulo,
+}: {
+  solicitud: DatosDeSolicitudServicio;
+  /** Para llevar el foco acá cuando se contrata desde esta pantalla. */
+  titulo: RefObject<HTMLHeadingElement | null>;
+}) {
+  const { acuerdo } = solicitud;
+  const abierta = solicitud.estadoActual === 'ACEPTADA';
+
+  return (
+    <section className={propios.tarjetaOferta} aria-labelledby="titulo-acuerdo">
+      <div className={estilos.cabecera}>
+        <h2 className={propios.tituloDeSeccion} id="titulo-acuerdo" ref={titulo} tabIndex={-1}>
+          Acuerdo
+        </h2>
+        {acuerdo !== null ? (
+          <Sello tono={abierta ? 'vigente' : 'cerrado'}>
+            Acuerdo {acuerdo.numero}, {abierta ? 'vigente' : 'el último'}
+          </Sello>
+        ) : null}
+      </div>
+      {acuerdo === null ? (
+        <SinCondiciones />
+      ) : (
+        <Condiciones solicitud={solicitud} acuerdo={acuerdo} abierta={abierta} />
+      )}
+    </section>
+  );
+}
+
+function SinCondiciones() {
+  return (
+    <>
+      <p>No hay condiciones registradas.</p>
+      <p className={propios.explicacion}>
+        Esta solicitud se contrató antes de que Moica guardara los acuerdos. Por eso no se pueden
+        proponer cambios ni descargar una constancia desde acá.
+      </p>
+    </>
+  );
+}
+
+function Condiciones({
+  solicitud,
+  acuerdo,
+  abierta,
+}: {
+  solicitud: DatosDeSolicitudServicio;
+  acuerdo: Acuerdo;
+  abierta: boolean;
+}) {
+  const idUsuario = useIdUsuario();
+  const contraparte = nombreDeContraparte(solicitud, idUsuario);
+  const acuerdos = [...solicitud.acuerdosAnteriores, acuerdo];
+
+  return (
+    <>
+      <div>
+        <p className={estilos.suave}>{nombreDelMonto(acuerdo, abierta)}</p>
+        <p className={estilos.monto}>{montoDe(acuerdo)}</p>
+        <p className={estilos.suave}>{desgloseDe(acuerdo)}</p>
+      </div>
+
+      <dl className={propios.condiciones}>
+        <div className={propios.datoDeInfo}>
+          <dt className={propios.etiquetaDeDato}>Horario</dt>
+          <dd className={propios.valorDeDato}>{horarioVisible(acuerdo.fechaServicio)}</dd>
+        </div>
+        <div className={propios.datoDeInfo}>
+          <dt className={propios.etiquetaDeDato}>Qué incluye</dt>
+          <dd className={`${propios.valorDeDato} ${propios.necesidad}`}>{acuerdo.alcance}</dd>
+        </div>
+      </dl>
+      <p className={propios.explicacion}>{firmasDe(acuerdo, idUsuario, contraparte)}</p>
+
+      <Plegable titulo={`Historial del acuerdo (${acuerdos.length})`}>
+        <HistorialDeAcuerdos acuerdos={acuerdos} idUsuario={idUsuario} contraparte={contraparte} />
+        {solicitud.precioVisto !== null ? (
+          <p className={`${estilos.suave} ${estilos.referencia}`}>
+            Cuando se envió la solicitud, el anuncio decía «{precioVisible(solicitud.precioVisto)}».
+            Es solo una referencia: vale lo acordado.
+          </p>
+        ) : null}
+      </Plegable>
+    </>
+  );
+}

@@ -14,7 +14,7 @@ import NegociacionDeSolicitud from '../componentes/NegociacionDeSolicitud';
 import PildoraDeEstado from '../componentes/PildoraDeEstado';
 import ReporteDeSolicitud from '../componentes/ReporteDeSolicitud';
 import { useSolicitud } from '../hooks/useSolicitudes';
-import { diaVisible, fechaVisible, nombreDelEstado } from '../presentacion';
+import { diaVisible, fechaVisible, nombreDelEstado, seContrato } from '../presentacion';
 import type { EstadoSolicitud } from '../tipos';
 import { RUTA_SOLICITUDES } from '../rutas';
 import MarcoDeSolicitudes from './MarcoDeSolicitudes';
@@ -84,6 +84,41 @@ export default function DetalleDeSolicitud() {
   const idUsuario = sesion.data?.usuario.idUsuario;
   const contraparte =
     idUsuario === solicitud.idCliente ? solicitud.nombrePublicoPrestador : solicitud.nombreCliente;
+  // Contratada, lo primero es lo acordado. Con `key` el bloque se mueve en vez de crearse otra vez:
+  // si no, al contratar olvidaría que tiene que llevar el foco al acuerdo.
+  const contratada = seContrato(solicitud);
+  const necesidad = (
+    <section key="necesidad" className={propios.tarjetaInfo} aria-labelledby="titulo-necesidad">
+      <h2 className={propios.tituloDeSeccion} id="titulo-necesidad">
+        Necesidad
+      </h2>
+      <p className={propios.necesidad}>{solicitud.descripcionNecesidad}</p>
+      <div className={propios.datoDeInfo}>
+        <span className={propios.etiquetaDeDato}>Ubicación</span>
+        <p className={propios.valorDeDato}>
+          {solicitud.indicacionUbicacion}
+          {' · '}
+          {solicitud.nombreMunicipio}, {solicitud.nombreDepartamento}
+        </p>
+      </div>
+      <div className={propios.datoDeInfo}>
+        <span className={propios.etiquetaDeDato}>Fecha preferida</span>
+        {solicitud.fechaPreferida !== null ? (
+          <p className={propios.valorDeDato}>{diaVisible(solicitud.fechaPreferida)}</p>
+        ) : (
+          <p className={propios.explicacion}>Sin fecha preferida.</p>
+        )}
+      </div>
+    </section>
+  );
+  const negociacion = (
+    <div
+      key="negociacion"
+      className={unirClases(propios.bloqueOferta, contratada ? propios.primero : undefined)}
+    >
+      <NegociacionDeSolicitud solicitud={solicitud} />
+    </div>
+  );
 
   return (
     <MarcoDeSolicitudes className={propios.contenidoDetalle}>
@@ -105,32 +140,7 @@ export default function DetalleDeSolicitud() {
 
       <div className={propios.cuerpoDetalle}>
         <div className={propios.columnaPrincipal}>
-          <section className={propios.tarjetaInfo} aria-labelledby="titulo-necesidad">
-            <h2 className={propios.tituloDeSeccion} id="titulo-necesidad">
-              Necesidad
-            </h2>
-            <p className={propios.necesidad}>{solicitud.descripcionNecesidad}</p>
-            <div className={propios.datoDeInfo}>
-              <span className={propios.etiquetaDeDato}>Ubicación</span>
-              <p className={propios.valorDeDato}>
-                {solicitud.indicacionUbicacion}
-                {' · '}
-                {solicitud.nombreMunicipio}, {solicitud.nombreDepartamento}
-              </p>
-            </div>
-            <div className={propios.datoDeInfo}>
-              <span className={propios.etiquetaDeDato}>Fecha preferida</span>
-              {solicitud.fechaPreferida !== null ? (
-                <p className={propios.valorDeDato}>{diaVisible(solicitud.fechaPreferida)}</p>
-              ) : (
-                <p className={propios.explicacion}>Sin fecha preferida.</p>
-              )}
-            </div>
-          </section>
-
-          <div className={propios.bloqueOferta}>
-            <NegociacionDeSolicitud solicitud={solicitud} />
-          </div>
+          {contratada ? [negociacion, necesidad] : [necesidad, negociacion]}
 
           <div className={propios.bloqueContactoPrevio}>
             <ContactoPrevio solicitud={solicitud} />
@@ -163,7 +173,7 @@ export default function DetalleDeSolicitud() {
 
           <section className={propios.bloqueHistorial} aria-labelledby="titulo-historial">
             <h2 className={propios.tituloDeSeccion} id="titulo-historial">
-              Historial
+              Historial de la solicitud
             </h2>
             <ol className={propios.historial} aria-label="Historial">
               {solicitud.historial.map((cambio) => (

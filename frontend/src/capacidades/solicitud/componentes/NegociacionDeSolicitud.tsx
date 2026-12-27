@@ -10,13 +10,13 @@ import { useNegociacion } from '../hooks/useSolicitudes';
 import propios from '../paginas/solicitudes.module.css';
 import {
   cuentaEstaActiva,
-  fechaVisible,
   horarioVisible,
   nombreDeContraparte,
   precioDeCondiciones,
   seContrato,
 } from '../presentacion';
 import type { DatosDeSolicitudServicio, Oferta } from '../tipos';
+import AcuerdoDeSolicitud from './AcuerdoDeSolicitud';
 import CondicionesDeOferta from './CondicionesDeOferta';
 import Confirmacion from './Confirmacion';
 import FormularioDeOferta from './FormularioDeOferta';
@@ -48,26 +48,7 @@ export default function NegociacionDeSolicitud({
     return null;
   }
   return contratada ? (
-    <section className={propios.tarjetaOferta} aria-labelledby="titulo-oferta">
-      <h2 className={propios.tituloDeSeccion} id="titulo-oferta" ref={titulo} tabIndex={-1}>
-        Acuerdo
-      </h2>
-      {solicitud.acuerdo === null ? (
-        <p className={propios.explicacion}>
-          Esta solicitud se contrató antes de que Moica guardara los acuerdos, así que no hay
-          condiciones registradas.
-        </p>
-      ) : (
-        <>
-          <CondicionesDeOferta condiciones={solicitud.acuerdo} />
-          <p className={propios.explicacion}>
-            Estas condiciones no cambian aunque cambie el anuncio. Acordado el{' '}
-            {fechaVisible(solicitud.acuerdo.fechaAceptacion)}
-          </p>
-        </>
-      )}
-      <PreciosDelCaso solicitud={solicitud} />
-    </section>
+    <AcuerdoDeSolicitud solicitud={solicitud} titulo={titulo} />
   ) : (
     <SinContratar
       // Lo que se estaba decidiendo en una solicitud no pasa a otra.
