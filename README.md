@@ -243,6 +243,7 @@ La configuración sigue el estándar de *12-Factor App*. Copie la plantilla base
 | `MOICA_JWT_SECRETO` | Clave criptográfica para firma HMAC-SHA256 (mínimo 32 bytes) | Sí | `secreto_local_de_desarrollo_cambialo_en_produccion` |
 | `MOICA_SESION_DURACION`| Duración máxima con «Recordarme» en formato ISO-8601. Sin marcar, el límite también se acota a doce horas | No | `P7D` |
 | `MOICA_NEGOCIACION_ESPERA_ENTRE_OFERTAS`| Espera entre dos ofertas seguidas de la misma persona sin respuesta, en formato ISO-8601 | No | `PT30S` |
+| `MOICA_URL_PUBLICA` | Origen público de Moica que se imprime en cada constancia y en su QR; sin ella no se emiten constancias | No (Sí para emitir constancias) | `http://localhost:5173` |
 | `MOICA_COOKIE_SEGURA` | Atributo `Secure` en cookies (`false` local y por omisión; `true` en prod HTTPS, donde `false` impide arrancar) | No (Sí en prod) | `false` |
 | `MOICA_TOTP_CLAVE_CIFRADO`| Clave AES-GCM para cifrar secretos TOTP en reposo (Base64) | Sí | `Y2xhdmUtcHVibGljYS1kZS1kZXNhcnJvbGxvLW1vaWM=` |
 | `MOICA_R2_ID_CUENTA` | Account ID de Cloudflare para bucket público | Cond.* | `id_cuenta_ejemplo` |

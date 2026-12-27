@@ -94,6 +94,7 @@ No copiar las claves publicas de desarrollo a este entorno.
 | `MOICA_BACKEND_PORT` | Opcional; tiene prioridad sobre `PORT`, omitir en Railway para evitar divergencias |
 | `MOICA_SESION_DURACION` | Opcional, `P7D` con Recordarme. Sin marcar rige el menor plazo entre este valor y doce horas. No hay refresh token |
 | `MOICA_NEGOCIACION_ESPERA_ENTRE_OFERTAS` | Opcional, `PT30S`. Espera entre dos ofertas seguidas de la misma persona sin respuesta |
+| `MOICA_URL_PUBLICA` | Publica: origen `https://` desde el que se abre Moica, sin ruta. Queda impreso en cada constancia y en su QR, asi que debe ser el dominio definitivo **antes de emitir la primera**: cambiarlo despues no corrige las ya descargadas. Sin ella el backend arranca y la descarga devuelve 503 |
 | `MOICA_EXPIRACION_MEDIDAS_PERIODO` | Opcional: `PT1M` |
 | `MOICA_ADMIN_CORREO` | Opcional, dato personal; cuenta previamente registrada para bootstrap |
 

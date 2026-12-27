@@ -52,6 +52,18 @@ public final class NavegadorDePrueba {
     return enviar(constructor(ruta).GET(), true);
   }
 
+  /** Una descarga, con sus bytes tal como llegan. */
+  public HttpResponse<byte[]> descargar(String ruta) {
+    try {
+      return cliente.send(constructor(ruta).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+    } catch (IOException fallo) {
+      throw new IllegalStateException("La descarga de prueba no llegó al servidor", fallo);
+    } catch (InterruptedException interrupcion) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("La descarga de prueba quedó interrumpida", interrupcion);
+    }
+  }
+
   public HttpResponse<String> post(String ruta, Object cuerpo) {
     return enviar(constructor(ruta).POST(comoJson(cuerpo)), true);
   }
