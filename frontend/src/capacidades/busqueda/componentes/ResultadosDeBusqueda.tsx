@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { grupoDePrecio } from '../../../comun/precio';
+import { grupoDePrecio, mismoGrupoDePrecio } from '../../../comun/precio';
 import type { PaginaDeBusqueda, ResumenPublicoDeServicio } from '../tipos';
 import propios from './resultados.module.css';
 import lista from './tarjeta.module.css';
@@ -114,7 +114,7 @@ function Bloque({
   }
   const Encabezado = `h${nivel}` as const;
   return agrupar(servicios).map((grupo) => (
-    <div className={propios.bloque} key={grupo.nombre}>
+    <div className={propios.bloque} key={grupo.servicios[0]?.idServicioPublicado}>
       <Encabezado className={propios.grupo}>{grupo.nombre}</Encabezado>
       <Lista servicios={grupo.servicios} titulo={nivel === 2 ? 'h3' : 'h4'} />
     </div>
@@ -142,8 +142,7 @@ function agrupar(servicios: ResumenPublicoDeServicio[]) {
   for (const servicio of servicios) {
     const nombre = grupoDePrecio(servicio);
     const ultimo = grupos.at(-1);
-    // «Persona» y «persona» son la misma unidad propia, también para la API.
-    if (ultimo?.nombre.localeCompare(nombre, 'es', { sensitivity: 'base' }) === 0) {
+    if (ultimo !== undefined && mismoGrupoDePrecio(ultimo.nombre, nombre)) {
       ultimo.servicios.push(servicio);
     } else {
       grupos.push({ nombre, servicios: [servicio] });

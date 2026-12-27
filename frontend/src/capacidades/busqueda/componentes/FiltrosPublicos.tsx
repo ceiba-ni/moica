@@ -2,7 +2,7 @@ import { IconoDeCategoria } from '../../../comun/componentes/ui';
 import { importeVisible } from '../../../comun/precio';
 import { topeDePrecio } from '../presentacion';
 import { useCategoriasPublicas, useDepartamentosPublicos } from '../hooks/useBusquedaPublica';
-import type { FiltrosDeBusqueda } from '../tipos';
+import type { CategoriaPublica, FiltrosDeBusqueda } from '../tipos';
 import propios from './filtros.module.css';
 
 const TOPES_DE_PRECIO = [200, 500, 1000];
@@ -31,6 +31,15 @@ export default function FiltrosPublicos({
   const elegida = catalogo.find(
     (categoria) => String(categoria.idCategoriaServicio) === filtros.idCategoria
   );
+  // La categoría puede ser la secundaria de un servicio y la subcategoría, de su principal: la API
+  // las combina. También puede llegar sola en un enlace. Si filtra, se nombra y se puede quitar.
+  const esDeLaElegida = elegida?.subcategorias.some(
+    (subcategoria) => String(subcategoria.idSubcategoriaServicio) === filtros.idSubcategoria
+  );
+  const subcategoriaDeOtra =
+    filtros.idSubcategoria === '' || esDeLaElegida
+      ? null
+      : nombreConCategoria(catalogo, filtros.idSubcategoria);
   const tope = topeDePrecio(filtros.precioMaximo);
   // Un enlace puede traer otro tope: se ofrece también para que la lista diga lo que se aplica.
   const topes =
@@ -116,7 +125,7 @@ export default function FiltrosPublicos({
           Filtros
         </h2>
 
-        {elegida !== undefined && (
+        {categorias.isSuccess && (elegida !== undefined || subcategoriaDeOtra !== null) && (
           <div className={propios.campo}>
             <label className={propios.etiqueta} htmlFor="filtro-subcategoria">
               Subcategoría
@@ -132,7 +141,10 @@ export default function FiltrosPublicos({
               }}
             >
               <option value="">Todas</option>
-              {elegida.subcategorias.map((subcategoria) => (
+              {subcategoriaDeOtra !== null && (
+                <option value={filtros.idSubcategoria}>{subcategoriaDeOtra}</option>
+              )}
+              {elegida?.subcategorias.map((subcategoria) => (
                 <option
                   key={subcategoria.idSubcategoriaServicio}
                   value={subcategoria.idSubcategoriaServicio}
@@ -202,6 +214,18 @@ export default function FiltrosPublicos({
       </section>
     </aside>
   );
+}
+
+function nombreConCategoria(catalogo: CategoriaPublica[], idSubcategoria: string): string {
+  for (const categoria of catalogo) {
+    const buscada = categoria.subcategorias.find(
+      (subcategoria) => String(subcategoria.idSubcategoriaServicio) === idSubcategoria
+    );
+    if (buscada !== undefined) {
+      return `${buscada.nombre} (${categoria.nombre})`;
+    }
+  }
+  return 'Una que ya no existe';
 }
 
 function unirClases(...partes: Array<string | undefined>): string {

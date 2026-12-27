@@ -21,10 +21,18 @@ export function claveDePrestadorPublico(idPrestador: number) {
   return ['busqueda', 'prestador', idPrestador] as const;
 }
 
+/**
+ * Los resultados de una búsqueda, siempre recién preguntados.
+ *
+ * Nada se conserva al salir: un servicio o una etiqueta pueden haber dejado de ser públicos, y al
+ * volver no se muestran mientras se espera ni si falla. Lo que ya no se mira se cancela.
+ */
 export function useServiciosPublicos(filtros: FiltrosDeBusqueda) {
   return useQuery({
     queryKey: [...CLAVE_DE_BUSQUEDA, filtros],
-    queryFn: () => buscarServiciosPublicos(filtros),
+    queryFn: ({ signal }) => buscarServiciosPublicos(filtros, signal),
+    staleTime: 0,
+    gcTime: 0,
     retry: false,
   });
 }

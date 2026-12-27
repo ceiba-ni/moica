@@ -9,7 +9,8 @@ import type {
 } from './tipos';
 
 export async function buscarServiciosPublicos(
-  filtros: FiltrosDeBusqueda
+  filtros: FiltrosDeBusqueda,
+  senal?: AbortSignal
 ): Promise<PaginaDeBusqueda> {
   const parametros = new URLSearchParams();
   if (filtros.texto.trim() !== '') {
@@ -43,7 +44,9 @@ export async function buscarServiciosPublicos(
   }
   const consulta = parametros.toString();
   return obtenerJson<PaginaDeBusqueda>(
-    consulta === '' ? '/api/servicios/busqueda' : `/api/servicios/busqueda?${consulta}`
+    consulta === '' ? '/api/servicios/busqueda' : `/api/servicios/busqueda?${consulta}`,
+    undefined,
+    senal
   );
 }
 

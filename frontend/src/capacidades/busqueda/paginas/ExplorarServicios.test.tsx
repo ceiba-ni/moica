@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from '../../../App';
@@ -30,6 +30,12 @@ const FIJO_POR_TRABAJO = {
 function Ubicacion() {
   const { pathname, search } = useLocation();
   return <output data-testid="ubicacion">{pathname + search}</output>;
+}
+
+/** El «Atrás» del navegador. */
+function Atras() {
+  const navegar = useNavigate();
+  return <button onClick={() => navegar(-1)}>Atrás</button>;
 }
 
 describe('Explorar servicios', () => {
@@ -372,6 +378,155 @@ describe('Explorar servicios', () => {
       expect(within(principal).getAllByRole('heading', { level: 3 })).toHaveLength(7);
     });
 
+    it('las unidades propias que se leen distinto forman grupos distintos', async () => {
+      const errores = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const por = (id: number, unidadPersonalizada: string) =>
+        servicio(id, `Servicio ${id}`, {
+          modalidadPrecio: 'FIJO',
+          unidadPrecio: 'OTRA',
+          unidadPersonalizada,
+          precioReferencia: id * 10,
+        });
+      responder(
+        '?orden=PRECIO_ASC',
+        paginaDeBusquedaDeEjemplo(
+          [
+            por(1, '1-2 kg'),
+            por(2, '1/2 kg'),
+            por(3, '1/2  KG'),
+            por(4, 'Sesión'),
+            por(5, 'sesion'),
+            por(6, 'caña'),
+            por(7, 'cana'),
+            // La API ya no la separa de las suyas; si llegara así, tampoco se pierde nada.
+            por(8, '1-2 kg'),
+          ],
+          { orden: 'PRECIO_ASC' }
+        )
+      );
+      renderizarConProveedores(<App />, '/explorar?orden=PRECIO_ASC');
+
+      await screen.findByRole('heading', { name: 'Servicio 1' });
+      expect(
+        within(screen.getByRole('main'))
+          .getAllByRole('heading', { level: 2 })
+          .map((titulo) => titulo.textContent)
+      ).toEqual(['Por 1-2 kg', 'Por 1/2 kg', 'Por Sesión', 'Por caña', 'Por cana', 'Por 1-2 kg']);
+      // React avisa por aquí de las claves repetidas, que pierden o duplican tarjetas.
+      expect(errores).not.toHaveBeenCalled();
+      errores.mockRestore();
+    });
+
+    describe('al volver a una búsqueda anterior', () => {
+      const conAtras = (
+        <>
+          <App />
+          <Ubicacion />
+          <Atras />
+        </>
+      );
+      const LENOVO = '?idMunicipio=3&etiqueta=Lenovo&orden=CALIFICACION';
+
+      /** Ve Lenovo, pasa a su relacionada y deja lista la vuelta. */
+      async function irAHpDesdeLenovo() {
+        const persona = userEvent.setup();
+        responder(
+          LENOVO,
+          paginaDeBusquedaDeEjemplo([servicio(1, 'Soporte Lenovo')], {
+            etiquetasRelacionadas: ['HP'],
+          })
+        );
+        responder(
+          '?idMunicipio=3&etiqueta=HP&orden=CALIFICACION',
+          paginaDeBusquedaDeEjemplo([servicio(2, 'Soporte HP')])
+        );
+        renderizarConProveedores(conAtras, `/explorar${LENOVO}`);
+        await persona.click(await screen.findByRole('link', { name: 'HP' }));
+        await screen.findByRole('heading', { name: 'Soporte HP' });
+        return persona;
+      }
+
+      function nadaDeAntes() {
+        expect(screen.queryByRole('heading', { name: 'Soporte Lenovo' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Soporte HP' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'HP' })).not.toBeInTheDocument();
+        expect(screen.queryByText('1 servicio')).not.toBeInTheDocument();
+      }
+
+      it('si falla no muestra lo que había visto, y reintentar conserva la búsqueda', async () => {
+        const persona = await irAHpDesdeLenovo();
+        api.responder(`GET /api/servicios/busqueda${LENOVO}`, { estado: 503, cuerpo: {} });
+
+        await persona.click(screen.getByRole('button', { name: 'Atrás' }));
+
+        expect(await screen.findByRole('alert')).toBeVisible();
+        nadaDeAntes();
+        expect(screen.getByTestId('ubicacion')).toHaveTextContent(`/explorar${LENOVO}`);
+        expect(screen.getByLabelText('Ordenar por')).toHaveValue('CALIFICACION');
+
+        const soltar = api.demorar(`GET /api/servicios/busqueda${LENOVO}`, {
+          estado: 200,
+          cuerpo: paginaDeBusquedaDeEjemplo([servicio(3, 'Lo que hay ahora')]),
+        });
+        await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
+        expect(await screen.findByText('Buscando servicios…')).toBeVisible();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        soltar();
+        expect(await screen.findByRole('heading', { name: 'Lo que hay ahora' })).toBeVisible();
+        expect(screen.getByTestId('ubicacion')).toHaveTextContent(`/explorar${LENOVO}`);
+      });
+
+      it('mientras vuelve a preguntar tampoco lo muestra', async () => {
+        const persona = await irAHpDesdeLenovo();
+        const soltar = api.demorar(`GET /api/servicios/busqueda${LENOVO}`, {
+          estado: 200,
+          cuerpo: paginaDeBusquedaDeEjemplo(),
+        });
+
+        await persona.click(screen.getByRole('button', { name: 'Atrás' }));
+
+        expect(await screen.findByText('Buscando servicios…')).toBeVisible();
+        nadaDeAntes();
+        soltar();
+        expect(await screen.findByText(/No hay servicios con la etiqueta «Lenovo»/)).toBeVisible();
+      });
+
+      it('desde el detalle también pregunta de nuevo', async () => {
+        const persona = userEvent.setup();
+        responder('?texto=fuga', paginaDeBusquedaDeEjemplo([servicio(1, 'Ya retirado')]));
+        api.responder('GET /api/servicios/1', {
+          estado: 404,
+          cuerpo: cuerpoDeError(404, 'RECURSO_NO_ENCONTRADO', 'No existe.'),
+        });
+        renderizarConProveedores(conAtras, '/explorar?texto=fuga');
+        await persona.click(await screen.findByRole('link', { name: /Ya retirado/ }));
+        await screen.findByRole('alert');
+        api.responder('GET /api/servicios/busqueda?texto=fuga', { estado: 503, cuerpo: {} });
+
+        await persona.click(screen.getByRole('button', { name: 'Atrás' }));
+
+        expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeVisible();
+        expect(screen.queryByRole('heading', { name: 'Ya retirado' })).not.toBeInTheDocument();
+        expect(screen.getByLabelText('Buscar servicios')).toHaveValue('fuga');
+      });
+
+      it('la petición que ya no interesa se cancela', async () => {
+        const persona = userEvent.setup();
+        api.colgar('GET /api/servicios/busqueda?orden=PRECIO_DESC');
+        responder('?orden=CALIFICACION', paginaDeBusquedaDeEjemplo([servicio(2, 'Vigente')]));
+        renderizarConProveedores(conAtras, '/explorar?orden=PRECIO_DESC');
+
+        await persona.selectOptions(screen.getByLabelText('Ordenar por'), 'CALIFICACION');
+        await screen.findByRole('heading', { name: 'Vigente' });
+
+        const colgada = vi
+          .mocked(fetch)
+          .mock.calls.find(([ruta]) => String(ruta).endsWith('orden=PRECIO_DESC'));
+        expect(colgada?.[1]?.signal?.aborted).toBe(true);
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      });
+    });
+
     it('pasa de página en la dirección, lleva el foco al título y atrás vuelve', async () => {
       const persona = userEvent.setup();
       const total = { totalCompletos: 30 };
@@ -602,6 +757,67 @@ describe('Explorar servicios', () => {
     await persona.selectOptions(screen.getByLabelText('Subcategoría'), '1');
 
     expect(await screen.findByRole('heading', { name: 'Reparación de fugas' })).toBeVisible();
+  });
+
+  it('dice qué subcategoría filtra aunque sea de otra categoría, y permite cambiarla', async () => {
+    const persona = userEvent.setup();
+    const combinada = '?idCategoria=2&idSubcategoria=1';
+    // Categoría secundaria y subcategoría de la principal: la API las combina (#114).
+    for (const consulta of [combinada, '?idCategoria=2&idSubcategoria=4', '?idCategoria=2']) {
+      api.responder(`GET /api/servicios/busqueda${consulta}`, {
+        estado: 200,
+        cuerpo: paginaDeBusquedaDeEjemplo([servicioPublicoDeEjemplo()]),
+      });
+    }
+    renderizarConProveedores(
+      <>
+        <App />
+        <Ubicacion />
+      </>,
+      `/explorar${combinada}`
+    );
+
+    const selector = await screen.findByLabelText('Subcategoría');
+    expect(selector).toHaveDisplayValue('Plomería (Hogar y mantenimiento)');
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent(`/explorar${combinada}`);
+
+    await persona.selectOptions(selector, 'Maquillaje');
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent(
+      '/explorar?idCategoria=2&idSubcategoria=4'
+    );
+    // Ya no filtra, así que deja de ofrecerse entre las de Belleza.
+    expect(within(selector).queryByRole('option', { name: /Plomería/ })).not.toBeInTheDocument();
+
+    await persona.selectOptions(selector, 'Todas');
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent(/\/explorar\?idCategoria=2$/);
+  });
+
+  it.each([
+    ['1', 'Plomería (Hogar y mantenimiento)'],
+    ['999', 'Una que ya no existe'],
+  ])('una subcategoría sin categoría (%s) también se ve y se quita', async (id, nombre) => {
+    const persona = userEvent.setup();
+    for (const consulta of [`?idSubcategoria=${id}`, '']) {
+      api.responder(`GET /api/servicios/busqueda${consulta}`, {
+        estado: 200,
+        cuerpo: paginaDeBusquedaDeEjemplo(),
+      });
+    }
+    renderizarConProveedores(
+      <>
+        <App />
+        <Ubicacion />
+      </>,
+      `/explorar?idSubcategoria=${id}`
+    );
+
+    await screen.findByRole('option', { name: nombre });
+    const selector = screen.getByLabelText('Subcategoría');
+    expect(selector).toHaveDisplayValue(nombre);
+
+    await persona.selectOptions(selector, 'Todas');
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/explorar$/);
+    expect(screen.queryByLabelText('Subcategoría')).not.toBeInTheDocument();
   });
 
   it('lista solo las categorías del catálogo, sin lista de respaldo', async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SVGProps } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type SVGProps } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 
 import logoHorizontal from '../../../assets/logos/moica-horizontal.png';
@@ -92,6 +92,13 @@ function parametrosDesdeFiltros(filtros: FiltrosDeBusqueda): Record<string, stri
 }
 
 /**
+ * Cuánto medía la lista en cada entrada del historial. Al volver se reserva ese alto hasta
+ * tener la respuesta, y el navegador puede devolver a la persona adonde estaba sin que se conserve
+ * ni se muestre ningún resultado anterior.
+ */
+const altosVistos = new Map<string, number>();
+
+/**
  * Exploración pública de servicios. No exige sesión.
  *
  * Solo el backend decide qué aparece: servicios activos de cuentas operativas, prestadores
@@ -105,6 +112,9 @@ export default function ExplorarServicios() {
   const [borrador, setBorrador] = useState<FiltrosDeBusqueda>(aplicados);
   const [serialVisto, setSerialVisto] = useState(serialDeUrl);
   const resultados = useServiciosPublicos(aplicados);
+  // Si preguntar de nuevo falla, lo anterior tampoco vale: puede haber dejado de ser público.
+  const vigentes = resultados.isError ? undefined : resultados.data;
+  const buscando = resultados.isPending || (resultados.isError && resultados.isFetching);
 
   // La URL manda al navegar (atrás/adelante o un enlace con query). Ajustar el
   // borrador durante el render evita un effect con setState.
@@ -117,7 +127,8 @@ export default function ExplorarServicios() {
   // Un tope que no se puede comparar sale de la dirección, que así dice lo que se aplica. El aviso
   // viaja con esa entrada del historial y se va con la próxima búsqueda.
   const topeInvalido = tope === null && (parametros.get('precioMaximo') ?? '') !== '';
-  const topeDescartado = useLocation().state?.topeDescartado === true;
+  const { key: entrada, state: estadoDeEntrada } = useLocation();
+  const topeDescartado = estadoDeEntrada?.topeDescartado === true;
   useEffect(() => {
     if (topeInvalido) {
       const limpios = new URLSearchParams(serialDeUrl);
@@ -125,7 +136,14 @@ export default function ExplorarServicios() {
       setParametros(limpios, { replace: true, state: { topeDescartado: true } });
     }
   }, [topeInvalido, serialDeUrl, setParametros]);
-  const sinTotalComparable = resultados.data?.sinTotalComparable ?? 0;
+
+  const principalRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (vigentes !== undefined && principalRef.current) {
+      altosVistos.set(entrada, principalRef.current.offsetHeight);
+    }
+  }, [vigentes, entrada]);
+  const sinTotalComparable = vigentes?.sinTotalComparable ?? 0;
 
   function aplicar(siguientes?: FiltrosDeBusqueda) {
     const destino = siguientes ?? borrador;
@@ -178,7 +196,11 @@ export default function ExplorarServicios() {
           }}
         />
 
-        <main className={propios.principalExplorar}>
+        <main
+          ref={principalRef}
+          className={propios.principalExplorar}
+          style={vigentes === undefined ? { minHeight: altosVistos.get(entrada) } : undefined}
+        >
           <header className={propios.encabezadoDeResultados}>
             <h1 ref={tituloRef} tabIndex={-1} className={propios.tituloDeResultados}>
               Explorar servicios
@@ -204,11 +226,11 @@ export default function ExplorarServicios() {
                 El precio máximo del enlace no es un importe válido, así que no se aplicó.
               </p>
             )}
-            {resultados.data !== undefined && resultados.data.etiquetasRelacionadas.length > 0 && (
+            {vigentes !== undefined && vigentes.etiquetasRelacionadas.length > 0 && (
               <nav className={propios.relacionadas} aria-labelledby="titulo-relacionadas">
                 <span id="titulo-relacionadas">Etiquetas relacionadas</span>
                 <ul className={propios.filtrosActivos}>
-                  {resultados.data.etiquetasRelacionadas.map((etiqueta) => (
+                  {vigentes.etiquetasRelacionadas.map((etiqueta) => (
                     <li key={etiqueta}>
                       <Link
                         className={propios.enlaceDeEtiqueta}
@@ -263,14 +285,17 @@ export default function ExplorarServicios() {
             </div>
           </header>
 
-          {resultados.isPending && (
-            <p className={propios.estado} role="status">
+          {buscando && (
+            <p className={`${propios.estado} ${propios.aLaVista}`} role="status">
               Buscando servicios…
             </p>
           )}
 
-          {resultados.isError && (
-            <p className={`${propios.aviso} ${propios.avisoDeError}`} role="alert">
+          {resultados.isError && !buscando && (
+            <p
+              className={`${propios.aviso} ${propios.avisoDeError} ${propios.aLaVista}`}
+              role="alert"
+            >
               {resultados.error instanceof ErrorDeApi
                 ? resultados.error.message
                 : 'No pudimos cargar los servicios.'}{' '}
@@ -284,9 +309,9 @@ export default function ExplorarServicios() {
             </p>
           )}
 
-          {resultados.data !== undefined && (
+          {vigentes !== undefined && (
             <ResultadosDeBusqueda
-              resultado={resultados.data}
+              resultado={vigentes}
               hayTexto={texto !== ''}
               vacio={
                 <>

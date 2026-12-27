@@ -243,3 +243,23 @@ export function grupoDePrecio(precio: PrecioPublicado): string {
   }
   return `${esDesde ? 'Desde, por' : 'Por'} ${nombreDeUnidad(precio)}`;
 }
+
+/**
+ * «Persona» y «persona» son la misma unidad propia; «1/2 kg» y «1-2 kg», no.
+ *
+ * No miran mayúsculas, tildes ni espacios de más. Es la regla con la que la API ordena
+ * (`BusquedaDeServiciosRepository`): si cambia una, cambia la otra.
+ */
+export function mismoGrupoDePrecio(uno: string, otro: string): boolean {
+  return claveDeGrupo(uno) === claveDeGrupo(otro);
+}
+
+function claveDeGrupo(nombre: string): string {
+  return nombre
+    .normalize('NFKD')
+    .toLowerCase()
+    .replaceAll('n\u0303', 'ñ')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

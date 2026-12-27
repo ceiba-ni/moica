@@ -516,6 +516,12 @@
   color: var(--color-neutral-600);
 }
 
+/* Se ve también al volver a media lista, con el alto reservado y nada más que mostrar. */
+.aLaVista {
+  position: sticky;
+  top: 9rem;
+}
+
 .reintentar {
   padding: 0;
   border: none;
