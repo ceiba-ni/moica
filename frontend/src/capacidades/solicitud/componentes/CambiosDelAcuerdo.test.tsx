@@ -108,6 +108,21 @@ describe('Cambios sobre un acuerdo', () => {
     expect(screen.getByText(/Siguen igual el precio \(C\$750\) y el horario\./)).toBeVisible();
   });
 
+  it('en una lista marca solo el renglón nuevo y conserva los renglones', async () => {
+    const lista = 'Incluye:\n- Sifón nuevo\n- Sellado';
+    await abrirComo(ID_CLIENTE, {
+      acuerdo: acuerdoDeEjemplo({ alcance: lista }),
+      ajuste: ajusteDeEjemplo({ alcance: `${lista}\n- Tubo de 1.5 pulgadas` }),
+    });
+
+    const marcada = screen.getByText('- Tubo de 1.5 pulgadas');
+    expect(marcada.tagName).toBe('MARK');
+    expect(document.querySelectorAll('mark')).toHaveLength(1);
+    expect(marcada.parentElement?.parentElement?.textContent).toBe(
+      `${lista}\n- Tubo de 1.5 pulgadas`
+    );
+  });
+
   it('quien lo propuso no puede aceptarlo: solo corregir o retirar', async () => {
     const cambios = await abrirComo(ID_PRESTADOR, { ajuste: ajusteDeEjemplo() });
 

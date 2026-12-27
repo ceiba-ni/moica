@@ -139,21 +139,31 @@ function Monto({
 
 /** Marca las frases que no están en el otro texto: dos párrafos casi iguales no se comparan a ojo. */
 function Frases({ texto, contra }: { texto: string; contra: string }) {
-  const otras = new Set(enFrases(contra));
+  const otras = new Set(enFrases(contra).map(({ frase }) => frase));
   return (
     <span className={estilos.texto}>
-      {enFrases(texto).map((frase, indice) => (
+      {enFrases(texto).map(({ frase, separador }, indice) => (
         <span key={indice}>
-          {indice > 0 ? ' ' : ''}
           {otras.has(frase) ? frase : <mark className={estilos.distinta}>{frase}</mark>}
+          {separador}
         </span>
       ))}
     </span>
   );
 }
 
-function enFrases(texto: string): string[] {
-  return texto.trim().split(/(?<=[.!?\n])\s+/);
+/**
+ * Corta después de un punto o en cada renglón, y conserva lo que separa: una lista sigue en lista.
+ *
+ * Sin búsqueda hacia atrás en la expresión: un Safari anterior a 16.4 no la entiende y no cargaría
+ * nada de la aplicación, ni siquiera la comprobación de un código.
+ */
+function enFrases(texto: string): Array<{ frase: string; separador: string }> {
+  const trozos = texto.trim().match(/[^\n]+?(?:[.!?](?=\s)|(?=\n)|$)\s*/g) ?? [];
+  return trozos.map((trozo) => {
+    const frase = trozo.trimEnd();
+    return { frase, separador: trozo.slice(frase.length) };
+  });
 }
 
 function loQueSigueIgual(partes: Array<string | null>): string {
