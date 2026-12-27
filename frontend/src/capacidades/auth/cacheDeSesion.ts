@@ -82,32 +82,36 @@ export function seguirLaSesion(cliente: QueryClient): () => boolean {
 export function fijarSesion(cliente: QueryClient, sesion: SesionActual | null): void {
   void cliente.cancelQueries({ queryKey: CLAVE_DE_SESION, exact: true });
   cliente.setQueryData(CLAVE_DE_SESION, sesion);
-  canal?.postMessage(null);
+  canalDeSesion()?.postMessage(null);
 }
 
-/** Solo dice «volvé a preguntar»: quién está lo sigue contestando el servidor. */
+/** Vuelve a preguntar quién está, descartando una consulta anterior: puede traer a la de antes. */
+export function revalidarSesion(cliente: QueryClient): void {
+  void cliente.cancelQueries({ queryKey: CLAVE_DE_SESION, exact: true });
+  void cliente.refetchQueries({ queryKey: CLAVE_DE_SESION, exact: true });
+}
+
 let canal: BroadcastChannel | null = null;
 
-/**
- * Escucha los cambios de sesión de otras pestañas y permite que esta avise de los suyos.
- *
- * Recuperar el foco no basta: con dos ventanas a la vista, en una puede salir una cuenta mientras
- * la otra sigue enseñando lo suyo. Un canal no se oye a sí mismo, así que no hay ciclo. Donde no
- * exista, queda la comprobación al volver.
- */
-export function escucharOtrasPestanias(alCambiar: () => void): () => void {
-  if (typeof BroadcastChannel === 'undefined') {
-    return () => undefined;
+/** El canal solo dice «volvé a preguntar»: quién está lo sigue contestando el servidor. */
+function canalDeSesion(): BroadcastChannel | null {
+  if (typeof BroadcastChannel !== 'undefined') {
+    canal ??= new BroadcastChannel('moica-sesion');
   }
-  const propio = new BroadcastChannel('moica-sesion');
-  propio.onmessage = alCambiar;
-  canal = propio;
-  return () => {
-    propio.close();
-    if (canal === propio) {
-      canal = null;
-    }
-  };
+  return canal;
+}
+
+/**
+ * Avisa cuando la sesión cambia en otra pestaña; un canal no se oye a sí mismo.
+ *
+ * Lo usa {@link ConSesionConfirmada}: con dos ventanas a la vista, en una puede salir una cuenta
+ * mientras la otra sigue enseñando lo suyo sin recuperar nunca el foco. El resto de la aplicación
+ * comprueba al volver, igual que esta donde no exista el canal.
+ */
+export function alCambiarEnOtraPestania(alCambiar: () => void): () => void {
+  const abierto = canalDeSesion();
+  abierto?.addEventListener('message', alCambiar);
+  return () => abierto?.removeEventListener('message', alCambiar);
 }
 
 /**

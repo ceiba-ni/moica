@@ -4,11 +4,10 @@ import { useNavigate } from 'react-router';
 
 import { useAlVolver } from '../../../comun/useAlVolver';
 import {
-  CLAVE_DE_SESION,
-  escucharOtrasPestanias,
   fijarSesion,
   motivoDeLaSalida,
   olvidarDatosPrivados,
+  revalidarSesion,
 } from '../cacheDeSesion';
 import { rutaDeInicioSesion } from '../rutas';
 import { useSesionActual } from './useSesionActual';
@@ -40,13 +39,7 @@ export function useVigilanciaDeSesion(): void {
   const huboSesion = useRef(false);
 
   // La cookie pudo cambiar en otra pestaña, en otra ventana o mientras la página estaba en BFCache.
-  const revalidar = useCallback(() => {
-    // Una consulta anterior puede traer la cuenta que había antes: no sirve como respuesta.
-    void cliente.cancelQueries({ queryKey: CLAVE_DE_SESION, exact: true });
-    void cliente.refetchQueries({ queryKey: CLAVE_DE_SESION, exact: true });
-  }, [cliente]);
-  useAlVolver(revalidar);
-  useEffect(() => escucharOtrasPestanias(revalidar), [revalidar]);
+  useAlVolver(useCallback(() => revalidarSesion(cliente), [cliente]));
 
   useEffect(() => {
     if (!sesion) {

@@ -1,6 +1,8 @@
-import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Fragment, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import estilos from '../../../comun/estilos/formulario.module.css';
+import { alCambiarEnOtraPestania, revalidarSesion } from '../cacheDeSesion';
 import { useSesionActual } from '../hooks/useSesionActual';
 import propios from './sesionConfirmada.module.css';
 
@@ -15,10 +17,13 @@ import propios from './sesionConfirmada.module.css';
  * No sustituye al servidor, que comprueba la cuenta en cada petición.
  */
 export default function ConSesionConfirmada({ children }: { children: ReactNode }) {
+  const cliente = useQueryClient();
   const sesion = useSesionActual();
   const contenido = useRef<HTMLDivElement>(null);
   const foco = useRef<HTMLElement | null>(null);
   const confirmada = !sesion.isFetching && !sesion.isError;
+
+  useEffect(() => alCambiarEnOtraPestania(() => revalidarSesion(cliente)), [cliente]);
 
   // Un elemento que no se pinta pierde el foco: se anota antes y se devuelve después.
   useLayoutEffect(() => {
