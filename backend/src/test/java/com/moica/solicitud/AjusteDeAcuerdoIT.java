@@ -384,6 +384,25 @@ class AjusteDeAcuerdoIT extends EscenarioDeChat {
   }
 
   @Test
+  void lasBandejasLlevanLoVigenteYElCambioPorResponder() {
+    long id = solicitudAceptada();
+    proponerAjuste(navegador, id, ajuste(1, 0, "950.00"));
+
+    for (JsonNode fila :
+        List.of(
+            json(cliente.get(RUTA_SOLICITUDES + "/enviadas")).get(0),
+            json(navegador.get(RUTA_SOLICITUDES + "/recibidas")).get(0))) {
+      assertThat(fila.get("acuerdo").get("total").asString()).isEqualTo("750.00");
+      assertThat(fila.get("ajuste").get("total").asString()).isEqualTo("950.00");
+      assertThat(fila.get("ajuste").get("idAutor").asLong()).isEqualTo(idDeCuenta(CORREO));
+    }
+    responderAjuste(cliente, id, "aceptacion", 1);
+    JsonNode despues = json(cliente.get(RUTA_SOLICITUDES + "/enviadas")).get(0);
+    assertThat(despues.get("acuerdo").get("numero").asInt()).isEqualTo(2);
+    assertThat(despues.get("ajuste").get("estado").asString()).isEqualTo("ACEPTADO");
+  }
+
+  @Test
   void unTerceroNoVeNiTocaElCambioYSinSesionTampoco() {
     long id = solicitudAceptada();
     proponerAjuste(navegador, id, ajuste(1, 0, "950.00"));

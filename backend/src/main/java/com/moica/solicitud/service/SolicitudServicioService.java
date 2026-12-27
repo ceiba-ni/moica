@@ -511,6 +511,7 @@ public class SolicitudServicioService {
   }
 
   private ResumenDeSolicitudServicio resumenDe(SolicitudServicio solicitud) {
+    Long idSolicitud = solicitud.getIdSolicitudServicio();
     ReferenciaDeServicio servicio = servicioDe(solicitud);
     ResumenDePerfilPrestador prestador = prestadorDe(servicio.idPrestador());
     return ResumenDeSolicitudServicio.de(
@@ -521,7 +522,12 @@ public class SolicitudServicioService {
         prestador.nombrePublico(),
         municipioDe(solicitud).nombreMunicipio(),
         participacionDe(solicitud).tieneChat(),
-        ofertas.findById(solicitud.getIdSolicitudServicio()).map(DatosDeOferta::de).orElse(null));
+        ofertas.findById(idSolicitud).map(DatosDeOferta::de).orElse(null),
+        acuerdos
+            .findFirstByIdSolicitudServicioOrderByNumeroDesc(idSolicitud)
+            .map(DatosDeAcuerdo::de)
+            .orElse(null),
+        ajustes.findById(idSolicitud).map(DatosDeAjuste::de).orElse(null));
   }
 
   /**
