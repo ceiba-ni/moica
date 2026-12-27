@@ -56,10 +56,12 @@ Todos los endpoints de negocio viven bajo `/api`, que es lo que reenvia el proxy
 | `POST /api/admin/verificaciones/{id}/revocacion` | Revoca una verificacion concedida, con motivo obligatorio | Rol administrativo con segundo factor verificado |
 | `GET /api/admin/verificaciones/{id}/documentos/{idDocumento}/acceso` | Redirige a un acceso temporal al documento | Rol administrativo con segundo factor verificado |
 | `GET /api/catalogos/categorias` | Categorias de servicio con sus subcategorias | Cualquiera |
+| `GET /api/catalogos/etiquetas?texto=` | Hasta ocho nombres para completar una etiqueta | Sesion plena |
+| `GET /api/catalogos/etiquetas/equivalencias` | Que grafias cuentan como la misma etiqueta | Sesion plena |
 | `GET /api/prestador/servicios` | Lista los servicios propios, activos e inactivos | Sesion plena |
 | `POST /api/prestador/servicios` | Prepara un servicio propio, siempre inactivo | Sesion plena con cuenta `ACTIVA` |
 | `GET /api/prestador/servicios/{id}` | Devuelve un servicio propio | Sesion plena |
-| `PUT /api/prestador/servicios/{id}` | Edita nombre, descripcion, clasificacion y precio | Sesion plena con cuenta `ACTIVA` |
+| `PUT /api/prestador/servicios/{id}` | Edita nombre, descripcion, clasificacion, precio y etiquetas | Sesion plena con cuenta `ACTIVA` |
 | `PUT /api/prestador/servicios/{id}/estado` | Activa o desactiva un servicio propio | Sesion plena con cuenta `ACTIVA` |
 | `POST /api/prestador/servicios/{id}/imagenes` | Sube una imagen al servicio (`multipart/form-data`) | Sesion plena con cuenta `ACTIVA` |
 | `PUT /api/prestador/servicios/{id}/imagenes/orden` | Reordena las imagenes del servicio | Sesion plena con cuenta `ACTIVA` |
@@ -314,7 +316,9 @@ a la vez. Se cambia con `PUT /api/prestador/visibilidad-contactos` y el cuerpo
 `{ "visibilidad": "TRAS_CONTRATAR" | "SIEMPRE" }`; responde el perfil propio
 actualizado. Por omision es `TRAS_CONTRATAR`, también en los perfiles
 anteriores. Con `SIEMPRE`, los contactos se agregan a
-`GET /api/prestadores/{id}` y a ninguna otra respuesta publica.
+`GET /api/prestadores/{id}` y a ninguna otra respuesta publica. El permiso se
+decide al final, con lo vigente en ese instante: si el prestador los protege
+mientras alguien carga su perfil, esa respuesta ya no los lleva.
 
 ### Orden
 
@@ -438,13 +442,79 @@ peticion que se pueda formular.
   | `{"modalidadPrecio":"DESDE","precioReferencia":900,"unidadPrecio":"OTRA","unidadPersonalizada":"persona"}` | Desde C$900 por persona |
   | `{"modalidadPrecio":"A_CONVENIR"}` | A convenir |
 
+### Etiquetas de un servicio
+
+`etiquetas` es opcional en `POST` y `PUT`: una lista JSON de cadenas, en el orden
+elegido.
+
+- **En `PUT`, omitir el campo o enviar `null` conserva las guardadas**; `[]` las
+  retira todas. Es la excepcion a que `PUT` sustituye el servicio: un cliente
+  anterior a las etiquetas no las borra al editar otra cosa. Si dos ediciones
+  compiten gana la ultima, entera; las listas no se mezclan.
+- De cada cadena se quitan `#` iniciales, caracteres invisibles y espacios
+  sobrantes. Se guarda como la escribio el prestador.
+- Se comparan sin mayusculas ni tildes, conservando la ñ, los espacios y los
+  signos («C++» y «C#» son distintas). Entre dos letras, el guion equivale a un
+  espacio. Las equivalencias aprobadas («boda» y «Bodas») tambien cuentan como
+  una: se conserva la primera.
+- Despues de unir las repetidas, maximo **cinco** por servicio y **40**
+  caracteres cada una.
+- Caracteres: letras latinas, numeros, espacio y `+ # . & / ' -`, con al menos
+  una letra. No se admiten letras decorativas («Ⓛenovo», «Ｌｅｎｏｖｏ») ni enlaces,
+  correos o telefonos, tampoco separados o deletreados («8888 y 7777»).
+  «ASP.NET», «ADO.NET», «VB.NET», «ML.NET», «Socket.io» y «Draw.io» se admiten por
+  su nombre exacto. Son controles tecnicos: no hay lista de palabras prohibidas.
+  Solo se exigen a los textos que el servicio no tenia: otra forma de escribir una
+  etiqueta ya guardada es un texto nuevo.
+- Un rechazo responde 400 `VALIDACION` con el campo `etiquetas`, sin indice y con
+  el termino en el mensaje cuando ayuda. Nada del servicio cambia. Un tipo JSON
+  distinto (texto suelto, numeros dentro de la lista) responde 400
+  `SOLICITUD_INVALIDA`.
+
+El servicio propio devuelve un objeto por grupo:
+`{"texto":"Bodas","tambienEscritas":["boda"]}`. `tambienEscritas` solo tiene algo
+si una equivalencia posterior unio dos etiquetas ya guardadas; nada se reescribe
+hasta que el prestador cambie sus etiquetas. El detalle publico devuelve
+`etiquetas`, solo los textos.
+
+`GET /api/catalogos/etiquetas?texto=bod` completa lo escrito a partir de dos
+caracteres; con menos responde `[]`. Sugiere las iniciales y toda etiqueta que
+usen hoy cinco prestadores distintos en servicios que el publico puede ver. El
+recuento se hace en cada consulta: si baja de cinco, deja de sugerirse. El cliente
+no debe conservar la respuesta: tiene que volver a preguntar cada vez y no mostrar la
+anterior mientras espera o si falla. Las
+equivalentes suman juntas y un prestador cuenta una vez. Ordena por cercania a lo
+escrito y despues por cantidad de prestadores. No devuelve cifras, servicios ni
+prestadores.
+
+`GET /api/catalogos/etiquetas/equivalencias` devuelve un objeto de clave de la
+grafia a clave de su etiqueta, para avisar antes de enviar. Publicar no depende de
+ninguno de los dos: sin las equivalencias, el cliente puede enviar mas de cinco (se
+leen hasta veinte) y el limite se aplica despues de unirlas.
+
 ### Descubrimiento publico
 
-`GET /api/servicios` combina `texto`, `idCategoria`, `idSubcategoria` e
-`idMunicipio`. Los parametros ausentes o vacios no filtran. `idCategoria`
+Cada lectura publica —listado, detalle, perfil y guardados— ve un unico momento de la
+base. Si coincide con la retirada de un servicio, responde lo que ya era publico o 404,
+nunca algo escrito despues de ocultarlo.
+
+`GET /api/servicios` combina `texto`, `idCategoria`, `idSubcategoria`,
+`idMunicipio` y `etiqueta`. Los parametros ausentes o vacios no filtran. `idCategoria`
 encuentra el servicio por su categoria principal o por la secundaria, una sola
 vez; `idSubcategoria` solo mira la principal. El orden es
 determinista: nombre y, si empatan, identificador. No hay paginacion.
+
+`etiqueta` es una sola, escrita de cualquier forma, y encuentra tambien sus
+equivalentes; se suma a los demas filtros. Si no queda nada que buscar, como en
+`etiqueta=#`, la lista sale vacia.
+
+`texto` busca en nombre y descripcion. Si **completo** equivale a una etiqueta,
+encuentra ademas los servicios que la llevan; una frase que la contenga no se
+interpreta por partes. Las etiquetas no cambian el orden (relevancia: #118).
+
+Cada resultado lleva `etiquetaCoincidente`: la etiqueta que lo explica, o `null`.
+Tiene valor al filtrar por etiqueta, o si el texto no esta en el nombre ni en la
+descripcion. En el perfil publico y en los guardados es siempre `null`.
 
 El precio no es un parametro de este endpoint. `/explorar?precioMaximo=500` lo
 aplica el navegador sobre el listado completo y compara solo totales: precios
@@ -1213,6 +1283,7 @@ vinculado al caso:
 | `resolucionActual` | La decision vigente, o `null` |
 | `solicitud` | El detalle de la solicitud reportada, con su historial, la última oferta y el acuerdo si se contrato |
 | `imagenesDelServicio` | Las imagenes del servicio contratado |
+| `etiquetasDelServicio` | Las etiquetas que el servicio muestra ahora, solo para leer |
 | `historial` | Las versiones SCD2 del caso, de la mas antigua a la mas reciente |
 | `puedeResolver` | Si la sesion es la responsable |
 | `estadoCuentaReportada` | El estado operativo que la cuenta reportada tiene ahora mismo |
@@ -1222,6 +1293,11 @@ vinculado al caso:
 `imagenesDelServicio` es la unica evidencia material que Moica ya guarda del
 trato; **no existe ninguna forma de adjuntar algo nuevo a un caso**. Se devuelven
 aunque el servicio ya no este activo, porque el expediente describe lo que hubo.
+
+`etiquetasDelServicio` son las vigentes al abrir el expediente, no una copia de
+las que habia al reportar: el prestador pudo cambiarlas despues. La
+administracion no las edita; ante una etiqueta indebida usa el reporte y las
+medidas de siempre.
 
 No viajan correos, contactos ni documentos de verificacion, que tienen su propia
 superficie autorizada. En `caso`, reportante y reportado van con el

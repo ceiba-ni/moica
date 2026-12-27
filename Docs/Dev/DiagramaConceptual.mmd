@@ -75,6 +75,10 @@ erDiagram
 
 	}
 
+	EtiquetaServicioPublicado {
+
+	}
+
 	CambioEstadoSolicitud {
 
 	}
@@ -131,6 +135,7 @@ erDiagram
 	Usuario }o--o{ ServicioPublicado : guarda
 	Usuario }o--o{ PerfilPrestador : guarda
 	ServicioPublicado||--o{ImagenServicioPublicado:"servicioImagenPublicada"
+	ServicioPublicado||--o{EtiquetaServicioPublicado:"servicioEtiqueta"
 	Usuario||--o{SolicitudServicio:"usuarioSolicitudServicio"
 	ServicioPublicado||--o{SolicitudServicio:"servicioSolicitudServicio"
 	SolicitudServicio||--|{CambioEstadoSolicitud:"solicitudCambioEstado"
@@ -175,6 +180,7 @@ erDiagram
 	SubcategoriaServicio:::servicios
 	ServicioPublicado:::servicios
 	ImagenServicioPublicado:::servicios
+	EtiquetaServicioPublicado:::servicios
 	CambioEstadoSolicitud:::contratacion
 	OfertaSolicitud:::contratacion
 	PeticionContacto:::contratacion

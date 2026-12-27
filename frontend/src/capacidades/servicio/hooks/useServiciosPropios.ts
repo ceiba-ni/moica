@@ -13,6 +13,7 @@ import {
   subirImagenDeServicio,
 } from '../api';
 import type { DatosDeServicio, ServicioPropio } from '../tipos';
+import { CLAVE_DE_SUGERENCIAS } from './useEtiquetas';
 
 export const CLAVE_DE_SERVICIOS_PROPIOS = ['servicio', 'propios'] as const;
 export const CLAVE_DE_CATEGORIAS = ['catalogo', 'categorias'] as const;
@@ -54,11 +55,16 @@ export function useCreacionDeServicio() {
 }
 
 export function useActualizacionDeServicio() {
+  const cliente = useQueryClient();
   const invalidar = useInvalidarServicios();
   return useMutation({
     mutationFn: ({ idServicio, datos }: { idServicio: number; datos: DatosDeServicio }) =>
       actualizarServicio(idServicio, datos),
-    onSuccess: invalidar,
+    onSuccess: (guardado) => {
+      // La respuesta ya es lo definitivo: sin esto se vería lo anterior hasta la recarga.
+      cliente.setQueryData(claveDeServicioPropio(guardado.idServicioPublicado), guardado);
+      invalidar();
+    },
   });
 }
 
@@ -131,5 +137,7 @@ function useInvalidarServicios() {
   return () => {
     void cliente.invalidateQueries({ queryKey: CLAVE_DE_SERVICIOS_PROPIOS });
     void cliente.invalidateQueries({ queryKey: ['servicio', 'propio'] });
+    // Un cambio propio puede sumar o quitar el quinto prestador de un término.
+    void cliente.invalidateQueries({ queryKey: CLAVE_DE_SUGERENCIAS });
   };
 }

@@ -28,17 +28,20 @@ public record DatosDeServicioPublicado(
     String nombreSubcategoria,
     Short idCategoriaSecundaria,
     String nombreCategoriaSecundaria,
+    List<EtiquetaPropia> etiquetas,
     List<DatosDeImagenDeServicio> imagenes,
     OffsetDateTime fechaCreacion,
     OffsetDateTime fechaActualizacion) {
 
   public DatosDeServicioPublicado {
+    etiquetas = List.copyOf(etiquetas);
     imagenes = List.copyOf(imagenes);
   }
 
   public static DatosDeServicioPublicado de(
       ServicioPublicado servicio,
       ClasificacionDeServicio clasificacion,
+      List<EtiquetaPropia> etiquetas,
       List<DatosDeImagenDeServicio> imagenes) {
     return new DatosDeServicioPublicado(
         servicio.getIdServicioPublicado(),
@@ -57,6 +60,7 @@ public record DatosDeServicioPublicado(
         clasificacion.nombreSubcategoria(),
         clasificacion.idCategoriaSecundaria(),
         clasificacion.nombreCategoriaSecundaria(),
+        etiquetas,
         imagenes,
         servicio.getFechaCreacion(),
         servicio.getFechaActualizacion());

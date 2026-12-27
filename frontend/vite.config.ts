@@ -44,6 +44,8 @@ export default defineConfig(({ mode }) => {
     ],
     server: {
       port: 5173,
+      // El segundo es la tabla de casos que comparten las pruebas de ambos lados.
+      fs: { allow: ['.', '../backend/src/test/resources/etiquetas'] },
       proxy: {
         '/api': { target: destinoApi, changeOrigin: false },
         '/actuator': { target: destinoApi, changeOrigin: false },

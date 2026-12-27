@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 
 import logoIcono from '../../../assets/logos/moica-icono.svg';
 import { ErrorDeApi } from '../../../comun/api';
@@ -23,7 +23,7 @@ import {
   notaVisible,
   SIN_CALIFICACIONES,
 } from '../presentacion';
-import { RUTA_EXPLORAR, rutaDePrestadorPublico } from '../rutas';
+import { RUTA_EXPLORAR, rutaDeEtiqueta, rutaDePrestadorPublico } from '../rutas';
 import type {
   DetallePublicoDeServicio,
   ImagenPublicaDeServicio,
@@ -123,6 +123,7 @@ function DetalleCargado({ servicio }: { servicio: DetallePublicoDeServicio }) {
                 Descripción
               </h2>
               <p className={estilos.descripcion}>{servicio.descripcion}</p>
+              <EtiquetasDelServicio etiquetas={servicio.etiquetas ?? []} />
             </section>
 
             <div className={estilos.bloquePrestador}>
@@ -142,6 +143,26 @@ function DetalleCargado({ servicio }: { servicio: DetallePublicoDeServicio }) {
       </main>
       <PieDePagina />
     </div>
+  );
+}
+
+/** Cada etiqueta abre la exploración por ese término, con los filtros de los que se venía. */
+function EtiquetasDelServicio({ etiquetas }: { etiquetas: string[] }) {
+  const { state } = useLocation();
+  const busqueda = typeof state?.busqueda === 'string' ? state.busqueda : '';
+  if (etiquetas.length === 0) {
+    return null;
+  }
+  return (
+    <ul className={estilos.etiquetas} aria-label="Etiquetas del servicio">
+      {etiquetas.map((etiqueta) => (
+        <li key={etiqueta} className={estilos.elementoDeEtiqueta}>
+          <Link className={estilos.etiqueta} to={rutaDeEtiqueta(etiqueta, busqueda)}>
+            {etiqueta}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

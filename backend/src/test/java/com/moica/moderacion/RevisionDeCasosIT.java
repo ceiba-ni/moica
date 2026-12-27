@@ -130,6 +130,29 @@ class RevisionDeCasosIT extends EscenarioDeRevisionDeCasos {
   }
 
   @Test
+  @DisplayName(
+      "El expediente muestra las etiquetas vigentes del servicio, aunque deje de ser público")
+  void elExpedienteMuestraLasEtiquetasVigentes() {
+    long idCaso = casoAbierto();
+    assertThat(json(consultarExpediente(admin, idCaso)).get("etiquetasDelServicio")).isEmpty();
+
+    jdbc.update(
+        "INSERT INTO etiqueta_servicio_publicado (id_servicio_publicado, posicion, texto, clave)"
+            + " VALUES (?, 1, 'Boda', 'boda'), (?, 2, 'Lenovo', 'lenovo'), (?, 3, 'Bodas', 'bodas')",
+        idServicio,
+        idServicio,
+        idServicio);
+    jdbc.update(
+        "UPDATE servicio_publicado SET estado = 'INACTIVO' WHERE id_servicio_publicado = ?",
+        idServicio);
+
+    var etiquetas = json(consultarExpediente(admin, idCaso)).get("etiquetasDelServicio");
+    assertThat(etiquetas).hasSize(2);
+    assertThat(etiquetas.get(0).asString()).isEqualTo("Boda");
+    assertThat(etiquetas.get(1).asString()).isEqualTo("Lenovo");
+  }
+
+  @Test
   @DisplayName("El expediente reúne el caso, la solicitud, las evidencias y el historial")
   void elExpedienteReuneLoQueHayVinculadoAlCaso() {
     long idCaso = casoAbierto();

@@ -37,13 +37,13 @@ public record PerfilPublicoDePrestador(
     contactos = contactos == null ? null : List.copyOf(contactos);
   }
 
+  /** Sin contactos: publicarlos se decide aparte, con {@link #conContactos}. */
   public static PerfilPublicoDePrestador de(
       DatosPublicosDePrestador prestador,
       List<DatosDeTrabajo> portafolio,
       List<ResumenPublicoDeServicio> servicios,
       ReputacionPorRol reputacionPrestador,
-      long trabajosCompletados,
-      List<ContactoRevelado> contactos) {
+      long trabajosCompletados) {
     return new PerfilPublicoDePrestador(
         prestador,
         portafolio,
@@ -51,6 +51,17 @@ public record PerfilPublicoDePrestador(
         prestador.disponibilidad() == EstadoDisponibilidad.DISPONIBLE,
         reputacionPrestador,
         trabajosCompletados,
-        contactos);
+        null);
+  }
+
+  public PerfilPublicoDePrestador conContactos(List<ContactoRevelado> publicados) {
+    return new PerfilPublicoDePrestador(
+        prestador,
+        portafolio,
+        servicios,
+        admiteContratacion,
+        reputacionPrestador,
+        trabajosCompletados,
+        publicados);
   }
 }

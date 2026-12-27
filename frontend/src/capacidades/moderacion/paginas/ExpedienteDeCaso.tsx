@@ -153,6 +153,12 @@ function SolicitudDelCaso({
           <dd className={propios.valor}>{solicitud.nombreServicio}</dd>
         </div>
         <div>
+          <dt className={propios.etiqueta}>Etiquetas vigentes del servicio</dt>
+          <dd className={propios.valor}>
+            {expediente.etiquetasDelServicio?.join(', ') || 'Sin etiquetas'}
+          </dd>
+        </div>
+        <div>
           <dt className={propios.etiqueta}>Cliente</dt>
           <dd className={propios.valor}>{solicitud.nombreCliente}</dd>
         </div>

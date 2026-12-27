@@ -10,6 +10,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.regex.Pattern;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
@@ -20,6 +23,9 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  * sin tope en el modelo; el máximo de 3000 caracteres es un límite de la aplicación documentado en
  * el contrato. Aquí se valida cada dato del precio por separado; la coherencia entre ellos la
  * decide {@code ReglasDePrecio}, que al editar necesita el precio guardado.
+ *
+ * <p>{@code etiquetas} nula significa «no las toques»: un cliente que no conoce el campo no las
+ * borra al editar. Una lista vacía sí las retira. Las valida {@code ReglasDeEtiquetas}.
  */
 public record SolicitudDeServicio(
     @NotBlank @Size(max = 150) String nombre,
@@ -35,7 +41,8 @@ public record SolicitudDeServicio(
     @JsonDeserialize(using = DatoEstricto.class) ModalidadPrecio modalidadPrecio,
     @JsonDeserialize(using = DatoEstricto.class) UnidadPrecio unidadPrecio,
     @JsonDeserialize(using = DatoEstricto.class) @Size(max = MAXIMO_DE_UNIDAD) String unidadPersonalizada,
-    @JsonDeserialize(using = DatoEstricto.class) Boolean precioNegociable) {
+    @JsonDeserialize(using = DatoEstricto.class) Boolean precioNegociable,
+    @JsonDeserialize(contentUsing = DatoEstricto.class) List<String> etiquetas) {
 
   /** Alcanza para «sesión de noventa minutos» y cabe en una tarjeta de teléfono. */
   public static final int MAXIMO_DE_UNIDAD = 30;
@@ -48,6 +55,9 @@ public record SolicitudDeServicio(
     nombre = strip(nombre);
     descripcion = strip(descripcion);
     unidadPersonalizada = unaLinea(unidadPersonalizada);
+    // No es List.copyOf: un elemento nulo lo explica ReglasDeEtiquetas en su campo.
+    etiquetas =
+        (etiquetas == null) ? null : Collections.unmodifiableList(new ArrayList<>(etiquetas));
   }
 
   private static String strip(String valor) {

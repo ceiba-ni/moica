@@ -26,7 +26,8 @@ export interface RespuestaPreparada {
 type Preparacion =
   | { tipo: 'respuesta'; respuesta: RespuestaPreparada }
   | { tipo: 'rechazo'; error: Error }
-  | { tipo: 'colgada' };
+  | { tipo: 'colgada' }
+  | { tipo: 'demorada'; espera: Promise<void>; respuesta: RespuestaPreparada };
 
 export interface ApiFalsa {
   /** Peticiones que ha recibido, en orden. */
@@ -37,6 +38,8 @@ export interface ApiFalsa {
   rechazar(clave: string, error?: Error): void;
   /** Deja la petición pendiente hasta que el cliente la aborte por tiempo de espera. */
   colgar(clave: string): void;
+  /** Retiene la respuesta hasta que la prueba llame a la función devuelta. */
+  demorar(clave: string, respuesta: RespuestaPreparada): () => void;
   /** Última petición recibida a esa ruta, si hubo alguna. */
   ultima(clave: string): PeticionRecibida | undefined;
 }
@@ -82,7 +85,14 @@ export function instalarApiFalsa(): ApiFalsa {
       throw preparada.error;
     }
 
-    const respuesta = preparada?.tipo === 'respuesta' ? preparada.respuesta : SIN_PREPARAR;
+    if (preparada?.tipo === 'demorada') {
+      await preparada.espera;
+    }
+
+    const respuesta =
+      preparada?.tipo === 'respuesta' || preparada?.tipo === 'demorada'
+        ? preparada.respuesta
+        : SIN_PREPARAR;
 
     return new Response(respuesta.cuerpo === undefined ? null : JSON.stringify(respuesta.cuerpo), {
       status: respuesta.estado,
@@ -98,6 +108,14 @@ export function instalarApiFalsa(): ApiFalsa {
     rechazar: (clave, error = new TypeError('Failed to fetch')) =>
       preparadas.set(clave, { tipo: 'rechazo', error }),
     colgar: (clave) => preparadas.set(clave, { tipo: 'colgada' }),
+    demorar: (clave, respuesta) => {
+      let soltar = () => {};
+      const espera = new Promise<void>((resolver) => {
+        soltar = resolver;
+      });
+      preparadas.set(clave, { tipo: 'demorada', espera, respuesta });
+      return () => soltar();
+    },
     ultima: (clave) => {
       const [metodo, ruta] = clave.split(' ');
       return peticiones.filter((p) => p.metodo === metodo && p.ruta === ruta).at(-1);
@@ -482,6 +500,7 @@ function servicioPublicoBase() {
     nombreSubcategoria: 'Plomería',
     idCategoriaSecundaria: null,
     nombreCategoriaSecundaria: null,
+    etiquetaCoincidente: null as string | null,
     imagenPrincipal: null as ReturnType<typeof imagenDeServicioDeEjemplo> | null,
     prestador: prestadorPublicoDeEjemplo(),
     reputacionPrestador: reputacionDeEjemplo(),
@@ -499,6 +518,7 @@ function detallePublicoBase() {
   const resumen = servicioPublicoBase();
   return {
     ...resumen,
+    etiquetas: [] as string[],
     imagenes: [] as ReturnType<typeof imagenDeServicioDeEjemplo>[],
     admiteContratacion: true,
   };
@@ -524,6 +544,8 @@ function servicioPropioBase() {
     nombreSubcategoria: 'Plomería',
     idCategoriaSecundaria: null,
     nombreCategoriaSecundaria: null,
+    // Sin definir es una API anterior a las etiquetas.
+    etiquetas: [] as { texto: string; tambienEscritas: string[] }[] | undefined,
     imagenes: [] as ReturnType<typeof imagenDeServicioDeEjemplo>[],
     fechaCreacion: '2026-08-28T10:00:00-06:00',
     fechaActualizacion: '2026-08-28T10:00:00-06:00',
@@ -941,6 +963,7 @@ function expedienteDeCasoBase() {
       historial: historialConAceptacion(),
     }),
     imagenesDelServicio: [imagenDeServicioDeEjemplo()] as unknown[],
+    etiquetasDelServicio: [] as string[],
     historial: [versionDeCasoDeEjemplo()] as unknown[],
     puedeResolver: false,
     estadoCuentaReportada: 'ACTIVA' as

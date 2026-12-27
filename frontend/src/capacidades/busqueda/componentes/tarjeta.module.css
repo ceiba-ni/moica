@@ -84,6 +84,13 @@
   hyphens: none;
 }
 
+.etiqueta {
+  margin: 0;
+  color: var(--color-neutral-600);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
 .filaMeta {
   display: flex;
   flex-wrap: wrap;

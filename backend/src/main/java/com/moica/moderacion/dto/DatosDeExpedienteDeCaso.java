@@ -26,6 +26,8 @@ import java.util.List;
  *     revisión o cerrar el caso; la interfaz lo usa para no ofrecer una acción que el backend
  *     rechazaría
  * @param imagenesDelServicio vacía si el servicio contratado no tiene imágenes
+ * @param etiquetasDelServicio las que el servicio muestra <b>ahora</b>, no una copia del momento
+ *     del reporte. Solo lectura: corregirlas o retirarlas le toca al propietario desde su edición
  * @param estadoCuentaReportada el estado operativo que la cuenta reportada tiene ahora mismo. Es la
  *     proyección de {@code medidaVigente}, y viaja aparte porque una cuenta puede estar {@code
  *     ACTIVA} sin ninguna medida y quien revisa necesita verlo sin deducirlo
@@ -40,6 +42,7 @@ public record DatosDeExpedienteDeCaso(
     String resolucionActual,
     DatosDeSolicitudServicio solicitud,
     List<DatosDeImagenDeServicio> imagenesDelServicio,
+    List<String> etiquetasDelServicio,
     List<DatosDeVersionDeCaso> historial,
     boolean puedeResolver,
     EstadoCuenta estadoCuentaReportada,
@@ -48,6 +51,7 @@ public record DatosDeExpedienteDeCaso(
 
   public DatosDeExpedienteDeCaso {
     imagenesDelServicio = List.copyOf(imagenesDelServicio);
+    etiquetasDelServicio = List.copyOf(etiquetasDelServicio);
     historial = List.copyOf(historial);
   }
 }

@@ -1,4 +1,5 @@
 import { enviarArchivo, enviarJson, enviarSinRespuesta, obtenerJson } from '../../comun/api';
+import type { Equivalencias } from '../../comun/etiquetas';
 import type {
   CategoriaDeServicio,
   DatosDeServicio,
@@ -71,6 +72,14 @@ export async function eliminarImagenDeServicio(
   idImagen: number
 ): Promise<void> {
   await enviarSinRespuesta('DELETE', `${RUTA}/${idServicio}/imagenes/${idImagen}`);
+}
+
+export async function sugerirEtiquetas(texto: string): Promise<string[]> {
+  return obtenerJson<string[]>(`/api/catalogos/etiquetas?${new URLSearchParams({ texto })}`);
+}
+
+export async function listarEquivalenciasDeEtiquetas(): Promise<Equivalencias> {
+  return obtenerJson<Equivalencias>('/api/catalogos/etiquetas/equivalencias');
 }
 
 export async function listarCategoriasDeServicio(): Promise<CategoriaDeServicio[]> {

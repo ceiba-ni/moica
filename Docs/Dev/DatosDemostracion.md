@@ -3,7 +3,7 @@
 El bootstrap explícito `com.moica.demo.BootstrapDeDemo` prepara contenido ficticio
 para `/explorar`, sus filtros, los detalles y los perfiles públicos. No es una
 funcionalidad nueva del dominio. No añade endpoints, dependencias ni cambios de
-esquema. Las migraciones `V90` y `V91` cargan exclusivamente el catálogo, no estos datos.
+esquema. Las migraciones `V90`, `V91` y `V92` cargan exclusivamente catálogos, no estos datos.
 
 ## Activación y alcance
 

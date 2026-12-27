@@ -19,6 +19,12 @@ import {
 import type { PrecioPublicado } from '../../../comun/precio';
 import { renderizarConProveedores } from '../../../pruebas/utilidades';
 
+const FIJO_POR_TRABAJO = {
+  modalidadPrecio: 'FIJO' as const,
+  unidadPrecio: 'TRABAJO' as const,
+  precioReferencia: 500,
+};
+
 /** La dirección que quedaría al copiar el enlace. */
 function Ubicacion() {
   const { pathname, search } = useLocation();
@@ -77,6 +83,88 @@ describe('Explorar servicios', () => {
     renderizarConProveedores(<App />, '/explorar');
 
     expect(await screen.findByText(/No hay servicios que coincidan/)).toBeVisible();
+  });
+
+  it('pulsar una etiqueta del detalle conserva los filtros de la búsqueda', async () => {
+    const persona = userEvent.setup();
+    const filtros = 'idCategoria=1&idMunicipio=3&precioMaximo=900';
+    api.responder('GET /api/servicios?idCategoria=1&idMunicipio=3', {
+      estado: 200,
+      cuerpo: [servicioPublicoDeEjemplo({ ...FIJO_POR_TRABAJO })],
+    });
+    api.responder('GET /api/servicios/10', {
+      estado: 200,
+      cuerpo: detallePublicoDeServicioDeEjemplo({ etiquetas: ['Lenovo'] }),
+    });
+    api.responder('GET /api/servicios?idCategoria=1&idMunicipio=3&etiqueta=Lenovo', {
+      estado: 200,
+      cuerpo: [servicioPublicoDeEjemplo({ ...FIJO_POR_TRABAJO, etiquetaCoincidente: 'Lenovo' })],
+    });
+    renderizarConProveedores(
+      <>
+        <App />
+        <Ubicacion />
+      </>,
+      `/explorar?${filtros}`
+    );
+
+    await persona.click(await screen.findByRole('link', { name: /Reparación de fugas/ }));
+    await persona.click(await screen.findByRole('link', { name: 'Lenovo' }));
+
+    expect(await screen.findByText('Etiqueta: Lenovo', { selector: 'p' })).toBeVisible();
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent(
+      `/explorar?${filtros}&etiqueta=Lenovo`
+    );
+  });
+
+  it('texto y etiqueta se quitan por separado y el foco no se pierde', async () => {
+    const persona = userEvent.setup();
+    ['texto=laptops&etiqueta=Lenovo', 'texto=laptops', 'etiqueta=Lenovo'].forEach((consulta) =>
+      api.responder(`GET /api/servicios?${consulta}`, { estado: 200, cuerpo: [] })
+    );
+    renderizarConProveedores(
+      <>
+        <App />
+        <Ubicacion />
+      </>,
+      '/explorar?texto=laptops&etiqueta=Lenovo'
+    );
+
+    expect(
+      await screen.findByText(/No hay servicios con la etiqueta «Lenovo» y esos filtros/)
+    ).toBeVisible();
+    await persona.click(screen.getByRole('button', { name: 'Quitar texto: laptops' }));
+
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/explorar?etiqueta=Lenovo');
+    expect(screen.getByRole('searchbox', { name: 'Buscar servicios' })).toHaveValue('');
+    expect(screen.getByRole('heading', { name: 'Explorar servicios' })).toHaveFocus();
+    expect(await screen.findByText('No hay servicios con la etiqueta «Lenovo».')).toBeVisible();
+
+    await persona.click(screen.getByRole('button', { name: 'Quitar etiqueta: Lenovo' }));
+
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/explorar$/);
+    expect(screen.queryByRole('list', { name: 'Búsqueda actual' })).not.toBeInTheDocument();
+  });
+
+  it('buscar otro texto conserva la etiqueta activa', async () => {
+    const persona = userEvent.setup();
+    api.responder('GET /api/servicios?etiqueta=Lenovo', { estado: 200, cuerpo: [] });
+    renderizarConProveedores(
+      <>
+        <App />
+        <Ubicacion />
+      </>,
+      '/explorar?etiqueta=Lenovo'
+    );
+
+    await persona.type(
+      await screen.findByRole('searchbox', { name: 'Buscar servicios' }),
+      'pantallas{Enter}'
+    );
+
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent(
+      '/explorar?texto=pantallas&etiqueta=Lenovo'
+    );
   });
 
   it('presenta un precio nulo como A convenir y no muestra contactos', async () => {

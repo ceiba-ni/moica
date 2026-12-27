@@ -231,10 +231,20 @@ class DemoIT extends PruebaDeIntegracionConPostgres {
     assertThat(instantanea()).isEqualTo(completa);
   }
 
+  /** Con los datos confirmados: el perfil público no ve los cambios pendientes de quien llama. */
   @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
   void consultasPublicasFiltrosDetallesYPerfilesVenElContenido() {
-    demo.sincronizar();
-    var lista = descubrimiento.buscar("ficticio para demostración", null, null, null);
+    try {
+      new TransactionTemplate(transacciones).execute(s -> demo.sincronizar());
+      comprobarLasConsultasPublicas();
+    } finally {
+      borrarLaDemostracion();
+    }
+  }
+
+  private void comprobarLasConsultasPublicas() {
+    var lista = descubrimiento.buscar("ficticio para demostración", null, null, null, null);
     assertThat(lista).hasSize(9);
     assertThat(lista.stream().filter(s -> s.precioReferencia() == null)).hasSize(3);
     for (var s : lista) {
@@ -250,7 +260,8 @@ class DemoIT extends PruebaDeIntegracionConPostgres {
                       null,
                       detalle.idCategoriaServicio(),
                       detalle.idSubcategoriaServicio(),
-                      detalle.prestador().municipioPrincipal().idMunicipio())
+                      detalle.prestador().municipioPrincipal().idMunicipio(),
+                      null)
                   .stream()
                   .filter(r -> r.descripcion().contains("ficticio para demostración"))
                   .map(r -> r.idServicioPublicado()))
@@ -263,7 +274,8 @@ class DemoIT extends PruebaDeIntegracionConPostgres {
     jdbc.update(
         "UPDATE perfil_prestador SET disponibilidad = 'NO_DISPONIBLE' WHERE id_prestador = ?",
         julio);
-    assertThat(descubrimiento.buscar("ficticio para demostración", null, null, null)).hasSize(7);
+    assertThat(descubrimiento.buscar("ficticio para demostración", null, null, null, null))
+        .hasSize(7);
   }
 
   @Test
@@ -507,17 +519,21 @@ class DemoIT extends PruebaDeIntegracionConPostgres {
       assertThat(uno.imagenesCreadas() + dos.imagenesCreadas()).isEqualTo(18);
       assertThat(usuarios()).hasSize(6);
     } finally {
-      new TransactionTemplate(transacciones)
-          .executeWithoutResult(
-              s -> {
-                for (var p : DatosDeDemostracion.PRESTADORES) {
-                  for (Long id : repositorio.usuarios(p)) {
-                    jdbc.update("DELETE FROM servicio_publicado WHERE id_prestador = ?", id);
-                    jdbc.update("DELETE FROM usuario WHERE id_usuario = ?", id);
-                  }
-                }
-              });
+      borrarLaDemostracion();
     }
+  }
+
+  private void borrarLaDemostracion() {
+    new TransactionTemplate(transacciones)
+        .executeWithoutResult(
+            s -> {
+              for (var p : DatosDeDemostracion.PRESTADORES) {
+                for (Long id : repositorio.usuarios(p)) {
+                  jdbc.update("DELETE FROM servicio_publicado WHERE id_prestador = ?", id);
+                  jdbc.update("DELETE FROM usuario WHERE id_usuario = ?", id);
+                }
+              }
+            });
   }
 
   private List<List<Map<String, Object>>> instantanea() {

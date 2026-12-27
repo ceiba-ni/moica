@@ -8,6 +8,7 @@ import com.moica.guardado.repository.GuardadoRepository;
 import com.moica.servicio.service.DescubrimientoDeServiciosService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -28,8 +29,9 @@ public class GuardadoService {
     this.descubrimiento = descubrimiento;
   }
 
+  // El aislamiento es el que exige el descubrimiento para no mezclar dos momentos.
   // ponytail: una resolución por elemento; si las listas personales crecen, resolver en bloque.
-  @Transactional(readOnly = true)
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public ListaDeGuardados listar(Long idUsuario) {
     return new ListaDeGuardados(
         guardados.serviciosDe(idUsuario).stream()

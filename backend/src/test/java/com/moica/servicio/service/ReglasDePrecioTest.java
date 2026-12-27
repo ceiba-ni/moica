@@ -149,6 +149,7 @@ class ReglasDePrecioTest {
         modalidad,
         unidad,
         personalizada,
-        negociable);
+        negociable,
+        null);
   }
 }

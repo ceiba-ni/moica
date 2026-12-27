@@ -9,3 +9,14 @@ export function rutaDeDetalleDeServicio(idServicio: number): string {
 export function rutaDePrestadorPublico(idPrestador: number): string {
   return `/explorar/prestadores/${idPrestador}`;
 }
+
+/**
+ * Explorar por una etiqueta sin perder los filtros con los que se llegó al detalle.
+ *
+ * @param busqueda la consulta de la que se venía, por ejemplo `?texto=laptops`
+ */
+export function rutaDeEtiqueta(etiqueta: string, busqueda = ''): string {
+  const parametros = new URLSearchParams(busqueda);
+  parametros.set('etiqueta', etiqueta);
+  return `${RUTA_EXPLORAR}?${parametros}`;
+}

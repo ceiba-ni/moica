@@ -22,6 +22,7 @@ import {
   Entrada,
   IconoLupa,
   IconoPin,
+  IconoX,
   PieDePagina,
   TextoEnEspera,
 } from '../../../comun/componentes/ui';
@@ -41,6 +42,7 @@ const FILTROS_VACIOS: FiltrosDeBusqueda = {
   idSubcategoria: '',
   idMunicipio: '',
   precioMaximo: '',
+  etiqueta: '',
 };
 
 function filtrosDesdeParametros(params: URLSearchParams): FiltrosDeBusqueda {
@@ -50,6 +52,7 @@ function filtrosDesdeParametros(params: URLSearchParams): FiltrosDeBusqueda {
     idSubcategoria: params.get('idSubcategoria') ?? '',
     idMunicipio: params.get('idMunicipio') ?? '',
     precioMaximo: String(topeDePrecio(params.get('precioMaximo') ?? '') ?? ''),
+    etiqueta: (params.get('etiqueta') ?? '').trim(),
   };
 }
 
@@ -71,6 +74,9 @@ function parametrosDesdeFiltros(filtros: FiltrosDeBusqueda): Record<string, stri
   const tope = topeDePrecio(filtros.precioMaximo);
   if (tope !== null) {
     parametros.precioMaximo = String(tope);
+  }
+  if (filtros.etiqueta) {
+    parametros.etiqueta = filtros.etiqueta;
   }
   return parametros;
 }
@@ -133,6 +139,16 @@ export default function ExplorarServicios() {
     setParametros(parametrosDesdeFiltros(destino), { replace: true });
   }
 
+  const texto = aplicados.texto.trim();
+  const hayOtrosFiltros = Object.keys(parametrosDesdeFiltros(aplicados)).length > 1;
+  const tituloRef = useRef<HTMLHeadingElement>(null);
+
+  /** El botón que quita el filtro desaparece con él: el foco pasa al título de los resultados. */
+  function quitarFiltro(cambio: Partial<FiltrosDeBusqueda>) {
+    aplicar({ ...aplicados, ...cambio });
+    tituloRef.current?.focus();
+  }
+
   return (
     <div className={propios.paginaExplorar}>
       <BarraDeExploracion
@@ -154,7 +170,25 @@ export default function ExplorarServicios() {
 
         <main className={propios.principalExplorar}>
           <header className={propios.encabezadoDeResultados}>
-            <h1 className={propios.tituloDeResultados}>Explorar servicios</h1>
+            <h1 ref={tituloRef} tabIndex={-1} className={propios.tituloDeResultados}>
+              Explorar servicios
+            </h1>
+            {aplicados.etiqueta && (
+              <ul className={propios.filtrosActivos} aria-label="Búsqueda actual">
+                {texto !== '' && (
+                  <FiltroActivo
+                    nombre="Texto"
+                    valor={texto}
+                    onQuitar={() => quitarFiltro({ texto: '' })}
+                  />
+                )}
+                <FiltroActivo
+                  nombre="Etiqueta"
+                  valor={aplicados.etiqueta}
+                  onQuitar={() => quitarFiltro({ etiqueta: '' })}
+                />
+              </ul>
+            )}
             {topeDescartado && (
               <p className={propios.estado} role="status">
                 El precio máximo del enlace no es un importe válido, así que no se aplicó.
@@ -199,7 +233,9 @@ export default function ExplorarServicios() {
 
           {resultados.data !== undefined && serviciosFiltrados.length === 0 && (
             <p className={propios.vacio}>
-              No hay servicios que coincidan con esos filtros. Prueba otra combinación.
+              {aplicados.etiqueta
+                ? `No hay servicios con la etiqueta «${aplicados.etiqueta}»${hayOtrosFiltros ? ' y esos filtros. Probá quitar alguno.' : '.'}`
+                : 'No hay servicios que coincidan con esos filtros. Prueba otra combinación.'}
             </p>
           )}
 
@@ -215,6 +251,32 @@ export default function ExplorarServicios() {
 
       <PieDePagina />
     </div>
+  );
+}
+
+function FiltroActivo({
+  nombre,
+  valor,
+  onQuitar,
+}: {
+  nombre: string;
+  valor: string;
+  onQuitar: () => void;
+}) {
+  return (
+    <li className={propios.filtroActivo}>
+      <span className={propios.valorDeFiltro}>
+        {nombre}: {valor}
+      </span>
+      <button
+        type="button"
+        className={propios.quitarFiltro}
+        aria-label={`Quitar ${nombre.toLowerCase()}: ${valor}`}
+        onClick={onQuitar}
+      >
+        <IconoX />
+      </button>
+    </li>
   );
 }
 

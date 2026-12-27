@@ -80,6 +80,19 @@ describe('expediente de un caso de moderación', () => {
     expect(screen.getByText('Versión vigente')).toBeInTheDocument();
   });
 
+  it('muestra las etiquetas vigentes en solo lectura', async () => {
+    api.responder(RUTA_EXPEDIENTE, {
+      estado: 200,
+      cuerpo: expedienteDeCasoDeEjemplo({ etiquetasDelServicio: ['Lenovo', 'A domicilio'] }),
+    });
+
+    montar();
+
+    expect(await screen.findByText('Lenovo, A domicilio')).toBeVisible();
+    expect(screen.getByText('Etiquetas vigentes del servicio')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /etiqueta/i })).not.toBeInTheDocument();
+  });
+
   it('no descarga el hilo privado hasta que alguien pide verlo', async () => {
     api.responder(RUTA_EXPEDIENTE, { estado: 200, cuerpo: expedienteDeCasoDeEjemplo() });
     api.responder(RUTA_MENSAJES, {

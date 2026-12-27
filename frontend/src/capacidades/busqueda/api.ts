@@ -28,6 +28,10 @@ export async function buscarServiciosPublicos(
   if (filtros.idMunicipio !== '') {
     parametros.set('idMunicipio', filtros.idMunicipio);
   }
+  const etiqueta = filtros.etiqueta?.trim() ?? '';
+  if (etiqueta !== '') {
+    parametros.set('etiqueta', etiqueta);
+  }
   const consulta = parametros.toString();
   return obtenerJson<ResumenPublicoDeServicio[]>(
     consulta === '' ? '/api/servicios' : `/api/servicios?${consulta}`

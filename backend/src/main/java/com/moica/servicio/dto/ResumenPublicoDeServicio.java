@@ -16,6 +16,9 @@ import java.util.List;
  * <p>{@code reputacionPrestador} es del prestador que publica, no de este servicio: no existe una
  * reputación por servicio. Todas las tarjetas de un mismo prestador llevan por tanto el mismo
  * agregado, y su promedio es nulo mientras nadie lo haya calificado.
+ *
+ * <p>{@code etiquetaCoincidente} solo llega cuando una etiqueta explica por qué este servicio está
+ * en el resultado. No es la lista de etiquetas, que vive en el detalle.
  */
 public record ResumenPublicoDeServicio(
     Long idServicioPublicado,
@@ -33,6 +36,7 @@ public record ResumenPublicoDeServicio(
     String nombreSubcategoria,
     Short idCategoriaSecundaria,
     String nombreCategoriaSecundaria,
+    String etiquetaCoincidente,
     DatosDeImagenDeServicio imagenPrincipal,
     DatosPublicosDePrestador prestador,
     ReputacionPorRol reputacionPrestador) {
@@ -40,6 +44,7 @@ public record ResumenPublicoDeServicio(
   public static ResumenPublicoDeServicio de(
       ServicioPublicado servicio,
       ClasificacionDeServicio clasificacion,
+      String etiquetaCoincidente,
       List<DatosDeImagenDeServicio> imagenes,
       DatosPublicosDePrestador prestador,
       ReputacionPorRol reputacionPrestador) {
@@ -59,6 +64,7 @@ public record ResumenPublicoDeServicio(
         clasificacion.nombreSubcategoria(),
         clasificacion.idCategoriaSecundaria(),
         clasificacion.nombreCategoriaSecundaria(),
+        etiquetaCoincidente,
         imagenes.isEmpty() ? null : imagenes.get(0),
         prestador,
         reputacionPrestador);
