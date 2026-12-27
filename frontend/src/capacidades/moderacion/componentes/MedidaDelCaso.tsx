@@ -68,8 +68,11 @@ export default function MedidaDelCaso({ expediente }: { expediente: ExpedienteDe
 
       {laSostieneOtroCaso && medidaVigente !== null && (
         <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="status">
-          Esa medida la impuso el caso {medidaVigente.idCasoModeracion}, no este. Cada cuenta
-          sostiene una sola a la vez: aplicar otra aquí la sustituirá.
+          Esa medida la impuso{' '}
+          {medidaVigente.idCasoModeracion === null
+            ? 'otro caso'
+            : `el caso ${medidaVigente.idCasoModeracion}`}
+          , no este. Cada cuenta sostiene una sola a la vez: aplicar otra aquí la sustituirá.
         </p>
       )}
 

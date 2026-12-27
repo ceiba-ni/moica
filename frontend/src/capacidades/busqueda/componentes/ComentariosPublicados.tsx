@@ -1,31 +1,68 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { EstrellasCalificacion } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
 import secciones from '../../../comun/estilos/secciones.module.css';
-import { rutaDeInicioSesion, useSesionActual } from '../../auth';
+import { ConSesionConfirmada, rutaDeInicioSesion, useSesionActual } from '../../auth';
 import { FormularioDeReporte } from '../../solicitud';
 import { useComentarios, useReporteDeComentario } from '../hooks/useBusquedaPublica';
 import type { ComentarioPublico } from '../tipos';
 import propios from './comentarios.module.css';
 
-/** Los comentarios que sus autores decidieron publicar sobre un prestador. */
+/**
+ * Los comentarios que sus autores decidieron publicar sobre un prestador.
+ *
+ * Si la lista no se puede releer, deja de mostrarse: alguno pudo volverse privado y no hay forma de
+ * saber cuál. Que falle solo la página siguiente no pone en duda las que ya se leyeron.
+ */
 export default function ComentariosPublicados({ idPrestador }: { idPrestador: number }) {
-  const comentarios = useComentarios(idPrestador);
+  const { comentarios, verMas } = useComentarios(idPrestador);
+  const marco = useRef<HTMLDivElement>(null);
+  const falloLaLista = comentarios.isError && !comentarios.isFetchNextPageError;
 
-  if (comentarios.isPending) {
-    return (
-      <p className={secciones.explicacion} role="status">
-        Cargando los comentarios…
-      </p>
-    );
+  // Una lista en duda no vuelve a verse mientras se reintenta, solo cuando se leyó de nuevo.
+  const [enDuda, setEnDuda] = useState(false);
+  if (falloLaLista && !comentarios.isFetching && !enDuda) {
+    setEnDuda(true);
+  }
+  if (comentarios.isSuccess && enDuda) {
+    setEnDuda(false);
   }
 
-  const publicados = comentarios.data?.pages.flatMap((pagina) => pagina.comentarios) ?? [];
+  const fallo = comentarios.isFetchNextPageError || (enDuda && !comentarios.isFetching);
+  const cargando = comentarios.isPending || (enDuda && comentarios.isFetching);
+  // Si se publica otro entre dos páginas, el último de una se repite en la siguiente.
+  const publicados = enDuda
+    ? []
+    : [
+        ...new Map(
+          comentarios.data?.pages
+            .flatMap((pagina) => pagina.comentarios)
+            .map((comentario) => [comentario.referencia, comentario])
+        ).values(),
+      ];
+
+  function reintentar() {
+    // El botón va a desaparecer: sin esto, el foco volvería al principio de la página.
+    marco.current?.focus({ preventScroll: true });
+    void (enDuda ? comentarios.refetch() : verMas());
+  }
 
   return (
-    <>
+    <div
+      ref={marco}
+      className={propios.marco}
+      role="group"
+      aria-label="Comentarios publicados"
+      aria-busy={comentarios.isFetching}
+      tabIndex={-1}
+    >
+      {cargando ? (
+        <p className={secciones.explicacion} role="status">
+          Cargando los comentarios…
+        </p>
+      ) : null}
       {publicados.length > 0 ? (
         <ul className={propios.lista}>
           {publicados.map((comentario) => (
@@ -33,16 +70,10 @@ export default function ComentariosPublicados({ idPrestador }: { idPrestador: nu
           ))}
         </ul>
       ) : null}
-      {comentarios.isError ? (
+      {fallo ? (
         <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
           No pudimos cargar los comentarios.{' '}
-          <button
-            className={estilos.enlaceDeTexto}
-            type="button"
-            onClick={() =>
-              void (publicados.length > 0 ? comentarios.fetchNextPage() : comentarios.refetch())
-            }
-          >
+          <button className={estilos.enlaceDeTexto} type="button" onClick={reintentar}>
             Reintentar
           </button>
         </p>
@@ -52,19 +83,19 @@ export default function ComentariosPublicados({ idPrestador }: { idPrestador: nu
           className={secciones.botonSecundario}
           type="button"
           disabled={comentarios.isFetchingNextPage}
-          onClick={() => void comentarios.fetchNextPage()}
+          onClick={() => void verMas()}
         >
           {comentarios.isFetchingNextPage ? 'Cargando…' : 'Ver más comentarios'}
         </button>
       ) : null}
-      {!comentarios.isError ? (
+      {!cargando && !fallo ? (
         <p className={propios.nota}>
           {publicados.length === 0 ? 'Todavía no hay comentarios publicados. ' : ''}
           El promedio cuenta todas las calificaciones, también las que no tienen un comentario
           público.
         </p>
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -109,10 +140,12 @@ function Reporte({ referencia, autor }: { referencia: string; autor: string }) {
 
   if (envio.isSuccess) {
     return (
-      <p className={estilos.aviso} role="status">
-        Recibimos tu reporte. Una persona del equipo lo va a revisar; mientras tanto el comentario
-        sigue publicado.
-      </p>
+      <ConSesionConfirmada>
+        <p className={estilos.aviso} role="status">
+          Recibimos tu reporte. Una persona del equipo lo va a revisar; mientras tanto el comentario
+          sigue publicado.
+        </p>
+      </ConSesionConfirmada>
     );
   }
 
@@ -129,11 +162,13 @@ function Reporte({ referencia, autor }: { referencia: string; autor: string }) {
         Reportar
       </button>
       {abierto ? (
-        <FormularioDeReporte
-          envio={envio}
-          explicacion="Se abrirá un caso para que una persona del equipo revise este comentario. Quien lo escribió no sabrá quién lo reportó. Reportar no lo quita automáticamente y no se puede deshacer."
-          alCancelar={() => setAbierto(false)}
-        />
+        <ConSesionConfirmada>
+          <FormularioDeReporte
+            envio={envio}
+            explicacion="Se abrirá un caso para que una persona del equipo revise este comentario. Quien lo escribió no sabrá quién lo reportó. Reportar no lo quita automáticamente y no se puede deshacer."
+            alCancelar={() => setAbierto(false)}
+          />
+        </ConSesionConfirmada>
       ) : null}
     </>
   );

@@ -79,6 +79,15 @@ export class ErrorDeApi extends Error {
   }
 }
 
+/**
+ * La cuenta para la que se cree actuar; el servidor rechaza si la cookie ya es de otra.
+ *
+ * Sin nadie identificado se envía un número que no es de ninguna cuenta: se rechaza igual.
+ */
+export function cuentaEsperada(idUsuario: number | undefined): Record<string, string> {
+  return { 'X-Moica-Cuenta': String(idUsuario ?? 0) };
+}
+
 /** Lee un recurso JSON. */
 export async function obtenerJson<T>(ruta: string, propias?: Record<string, string>): Promise<T> {
   const respuesta = await enviar('GET', ruta, undefined, propias);
@@ -86,8 +95,13 @@ export async function obtenerJson<T>(ruta: string, propias?: Record<string, stri
 }
 
 /** Envía un cuerpo JSON y devuelve la respuesta JSON. */
-export async function enviarJson<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
-  const respuesta = await enviar(metodo, ruta, cuerpo);
+export async function enviarJson<T>(
+  metodo: string,
+  ruta: string,
+  cuerpo?: unknown,
+  propias?: Record<string, string>
+): Promise<T> {
+  const respuesta = await enviar(metodo, ruta, cuerpo, propias);
   return (await comoJson(respuesta)) as T;
 }
 

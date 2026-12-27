@@ -1,5 +1,17 @@
 /* Comentarios publicados en el perfil de un prestador. */
 
+.marco {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-width: 0;
+}
+
+/* Recibe el foco cuando desaparece el botón de reintentar; no es un control. */
+.marco:focus {
+  outline: none;
+}
+
 .lista {
   display: flex;
   flex-direction: column;

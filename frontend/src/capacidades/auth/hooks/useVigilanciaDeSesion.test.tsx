@@ -13,6 +13,7 @@ import {
 } from '../../../pruebas/apiFalsa';
 import { renderizarConProveedores } from '../../../pruebas/utilidades';
 import { definirTiempoDeEsperaMs, TIEMPO_DE_ESPERA_MS } from '../api';
+import { fijarSesion } from '../cacheDeSesion';
 
 /**
  * La sesión se vigila desde `App`, así que su fin debe resolverse igual en cualquier ruta.
@@ -209,5 +210,33 @@ describe('vigilancia de la sesión', () => {
     expect(await screen.findByText('Servicio de la cuenta B')).toBeVisible();
     expect(screen.queryByText('Servicio de la cuenta A')).not.toBeInTheDocument();
     expect(cliente.getQueryData(['privada', 'sin-observadores'])).toBeUndefined();
+  });
+
+  it('se entera en el momento de que en otra pestaña cambió la sesión, y avisa de la suya', async () => {
+    api.responder('GET /api/auth/sesion', { estado: 200, cuerpo: sesionDeEjemplo() });
+    api.responder('GET /api/auth/segundo-factor', {
+      estado: 200,
+      cuerpo: segundoFactorDeEjemplo(null),
+    });
+    const { cliente } = renderizarConProveedores(<App />, '/seguridad');
+    expect(await screen.findByRole('heading', { name: 'Seguridad de tu cuenta' })).toBeVisible();
+    const otraPestania = new BroadcastChannel('moica-sesion');
+    try {
+      const aviso = new Promise((resolver) => {
+        otraPestania.onmessage = resolver;
+      });
+      fijarSesion(cliente, sesionDeEjemplo());
+      await aviso;
+
+      api.responder('GET /api/auth/sesion', {
+        estado: 401,
+        cuerpo: cuerpoDeError(401, 'NO_AUTENTICADO', 'Tu sesión no está activa.'),
+      });
+      otraPestania.postMessage(null);
+
+      await esperarElInicioDeSesionConMotivo('Tu sesión venció');
+    } finally {
+      otraPestania.close();
+    }
   });
 });

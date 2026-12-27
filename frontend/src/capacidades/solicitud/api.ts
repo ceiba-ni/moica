@@ -1,4 +1,4 @@
-import { enviarJson, obtenerJson } from '../../comun/api';
+import { cuentaEsperada, enviarJson, obtenerJson } from '../../comun/api';
 import type {
   CalificacionAEmitir,
   ContactoRevelado,
@@ -121,18 +121,30 @@ export function obtenerEstadoDeCalificacion(idSolicitud: number): Promise<Estado
 
 /** Emite la calificación. El calificado y su rol los pone el backend, no este cuerpo. */
 export function enviarCalificacion(
+  idUsuario: number | undefined,
   idSolicitud: number,
   calificacion: CalificacionAEmitir
 ): Promise<DatosDeCalificacion> {
-  return enviarJson('POST', `${RUTA}/${idSolicitud}/calificacion`, calificacion);
+  return enviarJson(
+    'POST',
+    `${RUTA}/${idSolicitud}/calificacion`,
+    calificacion,
+    cuentaEsperada(idUsuario)
+  );
 }
 
 /** Cambia quién puede leer el comentario propio. `revision` es la que la pantalla estaba viendo. */
 export function cambiarPrivacidad(
+  idUsuario: number | undefined,
   idSolicitud: number,
   cambio: { visibilidad: VisibilidadComentario; revision: number }
 ): Promise<DatosDeCalificacion> {
-  return enviarJson('PUT', `${RUTA}/${idSolicitud}/calificacion/visibilidad`, cambio);
+  return enviarJson(
+    'PUT',
+    `${RUTA}/${idSolicitud}/calificacion/visibilidad`,
+    cambio,
+    cuentaEsperada(idUsuario)
+  );
 }
 
 /** A quién puede reportar la sesión, si la solicitud lo admite y qué caso abrió, si abrió uno. */

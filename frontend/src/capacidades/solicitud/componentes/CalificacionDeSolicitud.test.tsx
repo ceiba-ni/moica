@@ -462,4 +462,66 @@ describe('Calificación de una solicitud', () => {
 
     expect(await screen.findByRole('radio', { name: '5 estrellas' })).toBeVisible();
   });
+
+  it('mientras se confirma la cuenta no muestra lo que escribió, y luego lo recupera', async () => {
+    const persona = userEvent.setup();
+    conSolicitudCompletada();
+    api.responder(`GET ${RUTA_CALIFICACION}`, {
+      estado: 200,
+      cuerpo: estadoDeCalificacionDeEjemplo(),
+    });
+    abrirComo(ID_CLIENTE);
+    const campo = await screen.findByRole('textbox', { name: 'Comentario (opcional)' });
+    await persona.type(campo, 'Texto privado de Ana.');
+
+    api.responder('GET /api/auth/sesion', {
+      estado: 503,
+      cuerpo: cuerpoDeError(503, 'SERVICIO_NO_DISPONIBLE', 'Moica no responde ahora.'),
+    });
+    window.dispatchEvent(new Event('focus'));
+
+    // Un fallo no confirma a nadie: sigue sin verse y se puede reintentar.
+    expect(await screen.findByText(/No pudimos comprobar tu sesión/)).toBeVisible();
+    expect(campo).not.toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Guardar calificación' })).not.toBeInTheDocument();
+
+    api.responder('GET /api/auth/sesion', {
+      estado: 200,
+      cuerpo: sesionDeEjemplo({ idUsuario: ID_CLIENTE }),
+    });
+    await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    await waitFor(() => expect(campo).toBeVisible());
+    expect(campo).toHaveValue('Texto privado de Ana.');
+    expect(campo).toHaveFocus();
+  });
+
+  it('declara la cuenta al calificar y al cambiar la privacidad', async () => {
+    const persona = userEvent.setup();
+    conSolicitudCompletada();
+    conCalificacionEmitida({ visibilidad: 'PUBLICO_CON_NOMBRE', revisionVisibilidad: 1 });
+    api.responder(`PUT ${RUTA_PRIVACIDAD}`, { estado: 200, cuerpo: calificacionDeEjemplo() });
+    abrirComo(ID_CLIENTE);
+
+    await persona.click(await screen.findByText('Cambiar quién puede leerlo'));
+    await persona.click(screen.getByRole('radio', { name: 'Privado' }));
+    await persona.click(screen.getByRole('button', { name: 'Guardar privacidad' }));
+
+    await waitFor(() =>
+      expect(api.ultima(`PUT ${RUTA_PRIVACIDAD}`)?.cabeceras).toMatchObject({
+        'X-Moica-Cuenta': String(ID_CLIENTE),
+      })
+    );
+  });
+
+  it('avisa de que quien ya lo vio puede reconocerlo aunque pase a anónimo', async () => {
+    const persona = userEvent.setup();
+    conSolicitudCompletada();
+    conCalificacionEmitida({ visibilidad: 'PUBLICO_CON_NOMBRE', revisionVisibilidad: 1 });
+    abrirComo(ID_CLIENTE);
+
+    await persona.click(await screen.findByText('Cambiar quién puede leerlo'));
+
+    expect(screen.getByText(/quien ya lo leyó o lo copió/)).toBeVisible();
+  });
 });

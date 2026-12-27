@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 
-import { useSesionActual } from '../../auth';
+import { ConSesionConfirmada, useSesionActual } from '../../auth';
 import { ErrorDeApi } from '../../../comun/api';
 import { IconoEstrella } from '../../../comun/componentes/ui';
 import { RUTA_CENTRO_DE_AYUDA } from '../../../comun/rutas';
@@ -65,37 +65,39 @@ export default function CalificacionDeSolicitud({
         Calificación
       </h2>
 
-      {estado.isPending ? (
-        <p className={secciones.estado} role="status">
-          Cargando la calificación…
-        </p>
-      ) : null}
+      <ConSesionConfirmada>
+        {estado.isPending ? (
+          <p className={secciones.estado} role="status">
+            Cargando la calificación…
+          </p>
+        ) : null}
 
-      {estado.isError ? (
-        <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
-          {estado.error instanceof ErrorDeApi
-            ? estado.error.message
-            : 'No pudimos cargar la calificación.'}{' '}
-          <button
-            className={estilos.enlaceDeTexto}
-            type="button"
-            onClick={() => void estado.refetch()}
-          >
-            Reintentar
-          </button>
-        </p>
-      ) : null}
+        {estado.isError ? (
+          <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
+            {estado.error instanceof ErrorDeApi
+              ? estado.error.message
+              : 'No pudimos cargar la calificación.'}{' '}
+            <button
+              className={estilos.enlaceDeTexto}
+              type="button"
+              onClick={() => void estado.refetch()}
+            >
+              Reintentar
+            </button>
+          </p>
+        ) : null}
 
-      {estado.data !== undefined ? (
-        <Contenido
-          idSolicitud={solicitud.idSolicitudServicio}
-          nombreCalificado={estado.data.nombreCalificado}
-          rolCalificado={estado.data.rolCalificado}
-          puedeCalificar={estado.data.puedeCalificar}
-          cuentaActiva={cuentaActiva}
-          emitida={estado.data.calificacionEmitida}
-        />
-      ) : null}
+        {estado.data !== undefined && !estado.isError ? (
+          <Contenido
+            idSolicitud={solicitud.idSolicitudServicio}
+            nombreCalificado={estado.data.nombreCalificado}
+            rolCalificado={estado.data.rolCalificado}
+            puedeCalificar={estado.data.puedeCalificar}
+            cuentaActiva={cuentaActiva}
+            emitida={estado.data.calificacionEmitida}
+          />
+        ) : null}
+      </ConSesionConfirmada>
     </section>
   );
 }
@@ -242,6 +244,12 @@ function PrivacidadDelComentario({
             soloPrivado={!cuentaActiva}
             alElegir={setElegida}
           />
+          {emitida.visibilidad !== 'PRIVADO' ? (
+            <p className={secciones.explicacion}>
+              El cambio vale desde ahora: quien ya lo leyó o lo copió puede reconocerlo por el
+              texto, las estrellas o el mes, aunque pase a anónimo o a privado.
+            </p>
+          ) : null}
           {!cuentaActiva ? (
             <p className={secciones.explicacion}>
               Tu cuenta está restringida: puedes hacerlo privado, pero no publicarlo.

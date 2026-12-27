@@ -1,4 +1,4 @@
-import { enviarJson, obtenerJson } from '../../comun/api';
+import { cuentaEsperada, enviarJson, obtenerJson } from '../../comun/api';
 import type { ReporteAPresentar } from '../solicitud';
 import type {
   CategoriaPublica,
@@ -60,10 +60,16 @@ export async function listarComentarios(
 }
 
 export async function reportarComentario(
+  idUsuario: number | undefined,
   referencia: string,
   reporte: ReporteAPresentar
 ): Promise<void> {
-  await enviarJson('POST', `/api/comentarios/${referencia}/reporte`, reporte);
+  await enviarJson(
+    'POST',
+    `/api/comentarios/${referencia}/reporte`,
+    reporte,
+    cuentaEsperada(idUsuario)
+  );
 }
 
 export async function listarDepartamentosPublicos(): Promise<DepartamentoPublico[]> {

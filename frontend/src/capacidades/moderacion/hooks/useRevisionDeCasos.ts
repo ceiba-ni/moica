@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useIdUsuario } from '../../auth/hooks/useSesionActual';
 import {
   aplicarMedida,
   asignarCaso,
@@ -108,11 +109,12 @@ export function useCierreDeCaso(idCaso: number) {
 
 /** El perfil público también cambia: la caché de búsqueda deja de valer. */
 export function useDecisionSobreComentario(idCaso: number) {
+  const idUsuario = useIdUsuario();
   const cliente = useQueryClient();
   const refrescar = useRefrescoDelCaso();
   return useMutation({
     mutationFn: ({ accion, motivo }: { accion: 'retiro' | 'restauracion'; motivo: string }) =>
-      decidirSobreComentario(idCaso, accion, motivo),
+      decidirSobreComentario(idUsuario, idCaso, accion, motivo),
     onSettled: () =>
       Promise.all([refrescar(), cliente.invalidateQueries({ queryKey: ['busqueda'] })]),
   });

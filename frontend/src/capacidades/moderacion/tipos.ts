@@ -130,7 +130,8 @@ export interface MedidaAdministrativa {
  * otro caso. Es lo que permite advertir del reemplazo antes de que el backend responda 409.
  */
 export interface MedidaVigenteDeCuenta {
-  idCasoModeracion: number;
+  /** `null` si nació de un comentario que quien consulta reportó o recibió. */
+  idCasoModeracion: number | null;
   esDeEsteCaso: boolean;
   idMedidaAdministrativa: number;
   codigo: string;
@@ -168,6 +169,8 @@ export interface ExpedienteDeCaso {
   historial: VersionDeCaso[];
   /** Si esta sesión es la responsable y puede, por tanto, revisar y resolver. */
   puedeResolver: boolean;
+  /** Si quien lo lleva es ahora parte del caso y hay que pasárselo a otra persona. */
+  necesitaOtroResponsable: boolean;
   /** El estado operativo que la cuenta reportada tiene ahora mismo. */
   estadoCuentaReportada: EstadoDeCuenta;
   /** `null` si la cuenta no sostiene ninguna medida. */

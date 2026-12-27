@@ -39,7 +39,7 @@ export function useEnvioDeCalificacion(idSolicitud: number) {
   const cliente = useQueryClient();
   return useMutation({
     mutationFn: (calificacion: CalificacionAEmitir) =>
-      enviarCalificacion(idSolicitud, calificacion),
+      enviarCalificacion(idUsuario, idSolicitud, calificacion),
     onSuccess: () => {
       void cliente.invalidateQueries({ queryKey: claveDeCalificacion(idSolicitud, idUsuario) });
       void cliente.invalidateQueries({ queryKey: ['solicitud', 'detalle'] });
@@ -60,7 +60,7 @@ export function useCambioDePrivacidad(idSolicitud: number) {
   const cliente = useQueryClient();
   return useMutation({
     mutationFn: (cambio: { visibilidad: VisibilidadComentario; revision: number }) =>
-      cambiarPrivacidad(idSolicitud, cambio),
+      cambiarPrivacidad(idUsuario, idSolicitud, cambio),
     onSettled: () =>
       Promise.all([
         cliente.invalidateQueries({ queryKey: claveDeCalificacion(idSolicitud, idUsuario) }),

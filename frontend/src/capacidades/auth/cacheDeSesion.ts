@@ -82,6 +82,32 @@ export function seguirLaSesion(cliente: QueryClient): () => boolean {
 export function fijarSesion(cliente: QueryClient, sesion: SesionActual | null): void {
   void cliente.cancelQueries({ queryKey: CLAVE_DE_SESION, exact: true });
   cliente.setQueryData(CLAVE_DE_SESION, sesion);
+  canal?.postMessage(null);
+}
+
+/** Solo dice «volvé a preguntar»: quién está lo sigue contestando el servidor. */
+let canal: BroadcastChannel | null = null;
+
+/**
+ * Escucha los cambios de sesión de otras pestañas y permite que esta avise de los suyos.
+ *
+ * Recuperar el foco no basta: con dos ventanas a la vista, en una puede salir una cuenta mientras
+ * la otra sigue enseñando lo suyo. Un canal no se oye a sí mismo, así que no hay ciclo. Donde no
+ * exista, queda la comprobación al volver.
+ */
+export function escucharOtrasPestanias(alCambiar: () => void): () => void {
+  if (typeof BroadcastChannel === 'undefined') {
+    return () => undefined;
+  }
+  const propio = new BroadcastChannel('moica-sesion');
+  propio.onmessage = alCambiar;
+  canal = propio;
+  return () => {
+    propio.close();
+    if (canal === propio) {
+      canal = null;
+    }
+  };
 }
 
 /**

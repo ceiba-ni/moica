@@ -80,7 +80,8 @@ export default function EleccionDePrivacidad({
       <p className={secciones.explicacion} id={`${id}-nota`}>
         Con cualquiera de las tres, tus estrellas cuentan en el promedio de {nombrePrestador}. Si
         alguien reporta un comentario publicado, el equipo de Moica que lo revisa sí ve quién lo
-        escribió. Puedes cambiar esta elección después.
+        escribió. Puedes cambiar esta elección después, pero no borrar lo que alguien ya haya leído
+        o copiado.
       </p>
     </fieldset>
   );

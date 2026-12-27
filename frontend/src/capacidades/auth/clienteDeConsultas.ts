@@ -90,7 +90,12 @@ function sesionCambiada(): ErrorDeApi {
  * suya y ninguna herede la caché de otra.
  */
 export function crearClienteDeConsultas(): QueryClient {
-  const olvidarLaSesionQueElServidorYaNoReconoce = (fallo: unknown): void => {
+  const revisarLaSesion = (fallo: unknown): void => {
+    // La cookie es de otra cuenta: hay que volver a preguntar quién está.
+    if (fallo instanceof ErrorDeApi && fallo.codigo === 'CUENTA_CAMBIADA') {
+      void cliente.invalidateQueries({ queryKey: CLAVE_DE_SESION });
+      return;
+    }
     if (
       !(fallo instanceof ErrorDeApi) ||
       fallo.estado !== 401 ||
@@ -105,8 +110,8 @@ export function crearClienteDeConsultas(): QueryClient {
   };
 
   const cliente = new QueryClient({
-    queryCache: new QueryCache({ onError: olvidarLaSesionQueElServidorYaNoReconoce }),
-    mutationCache: new MutacionesDeLaSesion({ onError: olvidarLaSesionQueElServidorYaNoReconoce }),
+    queryCache: new QueryCache({ onError: revisarLaSesion }),
+    mutationCache: new MutacionesDeLaSesion({ onError: revisarLaSesion }),
     defaultOptions: {
       queries: {
         // La capa HTTP explica el fallo offline; no dejamos la pantalla pausada.

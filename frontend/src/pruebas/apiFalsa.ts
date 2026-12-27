@@ -983,6 +983,7 @@ function expedienteDeCasoBase() {
     etiquetasDelServicio: [] as string[],
     historial: [versionDeCasoDeEjemplo()] as unknown[],
     puedeResolver: false,
+    necesitaOtroResponsable: false,
     estadoCuentaReportada: 'ACTIVA' as
       'ACTIVA' | 'RESTRINGIDA_TEMPORAL' | 'SUSPENDIDA_TEMPORAL' | 'SUSPENDIDA_PERMANENTE',
     medidaVigente: null as ReturnType<typeof medidaVigenteDeEjemplo> | null,

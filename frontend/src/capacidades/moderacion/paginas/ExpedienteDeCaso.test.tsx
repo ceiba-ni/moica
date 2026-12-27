@@ -532,5 +532,102 @@ describe('expediente de un caso de moderación', () => {
       expect(screen.getByText('Este caso lo retiró del perfil público.')).toBeVisible();
       expect(api.ultima(RUTA_RETIRO)?.cuerpo).toEqual({ motivo: 'Contiene insultos.' });
     });
+
+    const AUTORA = 'Ana Cliente';
+
+    it('no muestra a la autora mientras se confirma quién está ni si la relectura falla', async () => {
+      api.responder(RUTA_EXPEDIENTE, { estado: 200, cuerpo: expedienteDeComentario(null) });
+      const sesion = {
+        estado: 200,
+        cuerpo: sesionDeEjemplo({
+          esAdministrador: true,
+          segundoFactorRequerido: true,
+          segundoFactorVerificado: true,
+        }),
+      };
+      const { cliente } = renderizarConProveedores(
+        <Routes>
+          <Route path="/admin/casos/:idCaso" element={<ExpedienteDeCaso />} />
+        </Routes>,
+        '/admin/casos/5'
+      );
+      const autora = await screen.findByText(AUTORA);
+      const motivo = await screen.findByLabelText('Motivo para retirar el comentario');
+      await userEvent.type(motivo, 'Contiene insultos.');
+
+      const soltar = api.demorar(RUTA_SESION, sesion);
+      void cliente.refetchQueries({ queryKey: ['auth', 'sesion'] });
+      await waitFor(() => expect(autora).not.toBeVisible());
+      expect(screen.queryByRole('button', { name: 'Retirar el comentario' })).toBeNull();
+      expect(screen.getByText('Comprobando tu sesión…')).toBeVisible();
+
+      soltar();
+      await waitFor(() => expect(autora).toBeVisible());
+      expect(motivo).toHaveValue('Contiene insultos.');
+      expect(motivo).toHaveFocus();
+
+      // Reportó el comentario en otra pestaña: el servidor ya no le deja ver el caso.
+      api.responder(RUTA_EXPEDIENTE, {
+        estado: 403,
+        cuerpo: cuerpoDeError(403, 'CASO_PROPIO', 'Eres parte de este caso.'),
+      });
+      await cliente.invalidateQueries({ queryKey: ['admin', 'casos', 5] });
+      expect(await screen.findByText(/Eres parte de este caso/)).toBeVisible();
+      expect(screen.queryByText(AUTORA)).not.toBeInTheDocument();
+    });
+
+    it('un caso cerrado se traspasa solo si quien lo lleva ya no puede decidir', async () => {
+      api.responder(RUTA_EXPEDIENTE, {
+        estado: 200,
+        cuerpo: {
+          ...expedienteDeComentario(5),
+          caso: casoAdministrativoDeEjemplo({
+            estadoActual: 'CERRADO',
+            resultadoActual: 'PROCEDENTE',
+            idAdministradorResponsable: 9,
+            nombreAdministradorResponsable: 'Lucía Moderadora',
+          }),
+          puedeResolver: false,
+          necesitaOtroResponsable: true,
+        },
+      });
+
+      montar();
+
+      expect(await screen.findByText(/ya no puede decidir sobre él/)).toBeVisible();
+      expect(screen.getByRole('combobox', { name: 'Reasignar a otra persona' })).toBeVisible();
+    });
+
+    it('declara la cuenta al decidir y no inventa el número de un caso que no puede nombrar', async () => {
+      const persona = userEvent.setup();
+      api.responder(RUTA_EXPEDIENTE, {
+        estado: 200,
+        cuerpo: {
+          ...expedienteDeComentario(null),
+          medidaVigente: {
+            idCasoModeracion: null,
+            esDeEsteCaso: false,
+            idMedidaAdministrativa: 1,
+            codigo: 'ADVERTENCIA',
+            nombre: 'Advertencia',
+            estadoCuentaResultante: null,
+            fechaFinMedida: null,
+          },
+        },
+      });
+      api.responder(RUTA_RETIRO, { estado: 204 });
+
+      montar();
+
+      expect(await screen.findByText(/Esa medida la impuso otro caso, no este/)).toBeVisible();
+      await persona.type(
+        screen.getByLabelText('Motivo para retirar el comentario'),
+        'Contiene insultos.'
+      );
+      await persona.click(screen.getByRole('button', { name: 'Retirar el comentario' }));
+      await waitFor(() =>
+        expect(api.ultima(RUTA_RETIRO)?.cabeceras).toMatchObject({ 'X-Moica-Cuenta': '1' })
+      );
+    });
   });
 });
