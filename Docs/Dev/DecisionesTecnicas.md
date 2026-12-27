@@ -69,7 +69,7 @@ las fichas son fuentes de reglas.
 | D-NEG-08 | Cada acuerdo guarda los nombres de ese momento, el motivo y el código de su constancia (`V47`). Los nombres de los acuerdos anteriores quedan nulos y se dice que no se registraron. Sus códigos los genera la migración, porque no afirman nada sobre el pasado. |
 | D-DOC-01 | La constancia es un PDF que el servidor arma en cada descarga con OpenPDF y no se guarda: el acuerdo es inmutable y el código sale de él. La tipografía va incrustada; un símbolo que no trae se imprime como □ con una aclaración. El PDF no está etiquetado para lectores de pantalla; los mismos datos están en el detalle de la solicitud. |
 | D-DOC-02 | Reconocer un código acredita que Moica emitió esa constancia y nada más. La respuesta pública no trae nombres, montos ni condiciones, y avisa si hay un acuerdo posterior sin decir cuál. Quien necesite comparar el contenido se lo pide a una de las dos partes, que lo ve con su sesión. No hay firma digital ni huella del archivo: cada descarga puede reflejar otro estado y daría falsas alarmas. |
-| D-DOC-03 | La dirección del QR se imprime y no se puede corregir después. `MOICA_URL_PUBLICA` no tiene valor por omisión: sin ella Moica arranca y responde 503 al pedir una constancia. El dominio definitivo se elige antes de emitir la primera en producción. |
+| D-DOC-03 | La dirección del QR se imprime y no se puede corregir después. `MOICA_URL_PUBLICA` no tiene valor por omisión: sin ella Moica arranca y responde 503 al pedir una constancia, y el perfil `prod` rechaza una que no use `https://`. El dominio definitivo se elige antes de emitir la primera en producción. |
 
 ## 3. Matriz de permisos
 

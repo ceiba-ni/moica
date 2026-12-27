@@ -272,7 +272,7 @@ Variables que solo aplican al despliegue de producción (se configuran en el pro
 
 | Variable | Servicio | Propósito | Valor |
 |---|---|---|---|
-| `SPRING_PROFILES_ACTIVE` | Backend | Activa el perfil `prod`, que exige `MOICA_COOKIE_SEGURA=true` y un `MOICA_SOPORTE_CANAL` atendido | `prod` |
+| `SPRING_PROFILES_ACTIVE` | Backend | Activa el perfil `prod`, que exige `MOICA_COOKIE_SEGURA=true`, un `MOICA_SOPORTE_CANAL` atendido y, si se define, una `MOICA_URL_PUBLICA` con `https://` | `prod` |
 | `MOICA_BACKEND_UPSTREAM` | Frontend (Nginx) | Destino privado `host:puerto` del backend (obligatoria) | `backend:8080` |
 | `MOICA_PUBLIC_SCHEME` | Frontend (Nginx) | Protocolo del origen externo | `https` (por omisión) |
 | `MOICA_PUBLIC_PORT` | Frontend (Nginx) | Puerto del origen externo | `443` (por omisión) |

@@ -30,6 +30,10 @@ public record PropiedadesDeConstancia(String urlPublica) {
     return !urlPublica.isEmpty();
   }
 
+  public boolean usaHttps() {
+    return urlPublica.regionMatches(true, 0, "https://", 0, 8);
+  }
+
   /** La página pública donde se comprueba un código. */
   URI comprobacion() {
     return URI.create(urlPublica + PAGINA);
