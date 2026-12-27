@@ -4,7 +4,15 @@ import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { request, type APIRequestContext, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import {
+  expect,
+  request,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
 
 const execFileAsync = promisify(execFile);
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -287,6 +295,31 @@ export async function iniciarSesionEnPagina(
   } else {
     await page.waitForURL('**/');
   }
+}
+
+/** Sin desborde horizontal en cada ancho y sin violaciones de accesibilidad en esa zona. */
+export async function revisarEnCadaAncho(zona: Locator, nombre: string, testInfo: TestInfo) {
+  const page = zona.page();
+  for (const [ancho, alto] of [
+    [320, 700],
+    [375, 812],
+    [768, 1024],
+    [1280, 900],
+  ] as const) {
+    await page.setViewportSize({ width: ancho, height: alto });
+    const desborde = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(desborde, `${nombre} se desborda a ${ancho}`).toBeLessThanOrEqual(0);
+    await zona.evaluate((nodo) => nodo.scrollIntoView({ block: 'center' }));
+    await page.screenshot({
+      path: testInfo.outputPath(`${nombre}-${ancho}.png`),
+      animations: 'disabled',
+    });
+  }
+  await zona.evaluate((nodo) => nodo.setAttribute('data-revisada', nodo.tagName));
+  const resultado = await new AxeBuilder({ page }).include('[data-revisada]').analyze();
+  expect(resultado.violations, `violaciones axe en ${nombre}`).toEqual([]);
 }
 
 export function codigoTotp(secreto: string, instante = Date.now()): string {
