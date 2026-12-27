@@ -6,7 +6,8 @@ import {
   unidadEquivalente,
   UNIDADES_DE_PRECIO,
 } from '../../comun/precio';
-import type { PrecioAProponer } from './tipos';
+import { cambiaAlcance, cambiaHorario, cambiaPrecio, conElPrecio } from './acuerdos';
+import type { CambioAProponer, CondicionesDeServicio, PrecioAProponer } from './tipos';
 
 const textoObligatorio = (maximo: number, vacio: string, largo: string) =>
   z.string().trim().min(1, vacio).max(maximo, largo);
@@ -121,6 +122,63 @@ export const esquemaDeOferta = z
 
 export type CamposDeOferta = z.input<typeof esquemaDeOferta>;
 export type DatosValidadosDeOferta = z.output<typeof esquemaDeOferta>;
+
+/**
+ * Un cambio sobre el acuerdo vigente: solo cuenta lo que la persona marcó.
+ *
+ * Lo que no se marca queda como está, aunque la hora acordada ya haya pasado. Todo se comprueba
+ * junto, para mostrar de una vez cada cosa que falta.
+ */
+export function esquemaDeCambio(vigente: CondicionesDeServicio) {
+  return z
+    .object({
+      ...camposDelPrecio,
+      cambiaPrecio: z.boolean(),
+      cambiaHorario: z.boolean(),
+      cambiaAlcance: z.boolean(),
+      horario: z.string().trim(),
+      alcance: z.string().trim(),
+      motivo: z.string().trim(),
+    })
+    .transform((campos, contexto): CambioAProponer => {
+      const fallar: Fallar = (campo, message) =>
+        contexto.addIssue({ code: 'custom', message, path: [campo] });
+      const precio = campos.cambiaPrecio ? leerPrecio(campos, fallar) : null;
+      const fechaServicio = campos.cambiaHorario ? leerHorario(campos.horario, fallar) : null;
+      const alcance = campos.cambiaAlcance ? campos.alcance : null;
+
+      if (!campos.cambiaPrecio && !campos.cambiaHorario && !campos.cambiaAlcance) {
+        fallar('cambiaPrecio', 'Marcá al menos una cosa que quieras cambiar.');
+      }
+      if (alcance === '') {
+        fallar('alcance', 'Escribí qué incluye el trabajo.');
+      } else if (alcance !== null && alcance.length > 3000) {
+        fallar('alcance', 'El alcance no puede pasar de 3000 caracteres.');
+      }
+      if (campos.motivo === '') {
+        fallar('motivo', 'Contá por qué lo proponés.');
+      } else if (campos.motivo.length > MAXIMO_DE_MOTIVO) {
+        fallar('motivo', `El motivo no puede pasar de ${MAXIMO_DE_MOTIVO} caracteres.`);
+      }
+      if (contexto.issues.length > 0) {
+        return z.NEVER;
+      }
+      const cambia =
+        (precio !== null && cambiaPrecio(vigente, conElPrecio(vigente, precio))) ||
+        (fechaServicio !== null && cambiaHorario(vigente, { ...vigente, fechaServicio })) ||
+        (alcance !== null && cambiaAlcance(vigente, { ...vigente, alcance }));
+      if (!cambia) {
+        fallar('cambiaPrecio', 'Lo que escribiste es igual al acuerdo vigente. Cambiá algo.');
+        return z.NEVER;
+      }
+      return { precio, fechaServicio, alcance, motivo: campos.motivo };
+    });
+}
+
+/** El mismo tope que la API y la columna `motivo`. */
+export const MAXIMO_DE_MOTIVO = 500;
+
+export type CamposDeCambio = z.input<ReturnType<typeof esquemaDeCambio>>;
 
 export const esquemaDeCancelacion = z.object({
   motivo: textoObligatorio(

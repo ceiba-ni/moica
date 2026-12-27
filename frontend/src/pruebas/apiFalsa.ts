@@ -606,6 +606,25 @@ function acuerdoBase() {
   };
 }
 
+/** Un cambio que propuso el prestador (cuenta 1) sobre el acuerdo de ejemplo, sin responder. */
+export function ajusteDeEjemplo(cambios: Partial<ReturnType<typeof ajusteBase>> = {}) {
+  return { ...ajusteBase(), ...cambios };
+}
+
+function ajusteBase() {
+  return {
+    ...condicionesDeEjemplo(),
+    importe: 950,
+    total: '950.00' as string | null,
+    revision: 1,
+    idAutor: 1,
+    estado: 'VIGENTE' as 'VIGENTE' | 'ACEPTADO' | 'RECHAZADO' | 'RETIRADO' | 'DESCARTADO',
+    motivo: 'El tubo está roto.',
+    fechaPropuesta: '2026-08-30T10:30:00-06:00',
+    fechaRespuesta: null as string | null,
+  };
+}
+
 export function peticionDeContactoDeEjemplo(
   idSolicitante: number,
   estado: 'PENDIENTE' | 'AUTORIZADA' | 'RECHAZADA' = 'PENDIENTE'
@@ -651,6 +670,7 @@ function solicitudDeServicioBase() {
     oferta: null as ReturnType<typeof ofertaDeEjemplo> | null,
     acuerdo: null as ReturnType<typeof acuerdoDeEjemplo> | null,
     acuerdosAnteriores: [] as ReturnType<typeof acuerdoDeEjemplo>[],
+    ajuste: null as ReturnType<typeof ajusteDeEjemplo> | null,
     peticionContacto: null as ReturnType<typeof peticionDeContactoDeEjemplo> | null,
     puedePedirContacto: true,
     tieneChat: false,

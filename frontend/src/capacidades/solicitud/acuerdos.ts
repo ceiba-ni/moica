@@ -1,6 +1,12 @@
 import { importeVisible } from '../../comun/precio';
-import { fechaVisible, precioDeCondiciones } from './presentacion';
-import type { Acuerdo, CondicionesDeServicio } from './tipos';
+import { fechaVisible, nombreDeContraparte, precioDeCondiciones } from './presentacion';
+import type {
+  Acuerdo,
+  Ajuste,
+  CondicionesDeServicio,
+  DatosDeSolicitudServicio,
+  PrecioAProponer,
+} from './tipos';
 
 /**
  * Cómo se leen un acuerdo y lo que lo separa de otro.
@@ -32,6 +38,91 @@ export function desgloseDe(condiciones: CondicionesDeServicio): string {
   return condiciones.total === null
     ? 'Es una tarifa: el total depende de la cantidad.'
     : `${precioDeCondiciones(condiciones)}, por una cantidad de ${condiciones.cantidad}`;
+}
+
+/** El cambio que todavía espera respuesta, si hay uno. */
+export function cambioPendiente(solicitud: { ajuste: Ajuste | null }): Ajuste | null {
+  return solicitud.ajuste?.estado === 'VIGENTE' ? solicitud.ajuste : null;
+}
+
+/** «el cambio a C$950», para nombrar una propuesta dentro de una frase. */
+export function nombreDelCambio(
+  vigente: CondicionesDeServicio,
+  propuesto: CondicionesDeServicio
+): string {
+  if (cambiaPrecio(vigente, propuesto)) {
+    return `el cambio a ${montoDe(propuesto)}`;
+  }
+  return cambiaHorario(vigente, propuesto) ? 'el cambio de horario' : 'el cambio propuesto';
+}
+
+/** «El acuerdo vigente es de C$750 y el cambio a C$950 espera respuesta.» */
+export function comoEstaAhora(vigente: CondicionesDeServicio, pendiente: Ajuste | null): string {
+  const acuerdo = `El acuerdo vigente es de ${montoDe(vigente)}`;
+  return pendiente === null
+    ? `${acuerdo}.`
+    : `${acuerdo} y ${nombreDelCambio(vigente, pendiente)} espera respuesta.`;
+}
+
+/** Cambia si otra persona acepta, propone, responde o retira algo: lo que se veía ya no vale. */
+export function versionDelAcuerdo({
+  acuerdo,
+  ajuste,
+}: Pick<DatosDeSolicitudServicio, 'acuerdo' | 'ajuste'>): string {
+  return `${acuerdo?.numero ?? 0}/${ajuste?.revision ?? 0}/${ajuste?.estado ?? ''}`;
+}
+
+/**
+ * Qué pasó con una propuesta que nadie aceptó y qué vale ahora, o `null` si no hay nada que decir.
+ *
+ * No entra en el historial ni en la constancia: es solo para quien vuelve a la pantalla.
+ */
+export function desenlaceDelCambio(
+  solicitud: DatosDeSolicitudServicio,
+  vigente: Acuerdo,
+  idUsuario: number | undefined
+): string | null {
+  const { ajuste } = solicitud;
+  if (ajuste === null) {
+    return null;
+  }
+  const cambio = nombreDelCambio(vigente, ajuste);
+  const contraparte = nombreDeContraparte(solicitud, idUsuario);
+  const esPropio = ajuste.idAutor === idUsuario;
+  if (ajuste.estado === 'DESCARTADO') {
+    return `Se cerró la solicitud sin respuesta y se descartó ${cambio}. Quedó el acuerdo de ${montoDe(vigente)}.`;
+  }
+  if (solicitud.estadoActual !== 'ACEPTADA') {
+    return null;
+  }
+  const sigue = `Sigue vigente el acuerdo de ${montoDe(vigente)}.`;
+  switch (ajuste.estado) {
+    case 'RECHAZADO':
+      return `${esPropio ? `${contraparte} rechazó` : 'Rechazaste'} ${cambio}. ${sigue}`;
+    case 'RETIRADO':
+      return `${esPropio ? 'Retiraste' : `${contraparte} retiró`} ${cambio}. ${sigue}`;
+    case 'VIGENTE':
+    case 'ACEPTADO':
+      return null;
+  }
+}
+
+/** Las condiciones con otro precio, con su total calculado igual que en el servidor. */
+export function conElPrecio(
+  condiciones: CondicionesDeServicio,
+  precio: PrecioAProponer
+): CondicionesDeServicio {
+  return { ...condiciones, ...precio, total: totalDe(precio) };
+}
+
+function totalDe({ importe, unidadPrecio, cantidad }: PrecioAProponer): string | null {
+  if (unidadPrecio === 'TRABAJO') {
+    return importe.toFixed(2);
+  }
+  // Centavos por centésimas: sobran dos cifras, que se redondean hacia arriba desde la mitad.
+  return cantidad === null
+    ? null
+    : deCentavos((centavosDe(importe) * centavosDe(cantidad) + 50n) / 100n);
 }
 
 export function cambiaPrecio(antes: CondicionesDeServicio, despues: CondicionesDeServicio) {
@@ -69,6 +160,19 @@ export function diferenciaDe(antes: CondicionesDeServicio, despues: CondicionesD
   }
   const resta = conSigno(antes.importe, despues.importe);
   return resta === null ? 'misma tarifa' : `${resta}${unidad}`;
+}
+
+/** «C$150 más», para leer la diferencia de corrido. Lo que no se resta queda igual. */
+export function diferenciaEnPalabras(
+  antes: CondicionesDeServicio,
+  despues: CondicionesDeServicio
+): string {
+  const diferencia = diferenciaDe(antes, despues);
+  const cifra = diferencia.slice(1);
+  if (diferencia.startsWith('+')) {
+    return `${cifra} más`;
+  }
+  return diferencia.startsWith('−') ? `${cifra} menos` : diferencia;
 }
 
 function conSigno(antes: number | string, despues: number | string): string | null {

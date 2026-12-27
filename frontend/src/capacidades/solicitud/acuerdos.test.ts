@@ -5,10 +5,12 @@ import {
   cambiaAlcance,
   cambiaHorario,
   cambiaPrecio,
+  conElPrecio,
   desgloseDe,
   diferenciaDe,
   firmasDe,
   montoDe,
+  nombreDelCambio,
   nombreDelMonto,
 } from './acuerdos';
 
@@ -49,6 +51,33 @@ describe('cómo se lee un acuerdo', () => {
     const antes = tarifa(1, { cantidad: 1, total: '999999999899999999.99' });
     const despues = tarifa(1, { cantidad: 1, total: '999999999900000000.00' });
     expect(diferenciaDe(antes, despues)).toBe('+C$0.01');
+  });
+
+  it.each([
+    ['TRABAJO', 900, null, '900.00'],
+    ['HORA', 200, null, null],
+    ['HORA', 200, 2.5, '500.00'],
+    // 0.15 × 0.10 = 0.015: la mitad se redondea hacia arriba, igual que en el servidor.
+    ['HORA', 0.15, 0.1, '0.02'],
+    ['METRO_CUADRADO', 9999999999.99, 99999999.99, '999999999899000000.00'],
+  ] as const)('calcula el total de %s a %d por %s', (unidadPrecio, importe, cantidad, total) => {
+    const condiciones = conElPrecio(acuerdoDeEjemplo(), {
+      importe,
+      unidadPrecio,
+      unidadPersonalizada: null,
+      cantidad,
+    });
+    expect(condiciones.total).toBe(total);
+  });
+
+  it('nombra un cambio por el monto nuevo y, si no cambia el precio, por lo que cambia', () => {
+    const base = total(750);
+
+    expect(nombreDelCambio(base, total(950))).toBe('el cambio a C$950');
+    expect(nombreDelCambio(base, { ...base, fechaServicio: '2099-02-01T15:00:00Z' })).toBe(
+      'el cambio de horario'
+    );
+    expect(nombreDelCambio(base, { ...base, alcance: 'Otra cosa' })).toBe('el cambio propuesto');
   });
 
   it('solo cuenta como cambio lo que alguien notaría', () => {

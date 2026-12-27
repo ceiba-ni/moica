@@ -58,6 +58,22 @@ export interface Acuerdo extends CondicionesDeServicio {
   fechaAceptacion: string;
 }
 
+export type EstadoAjuste = 'VIGENTE' | 'ACEPTADO' | 'RECHAZADO' | 'RETIRADO' | 'DESCARTADO';
+
+/**
+ * El último cambio propuesto sobre un acuerdo, con las condiciones completas que quedarían.
+ *
+ * En pantalla se llama «cambio». Los anteriores no se conservan: solo cuenta lo aceptado.
+ */
+export interface Ajuste extends CondicionesDeServicio {
+  revision: number;
+  idAutor: number;
+  estado: EstadoAjuste;
+  motivo: string;
+  fechaPropuesta: string;
+  fechaRespuesta: string | null;
+}
+
 export interface PeticionContacto {
   idPeticionContacto: number;
   idSolicitante: number;
@@ -78,6 +94,20 @@ export interface OfertaAProponer extends PrecioAProponer {
   revisionVista: number;
   alcance: string;
   fechaServicio: string;
+}
+
+/** Solo viaja lo que cambia: lo nulo queda como está acordado. */
+export interface CambioAProponer {
+  precio: PrecioAProponer | null;
+  fechaServicio: string | null;
+  alcance: string | null;
+  motivo: string;
+}
+
+/** Lo que la persona tenía delante al proponer. `revisionVista` es 0 si no había ningún cambio. */
+export interface AjusteAProponer extends CambioAProponer {
+  acuerdoVisto: number;
+  revisionVista: number;
 }
 
 export interface ResumenDeSolicitudServicio {
@@ -111,6 +141,8 @@ export interface DatosDeSolicitudServicio extends ResumenDeSolicitudServicio {
   acuerdo: Acuerdo | null;
   /** Los que rigieron antes, del primero al último. */
   acuerdosAnteriores: Acuerdo[];
+  /** Nulo si después de contratar nadie propuso un cambio. */
+  ajuste: Ajuste | null;
   peticionContacto: PeticionContacto | null;
   puedePedirContacto: boolean;
   admiteMensajes: boolean;

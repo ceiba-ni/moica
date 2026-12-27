@@ -2,16 +2,17 @@ import type { RefObject } from 'react';
 
 import { precioVisible } from '../../../comun/precio';
 import { useIdUsuario } from '../../auth/hooks/useSesionActual';
-import { desgloseDe, firmasDe, montoDe, nombreDelMonto } from '../acuerdos';
+import { cambioPendiente, desgloseDe, firmasDe, montoDe, nombreDelMonto } from '../acuerdos';
 import propios from '../paginas/solicitudes.module.css';
 import { horarioVisible, nombreDeContraparte } from '../presentacion';
 import type { Acuerdo, DatosDeSolicitudServicio } from '../tipos';
 import estilos from './acuerdo.module.css';
+import CambiosDelAcuerdo from './CambiosDelAcuerdo';
 import HistorialDeAcuerdos from './HistorialDeAcuerdos';
 import Plegable from './Plegable';
 import Sello from './Sello';
 
-/** El acuerdo que rige y cómo se llegó a él. */
+/** El acuerdo que rige, el cambio que espera respuesta y cómo se llegó hasta acá. */
 export default function AcuerdoDeSolicitud({
   solicitud,
   titulo,
@@ -77,17 +78,23 @@ function Condiciones({
         <p className={estilos.suave}>{desgloseDe(acuerdo)}</p>
       </div>
 
-      <dl className={propios.condiciones}>
-        <div className={propios.datoDeInfo}>
-          <dt className={propios.etiquetaDeDato}>Horario</dt>
-          <dd className={propios.valorDeDato}>{horarioVisible(acuerdo.fechaServicio)}</dd>
-        </div>
-        <div className={propios.datoDeInfo}>
-          <dt className={propios.etiquetaDeDato}>Qué incluye</dt>
-          <dd className={`${propios.valorDeDato} ${propios.necesidad}`}>{acuerdo.alcance}</dd>
-        </div>
-      </dl>
-      <p className={propios.explicacion}>{firmasDe(acuerdo, idUsuario, contraparte)}</p>
+      {cambioPendiente(solicitud) === null ? (
+        <>
+          <Detalle acuerdo={acuerdo} />
+          <p className={propios.explicacion}>{firmasDe(acuerdo, idUsuario, contraparte)}</p>
+        </>
+      ) : (
+        <Plegable titulo="Ver todo lo que está vigente">
+          <Detalle acuerdo={acuerdo} />
+        </Plegable>
+      )}
+
+      <CambiosDelAcuerdo
+        // Lo que se estaba decidiendo en una solicitud no pasa a otra.
+        key={solicitud.idSolicitudServicio}
+        solicitud={solicitud}
+        vigente={acuerdo}
+      />
 
       <Plegable titulo={`Historial del acuerdo (${acuerdos.length})`}>
         <HistorialDeAcuerdos acuerdos={acuerdos} idUsuario={idUsuario} contraparte={contraparte} />
@@ -99,5 +106,20 @@ function Condiciones({
         ) : null}
       </Plegable>
     </>
+  );
+}
+
+function Detalle({ acuerdo }: { acuerdo: Acuerdo }) {
+  return (
+    <dl className={propios.condiciones}>
+      <div className={propios.datoDeInfo}>
+        <dt className={propios.etiquetaDeDato}>Horario</dt>
+        <dd className={propios.valorDeDato}>{horarioVisible(acuerdo.fechaServicio)}</dd>
+      </div>
+      <div className={propios.datoDeInfo}>
+        <dt className={propios.etiquetaDeDato}>Qué incluye</dt>
+        <dd className={`${propios.valorDeDato} ${propios.necesidad}`}>{acuerdo.alcance}</dd>
+      </div>
+    </dl>
   );
 }
