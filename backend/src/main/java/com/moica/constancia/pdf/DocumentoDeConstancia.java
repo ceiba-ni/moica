@@ -272,6 +272,10 @@ final class DocumentoDeConstancia {
     if (!mismosNombres(acuerdo, vigente)) {
       bloques.fila(tabla, "Nombres", nombres(acuerdo), 10);
     }
+    String precio = Lectura.comoSeCobra(anterior, acuerdo);
+    if (precio != null) {
+      bloques.fila(tabla, "Precio", imprimible(precio), 10);
+    }
     boolean mismoHorario =
         anterior != null && anterior.fechaServicio().isEqual(acuerdo.fechaServicio());
     bloques.fila(

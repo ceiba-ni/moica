@@ -95,6 +95,34 @@ final class Lectura {
         : monto(acuerdo) + ": " + explicacionDelMonto(acuerdo);
   }
 
+  /**
+   * Cómo se cobra un acuerdo, o nulo si el enunciado ya lo dice.
+   *
+   * <p>Pasar de C$200 por hora, 4 horas, a C$100 por hora, 8 horas, deja el mismo total: sin esto
+   * parecería un ajuste que no cambió nada.
+   */
+  static String comoSeCobra(DatosDeAcuerdo anterior, DatosDeAcuerdo acuerdo) {
+    boolean siemprePorTrabajo =
+        acuerdo.unidadPrecio() == UnidadPrecio.TRABAJO
+            && (anterior == null || anterior.unidadPrecio() == UnidadPrecio.TRABAJO);
+    if (acuerdo.total() == null || siemprePorTrabajo) {
+      return null;
+    }
+    if (anterior != null && mismoPrecio(anterior, acuerdo)) {
+      return "Sin cambios.";
+    }
+    return acuerdo.unidadPrecio() == UnidadPrecio.TRABAJO
+        ? precio(acuerdo)
+        : explicacionDelMonto(acuerdo);
+  }
+
+  private static boolean mismoPrecio(DatosDeAcuerdo anterior, DatosDeAcuerdo acuerdo) {
+    return anterior.total() != null
+        && mismaUnidad(anterior, acuerdo)
+        && anterior.importe().compareTo(acuerdo.importe()) == 0
+        && anterior.total().compareTo(acuerdo.total()) == 0;
+  }
+
   /** «+C$150», «Mismo total», o que ya no se puede restar porque se cobra de otra manera. */
   static String diferencia(DatosDeAcuerdo anterior, DatosDeAcuerdo acuerdo) {
     if (anterior.total() != null && acuerdo.total() != null) {
@@ -106,9 +134,11 @@ final class Lectura {
   }
 
   private static boolean seCobraIgual(DatosDeAcuerdo anterior, DatosDeAcuerdo acuerdo) {
-    return anterior.total() == null
-        && acuerdo.total() == null
-        && anterior.unidadPrecio() == acuerdo.unidadPrecio()
+    return anterior.total() == null && acuerdo.total() == null && mismaUnidad(anterior, acuerdo);
+  }
+
+  private static boolean mismaUnidad(DatosDeAcuerdo anterior, DatosDeAcuerdo acuerdo) {
+    return anterior.unidadPrecio() == acuerdo.unidadPrecio()
         && Objects.equals(anterior.unidadPersonalizada(), acuerdo.unidadPersonalizada());
   }
 

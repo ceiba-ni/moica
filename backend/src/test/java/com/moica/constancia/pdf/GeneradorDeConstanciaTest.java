@@ -97,6 +97,26 @@ class GeneradorDeConstanciaTest {
   }
 
   @Test
+  void conElMismoTotalDiceQueCambioEnElPrecio() {
+    String texto =
+        texto(
+            EstadoSolicitud.ACEPTADA,
+            conPrecio(1, "200.00", UnidadPrecio.HORA, "4.00", "800.00"),
+            conPrecio(2, "100.00", UnidadPrecio.HORA, "8.00", "800.00"),
+            conPrecio(3, "100.00", UnidadPrecio.HORA, "8.00", "800.00"),
+            porTrabajo(4, "800.00", "Alcance", "Mejor por trabajo"));
+
+    assertThat(texto)
+        .contains("Precio C$200 por hora, por una cantidad de 4")
+        .contains("Acuerdo 2: mismo total, total C$800 Motivo Motivo 2 Precio C$100 por hora,")
+        .contains("Motivo Motivo 3 Precio Sin cambios.")
+        .contains("Motivo Mejor por trabajo Precio C$800 por trabajo");
+    assertThat(texto(EstadoSolicitud.ACEPTADA, porTrabajo(1, "750.00", "Alcance", null)))
+        .as("por trabajo, el enunciado ya dice el precio")
+        .containsOnlyOnce("Precio C$750 por trabajo");
+  }
+
+  @Test
   void loQueNoQuedoRegistradoSeDiceEnVezDeInventarlo() {
     String texto =
         texto(EstadoSolicitud.ACEPTADA, conNombres(porTrabajo(1, "750.00", "Alcance", null), null));
