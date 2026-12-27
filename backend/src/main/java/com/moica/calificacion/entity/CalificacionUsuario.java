@@ -68,7 +68,7 @@ public class CalificacionUsuario {
   @Column(name = "fecha_visibilidad")
   private OffsetDateTime fechaVisibilidad;
 
-  @Column(name = "referencia_publica", nullable = false, updatable = false)
+  @Column(name = "referencia_publica", nullable = false)
   private UUID referenciaPublica = UUID.randomUUID();
 
   @Column(name = "id_caso_retiro")
@@ -159,11 +159,18 @@ public class CalificacionUsuario {
     return comentario != null && rolCalificado == RolCalificado.PRESTADOR;
   }
 
-  /** Registra la elección expresa del autor. Las estrellas y el texto no cambian. */
+  /**
+   * Registra la elección expresa del autor. Las estrellas y el texto no cambian.
+   *
+   * <p>Cada publicación estrena referencia. Con la misma, quien guardó la del comentario firmado
+   * reconocería la versión anónima y sabría quién la escribió. Los casos y la unicidad del reporte
+   * usan el identificador interno, así que no la necesitan.
+   */
   public void elegirVisibilidad(VisibilidadComentario elegida, OffsetDateTime instante) {
     this.visibilidad = elegida;
     this.fechaVisibilidad = instante;
     this.revisionVisibilidad++;
+    this.referenciaPublica = UUID.randomUUID();
   }
 
   /** Deja de mostrarlo por la decisión de un caso. La elección del autor se conserva. */
@@ -171,8 +178,12 @@ public class CalificacionUsuario {
     this.idCasoRetiro = idCasoModeracion;
   }
 
-  /** Levanta el retiro: vuelve a regir la elección del autor, sea la que sea ahora. */
+  /**
+   * Levanta el retiro: vuelve a regir la elección del autor, sea la que sea ahora, con referencia
+   * nueva.
+   */
   public void restaurar() {
     this.idCasoRetiro = null;
+    this.referenciaPublica = UUID.randomUUID();
   }
 }

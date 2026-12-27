@@ -1,5 +1,6 @@
 package com.moica.moderacion.controller;
 
+import com.moica.auth.seguridad.CuentaEsperada;
 import com.moica.auth.seguridad.UsuarioAutenticado;
 import com.moica.moderacion.dto.ApelacionRecibida;
 import com.moica.moderacion.dto.DatosDeExpedienteDeCaso;
@@ -16,6 +17,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -82,8 +84,10 @@ public class MedidasDeCasoController {
   @PostMapping("/comentario/retiro")
   public DatosDeExpedienteDeCaso retirarComentario(
       @AuthenticationPrincipal UsuarioAutenticado sujeto,
+      @RequestHeader(CuentaEsperada.CABECERA) Long esperada,
       @PathVariable Long idCasoModeracion,
       @Valid @RequestBody DecisionSobreComentario pedido) {
+    CuentaEsperada.exigir(sujeto, esperada);
     return comentario.retirar(sujeto, idCasoModeracion, pedido.motivo());
   }
 
@@ -91,8 +95,10 @@ public class MedidasDeCasoController {
   @PostMapping("/comentario/restauracion")
   public DatosDeExpedienteDeCaso restaurarComentario(
       @AuthenticationPrincipal UsuarioAutenticado sujeto,
+      @RequestHeader(CuentaEsperada.CABECERA) Long esperada,
       @PathVariable Long idCasoModeracion,
       @Valid @RequestBody DecisionSobreComentario pedido) {
+    CuentaEsperada.exigir(sujeto, esperada);
     return comentario.restaurar(sujeto, idCasoModeracion, pedido.motivo());
   }
 

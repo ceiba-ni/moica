@@ -32,6 +32,7 @@ public class ComentarioDeCasoService {
   private final CasoModeracionRepository casos;
   private final ComentariosPublicosService comentarios;
   private final RevisionDeCasosService expedientes;
+  private final ImparcialidadEnCasos imparcialidad;
   private final VersionadoDeCasos versionado;
   private final UsuarioService usuarios;
   private final Clock reloj;
@@ -40,12 +41,14 @@ public class ComentarioDeCasoService {
       CasoModeracionRepository casos,
       ComentariosPublicosService comentarios,
       RevisionDeCasosService expedientes,
+      ImparcialidadEnCasos imparcialidad,
       VersionadoDeCasos versionado,
       UsuarioService usuarios,
       Clock reloj) {
     this.casos = casos;
     this.comentarios = comentarios;
     this.expedientes = expedientes;
+    this.imparcialidad = imparcialidad;
     this.versionado = versionado;
     this.usuarios = usuarios;
     this.reloj = reloj;
@@ -100,7 +103,7 @@ public class ComentarioDeCasoService {
   private CasoModeracion bloquearParaDecidir(UsuarioAutenticado sujeto, Long idCaso) {
     GuardiasDeCaso.exigirPermisoAdministrativo(sujeto);
     CasoModeracion caso = casos.bloquearPorId(idCaso).orElseThrow(GuardiasDeCaso::casoNoEncontrado);
-    GuardiasDeCaso.exigirQueSeaElResponsable(caso, sujeto);
+    imparcialidad.exigirQuePuedaDecidir(caso, sujeto);
     if (caso.getIdCalificacionUsuario() == null) {
       throw new ErrorDeAplicacion(
           HttpStatus.CONFLICT,

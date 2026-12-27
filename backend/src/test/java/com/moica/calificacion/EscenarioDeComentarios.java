@@ -3,7 +3,7 @@ package com.moica.calificacion;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.moica.NavegadorDePrueba;
-import com.moica.moderacion.EscenarioDeRevisionDeCasos;
+import com.moica.moderacion.EscenarioDeMedidas;
 import java.net.http.HttpResponse;
 import java.util.HashMap;
 import java.util.Map;
@@ -11,7 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.springframework.http.HttpStatus;
 
 /** Comentarios con sus tres privacidades, su lectura pública y su reporte. */
-public abstract class EscenarioDeComentarios extends EscenarioDeRevisionDeCasos {
+public abstract class EscenarioDeComentarios extends EscenarioDeMedidas {
 
   protected static final String AUTORA = "Zoraida Autora Quintanilla";
 
@@ -64,7 +64,7 @@ public abstract class EscenarioDeComentarios extends EscenarioDeRevisionDeCasos 
     Map<String, Object> cuerpo = new HashMap<>();
     cuerpo.put("visibilidad", privacidad);
     cuerpo.put("revision", revision);
-    return desde.put(rutaDeCalificacion(idSolicitud) + "/visibilidad", cuerpo);
+    return declarando(desde).put(rutaDeCalificacion(idSolicitud) + "/visibilidad", cuerpo);
   }
 
   protected String rutaDeComentarios() {
@@ -91,15 +91,31 @@ public abstract class EscenarioDeComentarios extends EscenarioDeRevisionDeCasos 
   }
 
   protected HttpResponse<String> reportarComentario(NavegadorDePrueba desde, String referencia) {
-    return desde.post(
-        "/api/comentarios/" + referencia + "/reporte",
-        Map.of("motivo", MOTIVO, "descripcion", DESCRIPCION));
+    return declarando(desde)
+        .post(
+            "/api/comentarios/" + referencia + "/reporte",
+            Map.of("motivo", MOTIVO, "descripcion", DESCRIPCION));
   }
 
   protected HttpResponse<String> decidir(NavegadorDePrueba desde, long idCaso, String accion) {
-    return desde.post(
-        rutaDeExpediente(idCaso) + "/comentario/" + accion,
-        Map.of("motivo", "Expone un teléfono."));
+    return declarando(desde)
+        .post(
+            rutaDeExpediente(idCaso) + "/comentario/" + accion,
+            Map.of("motivo", "Expone un teléfono."));
+  }
+
+  /**
+   * Como la aplicación real, declara para qué cuenta cree actuar. Si la prueba ya declaró una, se
+   * respeta: es una pestaña que se quedó con la cuenta anterior.
+   */
+  private NavegadorDePrueba declarando(NavegadorDePrueba desde) {
+    if (!desde.declaraCuenta()) {
+      HttpResponse<String> sesion = desde.get("/api/auth/sesion");
+      if (sesion.statusCode() == HttpStatus.OK.value()) {
+        desde.declarandoCuenta(json(sesion).get("usuario").get("idUsuario").asLong());
+      }
+    }
+    return desde;
   }
 
   /** Un caso sobre ese comentario, llevado por esa administradora y cerrado con ese resultado. */

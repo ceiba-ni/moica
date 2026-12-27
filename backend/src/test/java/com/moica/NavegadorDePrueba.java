@@ -237,6 +237,10 @@ public final class NavegadorDePrueba {
     return this;
   }
 
+  public boolean declaraCuenta() {
+    return cuentaDeclarada != null;
+  }
+
   /**
    * La petición siguiente envía esta cabecera CSRF en lugar de la que diga la cookie: es una
    * pestaña que leyó el token antes de que otra respuesta llegara.

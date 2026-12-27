@@ -80,6 +80,15 @@ public interface CalificacionUsuarioRepository extends JpaRepository<Calificacio
   Slice<CalificacionUsuario> publicadosSobre(
       @Param("idPrestador") Long idPrestador, Pageable pagina);
 
+  /** Si esa cuenta escribió o recibió la calificación, sin cargarla. */
+  @Query(
+      """
+      SELECT COUNT(c) > 0 FROM CalificacionUsuario c
+      WHERE c.idCalificacionUsuario = :id
+        AND (c.idCalificador = :idUsuario OR c.idCalificado = :idUsuario)
+      """)
+  boolean involucraA(@Param("id") Long idCalificacionUsuario, @Param("idUsuario") Long idUsuario);
+
   /*
    * Las tres lecturas con bloqueo. Cambiar la visibilidad, reportar y retirar
    * escriben o dependen de la misma fila, y quien espera debe decidir con lo que

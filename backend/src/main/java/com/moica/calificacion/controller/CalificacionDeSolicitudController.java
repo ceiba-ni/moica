@@ -1,5 +1,6 @@
 package com.moica.calificacion.controller;
 
+import com.moica.auth.seguridad.CuentaEsperada;
 import com.moica.auth.seguridad.UsuarioAutenticado;
 import com.moica.calificacion.dto.CalificacionAEmitir;
 import com.moica.calificacion.dto.CambioDeVisibilidad;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -47,12 +49,21 @@ public class CalificacionDeSolicitudController {
     return calificaciones.consultar(sujeto, idSolicitudServicio);
   }
 
-  /** Registra la calificación. El calificado y su rol los pone el servidor, no el cuerpo. */
+  /**
+   * Registra la calificación. El calificado y su rol los pone el servidor, no el cuerpo.
+   *
+   * <p>La cuenta esperada es opcional solo aquí: esta ruta ya existía sin ella y un cliente
+   * anterior debe seguir pudiendo calificar. Si llega, tiene que coincidir.
+   */
   @PostMapping("/calificacion")
   public ResponseEntity<DatosDeCalificacion> calificar(
       @AuthenticationPrincipal UsuarioAutenticado sujeto,
+      @RequestHeader(value = CuentaEsperada.CABECERA, required = false) Long esperada,
       @PathVariable Long idSolicitudServicio,
       @Valid @RequestBody CalificacionAEmitir pedido) {
+    if (esperada != null) {
+      CuentaEsperada.exigir(sujeto, esperada);
+    }
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(calificaciones.calificar(sujeto, idSolicitudServicio, pedido));
   }
@@ -61,8 +72,10 @@ public class CalificacionDeSolicitudController {
   @PutMapping("/calificacion/visibilidad")
   public DatosDeCalificacion cambiarVisibilidad(
       @AuthenticationPrincipal UsuarioAutenticado sujeto,
+      @RequestHeader(CuentaEsperada.CABECERA) Long esperada,
       @PathVariable Long idSolicitudServicio,
       @Valid @RequestBody CambioDeVisibilidad pedido) {
+    CuentaEsperada.exigir(sujeto, esperada);
     return calificaciones.cambiarVisibilidad(sujeto, idSolicitudServicio, pedido);
   }
 

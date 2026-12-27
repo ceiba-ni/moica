@@ -116,12 +116,23 @@ recuperan del respaldo; las calificaciones quedan iguales y todo vuelve a ser pr
 casos se retiran porque el código anterior los mostraría como reportes de la solicitud, y
 con eso le diría a quien reportó un anónimo quién lo escribió.
 
+Si uno de esos casos sostenía una **medida vigente**, se va con él y la cuenta vuelve a
+`ACTIVA`: sin expediente nadie podría levantarla y el barrido que las vence tampoco la
+encontraría. Las medidas de otros casos no se tocan. Antes de ejecutarlo hay que apuntar
+esas cuentas y decidir a mano si se las vuelve a sancionar. Aplicar `V53` otra vez deja
+todo privado, sin recuperar elecciones ni casos.
+
 En producción no se ejecuta: se corrige con una migración nueva. Si lo urgente es dejar de
 mostrar comentarios, basta con que todos vuelvan a privado, sin tocar el esquema. En un
 entorno de prueba, con los mismos pasos previos que `V32`:
 
 ```sql
 BEGIN;
+UPDATE usuario SET estado_cuenta = 'ACTIVA', fecha_fin_estado_cuenta = NULL
+WHERE id_usuario IN (
+    SELECT id_reportado FROM caso_moderacion
+    WHERE id_calificacion_usuario IS NOT NULL
+      AND id_medida_administrativa_actual IS NOT NULL);
 ALTER TABLE calificacion_usuario
     DROP COLUMN visibilidad,
     DROP COLUMN revision_visibilidad,

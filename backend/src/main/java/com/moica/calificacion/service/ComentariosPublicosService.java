@@ -14,6 +14,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,8 +51,16 @@ public class ComentariosPublicosService {
    *
    * <p>No recibe la sesión a propósito: decirle a alguien cuál es el suyo permitiría, mirando la
    * misma pantalla, ponerle autor a un anónimo.
+   *
+   * <p>El permiso del perfil, la página y los nombres salen de <b>una sola instantánea</b>, propia
+   * y recién tomada. Con varias, si el perfil se oculta y el comentario se publica a la vez, se
+   * entregaría un texto que nadie pudo leer en ningún momento. No se hereda la de quien llama: la
+   * suya puede ser de {@code READ COMMITTED}, que mezcla instantes, o de hace rato.
    */
-  @Transactional(readOnly = true)
+  @Transactional(
+      propagation = Propagation.REQUIRES_NEW,
+      isolation = Isolation.REPEATABLE_READ,
+      readOnly = true)
   public PaginaDeComentarios publicadosSobre(Long idPrestador, int pagina) {
     if (descubrimiento.prestadorVisible(idPrestador).isEmpty()) {
       throw new ErrorDeAplicacion(
@@ -98,6 +107,16 @@ public class ComentariosPublicosService {
                     HttpStatus.NOT_FOUND,
                     "COMENTARIO_NO_ENCONTRADO",
                     "Ese comentario ya no está publicado."));
+  }
+
+  /**
+   * Si esa cuenta escribió el comentario o es el prestador del que habla.
+   *
+   * <p>No carga la calificación: se pregunta justo antes de bloquearla para decidir sobre ella.
+   */
+  @Transactional(readOnly = true)
+  public boolean involucraA(Long idCalificacionUsuario, Long idUsuario) {
+    return calificaciones.involucraA(idCalificacionUsuario, idUsuario);
   }
 
   /** El comentario de un caso, siga publicado o no. Solo lo llama la moderación. */

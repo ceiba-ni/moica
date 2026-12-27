@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.moica.NavegadorDePrueba;
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -171,6 +172,70 @@ class PrivacidadDeComentariosIT extends EscenarioDeComentarios {
     assertThat(elegir(cliente, idSolicitud, ANONIMO, null).statusCode())
         .isEqualTo(HttpStatus.BAD_REQUEST.value());
     assertThat(cuantosSePublican()).isZero();
+  }
+
+  /**
+   * Quien vio el comentario firmado no puede reconocer por su referencia la versión anónima. La
+   * anterior deja de servir, y quien ya lo reportó no puede hacerlo dos veces con la nueva.
+   */
+  @Test
+  void cadaCambioDeExposicionEstrenaReferenciaYLaAnteriorDejaDeServir() {
+    long idSolicitud = solicitudComentada(cliente, TEXTO, CON_NOMBRE);
+    NavegadorDePrueba tercero = cuentaAutenticada(CORREO_TERCERO);
+    List<String> vistas = new ArrayList<>(List.of(referenciaPublicada()));
+    assertThat(reportarComentario(tercero, vistas.getFirst()).statusCode())
+        .isEqualTo(HttpStatus.CREATED.value());
+
+    elegir(cliente, idSolicitud, ANONIMO, 1);
+    vistas.add(referenciaPublicada());
+    elegir(cliente, idSolicitud, ANONIMO, 2);
+    assertThat(referenciaPublicada()).as("repetir no cambia nada").isEqualTo(vistas.getLast());
+    elegir(cliente, idSolicitud, PRIVADO, null);
+    elegir(cliente, idSolicitud, ANONIMO, 3);
+    vistas.add(referenciaPublicada());
+
+    assertThat(vistas).doesNotHaveDuplicates();
+    for (String anterior : vistas.subList(0, 2)) {
+      assertThat(reportarComentario(navegador, anterior).statusCode())
+          .isEqualTo(HttpStatus.NOT_FOUND.value());
+    }
+    assertThat(codigoDeError(reportarComentario(tercero, vistas.getLast())))
+        .isEqualTo("REPORTE_DUPLICADO");
+    assertThat(casosEnBase(idSolicitud)).isEqualTo(1);
+  }
+
+  private String referenciaPublicada() {
+    return json(comentariosVistosPor(abrirNavegador()))
+        .get("comentarios")
+        .get(0)
+        .get("referencia")
+        .asString();
+  }
+
+  /** La cookie es de todo el navegador: en otra pestaña pudo entrar la contraparte. */
+  @Test
+  void loEscritoPorUnaCuentaNoSeGuardaComoDeOtra() {
+    long sinCalificar = solicitudCompletadaPor(cliente);
+    long comentada = solicitudComentada(cliente, TEXTO, PRIVADO);
+    cuentaAutenticada(CORREO_TERCERO);
+    cliente.declarandoCuenta(idDe(CORREO_TERCERO));
+
+    HttpResponse<String> calificacion = calificar(cliente, sinCalificar, 1, TEXTO, null);
+    HttpResponse<String> cambio = elegir(cliente, comentada, CON_NOMBRE, 1);
+
+    for (HttpResponse<String> rechazo : List.of(calificacion, cambio)) {
+      assertThat(rechazo.statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
+      assertThat(codigoDeError(rechazo)).isEqualTo("CUENTA_CAMBIADA");
+    }
+    assertThat(cuantosSePublican()).isZero();
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM calificacion_usuario", Integer.class))
+        .isEqualTo(1);
+
+    cliente.declarandoCuenta(idDe(CORREO_CLIENTE));
+    assertThat(calificar(cliente, sinCalificar, 1, TEXTO, null).statusCode())
+        .isEqualTo(HttpStatus.CREATED.value());
+    assertThat(elegir(cliente, comentada, CON_NOMBRE, 1).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
   }
 
   @Test

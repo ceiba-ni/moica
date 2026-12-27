@@ -6,6 +6,7 @@ import com.moica.NavegadorDePrueba;
 import com.moica.calificacion.EscenarioDeComentarios;
 import java.net.http.HttpResponse;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -208,5 +209,165 @@ class ReporteDeComentarioIT extends EscenarioDeComentarios {
           .isEqualTo(HttpStatus.BAD_REQUEST.value());
     }
     assertThat(idsDeLaBandeja(consultarBandeja(admin))).contains(idCaso);
+  }
+
+  /** El reporte de otra persona sobre lo mismo diría igual de bien quién lo escribió. */
+  @Test
+  void quienReportoUnComentarioNoVeNingunExpedienteSobreEl() {
+    long idSolicitud = solicitudComentada(cliente, TEXTO, ANONIMO);
+    long propio = idDeCaso(reportarComentario(tercero, referenciaDe(idSolicitud)));
+    long ajeno = idDeCaso(reportarComentario(navegador, referenciaDe(idSolicitud)));
+    long sobreOtro =
+        idDeCaso(
+            reportarComentario(
+                navegador, referenciaDe(solicitudComentada(cliente, "Otro.", ANONIMO))));
+    darRolAdministrativo(CORREO_TERCERO);
+    assertThat(consultarExpediente(tercero, ajeno).statusCode())
+        .as("sin segundo factor no administra")
+        .isEqualTo(HttpStatus.FORBIDDEN.value());
+    NavegadorDePrueba parte = abrirNavegador();
+    iniciarSesion(parte, CORREO_TERCERO, CLAVE);
+    activarSegundoFactor(parte);
+
+    assertThat(idsDeLaBandeja(consultarBandeja(parte)))
+        .contains(sobreOtro)
+        .doesNotContain(propio, ajeno);
+    for (long idCaso : List.of(propio, ajeno)) {
+      HttpResponse<String> expediente = consultarExpediente(parte, idCaso);
+      assertThat(codigoDeError(expediente)).isEqualTo("CASO_PROPIO");
+      assertThat(expediente.body()).doesNotContain(AUTORA);
+      assertThat(codigoDeError(asignar(parte, idCaso, idDe(CORREO_TERCERO))))
+          .isEqualTo("CASO_PROPIO");
+      assertThat(codigoDeError(asignar(admin, idCaso, idDe(CORREO_TERCERO))))
+          .isEqualTo("ADMINISTRADOR_NO_VALIDO");
+    }
+    // Quien no reportó lleva los dos, cada uno con su reportante.
+    assertThat(idsDeLaBandeja(consultarBandeja(admin))).contains(propio, ajeno, sobreOtro);
+    assertThat(casoEnBase(propio).get("id_reportante")).isEqualTo(idDe(CORREO_TERCERO));
+    assertThat(casoEnBase(ajeno).get("id_reportante")).isEqualTo(idDe(CORREO));
+  }
+
+  /** Tener el caso asignado no exime: desde que reporta, ninguna decisión suya vale. */
+  @Test
+  void quienReportaDespuesDeTenerElCasoDejaDeDecidirYOtraPersonaLoRecibe() {
+    long idSolicitud = solicitudComentada(cliente, TEXTO, ANONIMO);
+    long idCaso = casoCerrado(admin, tercero, idSolicitud, "PROCEDENTE");
+    long enRevision = idDeCaso(reportarComentario(navegador, referenciaDe(idSolicitud)));
+    asignar(admin, enRevision, idDe(CORREO_ADMIN));
+    iniciarRevision(admin, enRevision);
+    int versiones = jdbc.queryForList("SELECT 1 FROM historial_caso").size();
+    NavegadorDePrueba otra = administradora(CORREO_OTRO_ADMIN);
+    assertThat(codigoDeError(asignar(otra, idCaso, idDe(CORREO_OTRO_ADMIN))))
+        .as("cerrado y sin conflicto conserva a quien lo firmó")
+        .isEqualTo("TRANSICION_NO_PERMITIDA");
+
+    assertThat(reportarComentario(admin, referenciaDe(idSolicitud)).statusCode())
+        .isEqualTo(HttpStatus.CREATED.value());
+
+    short medida = medidaDeAdvertencia();
+    List<HttpResponse<String>> intentos =
+        List.of(
+            consultarExpediente(admin, idCaso),
+            cerrar(admin, enRevision, "DESESTIMADO"),
+            decidir(admin, idCaso, "retiro"),
+            decidir(admin, idCaso, "restauracion"),
+            aplicarMedida(admin, idCaso, medida, null),
+            revocarMedida(admin, idCaso),
+            registrarApelacion(admin, idCaso),
+            resolverApelacion(admin, idCaso, true),
+            reabrir(admin, idCaso));
+    for (HttpResponse<String> intento : intentos) {
+      assertThat(intento.statusCode()).as(intento.uri() + intento.body()).isEqualTo(403);
+      assertThat(codigoDeError(intento)).isEqualTo("CASO_PROPIO");
+      assertThat(intento.body()).doesNotContain(AUTORA);
+    }
+    assertThat(idsDeLaBandeja(consultarBandeja(admin, "?mios=true"))).isEmpty();
+    assertThat(jdbc.queryForList("SELECT 1 FROM historial_caso"))
+        .as("solo se sumó la apertura de su reporte")
+        .hasSize(versiones + 1);
+
+    // Un caso cerrado también cambia de manos en esta situación: si no, nadie podría terminarlo.
+    assertThat(json(consultarExpediente(otra, idCaso)).get("necesitaOtroResponsable").asBoolean())
+        .isTrue();
+    HttpResponse<String> traspaso = asignar(otra, idCaso, idDe(CORREO_OTRO_ADMIN));
+    assertThat(traspaso.statusCode()).as(traspaso.body()).isEqualTo(HttpStatus.OK.value());
+    assertThat(json(traspaso).get("necesitaOtroResponsable").asBoolean()).isFalse();
+    assertThat(decidir(otra, idCaso, "retiro").statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(cuantosSePublican()).isZero();
+    assertThat(vigenciasSuperpuestas(idCaso)).isZero();
+  }
+
+  /** Quien reportó sabe el número de su caso: verlo en otro expediente nombraría a la autora. */
+  @Test
+  void laMedidaVigenteNoNombraElCasoDelComentarioAQuienLoReporto() {
+    long idSolicitud = solicitudComentada(cliente, TEXTO, ANONIMO);
+    long delComentario = casoCerrado(admin, tercero, idSolicitud, "PROCEDENTE");
+    short medida = medidaDeAdvertencia();
+    assertThat(aplicarMedida(admin, delComentario, medida, null).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
+    long delTrato = idDeCaso(reportar(navegador, idSolicitud));
+    darRolAdministrativo(CORREO_TERCERO);
+    NavegadorDePrueba parte = abrirNavegador();
+    iniciarSesion(parte, CORREO_TERCERO, CLAVE);
+    activarSegundoFactor(parte);
+
+    JsonNode vista = json(consultarExpediente(parte, delTrato)).get("medidaVigente");
+    assertThat(vista.get("esDeEsteCaso").asBoolean()).isFalse();
+    assertThat(vista.get("idCasoModeracion").isNull()).isTrue();
+    assertThat(
+            json(consultarExpediente(admin, delTrato))
+                .get("medidaVigente")
+                .get("idCasoModeracion")
+                .asLong())
+        .isEqualTo(delComentario);
+
+    asignar(parte, delTrato, idDe(CORREO_TERCERO));
+    iniciarRevision(parte, delTrato);
+    cerrar(parte, delTrato, "PROCEDENTE");
+    HttpResponse<String> sinConfirmar = aplicarMedida(parte, delTrato, medida, null);
+    assertThat(codigoDeError(sinConfirmar)).isEqualTo("MEDIDA_VIGENTE_EXISTENTE");
+    assertThat(sinConfirmar.body()).doesNotContain("caso " + delComentario);
+    HttpResponse<String> sustitucion = aplicarMedida(parte, delTrato, medida, null, true);
+    assertThat(sustitucion.statusCode()).as(sustitucion.body()).isEqualTo(HttpStatus.OK.value());
+    assertThat(json(sustitucion).get("historial").toString())
+        .doesNotContain("caso " + delComentario);
+  }
+
+  /**
+   * Una pestaña que se quedó con el formulario de una cuenta, en un navegador donde ya entró otra.
+   * La cabecera solo puede impedir: quién actúa lo sigue diciendo la sesión.
+   */
+  @Test
+  void loRedactadoPorUnaCuentaNoSeAtribuyeALaQueEntroDespues() {
+    long idSolicitud = solicitudComentada(cliente, TEXTO, ANONIMO);
+    String referencia = referenciaDe(idSolicitud);
+    registrar(abrirNavegador(), "bruno@moica.test", CLAVE);
+    tercero.declarandoCuenta(idDe(CORREO_TERCERO));
+    iniciarSesion(tercero, "bruno@moica.test", CLAVE);
+
+    HttpResponse<String> tardio = reportarComentario(tercero, referencia);
+
+    assertThat(tardio.statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
+    assertThat(codigoDeError(tardio)).isEqualTo("CUENTA_CAMBIADA");
+    assertThat(casosEnBase(idSolicitud)).isZero();
+    NavegadorDePrueba sinDeclarar = abrirNavegador();
+    iniciarSesion(sinDeclarar, "bruno@moica.test", CLAVE);
+    assertThat(
+            sinDeclarar
+                .post(
+                    "/api/comentarios/" + referencia + "/reporte",
+                    Map.of("motivo", MOTIVO, "descripcion", DESCRIPCION))
+                .statusCode())
+        .isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(casosEnBase(idSolicitud)).isZero();
+
+    tercero.declarandoCuenta(idDe("bruno@moica.test"));
+    long idCaso = idDeCaso(reportarComentario(tercero, referencia));
+    assertThat(casoEnBase(idCaso).get("id_reportante")).isEqualTo(idDe("bruno@moica.test"));
+    // La decisión administrativa sigue la misma regla.
+    admin.declarandoCuenta(idDe(CORREO_TERCERO));
+    for (String accion : List.of("retiro", "restauracion")) {
+      assertThat(codigoDeError(decidir(admin, idCaso, accion))).isEqualTo("CUENTA_CAMBIADA");
+    }
   }
 }

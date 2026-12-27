@@ -137,7 +137,18 @@ class ActualizacionDePrivacidadIT {
             'Motivo', 'Hechos'
         FROM calificacion_usuario;
         UPDATE calificacion_usuario c SET id_caso_retiro = k.id_caso_moderacion
-        FROM caso_moderacion k WHERE k.id_calificacion_usuario = c.id_calificacion_usuario
+        FROM caso_moderacion k WHERE k.id_calificacion_usuario = c.id_calificacion_usuario;
+        INSERT INTO medida_administrativa (codigo, nombre, nivel_severidad,
+            estado_cuenta_resultante, requiere_fecha_fin)
+        VALUES ('SUSPENSION', 'Suspensión', 3, 'SUSPENDIDA_TEMPORAL', TRUE);
+        -- Una medida nacida de un comentario y otra, ajena a él, del reporte de la solicitud.
+        UPDATE caso_moderacion SET fecha_fin_medida_actual = now() + interval '7 days',
+            id_medida_administrativa_actual = (SELECT id_medida_administrativa
+                FROM medida_administrativa)
+        WHERE id_caso_moderacion IN (SELECT max(id_caso_moderacion) FROM caso_moderacion
+            GROUP BY id_reportado);
+        UPDATE usuario SET estado_cuenta = 'SUSPENDIDA_TEMPORAL',
+            fecha_fin_estado_cuenta = now() + interval '7 days'
         """);
     jdbc.execute(vueltaAtras());
     assertThat(jdbc.queryForObject("SELECT count(*) FROM caso_moderacion", Integer.class))
@@ -147,7 +158,32 @@ class ActualizacionDePrivacidadIT {
             jdbc.queryForList(
                 "SELECT " + COLUMNAS_PREVIAS + " FROM calificacion_usuario ORDER BY 1 LIMIT 1"))
         .isEqualTo(antes);
+    // La medida se va con su caso: sin él nadie podría levantarla ni vencería sola.
+    assertThat(
+            jdbc.queryForList(
+                """
+                SELECT nombre_completo FROM usuario
+                WHERE estado_cuenta = 'SUSPENDIDA_TEMPORAL' AND fecha_fin_estado_cuenta IS NOT NULL
+                """,
+                String.class))
+        .as("solo sigue limitada la cuenta cuyo caso sigue existiendo")
+        .containsExactly("Prestador");
     Flyway.configure().dataSource(datos).locations("filesystem:" + previas).load().validate();
+
+    // Y se puede volver a aplicar: todo empieza privado, como la primera vez.
+    assertThat(
+            Flyway.configure()
+                .dataSource(datos)
+                .locations("classpath:db/migration")
+                .outOfOrder(true)
+                .load()
+                .migrate()
+                .migrationsExecuted)
+        .isEqualTo(1);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT DISTINCT visibilidad FROM calificacion_usuario", String.class))
+        .containsExactly("PRIVADO");
   }
 
   /** Se lee del propio README para que lo documentado sea lo que se prueba. */

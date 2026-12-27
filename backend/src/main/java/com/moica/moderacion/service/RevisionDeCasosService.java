@@ -87,6 +87,7 @@ public class RevisionDeCasosService {
   private final AdministradorService administradores;
   private final UsuarioService usuarios;
   private final CatalogoDeMedidasService catalogo;
+  private final ImparcialidadEnCasos imparcialidad;
   private final VersionadoDeCasos versionado;
   private final Clock reloj;
 
@@ -100,6 +101,7 @@ public class RevisionDeCasosService {
       AdministradorService administradores,
       UsuarioService usuarios,
       CatalogoDeMedidasService catalogo,
+      ImparcialidadEnCasos imparcialidad,
       VersionadoDeCasos versionado,
       Clock reloj) {
     this.casos = casos;
@@ -111,6 +113,7 @@ public class RevisionDeCasosService {
     this.administradores = administradores;
     this.usuarios = usuarios;
     this.catalogo = catalogo;
+    this.imparcialidad = imparcialidad;
     this.versionado = versionado;
     this.reloj = reloj;
   }
@@ -141,7 +144,7 @@ public class RevisionDeCasosService {
             : casos.findByEstadoActualInOrderByFechaAperturaAscIdCasoModeracionAsc(filtro);
 
     return encontrados.stream()
-        .filter(caso -> !involucraA(caso, sujeto.idUsuario()))
+        .filter(caso -> !imparcialidad.involucraA(caso, sujeto.idUsuario()))
         .map(this::resumir)
         .toList();
   }
@@ -157,7 +160,7 @@ public class RevisionDeCasosService {
   public DatosDeExpedienteDeCaso consultarExpediente(UsuarioAutenticado sujeto, Long idCaso) {
     GuardiasDeCaso.exigirPermisoAdministrativo(sujeto);
     CasoModeracion caso = buscar(idCaso);
-    exigirQueNoLeInvolucre(caso, sujeto);
+    imparcialidad.exigirQueNoLeInvolucre(caso, sujeto);
     return describir(caso, sujeto);
   }
 
@@ -196,7 +199,8 @@ public class RevisionDeCasosService {
    * decir quién responde, no empezar a revisar.
    *
    * @throws ErrorDeAplicacion 404 si el caso no existe; 400 {@code ADMINISTRADOR_NO_VALIDO} si el
-   *     destinatario no tiene el rol; 409 {@code TRANSICION_NO_PERMITIDA} si el caso está cerrado
+   *     destinatario no tiene el rol; 409 {@code TRANSICION_NO_PERMITIDA} si el caso está cerrado y
+   *     quien lo lleva todavía puede decidir sobre él
    */
   @Transactional
   public DatosDeExpedienteDeCaso asignar(
@@ -212,8 +216,8 @@ public class RevisionDeCasosService {
     }
 
     CasoModeracion caso = bloquear(idCaso);
-    exigirQueNoLeInvolucre(caso, sujeto);
-    if (involucraA(caso, idAdministrador)) {
+    imparcialidad.exigirQueNoLeInvolucre(caso, sujeto);
+    if (imparcialidad.involucraA(caso, idAdministrador)) {
       throw new ErrorDeAplicacion(
           HttpStatus.BAD_REQUEST,
           "ADMINISTRADOR_NO_VALIDO",
@@ -221,8 +225,12 @@ public class RevisionDeCasosService {
     }
     // Un caso cerrado ya tiene decisión vigente: cambiarle el responsable haría
     // que la resolución dejara de decir quién la firmó. Para volver a tocarlo
-    // hay que reabrirlo, y eso exige una apelación aceptada.
-    if (caso.getEstadoActual() == EstadoCasoModeracion.CERRADO) {
+    // hay que reabrirlo, y eso exige una apelación aceptada. La excepción es que
+    // quien lo lleva haya reportado después el comentario: ya no puede decidir
+    // nada y, sin traspaso, nadie podría restaurarlo, revocar ni atender una
+    // apelación. Quién firmó la resolución lo sigue diciendo el historial.
+    if (caso.getEstadoActual() == EstadoCasoModeracion.CERRADO
+        && !imparcialidad.necesitaOtroResponsable(caso)) {
       throw GuardiasDeCaso.transicionNoPermitida(caso, "Esa acción no está disponible.");
     }
 
@@ -267,7 +275,7 @@ public class RevisionDeCasosService {
         && caso.getEstadoActual() != EstadoCasoModeracion.REABIERTO) {
       throw GuardiasDeCaso.transicionNoPermitida(caso, "Esa acción no está disponible.");
     }
-    GuardiasDeCaso.exigirQueSeaElResponsable(caso, sujeto);
+    imparcialidad.exigirQuePuedaDecidir(caso, sujeto);
 
     OffsetDateTime instante = OffsetDateTime.now(reloj);
     caso.iniciarRevision(instante);
@@ -308,7 +316,7 @@ public class RevisionDeCasosService {
     if (caso.getEstadoActual() != EstadoCasoModeracion.EN_REVISION) {
       throw GuardiasDeCaso.transicionNoPermitida(caso, "Esa acción no está disponible.");
     }
-    GuardiasDeCaso.exigirQueSeaElResponsable(caso, sujeto);
+    imparcialidad.exigirQuePuedaDecidir(caso, sujeto);
 
     OffsetDateTime instante = OffsetDateTime.now(reloj);
     caso.cerrar(resultado, resolucion, instante);
@@ -374,8 +382,9 @@ public class RevisionDeCasosService {
             : servicios.describirEtiquetasDe(solicitud.idServicioPublicado()),
         versiones,
         esResponsable(caso, sujeto),
+        imparcialidad.necesitaOtroResponsable(caso),
         usuarios.obtener(caso.getIdReportado()).estadoCuenta(),
-        medidaVigenteDe(caso),
+        medidaVigenteDe(caso, sujeto),
         EstadoDeApelacion.deLasVersiones(historia));
   }
 
@@ -386,10 +395,13 @@ public class RevisionDeCasosService {
    * persona, y quien mira un expediente necesita saber que sancionarla aquí sustituiría algo
    * impuesto en otro. Es lo que permite a la interfaz advertirlo antes de recibir el 409.
    *
+   * <p>El número de ese otro caso se calla si quien mira reportó el comentario del que nació: lo
+   * reconocería de su propio acuse y aquí vería a quién se sancionó, o sea, quién lo escribió.
+   *
    * <p>Describir la medida no es aplicarla: P10A sigue sin sancionar a nadie. Aplicar, revocar y
    * sustituir viven en {@code MedidasDeCasoService}.
    */
-  private MedidaVigenteDeCuenta medidaVigenteDe(CasoModeracion caso) {
+  private MedidaVigenteDeCuenta medidaVigenteDe(CasoModeracion caso, UsuarioAutenticado sujeto) {
     return casos
         .findByIdReportadoAndIdMedidaAdministrativaActualNotNull(caso.getIdReportado())
         .map(
@@ -397,7 +409,8 @@ public class RevisionDeCasosService {
                 MedidaVigenteDeCuenta.de(
                     conMedida,
                     catalogo.obtener(conMedida.getIdMedidaAdministrativaActual()),
-                    conMedida.getIdCasoModeracion().equals(caso.getIdCasoModeracion())))
+                    conMedida.getIdCasoModeracion().equals(caso.getIdCasoModeracion()),
+                    !imparcialidad.involucraA(conMedida, sujeto.idUsuario())))
         .orElse(null);
   }
 
@@ -431,28 +444,6 @@ public class RevisionDeCasosService {
    */
   private String nombreDeCuenta(Long idUsuario) {
     return idUsuario == null ? null : usuarios.obtener(idUsuario).nombreCompleto();
-  }
-
-  /**
-   * Si el caso es sobre un comentario y esa cuenta lo escribió, lo recibió o lo reportó.
-   *
-   * <p>El expediente dice quién escribió un comentario anónimo. Una persona administradora que
-   * además es el prestador comentado se enteraría por ahí, así que sus propios casos los lleva
-   * otra. Como tampoco se le pueden asignar, no llega a ninguna acción que exija ser responsable.
-   */
-  private boolean involucraA(CasoModeracion caso, Long idUsuario) {
-    return caso.getIdCalificacionUsuario() != null
-        && (caso.getIdReportante().equals(idUsuario)
-            || comentarios.paraModeracion(caso.getIdCalificacionUsuario()).involucraA(idUsuario));
-  }
-
-  private void exigirQueNoLeInvolucre(CasoModeracion caso, UsuarioAutenticado sujeto) {
-    if (involucraA(caso, sujeto.idUsuario())) {
-      throw new ErrorDeAplicacion(
-          HttpStatus.FORBIDDEN,
-          "CASO_PROPIO",
-          "Eres parte de este caso, así que lo tiene que llevar otra persona administradora.");
-    }
   }
 
   private static boolean esResponsable(CasoModeracion caso, UsuarioAutenticado sujeto) {

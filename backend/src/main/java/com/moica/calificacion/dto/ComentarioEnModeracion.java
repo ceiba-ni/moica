@@ -34,9 +34,4 @@ public record ComentarioEnModeracion(
         calificacion.getVisibilidad(),
         calificacion.getIdCasoRetiro());
   }
-
-  /** Si esa cuenta escribió el comentario o es el prestador del que habla. */
-  public boolean involucraA(Long idUsuario) {
-    return idAutor.equals(idUsuario) || idPrestador.equals(idUsuario);
-  }
 }

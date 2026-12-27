@@ -26,6 +26,8 @@ import java.util.List;
  * @param puedeResolver si la sesión que consulta es la responsable y, por tanto, puede iniciar la
  *     revisión o cerrar el caso; la interfaz lo usa para no ofrecer una acción que el backend
  *     rechazaría
+ * @param necesitaOtroResponsable si quien lo lleva quedó implicado después de recibirlo y hay que
+ *     asignárselo a otra persona, aunque ya esté cerrado
  * @param solicitud nula en un caso nacido de un comentario publicado: para decidir sobre lo que ya
  *     lee cualquiera no hace falta abrir el trato privado del que salió
  * @param comentario el comentario reportado con su autoría; nulo en los demás casos
@@ -50,6 +52,7 @@ public record DatosDeExpedienteDeCaso(
     List<String> etiquetasDelServicio,
     List<DatosDeVersionDeCaso> historial,
     boolean puedeResolver,
+    boolean necesitaOtroResponsable,
     EstadoCuenta estadoCuentaReportada,
     MedidaVigenteDeCuenta medidaVigente,
     EstadoDeApelacion apelacion) {
