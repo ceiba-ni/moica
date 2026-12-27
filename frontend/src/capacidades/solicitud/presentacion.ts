@@ -1,4 +1,4 @@
-import { importeVisible, precioVisible } from '../../comun/precio';
+import { importeVisible, precioVisible, textosDelCambio } from '../../comun/precio';
 import type { EstadoCuenta } from '../auth';
 import type {
   CondicionesDeServicio,
@@ -109,6 +109,15 @@ export function precioDeCondiciones(condiciones: CondicionesDeServicio): string 
     unidadPersonalizada: condiciones.unidadPersonalizada,
     precioNegociable: null,
   });
+}
+
+/** Qué cambió en el anuncio desde que se envió el caso, o `null` si nada o no se sabe. */
+export function cambioDelPublicado({
+  precioCambio,
+  precioVisto,
+  precioVigente,
+}: DatosDeSolicitudServicio) {
+  return precioCambio && precioVisto !== null ? textosDelCambio(precioVisto, precioVigente) : null;
 }
 
 /** Si el siguiente paso es de esta persona: ofertar por primera vez o responder a la otra parte. */

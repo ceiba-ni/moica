@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Boton } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
-import { precioVisible, textosDelCambio } from '../../../comun/precio';
 import { useSesionActual } from '../../auth';
 import { aceptarOferta, enviarOferta, rechazarOferta } from '../api';
 import { useDecision } from '../hooks/useDecision';
 import { useNegociacion } from '../hooks/useSolicitudes';
 import propios from '../paginas/solicitudes.module.css';
 import {
+  cambioDelPublicado,
   cuentaEstaActiva,
   horarioVisible,
   nombreDeContraparte,
@@ -20,6 +20,7 @@ import AcuerdoDeSolicitud from './AcuerdoDeSolicitud';
 import CondicionesDeOferta from './CondicionesDeOferta';
 import Confirmacion from './Confirmacion';
 import FormularioDeOferta from './FormularioDeOferta';
+import PreciosDelCaso from './PreciosDelCaso';
 
 /**
  * La oferta mientras se negocia y el acuerdo una vez contratado.
@@ -231,38 +232,6 @@ function SinContratar({
         </div>
       ) : null}
     </section>
-  );
-}
-
-/** Qué cambió en el anuncio desde que se envió el caso, o `null` si nada o no se sabe. */
-function cambioDelPublicado({
-  precioCambio,
-  precioVisto,
-  precioVigente,
-}: DatosDeSolicitudServicio) {
-  return precioCambio && precioVisto !== null ? textosDelCambio(precioVisto, precioVigente) : null;
-}
-
-/** El precio que tenía el cliente delante y, si cambió, el publicado ahora. */
-function PreciosDelCaso({ solicitud }: { solicitud: DatosDeSolicitudServicio }) {
-  const cambio = cambioDelPublicado(solicitud);
-  return (
-    <dl className={propios.preciosDelCaso}>
-      <div className={propios.datoDeInfo}>
-        <dt className={propios.etiquetaDeDato}>Precio al enviar la solicitud</dt>
-        <dd className={propios.valorDeDato}>
-          {solicitud.precioVisto === null
-            ? 'No quedó registrado'
-            : (cambio?.antes ?? precioVisible(solicitud.precioVisto))}
-        </dd>
-      </div>
-      {cambio !== null ? (
-        <div className={propios.datoDeInfo}>
-          <dt className={propios.etiquetaDeDato}>Precio publicado ahora</dt>
-          <dd className={propios.valorDeDato}>{cambio.ahora}</dd>
-        </div>
-      ) : null}
-    </dl>
   );
 }
 
