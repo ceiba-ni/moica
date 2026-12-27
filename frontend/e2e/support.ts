@@ -271,6 +271,15 @@ export async function contratarApi(
   }
 }
 
+/** El código que va impreso en la constancia de un acuerdo. */
+export async function codigoDeConstancia(idSolicitud: number, numero: number): Promise<string> {
+  const salida = await consultarSql(
+    `SELECT codigo FROM acuerdo_servicio ` +
+      `WHERE id_solicitud_servicio = ${idSolicitud} AND numero = ${numero};`
+  );
+  return salida.trim();
+}
+
 export async function seedVerificationRequest(idPrestador: number): Promise<number> {
   const salida = await consultarSql(
     `INSERT INTO solicitud_verificacion_prestador (id_prestador, nivel_solicitado) ` +
