@@ -1,9 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import {
   crearCuentaApi,
   crearPrestadorApi,
   iniciarSesionEnPagina,
+  recuperarFoco,
+  retenerSesion,
   type CuentaE2E,
 } from './support';
 
@@ -96,35 +98,6 @@ test('dos pestañas: la que quedó con la cuenta anterior no lee ni cambia la nu
 
   await aparte.close();
 });
-
-const SESION = '**/api/auth/sesion';
-
-/** Retiene la próxima consulta de sesión de una pestaña hasta que se decida qué pasa con ella. */
-async function retenerSesion(page: Page, final: 'fallar' | 'responder') {
-  let soltar = () => {};
-  const puerta = new Promise<void>((resolver) => (soltar = resolver));
-  let pedida = () => {};
-  const enVuelo = new Promise<void>((resolver) => (pedida = resolver));
-  let terminar = () => {};
-  const terminada = new Promise<void>((resolver) => (terminar = resolver));
-  await page.route(
-    SESION,
-    async (ruta) => {
-      // La respuesta se obtiene ya, con la cookie de este instante, y se entrega tarde.
-      const respuesta = final === 'responder' ? await ruta.fetch() : null;
-      pedida();
-      await puerta;
-      await (respuesta ? ruta.fulfill({ response: respuesta }) : ruta.abort()).catch(
-        () => undefined
-      );
-      terminar();
-    },
-    { times: 1 }
-  );
-  return { enVuelo, soltar: () => (soltar(), terminada) };
-}
-
-const recuperarFoco = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')));
 
 test('sin identidad confirmada no se ve ni se puede tocar nada privado de Ana', async ({
   page,

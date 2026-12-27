@@ -9,6 +9,8 @@ import {
   identificadorUnico,
   iniciarSesionEnPagina,
   mutar,
+  recuperarFoco,
+  retenerSesion,
   revisarEnCadaAncho,
   type CuentaE2E,
 } from './support';
@@ -155,12 +157,56 @@ test('el autor elige quién lee su comentario y nadie más averigua quién escri
     await moderacion.getByRole('radio', { name: /Procedente/ }).check();
     await moderacion.getByRole('textbox', { name: 'Resolución' }).fill('Contiene un insulto.');
     await moderacion.getByRole('button', { name: 'Cerrar el caso' }).click();
-    await moderacion
+
+    // Sin saber quién mira no se pinta a la autora; con la misma cuenta vuelve lo escrito.
+    const escribir = moderacion.getByRole('textbox', { name: 'Motivo para retirar el comentario' });
+    await escribir.fill('Borrador.');
+    const consulta = await retenerSesion(moderacion, 'responder');
+    await recuperarFoco(moderacion);
+    await consulta.enVuelo;
+    await expect(moderacion.getByText(/reportó a/)).toBeHidden();
+    const comprobando = moderacion.getByText('Comprobando tu sesión…');
+    await expect(comprobando).toBeVisible();
+    await revisarEnCadaAncho(comprobando, 'evidencia-expediente-sin-confirmar', testInfo);
+    await consulta.soltar();
+    await expect(escribir).toHaveValue('Borrador.');
+    await expect(escribir).toBeFocused();
+
+    // Quien lo lleva reporta el mismo comentario: desde ahí es parte y lo termina otra persona.
+    const publicados = JSON.parse(await comentariosQueRecibe(moderacion, servicio.idUsuario));
+    const { referencia } = publicados.comentarios.find((c: { comentario: string }) =>
+      c.comentario.includes('inútil')
+    );
+    await mutar(
+      moderacion.request,
+      'POST',
+      `/api/comentarios/${referencia}/reporte`,
+      { motivo: 'Insulto', descripcion: 'También lo reporto.' },
+      admin.idUsuario
+    );
+    const expediente = moderacion.url();
+    await moderacion.reload();
+    await expect(moderacion.getByText(/Eres parte de este caso/)).toBeVisible();
+    await expect(moderacion.getByText(/inútil/)).toHaveCount(0);
+
+    const relevo = await crearAdministradorApi('relevo');
+    const secretoDelRelevo = await activarSegundoFactorApi(relevo);
+    const quienSigue = await paginaDe(browser);
+    await iniciarSesionEnPagina(quienSigue, relevo, secretoDelRelevo);
+    await quienSigue.goto(expediente);
+    const revision = quienSigue.getByRole('region', { name: 'Revisión' });
+    await expect(revision.getByText(/ya no puede decidir sobre él/)).toBeVisible();
+    await revisarEnCadaAncho(revision, 'evidencia-traspaso', testInfo);
+    await revision
+      .getByRole('combobox', { name: 'Reasignar a otra persona' })
+      .selectOption(String(relevo.idUsuario));
+    await revision.getByRole('button', { name: 'Asignar', exact: true }).click();
+    await quienSigue
       .getByRole('textbox', { name: 'Motivo para retirar el comentario' })
       .fill('Contiene un insulto.');
-    const reportado = moderacion.getByRole('region', { name: 'Comentario reportado' });
+    const reportado = quienSigue.getByRole('region', { name: 'Comentario reportado' });
     await revisarEnCadaAncho(reportado, 'evidencia-moderar', testInfo);
-    await moderacion.getByRole('button', { name: 'Retirar el comentario' }).click();
+    await quienSigue.getByRole('button', { name: 'Retirar el comentario' }).click();
     await expect(reportado.getByText('Este caso lo retiró del perfil público.')).toBeVisible();
 
     await visitante.reload();
@@ -169,5 +215,97 @@ test('el autor elige quién lee su comentario y nadie más averigua quién escri
     await expect(
       visitante.getByLabel('Calificación 2.5 de 5, 2 calificaciones').first()
     ).toBeVisible();
+  });
+});
+
+test('lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo navegador', async ({
+  browser,
+}, testInfo) => {
+  test.slow();
+  const { servicio, cliente, idSolicitud } = await crearCasoModeracionApi(
+    identificadorUnico('cta')
+  );
+  const prestador = await paginaDe(browser, servicio);
+  await mutar(prestador.request, 'POST', `/api/solicitudes/${idSolicitud}/completado`, {});
+  const autor = await paginaDe(browser, cliente);
+  const texto = 'Dejó la llave goteando.';
+
+  await test.step('el formulario de calificación se tapa si no se puede confirmar la cuenta', async () => {
+    await autor.goto(`/solicitudes/${idSolicitud}`);
+    const comentario = autor.getByRole('textbox', { name: 'Comentario (opcional)' });
+    await comentario.fill(texto);
+    const consulta = await retenerSesion(autor, 'fallar');
+    await recuperarFoco(autor);
+    await consulta.enVuelo;
+    await expect(comentario).toBeHidden();
+    await consulta.soltar();
+    const seccion = autor.getByRole('region', { name: 'Calificación' });
+    await expect(seccion.getByRole('alert')).toContainText('No pudimos comprobar tu sesión');
+    await revisarEnCadaAncho(seccion, 'evidencia-calificacion-sin-confirmar', testInfo);
+    await seccion.getByRole('button', { name: 'Reintentar' }).press('Enter');
+    await expect(comentario).toHaveValue(texto);
+    await expect(comentario).toBeFocused();
+  });
+
+  await autor.getByRole('radio', { name: '2 estrellas' }).check();
+  await autor.getByRole('radio', { name: 'Público y anónimo' }).check();
+  await autor.getByRole('button', { name: 'Guardar calificación' }).click();
+  await expect(autor.getByText('Privacidad del comentario: Público y anónimo.')).toBeVisible();
+
+  const perfil = `/explorar/prestadores/${servicio.idUsuario}`;
+  const ana = await crearCuentaApi('ana', 'Ana Ficticia');
+  const bruno = await crearCuentaApi('bruno', 'Bruno Ficticio');
+  const pagina = await paginaDe(browser, ana);
+  const reportar = pagina.getByRole('button', { name: /^Reportar el comentario/ });
+
+  await test.step('entra otra cuenta en otra pestaña y el borrador desaparece sin tocar esta', async () => {
+    await pagina.goto(perfil);
+    await reportar.click();
+    const descripcion = pagina.getByRole('textbox', { name: 'Descripción' });
+    await pagina.getByRole('textbox', { name: 'Motivo' }).fill('Motivo de Ana');
+    await descripcion.fill('Borrador de Ana.');
+
+    const otraPestania = await pagina.context().newPage();
+    await iniciarSesionEnPagina(otraPestania, bruno);
+
+    await expect(descripcion).toHaveCount(0);
+    await reportar.click();
+    await expect(pagina.getByRole('textbox', { name: 'Motivo' })).toHaveValue('');
+    // Aunque la pantalla de Ana hubiera llegado a enviarlo, no quedaría a nombre de Bruno.
+    const { comentarios } = JSON.parse(await comentariosQueRecibe(pagina, servicio.idUsuario));
+    await expect(
+      mutar(
+        pagina.request,
+        'POST',
+        `/api/comentarios/${comentarios[0].referencia}/reporte`,
+        { motivo: 'Motivo de Ana', descripcion: 'Borrador de Ana.' },
+        ana.idUsuario
+      )
+    ).rejects.toThrow(/409.*CUENTA_CAMBIADA/);
+  });
+
+  await test.step('una lista que no se pudo releer deja de verse, y Reintentar empieza de nuevo', async () => {
+    const visitante = await paginaDe(browser);
+    await visitante.goto(perfil);
+    await expect(visitante.getByText(texto)).toBeVisible();
+    await mutar(
+      autor.request,
+      'PUT',
+      `/api/solicitudes/${idSolicitud}/calificacion/visibilidad`,
+      { visibilidad: 'PRIVADO', revision: 1 },
+      cliente.idUsuario
+    );
+    const comentarios = '**/api/prestadores/*/comentarios?pagina=0';
+    await visitante.route(comentarios, (ruta) => ruta.fulfill({ status: 503, body: '{}' }));
+    await recuperarFoco(visitante);
+
+    const grupo = visitante.getByRole('group', { name: 'Comentarios publicados' });
+    await expect(grupo.getByRole('alert')).toContainText('No pudimos cargar los comentarios');
+    await expect(visitante.getByText(texto)).toHaveCount(0);
+    await revisarEnCadaAncho(grupo, 'evidencia-lista-sin-releer', testInfo);
+    await visitante.unroute(comentarios);
+    await grupo.getByRole('button', { name: 'Reintentar' }).press('Enter');
+    await expect(grupo.getByText(/Todavía no hay comentarios publicados/)).toBeVisible();
+    await expect(grupo).toBeFocused();
   });
 });
