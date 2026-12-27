@@ -9,7 +9,7 @@ Después de contratar, cualquiera de los dos propone un cambio y solo la otra pe
 - **Capacidad:** Acuerdos de una solicitud contratada y su constancia
 - **Requisito:** `DefinicionProducto.md` §7.4, §7.5 y §8, reglas 49 a 51; issues #145 y #164
 - **Issue:** #145, #164
-- **PR:** pendiente
+- **PR:** #172
 - **Rama inicial:** feature/acuerdos-y-constancia
 - **Decisión:** D-NEG-06, D-NEG-07, D-NEG-08, D-DOC-01, D-DOC-02, D-DOC-03
 - **Base verificada:** 38d46d15a791d8b4dfbdc59e54f401fd6bdf2cc3
