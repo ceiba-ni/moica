@@ -349,7 +349,7 @@ Los resultados se ordenan sobre todo el catálogo visible que cumple los filtros
 - Primero van los servicios que cumplen **todo** lo escrito. Los que cumplen solo una parte quedan aparte, en «Otros resultados relacionados»; si nadie cumple todo, la página lo dice.
 - Con texto, el orden inicial es **Relevancia**: antes quien lleva lo escrito tal cual en el nombre, después quien lo cumple con su nombre, clasificación o etiquetas, y al final quien necesita la descripción. No cuentan la antigüedad, los trabajos completados, las calificaciones, repetir palabras ni tener más etiquetas.
 - Sin texto, el orden inicial es **Más recientes**, por la fecha en que el servicio se publicó por primera vez. Editarlo, desactivarlo o reactivarlo no lo hace pasar por nuevo.
-- **Mejor calificación** tiene en cuenta cuántas calificaciones respaldan el promedio, así que una sola reseña de cinco no supera a una trayectoria larga. La tarjeta muestra siempre el promedio y la cantidad reales, y quien no tiene calificaciones va al final solo en este orden.
+- **Mejor calificación** tiene en cuenta cuántas calificaciones respaldan el promedio: con pocas, la posición se acerca a la media general de Moica, y con muchas, a la nota propia. La tarjeta muestra siempre el promedio y la cantidad reales, y quien no tiene calificaciones va al final solo en este orden.
 - **Menor precio** y **Mayor precio** respetan los grupos descritos arriba.
 
 Elegir otro orden no mezcla los completos con los parciales. La dirección conserva la búsqueda, los filtros, el orden y la página.

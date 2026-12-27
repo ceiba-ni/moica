@@ -85,8 +85,9 @@ async function revisarEnCadaAncho(page: Page, nombre: string, testInfo: TestInfo
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
     );
     expect(desborde, `${nombre} se desborda a ${ancho}`).toBeLessThanOrEqual(0);
-    await page.getByRole('main').screenshot({
-      path: testInfo.outputPath(`${nombre}-${ancho}.png`),
+    await page.screenshot({
+      path: testInfo.outputPath(`evidencia-${nombre}-${ancho}.png`),
+      fullPage: true,
       animations: 'disabled',
     });
   }
@@ -176,6 +177,8 @@ test('ordena por calificación sin que una sola reseña supere a una trayectoria
     ['Nueva', []],
     ['Una reseña', [5]],
     ['Trayectoria', [...Array<number>(19).fill(5), 4]],
+    // Sin ella, la media general sería casi la de la trayectoria.
+    ['Regular', Array<number>(20).fill(2)],
   ];
   for (const [nombre, puntuaciones] of trayectorias) {
     const prestador = await crearPrestadorApi('orden');
@@ -189,6 +192,7 @@ test('ordena por calificación sin que una sola reseña supere a una trayectoria
   await expect(tarjetas(page)).toHaveText([
     `Trayectoria ${palabra}`,
     `Una reseña ${palabra}`,
+    `Regular ${palabra}`,
     `Nueva ${palabra}`,
   ]);
   // La nota que se lee es la real, no la que ordena.
