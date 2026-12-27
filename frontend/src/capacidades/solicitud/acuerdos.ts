@@ -1,5 +1,5 @@
 import { importeVisible } from '../../comun/precio';
-import { fechaVisible, nombreDeContraparte, precioDeCondiciones } from './presentacion';
+import { momentoDelAcuerdo, nombreDeContraparte, precioDeCondiciones } from './presentacion';
 import type {
   Acuerdo,
   Ajuste,
@@ -238,6 +238,6 @@ export function firmasDe(
     acuerdo.idAutor === idUsuario
       ? `Lo propusiste vos y lo aceptó ${nombre}`
       : `Lo propuso ${nombre} y lo aceptaste vos`;
-  const frase = `${quienes} el ${fechaVisible(acuerdo.fechaAceptacion)}`;
+  const frase = `${quienes} el ${momentoDelAcuerdo(acuerdo.fechaAceptacion)}`;
   return frase.endsWith('.') ? frase : `${frase}.`;
 }

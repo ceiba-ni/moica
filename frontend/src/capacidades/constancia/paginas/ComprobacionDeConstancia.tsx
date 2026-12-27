@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router';
 import logo from '../../../assets/logos/moica-horizontal.png';
 import { Boton, IconoCheckCirculo, IconoX } from '../../../comun/componentes/ui';
 import formulario from '../../../comun/estilos/formulario.module.css';
-import { fechaVisible } from '../../solicitud/presentacion';
+import { momentoDelAcuerdo } from '../../solicitud/presentacion';
 import ComparacionConLaCopia from '../componentes/ComparacionConLaCopia';
 import FormularioDeCodigo from '../componentes/FormularioDeCodigo';
 import { useComprobacion } from '../hooks/useComprobacion';
@@ -104,7 +104,7 @@ function Reconocido({ reconocido }: { reconocido: CodigoReconocido }) {
         </div>
         <div>
           <dt>Acuerdo registrado el</dt>
-          <dd>{fechaVisible(reconocido.fechaAcuerdo)}</dd>
+          <dd>{momentoDelAcuerdo(reconocido.fechaAcuerdo)}</dd>
         </div>
         <div>
           <dt>¿Es la versión más reciente?</dt>

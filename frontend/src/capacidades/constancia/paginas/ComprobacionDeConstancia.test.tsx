@@ -49,7 +49,7 @@ describe('Comprobar el código de una constancia', () => {
     const titulo = await screen.findByRole('heading', { name: 'El código es auténtico' });
     expect(titulo).toHaveFocus();
     expect(screen.getByText(CODIGO)).toBeVisible();
-    // En hora de Nicaragua, no en la del servidor.
+    // En hora de Nicaragua, como en el papel, y no en la del dispositivo.
     expect(screen.getByText(/16 ene 2027, 10:52/)).toBeVisible();
     expect(screen.getByText('Sí. No hay un acuerdo posterior.')).toBeVisible();
     expect(

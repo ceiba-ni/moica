@@ -133,5 +133,9 @@ describe('cómo se lee un acuerdo', () => {
     expect(firmasDe({ ...acuerdo, nombreCliente: null }, 1, 'Nombre de hoy')).toMatch(
       /lo aceptó Nombre de hoy/
     );
+    // En hora de Nicaragua, aunque el dispositivo esté en otra.
+    expect(firmasDe({ ...acuerdo, fechaAceptacion: '2027-01-16T03:30:00Z' }, 2, '')).toMatch(
+      /el 15 ene 2027, 9:30/
+    );
   });
 });

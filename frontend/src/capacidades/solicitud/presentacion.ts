@@ -80,6 +80,19 @@ export function horarioVisible(valor: string): string {
   }).format(new Date(valor));
 }
 
+/**
+ * Cuándo se aceptó un acuerdo, también en hora de Nicaragua: es la misma que imprime la constancia.
+ *
+ * Con la del dispositivo, quien compara una copia desde otro país vería dos horas distintas.
+ */
+export function momentoDelAcuerdo(valor: string): string {
+  return new Intl.DateTimeFormat('es-NI', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: ZONA,
+  }).format(new Date(valor));
+}
+
 /** El mismo instante como lo espera un `<input type="datetime-local">`. */
 export function horarioParaElCampo(valor: string): string {
   // Nicaragua no cambia de hora: siempre UTC-6.
