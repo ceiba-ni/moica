@@ -173,14 +173,17 @@ function ComoQuedaria({
 }) {
   const valores = useWatch<CamposDeCambio>();
   const importe = leerImporte((valores.importe ?? '').trim());
+  const cantidad = (valores.cantidad ?? '').trim();
+  // Vacía es una tarifa; una que no se entiende no: mostrarla como tarifa escondería el error.
+  const cantidadIlegible = cantidad !== '' && leerImporte(cantidad) === null;
   const nuevo =
-    importe === null
+    importe === null || cantidadIlegible
       ? null
       : conElPrecio(vigente, {
           importe,
           unidadPrecio: valores.unidadPrecio ?? vigente.unidadPrecio,
           unidadPersonalizada: valores.unidadPersonalizada?.trim() || null,
-          cantidad: leerImporte((valores.cantidad ?? '').trim()),
+          cantidad: leerImporte(cantidad),
         });
 
   return (
@@ -190,7 +193,7 @@ function ComoQuedaria({
           {valores.cambiaPrecio !== true
             ? `El precio sigue en ${montoDe(vigente)}.`
             : nuevo === null
-              ? 'Escribí el importe para ver cuánto quedaría.'
+              ? `${cantidadIlegible ? 'Revisá la cantidad' : 'Escribí el importe'} para ver cuánto quedaría.`
               : cambiaPrecio(vigente, nuevo)
                 ? `Quedaría en ${montoDe(nuevo)} (${diferenciaEnPalabras(vigente, nuevo)}).`
                 : `El precio sigue en ${montoDe(vigente)}.`}

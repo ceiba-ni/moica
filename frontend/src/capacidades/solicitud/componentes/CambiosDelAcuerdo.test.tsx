@@ -348,6 +348,21 @@ describe('Cambios sobre un acuerdo', () => {
     expect(api.ultima(AJUSTE)).toBeUndefined();
   });
 
+  it('una cantidad que no se entiende no se muestra como si fuera una tarifa', async () => {
+    const persona = userEvent.setup();
+    const porHora = { unidadPrecio: 'HORA', importe: 200, total: null } as const;
+    await abrirComo(ID_PRESTADOR, { acuerdo: acuerdoDeEjemplo(porHora) });
+    await persona.click(boton('Proponer un cambio'));
+    await persona.click(screen.getByRole('checkbox', { name: /^Precio/ }));
+    const cantidad = screen.getByLabelText(/^Cantidad/);
+
+    await persona.type(cantidad, 'dos');
+    expect(screen.getByText('Revisá la cantidad para ver cuánto quedaría.')).toBeVisible();
+    await persona.clear(cantidad);
+    await persona.type(cantidad, '2.5');
+    expect(screen.getByText('Quedaría en C$500 (otra forma de cobro).')).toBeVisible();
+  });
+
   it('con la hora acordada ya pasada se puede cambiar el precio sin tocarla', async () => {
     const persona = userEvent.setup();
     const yaPaso = { fechaServicio: '2020-01-20T15:00:00Z' };
