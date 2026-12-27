@@ -1,6 +1,5 @@
 import type { RefObject } from 'react';
 
-import { precioVisible } from '../../../comun/precio';
 import { DescargaDeConstancia } from '../../constancia';
 import { useIdUsuario } from '../../auth/hooks/useSesionActual';
 import { cambioPendiente, desgloseDe, firmasDe, montoDe, nombreDelMonto } from '../acuerdos';
@@ -11,6 +10,7 @@ import estilos from './acuerdo.module.css';
 import CambiosDelAcuerdo from './CambiosDelAcuerdo';
 import HistorialDeAcuerdos from './HistorialDeAcuerdos';
 import Plegable from './Plegable';
+import PreciosDelCaso from './PreciosDelCaso';
 import Sello from './Sello';
 
 /** El acuerdo que rige, el cambio que espera respuesta y cómo se llegó hasta acá. */
@@ -38,7 +38,7 @@ export default function AcuerdoDeSolicitud({
         ) : null}
       </div>
       {acuerdo === null ? (
-        <SinCondiciones />
+        <SinCondiciones solicitud={solicitud} />
       ) : (
         <Condiciones solicitud={solicitud} acuerdo={acuerdo} abierta={abierta} />
       )}
@@ -46,7 +46,7 @@ export default function AcuerdoDeSolicitud({
   );
 }
 
-function SinCondiciones() {
+function SinCondiciones({ solicitud }: { solicitud: DatosDeSolicitudServicio }) {
   return (
     <>
       <p>No hay condiciones registradas.</p>
@@ -54,6 +54,7 @@ function SinCondiciones() {
         Esta solicitud se contrató antes de que Moica guardara los acuerdos. Por eso no se pueden
         proponer cambios ni descargar una constancia desde acá.
       </p>
+      <PreciosDelCaso solicitud={solicitud} />
     </>
   );
 }
@@ -109,12 +110,10 @@ function Condiciones({
 
       <Plegable titulo={`Historial del acuerdo (${acuerdos.length})`}>
         <HistorialDeAcuerdos acuerdos={acuerdos} idUsuario={idUsuario} contraparte={contraparte} />
-        {solicitud.precioVisto !== null ? (
-          <p className={`${estilos.suave} ${estilos.referencia}`}>
-            Cuando se envió la solicitud, el anuncio decía «{precioVisible(solicitud.precioVisto)}».
-            Es solo una referencia: vale lo acordado.
-          </p>
-        ) : null}
+        <div className={estilos.referencia}>
+          <PreciosDelCaso solicitud={solicitud} />
+          <p className={estilos.suave}>Es lo que decía el anuncio. Vale lo acordado.</p>
+        </div>
       </Plegable>
     </>
   );

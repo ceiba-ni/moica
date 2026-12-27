@@ -80,11 +80,6 @@ describe('El acuerdo de una solicitud contratada', () => {
     const acuerdo = await abrirComo(ID_PRESTADOR, {
       acuerdo: segundo,
       acuerdosAnteriores: [acuerdoDeEjemplo()],
-      precioVisto: precioDeEjemplo({
-        modalidadPrecio: 'FIJO',
-        precioReferencia: 800,
-        unidadPrecio: 'TRABAJO',
-      }),
     });
 
     expect(acuerdo).toHaveTextContent('Acuerdo 2, vigente');
@@ -98,9 +93,35 @@ describe('El acuerdo de una solicitud contratada', () => {
     expect(ultimo).not.toHaveTextContent('Horario:');
     expect(primero).toHaveTextContent('Acuerdo 1: C$750Con este se contrató.');
     expect(primero).toHaveTextContent('Horario:');
-    expect(acuerdo).toHaveTextContent(
-      'el anuncio decía «C$800 por trabajo». Es solo una referencia'
-    );
+  });
+
+  const publicado = (importe: number) =>
+    precioDeEjemplo({
+      modalidadPrecio: 'FIJO',
+      precioReferencia: importe,
+      unidadPrecio: 'TRABAJO',
+    });
+
+  it('conserva lo que decía el anuncio al enviarla y lo que dice ahora', async () => {
+    const persona = userEvent.setup();
+    const acuerdo = await abrirComo(ID_CLIENTE, {
+      precioVisto: publicado(800),
+      precioVigente: publicado(1000),
+      precioCambio: true,
+    });
+    await persona.click(within(acuerdo).getByText('Historial del acuerdo (1)'));
+
+    expect(acuerdo).toHaveTextContent('Precio al enviar la solicitudC$800');
+    expect(acuerdo).toHaveTextContent('Precio publicado ahoraC$1,000');
+    expect(acuerdo).toHaveTextContent('Es lo que decía el anuncio. Vale lo acordado.');
+  });
+
+  it('sin condiciones registradas muestra igual los precios, y no inventa el que falta', async () => {
+    const acuerdo = await abrirComo(ID_CLIENTE, { acuerdo: null, precioVisto: null });
+
+    expect(acuerdo).toHaveTextContent('No hay condiciones registradas.');
+    expect(within(acuerdo).getByText('No quedó registrado')).toBeVisible();
+    expect(acuerdo).not.toHaveTextContent('Precio publicado ahora');
   });
 
   it('cerrada, no llama vigente a lo último que se acordó', async () => {

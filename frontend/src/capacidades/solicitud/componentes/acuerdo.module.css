@@ -311,6 +311,9 @@
 }
 
 .referencia {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-xs);
   padding-top: var(--gap-sm);
   border-top: var(--border-width-xs) solid var(--color-neutral-200);
 }
