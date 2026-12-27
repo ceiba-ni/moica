@@ -392,6 +392,37 @@ describe('Cambios sobre un acuerdo', () => {
     expect(api.ultima(AJUSTE)?.cuerpo).toMatchObject({ acuerdoVisto: 1, revisionVista: 1 });
   });
 
+  it('si falla una actualización, no se pierde lo escrito', async () => {
+    const persona = userEvent.setup();
+    await abrirComo(ID_CLIENTE);
+    await persona.click(boton('Proponer un cambio'));
+    await persona.type(screen.getByLabelText('Por qué lo proponés'), 'Falta algo.');
+
+    api.rechazar(DETALLE, new TypeError('Failed to fetch'));
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+    expect(await screen.findByText(/No pudimos actualizar la solicitud/)).toBeVisible();
+    expect(screen.getByLabelText('Por qué lo proponés')).toHaveValue('Falta algo.');
+
+    await llega({});
+    await waitFor(() =>
+      expect(screen.queryByText(/No pudimos actualizar la solicitud/)).not.toBeInTheDocument()
+    );
+    expect(screen.getByLabelText('Por qué lo proponés')).toHaveValue('Falta algo.');
+  });
+
+  it('si el servidor deja de permitir verla, no sigue mostrando lo que ya se había leído', async () => {
+    await abrirComo(ID_CLIENTE);
+
+    api.responder(DETALLE, {
+      estado: 404,
+      cuerpo: cuerpoDeError(404, 'SOLICITUD_NO_ENCONTRADA', 'No encontramos esa solicitud.'),
+    });
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+
+    expect(await screen.findByText(/No encontramos esa solicitud\./)).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Acuerdo' })).not.toBeInTheDocument();
+  });
+
   it('lo que rechaza el servidor aparece junto a su campo y no borra nada', async () => {
     const persona = userEvent.setup();
     await abrirComo(ID_CLIENTE);

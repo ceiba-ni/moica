@@ -55,7 +55,9 @@ export default function DetalleDeSolicitud() {
     );
   }
 
-  if (detalle.isError || detalle.data === undefined) {
+  // Si solo falló una actualización, se sigue mostrando lo último que llegó: quitarlo borraría lo que
+  // se estaba escribiendo. Un rechazo del servidor, en cambio, dice que ya no se puede ver.
+  if (detalle.data === undefined || fueRechazada(detalle.error)) {
     return (
       <MarcoDeSolicitudes className={propios.contenidoDetalle}>
         <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
@@ -136,6 +138,18 @@ export default function DetalleDeSolicitud() {
         <p className={propios.explicacion}>
           {contraparte} · {solicitud.nombreMunicipio}, {solicitud.nombreDepartamento}
         </p>
+        {detalle.isError ? (
+          <p className={estilos.aviso} role="status">
+            No pudimos actualizar la solicitud: puede haber algo nuevo.{' '}
+            <button
+              className={estilos.enlaceDeTexto}
+              type="button"
+              onClick={() => void detalle.refetch()}
+            >
+              Reintentar
+            </button>
+          </p>
+        ) : null}
       </header>
 
       <div className={propios.cuerpoDetalle}>
@@ -204,6 +218,10 @@ export default function DetalleDeSolicitud() {
       </div>
     </MarcoDeSolicitudes>
   );
+}
+
+function fueRechazada(error: Error | null): boolean {
+  return error instanceof ErrorDeApi && error.estado >= 400 && error.estado < 500;
 }
 
 function claseDeNodo(estado: EstadoSolicitud): string | undefined {
