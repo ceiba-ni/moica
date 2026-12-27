@@ -31,8 +31,8 @@ solicitudes ficticias completadas entre cuentas reservadas. Tras la carga,
 Julio (plomería y electricidad) muestra tres calificaciones de 5, 4 y 5,
 Camila (maquillaje y uñas) muestra una de 4, y Lucía (diseño gráfico) permite
 comprobar el estado sin calificaciones. Se usa el agregado real de la API.
-La carga conserva las calificaciones existentes y omite comentarios e
-identidades públicas conforme al contrato vigente.
+La carga conserva las calificaciones existentes y no incluye comentarios: publicar
+uno exige que su autor lo elija, y Moica no inventa reseñas.
 
 Las categorías y municipios vienen de las migraciones. Garantías y avisos
 quedan pendientes de soporte. Para probar la revelación de contactos hay que
@@ -94,8 +94,8 @@ prestador puede declarar los suyos en el flujo autenticado.
 Desde [#107](https://github.com/ceiba-ni/moica/issues/107), la app lee de la API
 las categorías, los municipios y el agregado de reputación (`reputacionPrestador`).
 El perfil público muestra el promedio y la cantidad, o «Todavía no recibió
-calificaciones» cuando la cantidad es cero. Los comentarios y las identidades
-de quienes califican quedan fuera de la respuesta pública.
+calificaciones» cuando la cantidad es cero. Los comentarios que sus autores
+publican se leen aparte (#120); en la demo todavía no hay ninguno.
 
 ## Idempotencia y datos parciales
 

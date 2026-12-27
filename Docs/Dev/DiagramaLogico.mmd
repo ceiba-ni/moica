@@ -17,6 +17,8 @@ erDiagram
     %% PENDIENTE, ACEPTADA, RECHAZADA, CANCELADA, COMPLETADA.
     %% VisibilidadContactos:
     %% TRAS_CONTRATAR, SIEMPRE.
+    %% VisibilidadComentario:
+    %% PRIVADO, PUBLICO_ANONIMO, PUBLICO_CON_NOMBRE.
     %% EstadoOferta:
     %% VIGENTE, RECHAZADA, ACEPTADA.
     %% EstadoPeticionContacto:
@@ -50,13 +52,14 @@ erDiagram
     %% Municipio(idDepartamento, nombre).
     %% SubcategoriaServicio(idCategoriaServicio, nombre).
     %% CalificacionUsuario(idSolicitudServicio, idCalificador) y (idSolicitudServicio, idCalificado).
-    %% CasoModeracion(idSolicitudServicio, idReportante).
     %% HistorialCaso(idCasoModeracion, numeroVersion).
     %% AcuerdoServicio(idSolicitudServicio, numero).
     %% Indices unicos parciales:
     %% SolicitudVerificacionPrestador: una sola solicitud abierta (PENDIENTE o EN_REVISION) por prestador y nivel.
     %% HistorialCaso: una sola version actual por caso.
     %% PeticionContacto: una sola peticion PENDIENTE o AUTORIZADA por solicitud.
+    %% CasoModeracion(idSolicitudServicio, idReportante) con idCalificacionUsuario nula.
+    %% CasoModeracion(idCalificacionUsuario, idReportante) con idCalificacionUsuario no nula.
     %% CasoModeracion(idReportado) con idMedidaAdministrativaActual no nula:
     %% una sola medida vigente por cuenta.
 
@@ -342,6 +345,11 @@ erDiagram
         smallint puntuacion
         text comentario "opcional"
         timestamptz fechaCreacion
+        VisibilidadComentario visibilidad
+        integer revisionVisibilidad
+        timestamptz fechaVisibilidad "opcional"
+        uuid referenciaPublica UK
+        bigint idCasoRetiro FK "opcional"
     }
 
     MedidaAdministrativa {
@@ -358,6 +366,7 @@ erDiagram
     CasoModeracion {
         bigint idCasoModeracion PK
         bigint idSolicitudServicio FK
+        bigint idCalificacionUsuario FK "opcional"
         bigint idReportante FK
         bigint idReportado FK
         bigint idAdministradorResponsable FK "opcional"
@@ -444,6 +453,8 @@ erDiagram
     Usuario ||--o{ CalificacionUsuario : calificadoCalificaciones
 
     SolicitudServicio ||--o{ CasoModeracion : solicitudCasosModeracion
+    CalificacionUsuario o|--o{ CasoModeracion : comentarioCasosModeracion
+    CasoModeracion o|--o| CalificacionUsuario : casoRetiroComentario
     Usuario ||--o{ CasoModeracion : reportanteCasosModeracion
     Usuario ||--o{ CasoModeracion : reportadoCasosModeracion
     Administrador o|--o{ CasoModeracion : administradorCasosModeracion

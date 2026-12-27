@@ -273,6 +273,9 @@ classDiagram
         +int puntuacion
         +String comentario
         +RolCalificado rolCalificado
+        +VisibilidadComentario visibilidad
+        +int revisionVisibilidad
+        +elegirVisibilidad(VisibilidadComentario)
     }
 
     %% ==========================================
@@ -454,6 +457,13 @@ classDiagram
         PRESTADOR
     }
 
+    class VisibilidadComentario {
+        <<enumeration>>
+        PRIVADO
+        PUBLICO_ANONIMO
+        PUBLICO_CON_NOMBRE
+    }
+
     class EstadoCasoModeracion {
         <<enumeration>>
         ABIERTO
@@ -489,6 +499,8 @@ classDiagram
         APELACION_ACEPTADA
         APELACION_RECHAZADA
         CASO_REABIERTO
+        COMENTARIO_RETIRADO
+        COMENTARIO_RESTAURADO
     }
     %% ==========================================
     %% Relaciones — Identidad y Acceso
@@ -565,7 +577,9 @@ classDiagram
     %% ==========================================
     %% Relaciones — Moderación
     %% ==========================================
-    SolicitudServicio "1" <-- "0..2" CasoModeracion : originado por
+    SolicitudServicio "1" <-- "0..*" CasoModeracion : originado por
+    CalificacionUsuario "0..1" <-- "0..*" CasoModeracion : reporta el comentario de
+    CasoModeracion "0..1" --> "0..1" CalificacionUsuario : retira el comentario de
     Usuario "1" --> "0..*" CasoModeracion : reporta
     Usuario "1" --> "0..*" CasoModeracion : es reportado en
     Administrador "0..1" --> "0..*" CasoModeracion : asignado a
