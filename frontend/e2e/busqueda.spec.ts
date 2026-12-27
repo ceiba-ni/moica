@@ -14,8 +14,9 @@ type Publicado = {
   descripcion?: string;
   /** Texto y clave. */
   etiquetas?: Array<[string, string]>;
-  /** Modalidad, unidad e importe; sin él, a convenir. */
-  precio?: [modalidad: 'FIJO' | 'DESDE', unidad: string, importe: number];
+  /** Modalidad, unidad, importe y, con «OTRA», la unidad propia; sin él, a convenir. */
+  precio?: [modalidad: 'FIJO' | 'DESDE', unidad: string, importe: number, propia?: string];
+  idCategoriaSecundaria?: number;
 };
 
 const palabraPropia = () => `zeta${Date.now().toString(36)}`;
@@ -24,15 +25,17 @@ async function publicar(prestador: ServicioE2E, servicios: Publicado[]) {
   const texto = (valor: string) => `'${valor.replaceAll("'", "''")}'`;
   await ejecutarSql(
     servicios
-      .map(({ nombre, descripcion = 'Trabajo de prueba.', etiquetas = [], precio }) => {
-        const [modalidad, unidad, importe] = precio ?? [];
+      .map((servicio) => {
+        const { nombre, descripcion = 'Trabajo de prueba.', etiquetas = [], precio } = servicio;
+        const [modalidad, unidad, importe, propia] = precio ?? [];
         return `WITH nuevo AS (
           INSERT INTO servicio_publicado (id_prestador, id_subcategoria_servicio, nombre,
               descripcion, estado, precio_referencia, modalidad_precio, unidad_precio,
-              precio_negociable)
+              precio_negociable, unidad_personalizada, id_categoria_secundaria)
           SELECT id_prestador, id_subcategoria_servicio, ${texto(nombre)}, ${texto(descripcion)},
               'ACTIVO', ${importe ?? 'NULL'}, ${modalidad ? texto(modalidad) : 'NULL'},
-              ${unidad ? texto(unidad) : 'NULL'}, ${precio ? 'FALSE' : 'NULL'}
+              ${unidad ? texto(unidad) : 'NULL'}, ${precio ? 'FALSE' : 'NULL'},
+              ${propia ? texto(propia) : 'NULL'}, ${servicio.idCategoriaSecundaria ?? 'NULL'}
           FROM servicio_publicado WHERE id_servicio_publicado = ${prestador.idServicio}
           RETURNING id_servicio_publicado
         )
@@ -73,7 +76,7 @@ async function calificar(prestador: ServicioE2E, cliente: ServicioE2E, puntuacio
 const tarjetas = (page: Page) =>
   page.getByRole('main').locator('a[href*="/explorar/servicios/"]').getByRole('heading');
 
-async function revisarEnCadaAncho(page: Page, nombre: string, testInfo: TestInfo) {
+async function revisarEnCadaAncho(page: Page, nombre: string, testInfo: TestInfo, fullPage = true) {
   for (const [ancho, alto] of [
     [320, 700],
     [375, 812],
@@ -87,7 +90,7 @@ async function revisarEnCadaAncho(page: Page, nombre: string, testInfo: TestInfo
     expect(desborde, `${nombre} se desborda a ${ancho}`).toBeLessThanOrEqual(0);
     await page.screenshot({
       path: testInfo.outputPath(`evidencia-${nombre}-${ancho}.png`),
-      fullPage: true,
+      fullPage,
       animations: 'disabled',
     });
   }
@@ -228,6 +231,167 @@ test('ordena por precio sin mezclar totales, mínimos, tarifas y a convenir', as
   await page.getByLabel('Total del trabajo').selectOption('500');
   await expect(tarjetas(page)).toHaveText([`Fijo bajo ${palabra}`]);
   await expect(page.getByText(/Fuera de la comparación: 3 servicios/)).toBeVisible();
+});
+
+test('dos unidades propias escritas parecido no se mezclan en ningún sentido', async ({
+  page,
+}, testInfo) => {
+  const palabra = palabraPropia();
+  const prestador = await crearPrestadorApi('unidades');
+  await publicar(prestador, [
+    { nombre: `Medio barato ${palabra}`, precio: ['FIJO', 'OTRA', 10, '1/2 kg'] },
+    { nombre: `Rango barato ${palabra}`, precio: ['FIJO', 'OTRA', 20, '1-2 kg'] },
+    { nombre: `Medio caro ${palabra}`, precio: ['FIJO', 'OTRA', 30, '1/2 kg'] },
+    { nombre: `Rango caro ${palabra}`, precio: ['FIJO', 'OTRA', 40, '1-2 kg'] },
+  ]);
+
+  await page.goto(`/explorar?texto=${palabra}&orden=PRECIO_ASC`);
+  const grupos = page.getByRole('main').getByRole('heading', { level: 2 });
+  await expect(tarjetas(page)).toHaveText(
+    ['Rango barato', 'Rango caro', 'Medio barato', 'Medio caro'].map((n) => `${n} ${palabra}`)
+  );
+  await expect(grupos).toHaveCount(2);
+  await revisarEnCadaAncho(page, 'unidades-propias', testInfo);
+
+  await page.getByLabel('Ordenar por').selectOption('PRECIO_DESC');
+  await expect(tarjetas(page)).toHaveText(
+    ['Rango caro', 'Rango barato', 'Medio caro', 'Medio barato'].map((n) => `${n} ${palabra}`)
+  );
+  await expect(grupos).toHaveCount(2);
+});
+
+test('un nombre técnico no encuentra otro que solo se le parece al escribirlo', async ({
+  page,
+}, testInfo) => {
+  const marca = palabraPropia();
+  const prestador = await crearPrestadorApi('tecnicos');
+  const nombres = ['Java', 'Java Script', 'C', 'C ++', 'C Sharp', 'Node JS'];
+  await publicar(
+    prestador,
+    nombres.map((nombre) => ({ nombre: `Clases ${marca} ${nombre}` }))
+  );
+
+  const parciales = page.getByRole('region', { name: 'Otros resultados relacionados' });
+  for (const [buscado, unico] of [
+    ['Java', 'Java'],
+    ['C', 'C'],
+    ['C#', 'C Sharp'],
+    ['C++', 'C ++'],
+    ['Node.js', 'Node JS'],
+    ['JavaScript', 'Java Script'],
+  ] as const) {
+    await page.goto(`/explorar?texto=${encodeURIComponent(`${buscado} ${marca}`)}`);
+    // Los otros cinco cumplen solo la marca: están aparte y ninguno es una coincidencia completa.
+    await expect(parciales.getByRole('heading', { level: 3 })).toHaveCount(5);
+    await expect(tarjetas(page)).toHaveCount(6);
+    await expect(tarjetas(page).first()).toHaveText(`Clases ${marca} ${unico}`);
+  }
+  await revisarEnCadaAncho(page, 'nombres-tecnicos', testInfo);
+});
+
+test('una subcategoría de otra categoría se ve en los filtros y se puede quitar', async ({
+  page,
+  request,
+}, testInfo) => {
+  const palabra = palabraPropia();
+  const categorias = (await (await request.get('/api/catalogos/categorias')).json()) as Array<{
+    idCategoriaServicio: number;
+    nombre: string;
+    subcategorias: Array<{ idSubcategoriaServicio: number; nombre: string }>;
+  }>;
+  const [principal, secundaria] = categorias;
+  const subcategoria = principal?.subcategorias[0];
+  if (!principal || !secundaria || !subcategoria) throw new Error('Falta el catálogo');
+  const prestador = await crearPrestadorApi('secundaria');
+  await publicar(prestador, [
+    { nombre: `Con dos ${palabra}`, idCategoriaSecundaria: secundaria.idCategoriaServicio },
+    { nombre: `Con una ${palabra}` },
+  ]);
+
+  await page.goto(
+    `/explorar?texto=${palabra}&idCategoria=${secundaria.idCategoriaServicio}` +
+      `&idSubcategoria=${subcategoria.idSubcategoriaServicio}`
+  );
+  await expect(tarjetas(page)).toHaveText([`Con dos ${palabra}`]);
+  const selector = page.getByLabel('Subcategoría');
+  await expect(selector.locator('option:checked')).toHaveText(
+    `${subcategoria.nombre} (${principal.nombre})`
+  );
+  await revisarEnCadaAncho(page, 'subcategoria-de-otra', testInfo);
+
+  await selector.selectOption('');
+  await expect(page).not.toHaveURL(/idSubcategoria/);
+  await expect(tarjetas(page)).toHaveText([`Con dos ${palabra}`]);
+});
+
+test('al volver no se ve nada retirado, ni mientras carga ni si falla, y la lista sigue en su lugar', async ({
+  page,
+}, testInfo) => {
+  const palabra = palabraPropia();
+  const prestador = await crearPrestadorApi('regreso');
+  const nombres = Array.from({ length: 12 }, (_, i) => `Regreso ${palabra} ${i + 1}`);
+  await publicar(prestador, [
+    ...nombres.map((nombre): Publicado => ({ nombre, etiquetas: [['Bodas', 'bodas']] })),
+    { nombre: `Maquillaje ${palabra}`, etiquetas: [['Maquillaje social', 'maquillaje social']] },
+  ]);
+  const consulta = '**/api/servicios/busqueda*';
+  const relacionadas = page.getByRole('navigation', { name: 'Etiquetas relacionadas' });
+  const elegida = page.getByRole('heading', { name: nombres[2], exact: true });
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/explorar?texto=${palabra}&etiqueta=Bodas&orden=RECIENTES`);
+  const direccion = page.url();
+  await expect(tarjetas(page)).toHaveCount(12);
+  await expect(relacionadas).toBeVisible();
+
+  // Volver con la respuesta demorada.
+  await elegida.scrollIntoViewIfNeeded();
+  const lugar = await page.evaluate(() => window.scrollY);
+  expect(lugar).toBeGreaterThan(1000);
+  await elegida.click();
+  await expect(page).toHaveURL(/\/explorar\/servicios\/\d+/);
+  let responder = () => {};
+  const espera = new Promise<void>((resolver) => (responder = resolver));
+  await page.route(consulta, async (ruta) => {
+    await espera;
+    await ruta.continue();
+  });
+  await page.goBack();
+  await expect(page.getByText('Buscando servicios…')).toBeInViewport();
+  await expect(tarjetas(page)).toHaveCount(0);
+  await expect(relacionadas).toHaveCount(0);
+  responder();
+  await expect(tarjetas(page)).toHaveCount(12);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(lugar, -1);
+  await page.unroute(consulta);
+
+  // Volver con un 503, cuando el servicio y la etiqueta sugerida ya no son públicos.
+  await elegida.click();
+  await expect(page).toHaveURL(/\/explorar\/servicios\/\d+/);
+  await ejecutarSql(
+    `UPDATE servicio_publicado SET estado = 'INACTIVO'
+     WHERE nombre IN ('${nombres[2]}', 'Maquillaje ${palabra}');`
+  );
+  await page.route(consulta, (ruta) =>
+    ruta.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify({ codigo: 'NO_DISPONIBLE', mensaje: 'Probá de nuevo en un momento.' }),
+    })
+  );
+  await page.goBack();
+  await expect(page.getByRole('alert')).toBeInViewport();
+  await expect(tarjetas(page)).toHaveCount(0);
+  await expect(relacionadas).toHaveCount(0);
+  await expect(page).toHaveURL(direccion);
+  await revisarEnCadaAncho(page, 'regreso-con-error', testInfo, false);
+
+  await page.unroute(consulta);
+  await page.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(tarjetas(page)).toHaveCount(11);
+  await expect(elegida).toHaveCount(0);
+  await expect(relacionadas).toHaveCount(0);
+  await expect(page).toHaveURL(direccion);
 });
 
 test('recorre las páginas sin repetir ni perder servicios y vuelve al inicio al filtrar', async ({
