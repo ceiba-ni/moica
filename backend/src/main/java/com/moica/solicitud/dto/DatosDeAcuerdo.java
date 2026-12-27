@@ -8,12 +8,20 @@ import com.moica.solicitud.entity.CondicionesDeServicio;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
-/** Un acuerdo aceptado, completo: no hace falta la oferta ni el anuncio para reconstruirlo. */
+/**
+ * Un acuerdo aceptado, completo: no hace falta la oferta ni el anuncio para reconstruirlo.
+ *
+ * @param nombreCliente cómo se llamaba la cuenta al aceptar; nulo si no se registró
+ * @param nombrePrestador el nombre público de ese momento; nulo si no se registró
+ * @param motivo por qué cambió el acuerdo anterior; nulo en el primero
+ */
 public record DatosDeAcuerdo(
     Long idAcuerdoServicio,
     int numero,
     Long idCliente,
+    String nombreCliente,
     Long idPrestador,
+    String nombrePrestador,
     Long idAutor,
     Long idAceptante,
     int revisionAceptada,
@@ -26,6 +34,7 @@ public record DatosDeAcuerdo(
     @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal total,
     String alcance,
     OffsetDateTime fechaServicio,
+    String motivo,
     OffsetDateTime fechaPropuesta,
     OffsetDateTime fechaAceptacion) {
 
@@ -34,8 +43,10 @@ public record DatosDeAcuerdo(
     return new DatosDeAcuerdo(
         acuerdo.getIdAcuerdoServicio(),
         acuerdo.getNumero(),
-        acuerdo.getIdCliente(),
-        acuerdo.getIdPrestador(),
+        acuerdo.getPartes().idCliente(),
+        acuerdo.getPartes().nombreCliente(),
+        acuerdo.getPartes().idPrestador(),
+        acuerdo.getPartes().nombrePrestador(),
         acuerdo.getIdAutor(),
         acuerdo.getIdAceptante(),
         acuerdo.getRevisionAceptada(),
@@ -48,6 +59,7 @@ public record DatosDeAcuerdo(
         condiciones.total(),
         condiciones.alcance(),
         condiciones.fechaServicio(),
+        acuerdo.getMotivo(),
         acuerdo.getFechaPropuesta(),
         acuerdo.getFechaAceptacion());
   }

@@ -22,18 +22,18 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Aplica {@code V24}, {@code V44}, {@code V45} y {@code V46} fuera de orden sobre una base
- * desechable con solicitudes en todos los estados, mensajes, un reporte, contactos y guardados.
+ * Aplica {@code V24} y de {@code V44} a {@code V47} fuera de orden sobre una base desechable con
+ * solicitudes en todos los estados, mensajes, un reporte, contactos y guardados.
  *
- * <p>Solo se apartan esas cuatro: cualquier otra migración presente, venga de donde venga, queda
- * aplicada antes. Lo histórico no recibe precio visto, oferta, autorización ni acuerdo.
+ * <p>Solo se apartan esas: cualquier otra migración presente, venga de donde venga, queda aplicada
+ * antes. Lo histórico no recibe precio visto, oferta, autorización ni acuerdo.
  *
  * <p>La actualización la hace la propia aplicación al arrancar sobre esa base, y después se le
  * pregunta por HTTP: lo que cada persona podía leer o hacer antes sigue siendo lo mismo.
  */
 class ActualizacionDeNegociacionIT {
 
-  private static final List<String> PROPIAS = List.of("V24__", "V44__", "V45__", "V46__");
+  private static final List<String> PROPIAS = List.of("V24__", "V44__", "V45__", "V46__", "V47__");
   private static final String CLAVE = "Moica2026$segura";
 
   @Test
@@ -170,8 +170,8 @@ class ActualizacionDeNegociacionIT {
     try (var aplicacion = arrancarSobre(datos)) {
       assertThat(
               jdbc.queryForObject(
-                  "SELECT count(*) FROM flyway_schema_history WHERE version IN ('24', '44', '45', '46')"
-                      + " AND success",
+                  "SELECT count(*) FROM flyway_schema_history WHERE version IN"
+                      + " ('24', '44', '45', '46', '47') AND success",
                   Integer.class))
           .isEqualTo(PROPIAS.size());
       assertThat(instantanea(jdbc)).isEqualTo(antes);

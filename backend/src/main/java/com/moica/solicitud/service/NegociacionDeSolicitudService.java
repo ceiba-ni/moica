@@ -15,6 +15,7 @@ import com.moica.solicitud.entity.EstadoOferta;
 import com.moica.solicitud.entity.EstadoPeticionContacto;
 import com.moica.solicitud.entity.EstadoSolicitud;
 import com.moica.solicitud.entity.OfertaSolicitud;
+import com.moica.solicitud.entity.PartesDelAcuerdo;
 import com.moica.solicitud.entity.PeticionContacto;
 import com.moica.solicitud.entity.SolicitudServicio;
 import com.moica.solicitud.repository.AcuerdoServicioRepository;
@@ -199,8 +200,7 @@ public class NegociacionDeSolicitudService {
     acuerdos.save(
         AcuerdoServicio.primero(
             oferta,
-            solicitud.getIdCliente(),
-            idPrestador,
+            partesDe(solicitud.getIdCliente(), idPrestador),
             sujeto.idUsuario(),
             nombreServicio,
             instante));
@@ -283,6 +283,15 @@ public class NegociacionDeSolicitudService {
       throw conflicto("PETICION_YA_RESPONDIDA", "Ya habías respondido esa petición.");
     }
     return solicitudes.detalleDe(solicitud, sujeto.idUsuario());
+  }
+
+  /** Las dos personas con el nombre que tienen ahora, que es el que conserva el acuerdo. */
+  private PartesDelAcuerdo partesDe(Long idCliente, Long idPrestador) {
+    return new PartesDelAcuerdo(
+        idCliente,
+        usuarios.obtener(idCliente).nombreCompleto(),
+        idPrestador,
+        perfiles.resumirPerfil(idPrestador).orElseThrow().nombrePublico());
   }
 
   /** Con la precisión que guarda PostgreSQL: la respuesta repetida es idéntica a la primera. */
