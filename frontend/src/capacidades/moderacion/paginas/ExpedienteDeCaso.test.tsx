@@ -468,4 +468,69 @@ describe('expediente de un caso de moderación', () => {
     expect(screen.getByRole('button', { name: 'Cerrar el caso' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  describe('de un comentario publicado', () => {
+    const RUTA_RETIRO = 'POST /api/admin/casos/5/comentario/retiro';
+
+    function expedienteDeComentario(idCasoRetiro: number | null, cerrado = true) {
+      return expedienteDeCasoDeEjemplo({
+        caso: casoAdministrativoDeEjemplo({
+          idReportado: 2,
+          nombreReportado: 'Ana Cliente',
+          sobreComentario: true,
+          estadoActual: cerrado ? 'CERRADO' : 'EN_REVISION',
+          resultadoActual: cerrado ? 'PROCEDENTE' : null,
+        }),
+        solicitud: null,
+        imagenesDelServicio: [],
+        puedeResolver: true,
+        comentario: {
+          idCalificacionUsuario: 31,
+          nombrePrestador: 'Taller La Esperanza',
+          puntuacion: 1,
+          comentario: 'Texto con insultos.',
+          visibilidad: 'PUBLICO_ANONIMO',
+          idCasoRetiro,
+        },
+      });
+    }
+
+    it('enseña el comentario sin abrir la solicitud ni los mensajes privados', async () => {
+      api.responder(RUTA_EXPEDIENTE, { estado: 200, cuerpo: expedienteDeComentario(null, false) });
+
+      montar();
+
+      expect(await screen.findByText('Texto con insultos.')).toBeVisible();
+      expect(screen.getByText(/No le digas a nadie quién lo escribió/)).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Ver los mensajes' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Reparación de fugas')).not.toBeInTheDocument();
+      // Sin resolver el caso no se retira nada.
+      expect(
+        screen.queryByRole('button', { name: 'Retirar el comentario' })
+      ).not.toBeInTheDocument();
+    });
+
+    it('retira con motivo y después ofrece volver a mostrarlo', async () => {
+      const persona = userEvent.setup();
+      api.responder(RUTA_EXPEDIENTE, { estado: 200, cuerpo: expedienteDeComentario(null) });
+      api.responder(RUTA_RETIRO, { estado: 204 });
+
+      montar();
+
+      const retirar = await screen.findByRole('button', { name: 'Retirar el comentario' });
+      expect(retirar).toBeDisabled();
+      await persona.type(
+        screen.getByLabelText('Motivo para retirar el comentario'),
+        'Contiene insultos.'
+      );
+      api.responder(RUTA_EXPEDIENTE, { estado: 200, cuerpo: expedienteDeComentario(5) });
+      await persona.click(retirar);
+
+      expect(
+        await screen.findByRole('button', { name: 'Volver a mostrar el comentario' })
+      ).toBeDisabled();
+      expect(screen.getByText('Este caso lo retiró del perfil público.')).toBeVisible();
+      expect(api.ultima(RUTA_RETIRO)?.cuerpo).toEqual({ motivo: 'Contiene insultos.' });
+    });
+  });
 });

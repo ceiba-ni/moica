@@ -119,6 +119,15 @@ export function revocarMedida(idCaso: number, motivo: string): Promise<Expedient
   return enviarJson('POST', `${RUTA_CASOS}/${idCaso}/medida/revocacion`, { motivo });
 }
 
+/** Retira el comentario reportado del perfil público, o levanta el retiro de este mismo caso. */
+export function decidirSobreComentario(
+  idCaso: number,
+  accion: 'retiro' | 'restauracion',
+  motivo: string
+): Promise<ExpedienteDeCaso> {
+  return enviarJson('POST', `${RUTA_CASOS}/${idCaso}/comentario/${accion}`, { motivo });
+}
+
 /** Registra en el expediente una apelación recibida por el canal externo de soporte. */
 export function registrarApelacion(idCaso: number, relato: string): Promise<ExpedienteDeCaso> {
   return enviarJson('POST', `${RUTA_CASOS}/${idCaso}/apelacion`, { relato });

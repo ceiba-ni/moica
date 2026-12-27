@@ -4,9 +4,10 @@ import { ErrorDeApi } from '../../../comun/api';
 import { IconoChevronIzquierda } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
 import secciones from '../../../comun/estilos/secciones.module.css';
-import { CondicionesDeOferta } from '../../solicitud';
+import { CondicionesDeOferta, type DatosDeSolicitudServicio } from '../../solicitud';
 import AccionesDelCaso from '../componentes/AccionesDelCaso';
 import ApelacionDelCaso from '../componentes/ApelacionDelCaso';
+import ComentarioDelCaso from '../componentes/ComentarioDelCaso';
 import EvidenciasDelCaso from '../componentes/EvidenciasDelCaso';
 import HistorialDelCaso from '../componentes/HistorialDelCaso';
 import MedidaDelCaso from '../componentes/MedidaDelCaso';
@@ -122,9 +123,22 @@ function Expediente({ idCaso }: { idCaso: number }) {
             <MedidaDelCaso expediente={expediente.data} />
             <ApelacionDelCaso expediente={expediente.data} />
 
-            <SolicitudDelCaso expediente={expediente.data} />
-            <EvidenciasDelCaso imagenes={expediente.data.imagenesDelServicio} />
-            <MensajesDelCaso idCaso={idCaso} />
+            {expediente.data.comentario ? (
+              <ComentarioDelCaso
+                expediente={expediente.data}
+                comentario={expediente.data.comentario}
+              />
+            ) : null}
+            {expediente.data.solicitud !== null && (
+              <>
+                <SolicitudDelCaso
+                  solicitud={expediente.data.solicitud}
+                  etiquetas={expediente.data.etiquetasDelServicio}
+                />
+                <EvidenciasDelCaso imagenes={expediente.data.imagenesDelServicio} />
+                <MensajesDelCaso idCaso={idCaso} />
+              </>
+            )}
             <HistorialDelCaso versiones={expediente.data.historial} />
           </>
         )}
@@ -135,11 +149,12 @@ function Expediente({ idCaso }: { idCaso: number }) {
 
 /** La solicitud reportada, con lo que la pantalla del participante también muestra. */
 function SolicitudDelCaso({
-  expediente,
+  solicitud,
+  etiquetas,
 }: {
-  expediente: NonNullable<ReturnType<typeof useExpedienteDeCaso>['data']>;
+  solicitud: DatosDeSolicitudServicio;
+  etiquetas: string[] | undefined;
 }) {
-  const { solicitud } = expediente;
   const condiciones = solicitud.acuerdo ?? solicitud.oferta;
 
   return (
@@ -154,9 +169,7 @@ function SolicitudDelCaso({
         </div>
         <div>
           <dt className={propios.etiqueta}>Etiquetas vigentes del servicio</dt>
-          <dd className={propios.valor}>
-            {expediente.etiquetasDelServicio?.join(', ') || 'Sin etiquetas'}
-          </dd>
+          <dd className={propios.valor}>{etiquetas?.join(', ') || 'Sin etiquetas'}</dd>
         </div>
         <div>
           <dt className={propios.etiqueta}>Cliente</dt>

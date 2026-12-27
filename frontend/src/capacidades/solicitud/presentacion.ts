@@ -7,6 +7,7 @@ import type {
   EstadoSolicitud,
   ResumenDeSolicitudServicio,
   RolCalificado,
+  VisibilidadComentario,
 } from './tipos';
 
 /** Enviar, ofertar, contratar, rechazar y completar exigen cuenta activa. Cancelar no. */
@@ -265,3 +266,10 @@ export function horaDeMensaje(valor: string): string {
   }
   return new Intl.DateTimeFormat('es-NI', { timeStyle: 'short' }).format(fecha);
 }
+
+/** Cómo se llama cada opción, igual al elegirla que al recordarla después. */
+export const NOMBRE_DE_PRIVACIDAD: Record<VisibilidadComentario, string> = {
+  PUBLICO_CON_NOMBRE: 'Público con mi nombre',
+  PUBLICO_ANONIMO: 'Público y anónimo',
+  PRIVADO: 'Privado',
+};

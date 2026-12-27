@@ -156,7 +156,14 @@ export interface DatosDeCalificacion {
   puntuacion: number;
   comentario: string | null;
   fechaCreacion: string;
+  visibilidad: VisibilidadComentario;
+  /** Se devuelve al cambiar la privacidad, para no publicar desde una pantalla vieja. */
+  revisionVisibilidad: number;
+  retiradoPorModeracion: boolean;
 }
+
+/** Quién puede leer el comentario, según lo eligió su autor. */
+export type VisibilidadComentario = 'PRIVADO' | 'PUBLICO_ANONIMO' | 'PUBLICO_CON_NOMBRE';
 
 /**
  * Qué puede hacer la sesión con la calificación de una solicitud.
@@ -179,6 +186,8 @@ export interface EstadoDeCalificacion {
 export interface CalificacionAEmitir {
   puntuacion: number;
   comentario: string | null;
+  /** Solo viaja si hay un comentario sobre un prestador; sin ella, el backend lo guarda privado. */
+  visibilidad?: VisibilidadComentario;
 }
 
 /** Etapa vigente de la revisión de un caso de moderación. */

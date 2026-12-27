@@ -1,12 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 
 import {
   buscarServiciosPublicos,
   listarCategoriasPublicas,
+  listarComentarios,
   listarDepartamentosPublicos,
   obtenerPrestadorPublico,
   obtenerServicioPublico,
+  reportarComentario,
 } from '../api';
+import type { ReporteAPresentar } from '../../solicitud';
 import type { FiltrosDeBusqueda } from '../tipos';
 
 export const CLAVE_DE_BUSQUEDA = ['busqueda', 'servicios'] as const;
@@ -44,6 +47,23 @@ export function usePrestadorPublico(idPrestador: number | undefined) {
     queryFn: () => obtenerPrestadorPublico(idPrestador as number),
     enabled: idPrestador !== undefined,
     retry: false,
+  });
+}
+
+/** Los comentarios publicados, de diez en diez. Son los mismos con cualquier sesión. */
+export function useComentarios(idPrestador: number) {
+  return useInfiniteQuery({
+    queryKey: ['busqueda', 'comentarios', idPrestador],
+    queryFn: ({ pageParam }) => listarComentarios(idPrestador, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (ultima, todas) => (ultima.hayMas ? todas.length : undefined),
+    retry: false,
+  });
+}
+
+export function useReporteDeComentario(referencia: string) {
+  return useMutation({
+    mutationFn: (reporte: ReporteAPresentar) => reportarComentario(referencia, reporte),
   });
 }
 

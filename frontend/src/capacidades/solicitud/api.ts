@@ -13,6 +13,7 @@ import type {
   OfertaAProponer,
   ReporteAPresentar,
   ResumenDeSolicitudServicio,
+  VisibilidadComentario,
 } from './tipos';
 
 const RUTA = '/api/solicitudes';
@@ -124,6 +125,14 @@ export function enviarCalificacion(
   calificacion: CalificacionAEmitir
 ): Promise<DatosDeCalificacion> {
   return enviarJson('POST', `${RUTA}/${idSolicitud}/calificacion`, calificacion);
+}
+
+/** Cambia quién puede leer el comentario propio. `revision` es la que la pantalla estaba viendo. */
+export function cambiarPrivacidad(
+  idSolicitud: number,
+  cambio: { visibilidad: VisibilidadComentario; revision: number }
+): Promise<DatosDeCalificacion> {
+  return enviarJson('PUT', `${RUTA}/${idSolicitud}/calificacion/visibilidad`, cambio);
 }
 
 /** A quién puede reportar la sesión, si la solicitud lo admite y qué caso abrió, si abrió uno. */

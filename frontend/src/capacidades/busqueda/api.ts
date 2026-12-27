@@ -1,9 +1,11 @@
-import { obtenerJson } from '../../comun/api';
+import { enviarJson, obtenerJson } from '../../comun/api';
+import type { ReporteAPresentar } from '../solicitud';
 import type {
   CategoriaPublica,
   DepartamentoPublico,
   DetallePublicoDeServicio,
   FiltrosDeBusqueda,
+  PaginaDeComentarios,
   PerfilPublico,
   ResumenPublicoDeServicio,
 } from './tipos';
@@ -46,6 +48,22 @@ export async function obtenerServicioPublico(
 
 export async function obtenerPrestadorPublico(idPrestador: number): Promise<PerfilPublico> {
   return obtenerJson<PerfilPublico>(`/api/prestadores/${idPrestador}`);
+}
+
+export async function listarComentarios(
+  idPrestador: number,
+  pagina: number
+): Promise<PaginaDeComentarios> {
+  return obtenerJson<PaginaDeComentarios>(
+    `/api/prestadores/${idPrestador}/comentarios?pagina=${pagina}`
+  );
+}
+
+export async function reportarComentario(
+  referencia: string,
+  reporte: ReporteAPresentar
+): Promise<void> {
+  await enviarJson('POST', `/api/comentarios/${referencia}/reporte`, reporte);
 }
 
 export async function listarDepartamentosPublicos(): Promise<DepartamentoPublico[]> {

@@ -1,9 +1,10 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from '../../../App';
 import {
+  comentarioPublicoDeEjemplo,
   contactoReveladoDeEjemplo,
   cuerpoDeError,
   detallePublicoDeServicioDeEjemplo,
@@ -12,11 +13,14 @@ import {
   reputacionDeEjemplo,
   reputacionVaciaDeEjemplo,
   servicioPublicoDeEjemplo,
+  sesionDeEjemplo,
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
 import { renderizarConProveedores } from '../../../pruebas/utilidades';
 
 const RUTA_PERFIL = 'GET /api/prestadores/1';
+const RUTA_COMENTARIOS = 'GET /api/prestadores/1/comentarios?pagina=0';
+const RUTA_REPORTE = 'POST /api/comentarios/3f0c2f0e-8a52-4a52-9d6b-0d1f6d1c9a11/reporte';
 
 /** El perfil público tal como lo devuelve `GET /api/prestadores/{id}`. */
 function perfilPublicoDeEjemplo(
@@ -267,5 +271,112 @@ describe('Perfil público del prestador', () => {
     await persona.click(await screen.findByRole('button', { name: 'Contactar' }));
 
     expect(await screen.findByRole('heading', { name: 'Reparación de fugas' })).toBeVisible();
+  });
+
+  it('muestra los comentarios publicados, con nombre solo si su autor lo eligió', async () => {
+    const persona = userEvent.setup();
+    api.responder(RUTA_PERFIL, { estado: 200, cuerpo: perfilPublicoDeEjemplo() });
+    api.responder(RUTA_COMENTARIOS, {
+      estado: 200,
+      cuerpo: { comentarios: [comentarioPublicoDeEjemplo()], hayMas: true },
+    });
+    api.responder('GET /api/prestadores/1/comentarios?pagina=1', {
+      estado: 200,
+      cuerpo: {
+        comentarios: [
+          comentarioPublicoDeEjemplo({
+            referencia: '9b1c7a3e-5a57-4d3f-8a55-1f0b8f1e2c22',
+            comentario: 'Volvería a llamarlo.',
+            nombreAutor: 'Ana Cliente',
+          }),
+        ],
+        hayMas: false,
+      },
+    });
+
+    renderizarConProveedores(<App />, '/explorar/prestadores/1');
+
+    expect(await screen.findByText('Puntual y ordenado.')).toBeVisible();
+    expect(screen.getByText('Cliente anónimo')).toBeVisible();
+    expect(screen.getByText('agosto de 2026')).toBeVisible();
+    // Quien visita sin sesión lee, pero para reportar tiene que entrar.
+    expect(screen.queryByRole('button', { name: /Reportar/ })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', {
+        name: 'Iniciá sesión para reportar el comentario de Cliente anónimo',
+      })
+    ).toBeVisible();
+
+    await persona.click(screen.getByRole('button', { name: 'Ver más comentarios' }));
+
+    expect(await screen.findByText('Volvería a llamarlo.')).toBeVisible();
+    expect(screen.getByText('Ana Cliente')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Ver más comentarios' })).not.toBeInTheDocument();
+  });
+
+  it('reporta un comentario y explica que sigue publicado hasta que lo revisen', async () => {
+    const persona = userEvent.setup();
+    document.cookie = 'XSRF-TOKEN=token-de-prueba';
+    api.responder('GET /api/auth/sesion', { estado: 200, cuerpo: sesionDeEjemplo() });
+    api.responder(RUTA_PERFIL, { estado: 200, cuerpo: perfilPublicoDeEjemplo() });
+    api.responder(RUTA_COMENTARIOS, {
+      estado: 200,
+      cuerpo: { comentarios: [comentarioPublicoDeEjemplo()], hayMas: false },
+    });
+    api.responder(RUTA_REPORTE, {
+      estado: 409,
+      cuerpo: cuerpoDeError(409, 'REPORTE_DUPLICADO', 'Ya reportaste este comentario.'),
+    });
+
+    renderizarConProveedores(<App />, '/explorar/prestadores/1');
+
+    const abrir = await screen.findByRole('button', {
+      name: 'Reportar el comentario de Cliente anónimo',
+    });
+    expect(abrir).toHaveAttribute('aria-expanded', 'false');
+    await persona.click(abrir);
+    expect(abrir).toHaveAttribute('aria-expanded', 'true');
+    await persona.type(screen.getByRole('textbox', { name: 'Motivo' }), 'Insultos');
+    await persona.type(screen.getByRole('textbox', { name: 'Descripción' }), 'Usa insultos.');
+    await persona.click(screen.getByRole('button', { name: 'Enviar reporte' }));
+
+    expect(await screen.findByText('Ya reportaste este comentario.')).toHaveAttribute(
+      'role',
+      'alert'
+    );
+    expect(screen.getByRole('textbox', { name: 'Descripción' })).toHaveValue('Usa insultos.');
+
+    api.responder(RUTA_REPORTE, {
+      estado: 201,
+      cuerpo: { idCasoModeracion: 7, fechaApertura: '2026-09-01T10:00:00-06:00' },
+    });
+    await persona.click(screen.getByRole('button', { name: 'Enviar reporte' }));
+
+    expect(await screen.findByText(/Recibimos tu reporte/)).toHaveTextContent('sigue publicado');
+    expect(api.ultima(RUTA_REPORTE)?.cuerpo).toEqual({
+      motivo: 'Insultos',
+      descripcion: 'Usa insultos.',
+    });
+  });
+
+  it('sin comentarios publicados lo dice, y un fallo se puede reintentar', async () => {
+    const persona = userEvent.setup();
+    api.responder(RUTA_PERFIL, { estado: 200, cuerpo: perfilPublicoDeEjemplo() });
+    api.responder(RUTA_COMENTARIOS, {
+      estado: 500,
+      cuerpo: cuerpoDeError(500, 'ERROR_INTERNO', 'Algo falló en Moica.'),
+    });
+
+    renderizarConProveedores(<App />, '/explorar/prestadores/1');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No pudimos cargar los comentarios.'
+    );
+    api.responder(RUTA_COMENTARIOS, { estado: 200, cuerpo: { comentarios: [], hayMas: false } });
+    await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    await waitFor(() =>
+      expect(screen.getByText(/Todavía no hay comentarios publicados/)).toBeVisible()
+    );
   });
 });

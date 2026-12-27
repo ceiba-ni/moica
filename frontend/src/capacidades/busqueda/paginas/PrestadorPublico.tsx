@@ -25,6 +25,7 @@ import { RUTA_INICIO_SESION, RUTA_SEGURIDAD, useSesionActual } from '../../auth'
 import { BotonDeGuardar } from '../../guardados';
 import { RUTA_PRESTADOR } from '../../prestador';
 import { RUTA_MENSAJES } from '../../solicitud';
+import ComentariosPublicados from '../componentes/ComentariosPublicados';
 import InsigniaResponsable from '../componentes/InsigniaResponsable';
 import { usePrestadorPublico } from '../hooks/useBusquedaPublica';
 import {
@@ -120,7 +121,10 @@ function PerfilCargado({ perfil }: { perfil: PerfilPublico }) {
           </div>
           <ContactosPublicos contactos={perfil.contactos} />
           <div className={estilos.bloqueResenas}>
-            <ResenasDeClientes reputacion={perfil.reputacionPrestador} />
+            <ResenasDeClientes
+              idPrestador={prestador.idPrestador}
+              reputacion={perfil.reputacionPrestador}
+            />
           </div>
         </div>
       </div>
@@ -366,11 +370,6 @@ function ServiciosOfrecidos({ servicios }: { servicios: ResumenPublicoDeServicio
   );
 }
 
-/**
- * Reseñas del prestador: el contrato público solo expone el agregado (promedio y
- * cantidad), nunca comentarios ni identidades. Sin calificaciones dice que
- * todavía no hay ninguna, en lugar de inventar opiniones.
- */
 /** Texto, nunca enlaces: Moica no revisó a dónde llevan. */
 function ContactosPublicos({ contactos }: { contactos: PerfilPublico['contactos'] }) {
   if (contactos === null || contactos.length === 0) {
@@ -396,7 +395,18 @@ function ContactosPublicos({ contactos }: { contactos: PerfilPublico['contactos'
   );
 }
 
-function ResenasDeClientes({ reputacion }: { reputacion: ReputacionPorRol }) {
+/**
+ * Reseñas del prestador: el promedio cuenta todas las calificaciones y debajo van solo los
+ * comentarios que sus autores publicaron. Sin calificaciones dice que todavía no hay ninguna, en
+ * lugar de inventar opiniones.
+ */
+function ResenasDeClientes({
+  idPrestador,
+  reputacion,
+}: {
+  idPrestador: number;
+  reputacion: ReputacionPorRol;
+}) {
   return (
     <section className={estilos.tarjetaLateral} aria-labelledby="titulo-resenas-publico">
       <h2 className={estilos.tituloDeSeccion} id="titulo-resenas-publico">
@@ -405,10 +415,13 @@ function ResenasDeClientes({ reputacion }: { reputacion: ReputacionPorRol }) {
       {reputacion.cantidad === 0 ? (
         <p className={estilos.vacio}>Todavía no recibió calificaciones.</p>
       ) : (
-        <EstrellasCalificacion
-          calificacion={reputacion.promedio}
-          totalCalificaciones={reputacion.cantidad}
-        />
+        <>
+          <EstrellasCalificacion
+            calificacion={reputacion.promedio}
+            totalCalificaciones={reputacion.cantidad}
+          />
+          <ComentariosPublicados idPrestador={idPrestador} />
+        </>
       )}
     </section>
   );

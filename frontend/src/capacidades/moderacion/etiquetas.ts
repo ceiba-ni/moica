@@ -1,3 +1,4 @@
+import type { VisibilidadComentario } from '../solicitud';
 import type {
   EstadoDeCaso,
   EstadoDeCuenta,
@@ -51,7 +52,19 @@ const EVENTOS: Record<TipoDeEvento, string> = {
   APELACION_ACEPTADA: 'Apelación aceptada',
   APELACION_RECHAZADA: 'Apelación rechazada',
   CASO_REABIERTO: 'Caso reabierto',
+  COMENTARIO_RETIRADO: 'Comentario retirado',
+  COMENTARIO_RESTAURADO: 'Comentario vuelto a mostrar',
 };
+
+const VISIBILIDADES: Record<VisibilidadComentario, string> = {
+  PRIVADO: 'Privado',
+  PUBLICO_ANONIMO: 'Público y anónimo',
+  PUBLICO_CON_NOMBRE: 'Público con su nombre',
+};
+
+export function nombreDeVisibilidad(visibilidad: VisibilidadComentario): string {
+  return VISIBILIDADES[visibilidad];
+}
 
 export function nombreDelEstado(estado: EstadoDeCaso): string {
   return ESTADOS[estado];

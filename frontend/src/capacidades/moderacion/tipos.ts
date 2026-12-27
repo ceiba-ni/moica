@@ -9,7 +9,11 @@
  * toma de su superficie pública y no se redeclara.
  */
 
-import type { DatosDeSolicitudServicio, MensajeSolicitud } from '../solicitud';
+import type {
+  DatosDeSolicitudServicio,
+  MensajeSolicitud,
+  VisibilidadComentario,
+} from '../solicitud';
 
 /** Coincide con el dominio `EstadoCasoModeracion` del diccionario. */
 export type EstadoDeCaso = 'ABIERTO' | 'EN_REVISION' | 'CERRADO' | 'REABIERTO';
@@ -33,7 +37,9 @@ export type TipoDeEvento =
   | 'APELACION_PRESENTADA'
   | 'APELACION_ACEPTADA'
   | 'APELACION_RECHAZADA'
-  | 'CASO_REABIERTO';
+  | 'CASO_REABIERTO'
+  | 'COMENTARIO_RETIRADO'
+  | 'COMENTARIO_RESTAURADO';
 
 /** Coincide con el dominio `EstadoCuenta` del diccionario. */
 export type EstadoDeCuenta =
@@ -47,6 +53,8 @@ export interface ResumenDeCaso {
   nombreReportante: string;
   idReportado: number;
   nombreReportado: string;
+  /** Si nació del reporte de un comentario publicado y no del de una solicitud. */
+  sobreComentario?: boolean;
   motivo: string;
   estadoActual: EstadoDeCaso;
   resultadoActual: ResultadoDeCaso | null;
@@ -134,12 +142,26 @@ export interface MedidaVigenteDeCuenta {
 /** En qué punto va la apelación del caso, deducida de su historial. */
 export type EstadoDeApelacion = 'SIN_APELACION' | 'PENDIENTE' | 'ACEPTADA' | 'RECHAZADA';
 
+/** Un comentario publicado tal como lo ve quien modera. Quién lo escribió va en el caso. */
+export interface ComentarioReportado {
+  idCalificacionUsuario: number;
+  nombrePrestador: string;
+  puntuacion: number;
+  comentario: string;
+  visibilidad: VisibilidadComentario;
+  /** El caso que lo retiró del perfil público; `null` si ninguno. */
+  idCasoRetiro: number | null;
+}
+
 /** El expediente completo. Los mensajes no viajan aquí: tienen su propia consulta. */
 export interface ExpedienteDeCaso {
   caso: ResumenDeCaso;
   descripcion: string;
   resolucionActual: string | null;
-  solicitud: DatosDeSolicitudServicio;
+  /** `null` en un caso sobre un comentario publicado. */
+  solicitud: DatosDeSolicitudServicio | null;
+  /** Solo en un caso sobre un comentario publicado. */
+  comentario?: ComentarioReportado | null;
   imagenesDelServicio: ImagenDeServicio[];
   /** Las que el servicio muestra ahora, no una copia del momento del reporte. */
   etiquetasDelServicio?: string[];

@@ -101,7 +101,8 @@ export default function BandejaDeCasos() {
                           {caso.motivo}
                         </Link>
                         <span className={propios.detalleDeLaFila}>
-                          {caso.nombreReportante} reportó a {caso.nombreReportado} · Abierto el{' '}
+                          {caso.nombreReportante} reportó a {caso.nombreReportado}
+                          {caso.sobreComentario ? ' por un comentario publicado' : ''} · Abierto el{' '}
                           {fechaLegible(caso.fechaApertura)}
                         </span>
                       </th>

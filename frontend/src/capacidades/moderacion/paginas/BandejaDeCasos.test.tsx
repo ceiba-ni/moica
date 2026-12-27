@@ -49,15 +49,25 @@ describe('bandeja de casos de moderación', () => {
   it('pide lo que espera decisión y muestra quién reportó a quién', async () => {
     api.responder(RUTA_PENDIENTES, {
       estado: 200,
-      cuerpo: [casoAdministrativoDeEjemplo()],
+      cuerpo: [
+        casoAdministrativoDeEjemplo(),
+        casoAdministrativoDeEjemplo({
+          idCasoModeracion: 6,
+          motivo: 'Insultos',
+          sobreComentario: true,
+        }),
+      ],
     });
 
     renderizarConProveedores(<BandejaDeCasos />);
 
     expect(await screen.findByText('Trato irrespetuoso')).toBeInTheDocument();
-    expect(screen.getByText(/Ana Cliente reportó a Taller La Esperanza/)).toBeInTheDocument();
-    expect(screen.getByText('Abierto')).toBeInTheDocument();
-    expect(screen.getByText('Sin asignar')).toBeInTheDocument();
+    expect(screen.getByText(/Ana Cliente reportó a Taller La Esperanza · /)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Ana Cliente reportó a Taller La Esperanza por un comentario publicado/)
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Abierto')).toHaveLength(2);
+    expect(screen.getAllByText('Sin asignar')).toHaveLength(2);
   });
 
   it('el enlace del caso lleva a su expediente', async () => {

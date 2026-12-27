@@ -6,6 +6,7 @@ import {
   cambiarHabilitacionDeMedida,
   cerrarCaso,
   crearMedida,
+  decidirSobreComentario,
   editarMedida,
   iniciarRevisionDelCaso,
   listarAdministradores,
@@ -102,6 +103,18 @@ export function useCierreDeCaso(idCaso: number) {
     mutationFn: ({ resultado, resolucion }: { resultado: ResultadoDeCaso; resolucion: string }) =>
       cerrarCaso(idCaso, resultado, resolucion),
     onSettled: refrescar,
+  });
+}
+
+/** El perfil público también cambia: la caché de búsqueda deja de valer. */
+export function useDecisionSobreComentario(idCaso: number) {
+  const cliente = useQueryClient();
+  const refrescar = useRefrescoDelCaso();
+  return useMutation({
+    mutationFn: ({ accion, motivo }: { accion: 'retiro' | 'restauracion'; motivo: string }) =>
+      decidirSobreComentario(idCaso, accion, motivo),
+    onSettled: () =>
+      Promise.all([refrescar(), cliente.invalidateQueries({ queryKey: ['busqueda'] })]),
   });
 }
 
