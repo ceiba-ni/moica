@@ -44,52 +44,75 @@ final class ConceptosDeBusqueda {
    */
   private static final int MINIMO_PARA_CAMBIAR_EL_GENERO = 7;
 
+  private final List<Concepto> conceptos = new ArrayList<>();
+
+  /** Lo escrito sin repetir conceptos. */
+  private final List<String> frase = new ArrayList<>();
+
+  /** Los conectores que esperan la palabra siguiente: si repite un concepto, se van con ella. */
+  private final List<String> enlaces = new ArrayList<>();
+
   private ConceptosDeBusqueda() {}
 
   /** Lo que se escribió y las formas con que un texto lo cumple. */
   private record Concepto(String escrito, Set<String> formas) {}
 
   /**
-   * Una expresión regular de PostgreSQL por concepto, en el orden escrito.
+   * Lo que pide una búsqueda.
    *
+   * @param frase lo escrito sin repeticiones, rodeado de espacios: «frenos y frenos» pide lo mismo
+   *     que «frenos» y no puede premiar a un título por repetirlo
+   * @param patrones una expresión regular de PostgreSQL por concepto, en el orden escrito. Vacío si
+   *     no hay nada que buscar, por ejemplo «para la»
+   */
+  record Lectura(String frase, List<String> patrones) {}
+
+  /**
    * @param palabras lo escrito, ya normalizado
    * @param equivalencias de cada grafía a la principal de su grupo, normalizadas igual
-   * @return vacío si no hay nada que buscar, por ejemplo «para la»
    */
-  static List<String> patrones(String palabras, Map<String, String> equivalencias) {
+  static Lectura leer(String palabras, Map<String, String> equivalencias) {
+    return new ConceptosDeBusqueda().leerTodo(palabras, equivalencias);
+  }
+
+  private Lectura leerTodo(String palabras, Map<String, String> equivalencias) {
     List<String> escritas =
         Arrays.stream(palabras.strip().split(" ")).filter(palabra -> !palabra.isEmpty()).toList();
-    List<Concepto> conceptos = new ArrayList<>();
     for (int i = 0; i < escritas.size(); ) {
       int largo = palabrasDelGrupoEn(escritas, i, equivalencias);
       List<String> tramo = escritas.subList(i, i + Math.max(largo, 1));
-      agregar(conceptos, tramo, largo == 0 ? Set.of() : grupoDe(unir(tramo), equivalencias));
+      agregar(tramo, largo == 0 ? Set.of() : grupoDe(unir(tramo), equivalencias));
       i += tramo.size();
     }
     if (conceptos.stream().anyMatch(concepto -> !GENERICAS.contains(concepto.escrito()))) {
       conceptos.removeIf(concepto -> GENERICAS.contains(concepto.escrito()));
     }
-    return conceptos.stream().map(concepto -> patron(concepto.formas())).toList();
+    frase.addAll(enlaces);
+    return new Lectura(
+        " " + unir(frase) + " ",
+        conceptos.stream().map(concepto -> patron(concepto.formas())).toList());
   }
 
-  private static void agregar(List<Concepto> conceptos, List<String> tramo, Set<String> grupo) {
+  private void agregar(List<String> tramo, Set<String> grupo) {
     // «java script» y «quince años» también se escriben en una palabra: son un solo concepto.
     // «aire acondicionado» no, y quien solo cumpla «aire» sigue siendo una coincidencia parcial.
     if (tramo.size() > 1 && grupo.stream().anyMatch(grafia -> !grafia.contains(" "))) {
-      agregar(conceptos, new Concepto(unir(tramo), grupo));
+      agregar(new Concepto(unir(tramo), grupo));
       return;
     }
     for (String palabra : tramo) {
       if (diceAlgo(palabra)) {
         Set<String> formas = new LinkedHashSet<>(formasDe(palabra));
         formas.addAll(grupo);
-        agregar(conceptos, new Concepto(palabra, formas));
+        agregar(new Concepto(palabra, formas));
+      } else if (enlaces.isEmpty() || !enlaces.getLast().equals(palabra)) {
+        enlaces.add(palabra);
       }
     }
   }
 
   /** Repetir una palabra, o escribirla de dos formas, no exige cumplirla dos veces. */
-  private static void agregar(List<Concepto> conceptos, Concepto nuevo) {
+  private void agregar(Concepto nuevo) {
     boolean repetido =
         conceptos.stream()
             .anyMatch(
@@ -98,7 +121,10 @@ final class ConceptosDeBusqueda {
                         || nuevo.formas().contains(anterior.escrito()));
     if (!repetido) {
       conceptos.add(nuevo);
+      frase.addAll(enlaces);
+      frase.add(nuevo.escrito());
     }
+    enlaces.clear();
   }
 
   private static boolean diceAlgo(String palabra) {

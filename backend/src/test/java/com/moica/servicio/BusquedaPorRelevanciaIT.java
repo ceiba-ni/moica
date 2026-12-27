@@ -4,7 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.moica.NavegadorDePrueba;
 import java.net.http.HttpResponse;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -22,7 +26,16 @@ class BusquedaPorRelevanciaIT extends EscenarioDeBusqueda {
         "Mecánico (Toyota) a domicilio.; mecanico toyota a domicilio",
         "UÑAS acrílicas; uñas acrilicas",
         "C#, C++ y Node.js...; c# c++ y node.js",
-        "C # y C ++; c # y c ++",
+        "C # y C ++; c# y c++",
+        "C Sharp, C-Sharp y C♯; c# c# y c#",
+        "C++17 y C#10; c++ 17 y c# 10",
+        "Vitamina C #salud; vitamina c salud",
+        "Java Script, java-script y JAVA SCRIPT; javascript javascript y javascript",
+        "Java, script de Bash; java script de bash",
+        "Node JS, NodeJS, Node-js y Node .js; node.js node.js node.js y node.js",
+        "ASP .NET, asp net y AspNet; asp.net asp.net y asp.net",
+        "Word Press, Photo Shop, Auto CAD y Wi-Fi; wordpress photoshop autocad y wifi",
+        "auto cadena; auto cadena",
         "#bodas ##Bodas; bodas bodas",
         "inglés+francés; ingles frances",
         "post-obra/limpieza; post obra limpieza",
@@ -88,7 +101,43 @@ class BusquedaPorRelevanciaIT extends EscenarioDeBusqueda {
     publicar("Mecánica", "A frenos", "Taller");
 
     assertThat(completos(porTexto("frenos"))).containsExactly("A frenos", "Z frenos frenos frenos");
-    assertThat(completos(porTexto("frenos frenos frenos"))).hasSize(2);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "frenos frenos frenos,frenos",
+    "freno frenos,freno",
+    "frenos y frenos,frenos",
+    "frenos toyota y de frenos,frenos toyota",
+    "toyota toyota frenos,toyota frenos",
+    "reparacion de de frenos,reparacion de frenos",
+  })
+  void repetirAlgoEnLaBusquedaNoCambiaNingunResultadoNiSuOrden(String repetida, String una) {
+    publicar("Mecánica", "Z frenos frenos frenos", "Taller", "Toyota");
+    publicar("Mecánica", "Y frenos y frenos", "Taller");
+    publicar("Mecánica", "X toyota toyota frenos", "Taller");
+    publicar("Mecánica", "B reparación de frenos", "Taller");
+    publicar("Mecánica", "A frenos", "Taller", "Toyota");
+    publicar("Mecánica", "Con etiqueta", "Taller", "Frenos");
+    publicar("Mecánica", "Con descripción", "Cambio de frenos toyota y reparación");
+
+    JsonNode sinRepetir = porTexto(una);
+    JsonNode repetido = porTexto(repetida);
+
+    assertThat(completos(repetido)).isNotEmpty().isEqualTo(completos(sinRepetir));
+    assertThat(parciales(repetido)).isEqualTo(parciales(sinRepetir));
+  }
+
+  @Test
+  void laDescripcionSolaCompletaLoEscritoPeroNoAlcanzaParaUnaParcial() {
+    publicar("Fontanería", "Retratos", "Granate y esmeralda");
+    publicar("Fontanería", "Retablos", "Granate");
+    publicar("Fontanería", "Granate fino", "Taller");
+
+    JsonNode pagina = porTexto("granate esmeralda");
+
+    assertThat(completos(pagina)).containsExactly("Retratos");
+    assertThat(parciales(pagina)).containsExactly("Granate fino");
   }
 
   @Test
@@ -131,6 +180,81 @@ class BusquedaPorRelevanciaIT extends EscenarioDeBusqueda {
     for (String escrito : List.of("java", "java script", "C", "c++", "c sharp", "nodejs")) {
       assertThat(parciales(porTexto(escrito))).as(escrito).isEmpty();
     }
+  }
+
+  /** Cada nombre con las grafías que I2 une y nada más: afinidad no es equivalencia. */
+  private static final Map<String, List<String>> GRAFIAS =
+      Map.of(
+          "Java", List.of("Java"),
+          "JavaScript", List.of("JavaScript", "Java Script", "JS"),
+          "C", List.of("C"),
+          "C#", List.of("C#", "C #", "C Sharp"),
+          "C++", List.of("C++", "C ++"),
+          "Node.js", List.of("Node.js", "Node JS", "NodeJS"));
+
+  @Test
+  void cadaNombreTecnicoSeReconoceEnTodosLosCamposYEnTodasSusGrafias() {
+    Map<String, Set<String>> esperados = new HashMap<>();
+    GRAFIAS.forEach(
+        (nombre, grafias) -> {
+          Set<String> propios = new HashSet<>();
+          for (String grafia : grafias) {
+            String clave = Integer.toHexString(grafia.hashCode());
+            publicar("Otros", "Curso de " + grafia, "Nivel inicial");
+            publicar("Otros", "Descripción " + clave, "Clases de " + grafia + " por la tarde");
+            publicar("Otros", "Etiqueta " + clave, "Nivel inicial", grafia);
+            propios.addAll(
+                Set.of("Curso de " + grafia, "Descripción " + clave, "Etiqueta " + clave));
+          }
+          esperados.put(nombre, propios);
+        });
+
+    GRAFIAS.forEach(
+        (nombre, grafias) -> {
+          for (String escrita : grafias) {
+            JsonNode pagina = explorar("?tamano=50&texto=" + codificar(escrita));
+            assertThat(completos(pagina))
+                .as(escrita)
+                .containsExactlyInAnyOrderElementsOf(esperados.get(nombre));
+            assertThat(parciales(pagina)).as(escrita).isEmpty();
+            // La etiqueta exacta es otra búsqueda: solo mira las etiquetas.
+            assertThat(completos(explorar("?tamano=50&etiqueta=" + codificar(escrita))))
+                .as("etiqueta " + escrita)
+                .hasSameSizeAs(grafias)
+                .allMatch(titulo -> titulo.startsWith("Etiqueta "))
+                .allMatch(esperados.get(nombre)::contains);
+          }
+        });
+  }
+
+  /**
+   * Una grafía en dos partes de un nombre de una palabra se une también en los textos guardados. Si
+   * se agrega otra equivalencia así, hay que decidir si entra en {@code palabras_de_busqueda}.
+   */
+  @Test
+  void soloQuedanSueltasLasGrafiasQueNoSonNombresTecnicos() {
+    assertThat(
+            jdbc.queryForList(
+                """
+                SELECT clave FROM equivalencia_etiqueta
+                WHERE clave LIKE '% %' AND clave_canonica NOT LIKE '% %'
+                  AND palabras_de_busqueda(clave) <> palabras_de_busqueda(clave_canonica)
+                """,
+                String.class))
+        .containsExactlyInAnyOrder("quince años", "xv años", "tabla roca", "la purisima");
+  }
+
+  @Test
+  void variosNombresTecnicosJuntosSonConceptosDistintos() {
+    publicar("Otros", "Solo uno", "Nivel inicial", "Java Script");
+    publicar("Otros", "Los dos", "Nivel inicial", "Java", "Java Script");
+    publicar("Otros", "Familia completa", "C, C ++ y C Sharp");
+    publicar("Otros", "Sin la primera", "Clases", "C ++", "C #");
+
+    assertThat(completos(porTexto("java javascript"))).containsExactly("Los dos");
+    assertThat(parciales(porTexto("java javascript"))).containsExactly("Solo uno");
+    assertThat(completos(porTexto("c c++ c#"))).containsExactly("Familia completa");
+    assertThat(parciales(porTexto("c c++ c#"))).containsExactly("Sin la primera");
   }
 
   @Test

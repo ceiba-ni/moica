@@ -120,8 +120,10 @@ public class BusquedaDeServiciosRepository {
    * <p>Relevancia empata por nombre y no por fecha: la antigüedad no cuenta en ella. Los demás
    * empatan por publicación más reciente.
    *
-   * <p>Entre otras unidades solo se comparan importes de la misma unidad y modalidad. Una
-   * referencia no se compara con nada.
+   * <p>Entre otras unidades solo se comparan importes de la misma unidad y modalidad. Una unidad
+   * propia es la misma si solo cambian mayúsculas, tildes o espacios; los signos cuentan, porque
+   * «1/2 kg» no es «1-2 kg». La web separa los grupos con la misma regla, en {@code grupoDePrecio}.
+   * Una referencia no se compara con nada.
    */
   private static final String PAGINA =
       """
@@ -147,7 +149,9 @@ public class BusquedaDeServiciosRepository {
             WHEN 'HORA' THEN 1 WHEN 'DIA' THEN 2 WHEN 'UNIDAD' THEN 3
             WHEN 'METRO_CUADRADO' THEN 4 ELSE 5 END END,
           CASE WHEN :porPrecio AND e.grupo = 3
-            THEN palabras_de_busqueda(coalesce(e.unidad_personalizada, '')) END COLLATE "C",
+            THEN btrim(regexp_replace(regexp_replace(
+              replace(lower(normalize(e.unidad_personalizada, NFKD)), 'n' || chr(771), 'ñ'),
+              '[\\u0300-\\u036f]', '', 'g'), '\\s+', ' ', 'g')) END COLLATE "C",
           CASE WHEN :porPrecio AND e.grupo = 3 AND e.modalidad = 'DESDE' THEN 1 ELSE 0 END,
           CASE WHEN :orden = 'PRECIO_ASC' AND e.grupo < 4 THEN e.importe END,
           CASE WHEN :orden = 'PRECIO_DESC' AND e.grupo < 4 THEN e.importe END DESC NULLS LAST,
@@ -203,7 +207,7 @@ public class BusquedaDeServiciosRepository {
   /**
    * Qué servicios se buscan.
    *
-   * @param frase lo escrito, como lo devuelve {@link #palabrasDe}
+   * @param frase lo escrito sin repeticiones, en las palabras que da {@link #palabrasDe}
    * @param patrones una expresión por concepto. Sin ninguno no se busca por texto
    * @param clavesDeEtiqueta las equivalentes que se aceptan; vacías si no se filtra por etiqueta
    */

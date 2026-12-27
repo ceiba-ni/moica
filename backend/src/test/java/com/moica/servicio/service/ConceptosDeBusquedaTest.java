@@ -55,6 +55,24 @@ class ConceptosDeBusquedaTest {
 
   @ParameterizedTest
   @CsvSource({
+    "mecanico toyota a domicilio,mecanico toyota a domicilio",
+    "frenos frenos frenos,frenos",
+    "freno frenos,freno",
+    "vw volkswagen,vw",
+    "frenos y de frenos toyota,frenos toyota",
+    "mecanico de frenos y mecanico,mecanico de frenos",
+    "reparacion de de frenos,reparacion de frenos",
+    "quince años en quinceaños,quince años",
+    "servicio servicios de frenos,servicio de frenos",
+    "frenos para,frenos para",
+  })
+  void laFraseNoRepiteConceptosNiDejaSusConectores(String palabras, String frase) {
+    assertThat(ConceptosDeBusqueda.leer(palabras, EQUIVALENCIAS).frase())
+        .isEqualTo(" " + frase + " ");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
     "mecanico,mecanica",
     "mecanica,mecanicos",
     "plomero,plomeras",
@@ -106,7 +124,7 @@ class ConceptosDeBusquedaTest {
   }
 
   private static List<String> conceptos(String palabras) {
-    return ConceptosDeBusqueda.patrones(palabras, EQUIVALENCIAS);
+    return ConceptosDeBusqueda.leer(palabras, EQUIVALENCIAS).patrones();
   }
 
   /** Las posiciones de los conceptos que cumple un texto. La sintaxis usada es común con Java. */

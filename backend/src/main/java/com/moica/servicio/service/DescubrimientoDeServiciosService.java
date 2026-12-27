@@ -148,14 +148,14 @@ public class DescubrimientoDeServiciosService {
     boolean hayEtiqueta = filtros.etiqueta() != null && !filtros.etiqueta().isBlank();
     OrdenDeBusqueda orden = ordenPara(filtros.orden(), hayTexto);
 
-    String palabras = hayTexto ? busquedas.palabrasDe(filtros.texto()) : "";
-    List<String> patrones =
+    ConceptosDeBusqueda.Lectura lectura =
         hayTexto
-            ? ConceptosDeBusqueda.patrones(palabras, busquedas.equivalencias())
-            : List.<String>of();
+            ? ConceptosDeBusqueda.leer(
+                busquedas.palabrasDe(filtros.texto()), busquedas.equivalencias())
+            : new ConceptosDeBusqueda.Lectura("", List.of());
     Set<String> clavesDeEtiqueta =
         hayEtiqueta ? equivalencias.clavesDelGrupo(filtros.etiqueta()) : Set.<String>of();
-    if ((hayTexto && patrones.isEmpty()) || (hayEtiqueta && clavesDeEtiqueta.isEmpty())) {
+    if ((hayTexto && lectura.patrones().isEmpty()) || (hayEtiqueta && clavesDeEtiqueta.isEmpty())) {
       // «para la» y «#» no piden nada concreto: es ningún resultado, no el catálogo entero.
       return new PaginaDeBusqueda(
           List.of(), List.of(), 0, 0, 0, orden, filtros.pagina(), filtros.tamano(), List.of());
@@ -163,8 +163,8 @@ public class DescubrimientoDeServiciosService {
 
     Criterios criterios =
         new Criterios(
-            palabras,
-            patrones,
+            lectura.frase(),
+            lectura.patrones(),
             filtros.idCategoria(),
             filtros.idSubcategoria(),
             filtros.idMunicipio(),

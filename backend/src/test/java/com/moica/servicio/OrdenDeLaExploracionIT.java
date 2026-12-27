@@ -170,6 +170,52 @@ class OrdenDeLaExploracionIT extends EscenarioDeBusqueda {
   }
 
   @Test
+  void lasUnidadesPropiasDistintasNoSeIntercalanAunqueSeEscribanParecido() {
+    conPrecio("Fijo 500", "500", "FIJO", "TRABAJO");
+    conPrecio("Desde 400", "400", "DESDE", "TRABAJO");
+    conPrecio("Medio 100", "100", "FIJO", "OTRA", "1/2 kg");
+    conPrecio("Rango 200", "200", "FIJO", "OTRA", "1-2 kg");
+    conPrecio("Medio 300", "300", "FIJO", "OTRA", "1/2  KG");
+    conPrecio("Rango 50", "50", "FIJO", "OTRA", "1-2 kg");
+    conPrecio("Desde medio 10", "10", "DESDE", "OTRA", "1/2 kg");
+    conPrecio("Sesión 30", "30", "FIJO", "OTRA", "Sesión");
+    conPrecio("Sesion 20", "20", "FIJO", "OTRA", "sesion");
+    conPrecio("A convenir", null, null, null);
+
+    List<String> ascendente =
+        List.of(
+            "Fijo 500",
+            "Desde 400",
+            "Rango 50",
+            "Rango 200",
+            "Medio 100",
+            "Medio 300",
+            "Desde medio 10",
+            "Sesion 20",
+            "Sesión 30",
+            "A convenir");
+    assertThat(completos(explorar("?orden=PRECIO_ASC"))).isEqualTo(ascendente);
+    assertThat(completos(explorar("?orden=PRECIO_DESC")))
+        .containsExactly(
+            "Fijo 500",
+            "Desde 400",
+            "Rango 200",
+            "Rango 50",
+            "Medio 300",
+            "Medio 100",
+            "Desde medio 10",
+            "Sesión 30",
+            "Sesion 20",
+            "A convenir");
+    // Los grupos también quedan enteros al pasar de una página a otra.
+    List<String> recorridos = new ArrayList<>();
+    for (int pagina = 1; pagina <= 4; pagina++) {
+      recorridos.addAll(completos(explorar("?orden=PRECIO_ASC&tamano=3&pagina=" + pagina)));
+    }
+    assertThat(recorridos).isEqualTo(ascendente);
+  }
+
+  @Test
   void elTopeSoloAdmiteTotalesFijosAunqueQuedenEnOtraPagina() {
     conPrecio("Fijo 500", "500", "FIJO", "TRABAJO");
     conPrecio("Fijo 500.01", "500.01", "FIJO", "TRABAJO");

@@ -37,6 +37,11 @@ CREATE TRIGGER tr_servicio_publicado_fecha_de_publicacion
 -- distinguen un nombre tecnico siguen siendo parte de la palabra: «c#», «c++» y «node.js» son
 -- una palabra cada una, distinta de «c» y de «js».
 --
+-- Un nombre tecnico escrito en dos partes queda como V92 dice que es: «Java Script» es
+-- «javascript». Suelto en «java» y «script», buscar Java lo encontraria. Solo se unen partes
+-- separadas por espacios o guiones: «Java, script» son dos cosas. Una grafia tecnica nueva de
+-- varias palabras en equivalencia_etiqueta exige agregarla tambien aqui.
+--
 -- Cambiarla exige una migracion que recalcule las columnas que la usan.
 CREATE FUNCTION palabras_de_busqueda(texto TEXT) RETURNS TEXT
 LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
@@ -49,10 +54,26 @@ LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
         -- El punto solo cuenta dentro de una palabra: «node.js», no el final de una frase.
         regexp_replace(
         regexp_replace(
+        -- «Java Script», «Word Press», «Photo Shop», «Auto CAD» y «Wi-Fi».
+        regexp_replace(
+        -- «Node JS» y «NodeJS»; «ASP .NET» y «AspNet».
+        regexp_replace(
+        regexp_replace(
+        -- «C ++», y «C++17» separa la version. «C #» y «C Sharp», pero no «vitamina C #salud».
+        regexp_replace(
+        regexp_replace(
         regexp_replace(
             -- La enie es otra letra: se aparta antes de quitar las marcas.
-            replace(lower(normalize(texto, NFKD)), 'n' || chr(771), 'ñ'),
+            replace(translate(lower(normalize(texto, NFKD)), '♯', '#'), 'n' || chr(771), 'ñ'),
             '[\u0300-\u036f]', '', 'g'),
+            '(?<![a-z0-9\u00df-\u024f])c\s*\+\+(?![+#])', 'c++ ', 'g'),
+            '(?<![a-z0-9\u00df-\u024f])c(#|\s+#(?![a-z0-9\u00df-\u024f])'
+                || '|[\s_-]+sharp(?![a-z0-9\u00df-\u024f]))(?![+#])', 'c# ', 'g'),
+            '(?<![a-z0-9\u00df-\u024f])node[\s_.-]*js(?![a-z0-9\u00df-\u024f])', 'node.js', 'g'),
+            '(?<![a-z0-9\u00df-\u024f])asp[\s_.-]*net(?![a-z0-9\u00df-\u024f])', 'asp.net', 'g'),
+            '(?<![a-z0-9\u00df-\u024f])(java(?=[\s_-]+script)|word(?=[\s_-]+press)'
+                || '|photo(?=[\s_-]+shop)|auto(?=[\s_-]+cad)|wi(?=[\s_-]+fi))'
+                || '[\s_-]+(script|press|shop|cad|fi)(?![a-z0-9\u00df-\u024f])', '\1\2', 'g'),
             '[^a-z0-9\u00df-\u024f+#.]+', ' ', 'g'),
             '(?<![a-z0-9\u00df-\u024f])\.|\.(?![a-z0-9\u00df-\u024f])', ' ', 'g'),
             '(?<![a-z0-9\u00df-\u024f+#])[+#]+(?=[a-z0-9\u00df-\u024f])', '', 'g'),
