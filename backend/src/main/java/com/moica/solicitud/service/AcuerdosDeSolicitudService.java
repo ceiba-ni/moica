@@ -3,13 +3,16 @@ package com.moica.solicitud.service;
 import com.moica.auth.seguridad.UsuarioAutenticado;
 import com.moica.comun.error.ErrorDeAplicacion;
 import com.moica.solicitud.dto.AcuerdosDeSolicitud;
+import com.moica.solicitud.dto.CodigoReconocido;
 import com.moica.solicitud.dto.DatosDeAcuerdo;
 import com.moica.solicitud.dto.DatosDeCambioEstadoSolicitud;
 import com.moica.solicitud.dto.DatosDeSolicitudServicio;
 import com.moica.solicitud.entity.AcuerdoServicio;
+import com.moica.solicitud.entity.CodigoDeConstancia;
 import com.moica.solicitud.repository.AcuerdoServicioRepository;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,5 +63,22 @@ public class AcuerdosDeSolicitudService {
         detalle.nombreMunicipio(),
         detalle.nombreDepartamento(),
         todos);
+  }
+
+  /** Si algún acuerdo lleva ese código, escrito como venga. Lo puede preguntar cualquiera. */
+  @Transactional(readOnly = true)
+  public Optional<CodigoReconocido> reconocer(String codigo) {
+    return buscar(codigo)
+        .map(
+            acuerdo ->
+                new CodigoReconocido(
+                    acuerdo.getCodigo(),
+                    acuerdo.getFechaAceptacion(),
+                    acuerdos.existsByIdSolicitudServicioAndNumeroGreaterThan(
+                        acuerdo.getIdSolicitudServicio(), acuerdo.getNumero())));
+  }
+
+  private Optional<AcuerdoServicio> buscar(String codigo) {
+    return CodigoDeConstancia.leer(codigo).flatMap(acuerdos::findByCodigo);
   }
 }

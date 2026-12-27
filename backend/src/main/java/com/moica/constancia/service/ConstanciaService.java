@@ -6,6 +6,7 @@ import com.moica.constancia.dto.ArchivoDeConstancia;
 import com.moica.constancia.pdf.ConstanciaAEmitir;
 import com.moica.constancia.pdf.GeneradorDeConstancia;
 import com.moica.solicitud.dto.AcuerdosDeSolicitud;
+import com.moica.solicitud.dto.CodigoReconocido;
 import com.moica.solicitud.service.AcuerdosDeSolicitudService;
 import java.time.OffsetDateTime;
 import org.springframework.core.io.ByteArrayResource;
@@ -58,5 +59,20 @@ public class ConstanciaService {
         "constancia-moica-solicitud-%d-acuerdo-%d.pdf"
             .formatted(idSolicitudServicio, datos.vigente().numero());
     return new ArchivoDeConstancia(nombre, new ByteArrayResource(pdf));
+  }
+
+  /**
+   * Si Moica reconoce ese código. No prueba que la copia que lo lleva esté intacta: alguien pudo
+   * cambiar un número y dejar el mismo código.
+   *
+   * @throws ErrorDeAplicacion 404 si ninguna constancia lo lleva
+   */
+  public CodigoReconocido comprobar(String codigo) {
+    return acuerdos.reconocer(codigo).orElseThrow(ConstanciaService::codigoDesconocido);
+  }
+
+  private static ErrorDeAplicacion codigoDesconocido() {
+    return new ErrorDeAplicacion(
+        HttpStatus.NOT_FOUND, "CODIGO_DESCONOCIDO", "No encontramos ese código.");
   }
 }
