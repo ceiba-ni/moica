@@ -112,9 +112,11 @@ export default function ExplorarServicios() {
   const [borrador, setBorrador] = useState<FiltrosDeBusqueda>(aplicados);
   const [serialVisto, setSerialVisto] = useState(serialDeUrl);
   const resultados = useServiciosPublicos(aplicados);
-  // Si preguntar de nuevo falla, lo anterior tampoco vale: puede haber dejado de ser público.
-  const vigentes = resultados.isError ? undefined : resultados.data;
-  const buscando = resultados.isPending || (resultados.isError && resultados.isFetching);
+  // Lo de antes de entrar no vale, ni mientras se pregunta ni si falla: puede haber dejado de ser
+  // público.
+  const { isFetchedAfterMount: respondida, isError, isFetching } = resultados;
+  const vigentes = respondida && !isError ? resultados.data : undefined;
+  const buscando = !respondida || (isError && isFetching);
 
   // La URL manda al navegar (atrás/adelante o un enlace con query). Ajustar el
   // borrador durante el render evita un effect con setState.
@@ -291,7 +293,7 @@ export default function ExplorarServicios() {
             </p>
           )}
 
-          {resultados.isError && !buscando && (
+          {isError && !buscando && (
             <p
               className={`${propios.aviso} ${propios.avisoDeError} ${propios.aLaVista}`}
               role="alert"

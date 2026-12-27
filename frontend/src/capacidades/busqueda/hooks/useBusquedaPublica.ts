@@ -22,17 +22,17 @@ export function claveDePrestadorPublico(idPrestador: number) {
 }
 
 /**
- * Los resultados de una búsqueda, siempre recién preguntados.
+ * Los resultados de una búsqueda, que se vuelven a preguntar al entrar. Lo que ya no se mira se
+ * cancela.
  *
- * Nada se conserva al salir: un servicio o una etiqueta pueden haber dejado de ser públicos, y al
- * volver no se muestran mientras se espera ni si falla. Lo que ya no se mira se cancela.
+ * `data` puede traer lo de una visita anterior, que quizá ya no es público: solo vale con
+ * `isFetchedAfterMount`.
  */
 export function useServiciosPublicos(filtros: FiltrosDeBusqueda) {
   return useQuery({
     queryKey: [...CLAVE_DE_BUSQUEDA, filtros],
     queryFn: ({ signal }) => buscarServiciosPublicos(filtros, signal),
     staleTime: 0,
-    gcTime: 0,
     retry: false,
   });
 }
