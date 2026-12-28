@@ -16,6 +16,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record PropiedadesDeConstancia(String urlPublica) {
 
   private static final String PAGINA = "/verificar";
+  private static final int ULTIMO_PUERTO = 65_535;
 
   public PropiedadesDeConstancia {
     urlPublica = (urlPublica == null) ? "" : urlPublica.strip().replaceFirst("/+$", "");
@@ -43,6 +44,7 @@ public record PropiedadesDeConstancia(String urlPublica) {
     try {
       URI origen = new URI(url);
       return origen.getHost() != null
+          && (origen.getPort() == -1 ? !url.endsWith(":") : esUnPuerto(origen.getPort()))
           && ("https".equalsIgnoreCase(origen.getScheme())
               || "http".equalsIgnoreCase(origen.getScheme()))
           && origen.getUserInfo() == null
@@ -52,5 +54,9 @@ public record PropiedadesDeConstancia(String urlPublica) {
     } catch (URISyntaxException invalida) {
       return false;
     }
+  }
+
+  private static boolean esUnPuerto(int puerto) {
+    return puerto > 0 && puerto <= ULTIMO_PUERTO;
   }
 }

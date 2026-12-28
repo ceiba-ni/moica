@@ -30,6 +30,7 @@ class PropiedadesDeConstanciaTest {
   void enDesarrolloAdmiteLaDireccionLocal() {
     assertThat(new PropiedadesDeConstancia("http://localhost:5173").comprobacion())
         .hasToString("http://localhost:5173/verificar");
+    assertThat(new PropiedadesDeConstancia("http://localhost:65535").estaConfigurada()).isTrue();
   }
 
   @ParameterizedTest
@@ -42,7 +43,10 @@ class PropiedadesDeConstanciaTest {
         "https://moica.example?x=1",
         "https://moica.example#x",
         "https://ana:clave@moica.example",
-        "https://moica example"
+        "https://moica example",
+        "https://moica.example:0",
+        "https://moica.example:65536",
+        "https://moica.example:"
       })
   void unaDireccionQueNoSePodriaAbrirDetieneElArranque(String invalida) {
     assertThatThrownBy(() -> new PropiedadesDeConstancia(invalida))
