@@ -454,9 +454,17 @@ test('a 320 px y con el teclado, un error al volver a la segunda página deja el
   await page.keyboard.press('Enter');
   await expect(tarjetas(page)).toHaveCount(15);
   await expect(page.getByText(nombreElegido, { exact: true })).toHaveCount(0);
-  await expect(titulo).toBeFocused();
   await expect(page).toHaveURL(direccion);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+  // El título queda muy arriba: el foco va a una tarjeta que se ve y el teclado sigue desde ahí.
+  const enfocada = page.locator('main a:focus');
+  await expect(enfocada).toBeInViewport();
+  await expect(titulo).not.toBeInViewport();
+  const recuperado = await page.evaluate(() => window.scrollY);
+  expect(recuperado).toBeGreaterThan(1000);
+  await page.screenshot({ path: testInfo.outputPath('evidencia-foco-recuperado-320.png') });
+  await page.keyboard.press('Tab');
+  await expect(page.locator('main a:focus')).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(recuperado - 100);
 
   const quitarTope = page.getByRole('button', { name: 'Quitar el tope' });
   await quitarTope.focus();

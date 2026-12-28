@@ -98,6 +98,38 @@ function parametrosDesdeFiltros(filtros: FiltrosDeBusqueda): Record<string, stri
  */
 const altosVistos = new Map<string, number>();
 
+/** Cuánto se ve de un elemento en la ventana, sin contar lo que tapa la barra fija de arriba. */
+function altoALaVista(elemento: Element, tapado: number): number {
+  const { top, bottom } = elemento.getBoundingClientRect();
+  return Math.min(bottom, window.innerHeight) - Math.max(top, tapado);
+}
+
+/**
+ * La lista recuperada vuelve al lugar donde estaba, y ahí tiene que seguir el foco: en el título si
+ * se ve y, si no, en el enlace que más se ve, casi siempre una tarjeta. En un título fuera de la
+ * vista, la siguiente tabulación devolvería la página al comienzo.
+ */
+function enfocarLoQueSeVe(
+  principal: HTMLElement | null,
+  titulo: HTMLElement | null,
+  campo: HTMLElement | null
+) {
+  const tapado = campo?.closest('header')?.getBoundingClientRect().bottom ?? 0;
+  let destino = titulo;
+  let mayor = 0;
+  if (titulo && altoALaVista(titulo, tapado) < titulo.offsetHeight) {
+    for (const enlace of principal?.querySelectorAll('a') ?? []) {
+      const alto = altoALaVista(enlace, tapado);
+      if (alto > mayor) {
+        destino = enlace;
+        mayor = alto;
+      }
+    }
+  }
+  // Si no se ve ninguno, se va hasta el título.
+  destino?.focus({ preventScroll: mayor > 0 });
+}
+
 /**
  * Exploración pública de servicios. No exige sesión.
  *
@@ -171,20 +203,34 @@ export default function ExplorarServicios() {
   const noAdmitido = error?.estado === 400;
   const textoNoAdmitido = fallo && noAdmitido && error.errores[0]?.campo === 'texto';
   const avisoRef = useRef<HTMLParagraphElement>(null);
+  const esperaRef = useRef<HTMLParagraphElement>(null);
+  const recuperando = useRef(false);
   const campoRef = useRef<HTMLInputElement>(null);
 
   // Al volver, o si lo pulsado desapareció, el foco no está en ningún control y la siguiente
   // tabulación empezaría en el logotipo. A quien ya está en otro control no se le quita.
   useEffect(() => {
     const enfocado = document.activeElement;
-    if (fallo && (enfocado === document.body || enfocado === tituloRef.current)) {
-      avisoRef.current?.focus({ preventScroll: true });
+    const libre = enfocado === document.body || enfocado === tituloRef.current;
+    if (fallo) {
+      recuperando.current = false;
+      if (libre) {
+        avisoRef.current?.focus({ preventScroll: true });
+      }
+    } else if (recuperando.current && buscando) {
+      if (libre) {
+        esperaRef.current?.focus({ preventScroll: true });
+      }
+    } else if (recuperando.current) {
+      recuperando.current = false;
+      if (libre) {
+        enfocarLoQueSeVe(principalRef.current, tituloRef.current, campoRef.current);
+      }
     }
-  }, [fallo]);
+  }, [fallo, buscando]);
 
   function reintentar() {
-    // Sin desplazar: la lista vuelve al lugar donde estaba.
-    tituloRef.current?.focus({ preventScroll: true });
+    recuperando.current = true;
     void resultados.refetch();
   }
 
@@ -313,7 +359,12 @@ export default function ExplorarServicios() {
           </header>
 
           {buscando && (
-            <p className={`${propios.estado} ${propios.aLaVista}`} role="status">
+            <p
+              ref={esperaRef}
+              tabIndex={-1}
+              className={`${propios.estado} ${propios.aLaVista}`}
+              role="status"
+            >
               Buscando servicios…
             </p>
           )}

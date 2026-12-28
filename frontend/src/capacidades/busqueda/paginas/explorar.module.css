@@ -407,6 +407,11 @@
   min-width: 0;
 }
 
+/* La barra de arriba es fija: lo que recibe el foco no puede quedar debajo. */
+.principalExplorar :is(h1, a, button) {
+  scroll-margin-top: 7rem;
+}
+
 .encabezadoDeResultados {
   display: flex;
   flex-direction: column;

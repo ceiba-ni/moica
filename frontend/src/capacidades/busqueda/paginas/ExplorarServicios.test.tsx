@@ -58,6 +58,7 @@ describe('Explorar servicios', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -98,11 +99,10 @@ describe('Explorar servicios', () => {
     await persona.tab();
     expect(screen.getByRole('button', { name: 'Reintentar' })).toHaveFocus();
 
-    // Mientras pregunta, el botón ya no está: el foco espera en el título.
+    // Mientras pregunta, el botón ya no está: el foco espera en lo que lo reemplaza.
     const soltar = api.demorar('GET /api/servicios/busqueda', fallo);
     await persona.keyboard('{Enter}');
-    expect(await screen.findByText('Buscando servicios…')).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Explorar servicios' })).toHaveFocus();
+    expect(await screen.findByText('Buscando servicios…')).toHaveFocus();
     soltar();
     expect(await screen.findByRole('alert')).toHaveFocus();
 
@@ -113,6 +113,39 @@ describe('Explorar servicios', () => {
     await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
     await screen.findByText(/Todavía no hay servicios publicados/);
     expect(screen.getByRole('heading', { name: 'Explorar servicios' })).toHaveFocus();
+  });
+
+  it('al recuperarse a media lista, el foco sigue en lo que se ve y no en el título', async () => {
+    const persona = userEvent.setup();
+    // En jsdom nada tiene medidas: el título quedó arriba y la barra tapa parte de la primera.
+    const lugares: Record<string, [number, number]> = { Primera: [-10, 280], Segunda: [300, 590] };
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(30);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element
+    ) {
+      const nombre = Object.keys(lugares).find((clave) => this.textContent?.includes(clave));
+      const [arriba, abajo] =
+        this.tagName === 'HEADER' && this.querySelector('form') !== null
+          ? [0, 66]
+          : this.tagName === 'A' && nombre !== undefined
+            ? (lugares[nombre] ?? [0, 0])
+            : [-5000, -4970];
+      return new DOMRect(0, arriba, 300, abajo - arriba);
+    });
+    api.responder('GET /api/servicios/busqueda', { estado: 503, cuerpo: {} });
+    renderizarConProveedores(<App />, '/explorar');
+    expect(await screen.findByRole('alert')).toHaveFocus();
+    api.responder('GET /api/servicios/busqueda', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo([
+        servicioPublicoDeEjemplo({ idServicioPublicado: 1, nombre: 'Primera' }),
+        servicioPublicoDeEjemplo({ idServicioPublicado: 2, nombre: 'Segunda' }),
+      ]),
+    });
+
+    await persona.keyboard('{Tab}{Enter}');
+
+    expect(await screen.findByRole('link', { name: /Segunda/ })).toHaveFocus();
   });
 
   it('un fallo no le quita el foco a quien está escribiendo', async () => {
