@@ -157,7 +157,7 @@ Los controles del servidor se corrieron sobre `3351727` y los de la web sobre `e
 - **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
 - **Entorno:** Linux, Chromium de Playwright, datos ficticios
 - **Resultado observado:** El lector obtiene la dirección completa a 60, 100, 150 y 300 ppp en las dos descargas, cada una con su código. El cliente ve el importe y el estado de esa constancia para comparar. Sin desborde horizontal a 320 px y ningún importe partido.
-- **Evidencia:** Capturas en el PR. Los pasos 3 a 5 se recorrieron sobre `0e4c013`; en esta revisión se repitieron la descarga, el QR y la página de comprobación a 320, 390, 820 y 1366 px. No se escaneó con la cámara de un teléfono ni desde un papel impreso.
+- **Evidencia:** Capturas en el PR. Los pasos 3 a 5 se recorrieron sobre `0e4c013`; en esta revisión se repitieron la descarga, el QR y la página de comprobación a 320, 390, 820 y 1366 px. El escaneo con un teléfono, en pantalla y en papel, está en C19.
 
 ### C13 · Solo se reconoce lo que Moica entregó
 
@@ -218,3 +218,16 @@ Los controles del servidor se corrieron sobre `3351727` y los de la web sobre `e
 - **Entorno:** Linux, Chromium, API, web y PostgreSQL locales
 - **Resultado observado:** Pasan los 18 casos. Con el código de `c471ee3` fallan los 9 del detalle, porque nunca se tapa; los 9 de la comparación del QR ya pasaban y quedan como control.
 - **Evidencia:** Tres situaciones (entró otra cuenta, se cerró la sesión, sigue la misma) por tres órdenes (sin descargar, llega antes el PDF, llega antes la sesión), en el detalle y en la comparación del QR. Con 700 ms de espera, lo privado se veía en los 43 a 45 fotogramas; ahora en ninguno, salvo uno a los 2 ms de volver en un caso. En 60 vueltas seguidas a cada pantalla, el tapado tardó como mucho dos fotogramas (23 ms), igual en las dos. Durante la espera no hay foco en lo tapado ni con Tab, y no se guarda nada. Con otra cuenta o sin sesión hay cero descargas; con la misma se recuperan el texto y el foco, y el PDF se guarda una vez. El detalle se ve idéntico, píxel por píxel, a 320, 375, 768 y 1280 px. En `AccionesDeContratada.test.tsx`, si el acuerdo cambia mientras está tapado, el foco va al aviso al destaparse.
+
+### C19 · Escanear la constancia con un teléfono, en pantalla y en papel
+
+- **Tipo:** manual
+- **Pasos:**
+  1. Contratar en C$750, aceptar el cambio a C$900 y descargar la constancia, con `MOICA_URL_PUBLICA` apuntando a la computadora en la red local.
+  2. Mostrar el PDF en la computadora, escanear el QR con el teléfono y abrir la dirección.
+  3. Imprimir la constancia en blanco y negro, escanear el QR del papel y abrir la dirección.
+- **Origen:** ejecutada
+- **Revisión probada:** fdc5a4a9f1e57133f6f5f36a037217cf95846a58
+- **Entorno:** Teléfono Samsung con Android y una aplicación lectora de QR, en la misma Wi-Fi que la computadora; datos ficticios
+- **Resultado observado:** Las dos veces el teléfono lee la dirección completa, con el código impreso `MOI-GYNC-ZHZN-FJJV`, y abre «El código es auténtico», sin nombres ni montos.
+- **Evidencia:** Recortes de la grabación de pantalla en el PR. Se probó con un solo teléfono y una sola impresora. Falta un iPhone y repetirlo con el dominio definitivo, porque la dirección cambia el dibujo del QR.
