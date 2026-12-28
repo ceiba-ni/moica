@@ -80,7 +80,7 @@ adelantado un rango que todavía no hace falta.
 | `V44__conservar_el_precio_visto_en_cada_solicitud.sql` | #144 | Agrega a `solicitud_servicio` el precio que vio el cliente (`precio_visto`, `moneda_vista`, `modalidad_vista`, `unidad_vista`, `unidad_personalizada_vista`, `negociable_visto`), con la misma coherencia que `V32`. Las solicitudes anteriores quedan con `moneda_vista` nula: precio no registrado |
 | `V45__crear_ofertas_peticiones_de_contacto_y_acuerdos.sql` | #144 | Tablas `oferta_solicitud` (una por solicitud, con revisión), `peticion_contacto` (índice único parcial `uq_peticion_contacto_abierta`) y `acuerdo_servicio` (único por solicitud y número, autor y aceptante distintos, inmutable por `tr_acuerdo_servicio_inmutable`). No crea filas para solicitudes anteriores |
 | `V46__recordar_la_ultima_oferta_de_cada_parte.sql` | #144 | Agrega a `oferta_solicitud` `revision_de_la_otra_parte`: la última revisión de quien no es el autor vigente. Tras rechazar una conversación, solo una oferta posterior de quien rechazó permite volver a pedirla, y un cambio propio no debe taparla. Las ofertas que ya existan quedan en 0, sin inventar permisos |
-| `V47__identificar_cada_acuerdo_y_a_sus_partes.sql` | #145 | Agrega a `acuerdo_servicio` `motivo`, `nombre_cliente`, `nombre_prestador` y `codigo`, único y aleatorio, el de su constancia. Los acuerdos que ya existan reciben un código y quedan sin nombres: no se sabe cómo se llamaban al aceptar |
+| `V47__guardar_motivo_nombres_y_constancias_de_los_acuerdos.sql` | #145, #164 | Agrega a `acuerdo_servicio` `motivo`, `nombre_cliente` y `nombre_prestador`. Los acuerdos que ya existan quedan sin nombres: no se sabe cómo se llamaban al aceptar. Crea `constancia_emitida`, inmutable, con el código único y aleatorio de cada constancia entregada, su fecha y el estado impreso. No crea filas |
 | `V48__crear_ajustes_de_acuerdo.sql` | #145 | Tabla `ajuste_acuerdo`, una fila por solicitud con la última propuesta de cambio, su motivo y las condiciones completas que quedarían. Referencia al acuerdo que cambiaría. No crea filas |
 | `V50__crear_casos_medidas_e_historial_scd2.sql` | P9 | Tablas `medida_administrativa`, `caso_moderacion` e `historial_caso`, todas con FK `RESTRICT`. El catálogo de medidas se crea vacío porque las otras dos lo referencian; gestionarlo y aplicarlo es P10B. Incluye `uq_caso_moderacion_solicitud_reportante` —un caso por participante y solicitud, y la que arbitra dos reportes simultáneos—, `ck_caso_moderacion_participantes`, `ck_caso_moderacion_cierre` —resultado, resolución y fecha van juntos—, `ck_caso_moderacion_fecha_fin_medida`, los dominios `EstadoCasoModeracion`, `ResultadoCasoModeracion`, `TipoActorHistorial`, `TipoEventoHistorial` y `EstadoCuenta` como `CHECK`, `uq_historial_caso_version`, `ck_historial_caso_numero_version`, `ck_historial_caso_vigencia`, `ck_historial_caso_actor`, `ck_historial_caso_detalle_cambio` y el índice único parcial `uq_historial_caso_version_actual` |
 | `V51__proteger_vigencias_scd2_con_exclusion_temporal.sql` | P9 | Extensión `btree_gist` idempotente y la restricción `ex_historial_caso_vigencia`, un `EXCLUDE USING GIST` sobre `id_caso_moderacion` y el intervalo semiabierto `[fecha_inicio_vigencia, fecha_fin_vigencia)`: dos versiones del mismo caso no pueden superponerse, y dos consecutivas sí pueden compartir el instante de transición |
@@ -181,20 +181,20 @@ ejecuta: se corrige con una migración nueva.
 
 Solo agregan. Como con `V32`, el código previo no arranca mientras figuren en el historial.
 
-Retirarlas borra los cambios sin responder, los motivos, los nombres guardados y los
-códigos: **las constancias ya entregadas dejarían de reconocerse**. Además, los acuerdos 2
+Retirarlas borra los cambios sin responder, los motivos, los nombres guardados y el registro
+de emisiones: **las constancias ya entregadas dejarían de reconocerse**. Además, los acuerdos 2
 en adelante quedarían en la tabla, pero el código previo solo lee el 1 y mostraría un
 importe que ya no rige. En producción se corrige con una migración nueva. En un entorno de
 prueba sin ajustes aceptados, con los mismos pasos previos que `V32` y antes de retirar `V45`:
 
 ```sql
 BEGIN;
-DROP TABLE ajuste_acuerdo;
+DROP TABLE ajuste_acuerdo, constancia_emitida;
+DROP FUNCTION impedir_cambios_en_constancia_emitida();
 ALTER TABLE acuerdo_servicio
     DROP COLUMN motivo,
     DROP COLUMN nombre_cliente,
-    DROP COLUMN nombre_prestador,
-    DROP COLUMN codigo;
+    DROP COLUMN nombre_prestador;
 DELETE FROM flyway_schema_history WHERE version IN ('47', '48');
 COMMIT;
 ```
