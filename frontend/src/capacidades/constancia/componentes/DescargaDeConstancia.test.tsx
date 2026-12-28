@@ -14,6 +14,7 @@ describe('Descargar la constancia', () => {
   let servidor: ReturnType<typeof vi.fn<() => Promise<Response>>>;
 
   beforeEach(() => {
+    document.cookie = 'XSRF-TOKEN=token-de-prueba';
     descargas = [];
     URL.createObjectURL = vi.fn(() => 'blob:constancia');
     URL.revokeObjectURL = vi.fn();
@@ -46,7 +47,13 @@ describe('Descargar la constancia', () => {
     await persona.click(screen.getByRole('button', { name: 'Descargar constancia' }));
 
     await waitFor(() => expect(descargas).toEqual(['constancia-moica-solicitud-21-acuerdo-2.pdf']));
-    expect(servidor).toHaveBeenCalledWith('/api/solicitudes/21/constancia', expect.anything());
+    expect(servidor).toHaveBeenCalledWith(
+      '/api/solicitudes/21/constancias',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'X-XSRF-TOKEN': 'token-de-prueba' }),
+      })
+    );
     // El enlace de paso no queda en la página.
     expect(document.querySelector('a[download]')).toBeNull();
   });
@@ -88,7 +95,7 @@ describe('Descargar la constancia', () => {
   });
 
   describe('antes de guardar confirma que sigue la misma cuenta', () => {
-    const PDF = 'GET /api/solicitudes/21/constancia';
+    const PDF = 'POST /api/solicitudes/21/constancias';
     const SESION = 'GET /api/auth/sesion';
     const LA_MISMA = { estado: 200, cuerpo: sesionDeEjemplo() };
     const OTRA_CUENTA = { estado: 200, cuerpo: sesionDeEjemplo({ idUsuario: 99 }) };

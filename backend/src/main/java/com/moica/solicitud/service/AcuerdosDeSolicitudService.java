@@ -2,14 +2,11 @@ package com.moica.solicitud.service;
 
 import com.moica.auth.seguridad.UsuarioAutenticado;
 import com.moica.comun.error.ErrorDeAplicacion;
-import com.moica.solicitud.dto.AcuerdoDeUnCodigo;
+import com.moica.solicitud.dto.AcuerdoRegistrado;
 import com.moica.solicitud.dto.AcuerdosDeSolicitud;
-import com.moica.solicitud.dto.CodigoReconocido;
 import com.moica.solicitud.dto.DatosDeAcuerdo;
 import com.moica.solicitud.dto.DatosDeCambioEstadoSolicitud;
 import com.moica.solicitud.dto.DatosDeSolicitudServicio;
-import com.moica.solicitud.entity.AcuerdoServicio;
-import com.moica.solicitud.entity.CodigoDeConstancia;
 import com.moica.solicitud.repository.AcuerdoServicioRepository;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,17 +44,11 @@ public class AcuerdosDeSolicitudService {
           "SIN_ACUERDO_REGISTRADO",
           "Esta solicitud no tiene un acuerdo registrado, así que no hay constancia que emitir.");
     }
-    String codigo =
-        acuerdos
-            .findById(detalle.acuerdo().idAcuerdoServicio())
-            .map(AcuerdoServicio::getCodigo)
-            .orElseThrow();
     DatosDeCambioEstadoSolicitud ultimoCambio = detalle.historial().getLast();
     List<DatosDeAcuerdo> todos = new ArrayList<>(detalle.acuerdosAnteriores());
     todos.add(detalle.acuerdo());
     return new AcuerdosDeSolicitud(
         idSolicitudServicio,
-        codigo,
         detalle.estadoActual(),
         ultimoCambio.fechaCambio(),
         ultimoCambio.idActor(),
@@ -66,31 +57,17 @@ public class AcuerdosDeSolicitudService {
         todos);
   }
 
-  /** Si algún acuerdo lleva ese código, escrito como venga. Lo puede preguntar cualquiera. */
+  /** El acuerdo de ese número interno. Quien lo pide decide qué puede decir de él y a quién. */
   @Transactional(readOnly = true)
-  public Optional<CodigoReconocido> reconocer(String codigo) {
-    return buscar(codigo)
+  public Optional<AcuerdoRegistrado> registrado(Long idAcuerdoServicio) {
+    return acuerdos
+        .findById(idAcuerdoServicio)
         .map(
             acuerdo ->
-                new CodigoReconocido(
-                    acuerdo.getCodigo(),
-                    acuerdo.getFechaAceptacion(),
+                new AcuerdoRegistrado(
+                    acuerdo.getIdSolicitudServicio(),
+                    DatosDeAcuerdo.de(acuerdo),
                     acuerdos.existsByIdSolicitudServicioAndNumeroGreaterThan(
                         acuerdo.getIdSolicitudServicio(), acuerdo.getNumero())));
-  }
-
-  /** El acuerdo de ese código, solo si el sujeto es una de sus dos partes. */
-  @Transactional(readOnly = true)
-  public Optional<AcuerdoDeUnCodigo> deUnCodigo(UsuarioAutenticado sujeto, String codigo) {
-    return buscar(codigo)
-        .filter(acuerdo -> acuerdo.getPartes().incluye(sujeto.idUsuario()))
-        .map(
-            acuerdo ->
-                new AcuerdoDeUnCodigo(
-                    acuerdo.getIdSolicitudServicio(), DatosDeAcuerdo.de(acuerdo)));
-  }
-
-  private Optional<AcuerdoServicio> buscar(String codigo) {
-    return CodigoDeConstancia.leer(codigo).flatMap(acuerdos::findByCodigo);
   }
 }

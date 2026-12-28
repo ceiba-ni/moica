@@ -26,7 +26,7 @@ class ActualizacionDeAcuerdosIT {
           + " fecha_aceptacion";
 
   @Test
-  void losAcuerdosPreviosRecibenUnCodigoPropioYNingunNombreInventado() {
+  void losAcuerdosPreviosSiguenIgualSinNombresInventadosNiConstanciasQueNadieRecibio() {
     var datos = baseNueva("actualizacion_de_acuerdos");
     Flyway.configure()
         .dataSource(datos)
@@ -47,25 +47,41 @@ class ActualizacionDeAcuerdosIT {
 
     assertThat(antes).hasSize(3);
     assertThat(previas(jdbc)).isEqualTo(antes);
-    assertThat(jdbc.queryForList("SELECT codigo FROM acuerdo_servicio", String.class))
-        .doesNotHaveDuplicates()
-        .allMatch(codigo -> codigo.matches("MOI(-[2-9A-HJKMNP-TV-Z]{4}){3}"));
     assertThat(
             jdbc.queryForList(
                 "SELECT DISTINCT motivo, nombre_cliente, nombre_prestador FROM acuerdo_servicio"))
         .singleElement()
         .satisfies(fila -> assertThat(fila.values()).allMatch(Objects::isNull));
 
-    assertThat(jdbc.queryForObject("SELECT count(*) FROM ajuste_acuerdo", Integer.class)).isZero();
+    for (String tabla : List.of("ajuste_acuerdo", "constancia_emitida")) {
+      assertThat(jdbc.queryForObject("SELECT count(*) FROM " + tabla, Integer.class))
+          .as(tabla)
+          .isZero();
+    }
 
-    // Lo que se acepte desde ahora ya no puede quedar sin nombres ni sin código.
-    assertThatThrownBy(() -> repetirConNumero(jdbc, "motivo, codigo", "'Cambio', 'MOI-2222-2222'"))
-        .hasMessageContaining("ck_acuerdo_servicio_codigo");
-    assertThatThrownBy(
-            () -> repetirConNumero(jdbc, "motivo, codigo", "'Cambio', 'MOI-2222-2222-2222'"))
-        .hasMessageContaining("ck_acuerdo_servicio_nombres");
+    // Lo que se acepte desde ahora ya no puede quedar sin nombres.
     assertThatThrownBy(() -> repetirConNumero(jdbc, "motivo", "'Cambio'"))
-        .hasMessageContaining("codigo");
+        .hasMessageContaining("ck_acuerdo_servicio_nombres");
+
+    // Y una constancia no puede llevar un código a medias ni decir que nadie contrató.
+    assertThatThrownBy(() -> registrarConstancia(jdbc, "MOI-2222-2222", "ACEPTADA"))
+        .hasMessageContaining("ck_constancia_emitida_codigo");
+    assertThatThrownBy(() -> registrarConstancia(jdbc, "MOI-2222-2222-2222", "PENDIENTE"))
+        .hasMessageContaining("ck_constancia_emitida_estado");
+    registrarConstancia(jdbc, "MOI-2222-2222-2222", "ACEPTADA");
+    assertThatThrownBy(() -> registrarConstancia(jdbc, "MOI-2222-2222-2222", "COMPLETADA"))
+        .hasMessageContaining("uq_constancia_emitida_codigo");
+  }
+
+  private static void registrarConstancia(JdbcTemplate jdbc, String codigo, String estado) {
+    jdbc.update(
+        """
+        INSERT INTO constancia_emitida (id_acuerdo_servicio, codigo, estado_al_emitir,
+            fecha_emision)
+        SELECT min(id_acuerdo_servicio), ?, ?, now() FROM acuerdo_servicio
+        """,
+        codigo,
+        estado);
   }
 
   private static DriverManagerDataSource baseNueva(String nombre) {

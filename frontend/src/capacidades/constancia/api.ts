@@ -1,9 +1,16 @@
-import { ErrorDeApi, obtenerArchivo, obtenerJson, type ArchivoRecibido } from '../../comun/api';
+import { ErrorDeApi, obtenerJson, pedirArchivo, type ArchivoRecibido } from '../../comun/api';
 import type { AcuerdoDeUnCodigo, CodigoReconocido } from './tipos';
 
-/** El PDF con lo acordado en una solicitud. El servidor solo lo entrega a sus dos participantes. */
-export function obtenerConstancia(idSolicitud: number): Promise<ArchivoRecibido> {
-  return obtenerArchivo(`/api/solicitudes/${idSolicitud}/constancia`, 'constancia-moica.pdf');
+/**
+ * Emite una constancia de lo acordado en una solicitud y trae su PDF. Cada una lleva su código. El
+ * servidor solo la entrega a sus dos participantes.
+ */
+export function emitirConstancia(idSolicitud: number): Promise<ArchivoRecibido> {
+  return pedirArchivo(
+    'POST',
+    `/api/solicitudes/${idSolicitud}/constancias`,
+    'constancia-moica.pdf'
+  );
 }
 
 /** Si Moica emitió una constancia con ese código, o `null` si no la reconoce. No pide sesión. */
@@ -11,7 +18,7 @@ export function comprobarCodigo(codigo: string): Promise<CodigoReconocido | null
   return leerOInexistente(`/api/constancias/${soloLoEscribible(codigo)}`);
 }
 
-/** El acuerdo de ese código, o `null` si quien pregunta no es una de sus dos partes. */
+/** Lo que dice la constancia de ese código, o `null` si quien pregunta no es una de sus dos partes. */
 export function obtenerAcuerdoDeUnCodigo(codigo: string): Promise<AcuerdoDeUnCodigo | null> {
   return leerOInexistente(`/api/constancias/${soloLoEscribible(codigo)}/acuerdo`);
 }

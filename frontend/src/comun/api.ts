@@ -92,14 +92,15 @@ export interface ArchivoRecibido {
 }
 
 /**
- * Lee un archivo. Se pide como cualquier otro recurso, y no con un enlace, para poder decir qué
- * pasó cuando no se puede entregar.
+ * Pide un archivo que se genera al momento. No se usa un enlace para poder decir qué pasó cuando no
+ * se puede entregar.
  */
-export async function obtenerArchivo(
+export async function pedirArchivo(
+  metodo: string,
   ruta: string,
   nombreDeRespaldo: string
 ): Promise<ArchivoRecibido> {
-  const respuesta = await enviar('GET', ruta);
+  const respuesta = await enviar(metodo, ruta);
   if (!respuesta.ok) {
     throw await comoErrorDeApi(respuesta);
   }

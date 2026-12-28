@@ -103,11 +103,15 @@ function Reconocido({ reconocido }: { reconocido: CodigoReconocido }) {
           <dd className={estilos.codigo}>{reconocido.codigo}</dd>
         </div>
         <div>
+          <dt>Constancia emitida el</dt>
+          <dd>{momentoDelAcuerdo(reconocido.fechaEmision)}</dd>
+        </div>
+        <div>
           <dt>Acuerdo registrado el</dt>
           <dd>{momentoDelAcuerdo(reconocido.fechaAcuerdo)}</dd>
         </div>
         <div>
-          <dt>¿Es la versión más reciente?</dt>
+          <dt>¿Es el acuerdo más reciente?</dt>
           <dd>
             {reconocido.hayUnoPosterior
               ? 'No. Después de esta constancia se aceptó otro acuerdo.'
@@ -115,6 +119,10 @@ function Reconocido({ reconocido }: { reconocido: CodigoReconocido }) {
           </dd>
         </div>
       </dl>
+      <p className={estilos.suave}>
+        Cada descarga lleva su propio código. Este es el de la que se emitió en esa fecha: el estado
+        del servicio pudo cambiar después.
+      </p>
       <ComparacionConLaCopia reconocido={reconocido} />
       <p className={estilos.suave}>
         La constancia no es una factura. Moica no verifica el pago ni que el servicio se haya hecho.

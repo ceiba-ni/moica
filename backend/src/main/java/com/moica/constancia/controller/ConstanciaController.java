@@ -1,18 +1,20 @@
 package com.moica.constancia.controller;
 
 import com.moica.auth.seguridad.UsuarioAutenticado;
+import com.moica.constancia.dto.AcuerdoDeUnCodigo;
 import com.moica.constancia.dto.ArchivoDeConstancia;
+import com.moica.constancia.dto.CodigoReconocido;
 import com.moica.constancia.service.ConstanciaService;
-import com.moica.solicitud.dto.AcuerdoDeUnCodigo;
-import com.moica.solicitud.dto.CodigoReconocido;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -30,11 +32,12 @@ public class ConstanciaController {
     this.constancias = constancias;
   }
 
-  @GetMapping("/api/solicitudes/{idSolicitudServicio}/constancia")
-  public ResponseEntity<Resource> descargar(
+  /** Es {@code POST} y no {@code GET} porque deja registro: cada una es otra constancia. */
+  @PostMapping("/api/solicitudes/{idSolicitudServicio}/constancias")
+  public ResponseEntity<Resource> emitir(
       @AuthenticationPrincipal UsuarioAutenticado sujeto, @PathVariable Long idSolicitudServicio) {
     ArchivoDeConstancia archivo = constancias.emitir(sujeto, idSolicitudServicio);
-    return ResponseEntity.ok()
+    return ResponseEntity.status(HttpStatus.CREATED)
         .contentType(MediaType.APPLICATION_PDF)
         .header(
             HttpHeaders.CONTENT_DISPOSITION,

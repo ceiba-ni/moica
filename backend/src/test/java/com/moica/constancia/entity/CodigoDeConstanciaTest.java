@@ -1,4 +1,4 @@
-package com.moica.solicitud.entity;
+package com.moica.constancia.entity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

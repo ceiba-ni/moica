@@ -36,6 +36,7 @@ describe('Comprobar el código de una constancia', () => {
       estado: 200,
       cuerpo: {
         codigo: CODIGO,
+        fechaEmision: '2027-01-18T21:05:00Z',
         fechaAcuerdo: '2027-01-16T16:52:00Z',
         hayUnoPosterior: false,
         ...cambios,
@@ -52,6 +53,10 @@ describe('Comprobar el código de una constancia', () => {
     expect(screen.getByText(CODIGO)).toBeVisible();
     // En hora de Nicaragua, como en el papel, y no en la del dispositivo.
     expect(screen.getByText(/16 ene 2027, 10:52/)).toBeVisible();
+    expect(screen.getByText(/18 ene 2027, 3:05/)).toBeVisible();
+    expect(screen.getByText(/Cada descarga lleva su propio código/)).toHaveTextContent(
+      'el estado del servicio pudo cambiar después'
+    );
     expect(screen.getByText('Sí. No hay un acuerdo posterior.')).toBeVisible();
     expect(
       screen.getByRole('region', { name: 'Esto no confirma lo que dice el papel' })
@@ -131,7 +136,11 @@ describe('Comprobar el código de una constancia', () => {
     function participar(cambios: Parameters<typeof acuerdoDeEjemplo>[0] = {}) {
       api.responder(`${PEDIDO}/acuerdo`, {
         estado: 200,
-        cuerpo: { idSolicitudServicio: 21, acuerdo: acuerdoDeEjemplo(cambios) },
+        cuerpo: {
+          idSolicitudServicio: 21,
+          estadoAlEmitir: 'COMPLETADA',
+          acuerdo: acuerdoDeEjemplo(cambios),
+        },
       });
     }
 
@@ -144,6 +153,8 @@ describe('Comprobar el código de una constancia', () => {
       const comparar = await screen.findByRole('region', { name: 'Compará con tu copia' });
       for (const dato of [
         'C$750',
+        'Estado al emitirla',
+        'Completada',
         'Reparación de fugas',
         'Ana Cliente',
         'Taller La Esperanza',
@@ -157,6 +168,7 @@ describe('Comprobar el código de una constancia', () => {
         '/solicitudes/21'
       );
       expect(screen.getByRole('button', { name: 'Descargar constancia' })).toBeVisible();
+      expect(screen.getByText(/La nueva llevará otro código/)).toBeVisible();
       expect(screen.queryByText('Esto no confirma lo que dice el papel')).not.toBeInTheDocument();
     });
 
@@ -250,7 +262,11 @@ describe('Comprobar el código de una constancia', () => {
         entrar();
         const soltarAcuerdo = api.demorar(`${PEDIDO}/acuerdo`, {
           estado: 200,
-          cuerpo: { idSolicitudServicio: 21, acuerdo: acuerdoDeEjemplo() },
+          cuerpo: {
+            idSolicitudServicio: 21,
+            estadoAlEmitir: 'ACEPTADA',
+            acuerdo: acuerdoDeEjemplo(),
+          },
         });
         renderizarConProveedores(<App />, `/verificar/${CODIGO}`);
         await vi.waitFor(() => expect(api.ultima(`${PEDIDO}/acuerdo`)).toBeDefined());

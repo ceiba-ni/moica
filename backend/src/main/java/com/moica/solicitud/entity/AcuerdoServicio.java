@@ -57,9 +57,6 @@ public class AcuerdoServicio {
   @Column(name = "motivo", length = 500)
   private String motivo;
 
-  @Column(name = "codigo", nullable = false, length = 18)
-  private String codigo;
-
   @Column(name = "fecha_propuesta", nullable = false)
   private OffsetDateTime fechaPropuesta;
 
@@ -85,7 +82,6 @@ public class AcuerdoServicio {
     acuerdo.revisionAceptada = oferta.getRevision();
     acuerdo.nombreServicio = nombreServicio;
     acuerdo.condiciones = oferta.getCondiciones();
-    acuerdo.codigo = CodigoDeConstancia.nuevo();
     acuerdo.fechaPropuesta = oferta.getFechaPropuesta();
     acuerdo.fechaAceptacion = instante;
     return acuerdo;
@@ -108,7 +104,6 @@ public class AcuerdoServicio {
     acuerdo.nombreServicio = nombreServicio;
     acuerdo.condiciones = ajuste.getCondiciones();
     acuerdo.motivo = ajuste.getMotivo();
-    acuerdo.codigo = CodigoDeConstancia.nuevo();
     acuerdo.fechaPropuesta = ajuste.getFechaPropuesta();
     acuerdo.fechaAceptacion = instante;
     return acuerdo;
@@ -152,10 +147,6 @@ public class AcuerdoServicio {
 
   public String getMotivo() {
     return motivo;
-  }
-
-  public String getCodigo() {
-    return codigo;
   }
 
   public OffsetDateTime getFechaPropuesta() {

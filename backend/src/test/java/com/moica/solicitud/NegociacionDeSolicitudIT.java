@@ -319,18 +319,18 @@ class NegociacionDeSolicitudIT extends EscenarioDeChat {
                     INSERT INTO acuerdo_servicio (id_solicitud_servicio, numero, id_cliente,
                         id_prestador, id_autor, id_aceptante, revision_aceptada, nombre_servicio,
                         importe, moneda, unidad_precio, alcance, fecha_servicio, fecha_propuesta,
-                        fecha_aceptacion, motivo, nombre_cliente, nombre_prestador, codigo)
+                        fecha_aceptacion, motivo, nombre_cliente, nombre_prestador)
                     SELECT id_solicitud_servicio, 2, id_cliente, id_prestador, id_cliente,
                         id_cliente, 2, nombre_servicio, importe, moneda, unidad_precio, alcance,
                         fecha_servicio, fecha_propuesta, fecha_aceptacion, 'Cambio',
-                        nombre_cliente, nombre_prestador, 'MOI-2222-2222-2222'
+                        nombre_cliente, nombre_prestador
                     FROM acuerdo_servicio
                     """))
         .hasMessageContaining("ck_acuerdo_servicio_partes");
   }
 
   @Test
-  void elAcuerdoConservaLosNombresDeEseMomentoYNoMuestraSuCodigo() {
+  void elAcuerdoConservaLosNombresDeEseMomentoYElDetalleNoTraeNingunCodigo() {
     long id = solicitudPendiente();
     contratar(navegador, cliente, id);
     JsonNode antes = detalle(cliente, id).get("acuerdo");

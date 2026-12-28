@@ -218,7 +218,6 @@ class GeneradorDeConstanciaTest {
     AcuerdosDeSolicitud datos =
         new AcuerdosDeSolicitud(
             1284L,
-            CODIGO,
             estado,
             OffsetDateTime.parse("2027-01-16T19:30:00Z"),
             PRESTADOR,
@@ -228,6 +227,7 @@ class GeneradorDeConstanciaTest {
     return generador.generar(
         new ConstanciaAEmitir(
             datos,
+            CODIGO,
             OffsetDateTime.parse("2027-01-16T20:05:00Z"),
             URI.create("https://moica.example/verificar")));
   }

@@ -1,4 +1,4 @@
-package com.moica.solicitud.entity;
+package com.moica.constancia.entity;
 
 import java.security.SecureRandom;
 import java.util.Locale;
@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * El código que identifica la constancia de un acuerdo, como {@code MOI-7K4Q-9XPD-2M3T}.
+ * El código que identifica una constancia emitida, como {@code MOI-7K4Q-9XPD-2M3T}.
  *
  * <p>Es aleatorio y no consecutivo: quien tenga una constancia no puede deducir la de otra persona.
  * El alfabeto deja fuera 0, 1, I, L, O y U para poder copiarlo a mano desde el papel.

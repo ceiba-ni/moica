@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { Boton } from '../../../comun/componentes/ui';
 import { desgloseDe, montoDe } from '../../solicitud/acuerdos';
-import { horarioVisible } from '../../solicitud/presentacion';
+import { horarioVisible, nombreDelEstado } from '../../solicitud/presentacion';
 import { rutaDeSolicitud } from '../../solicitud/rutas';
 import estilos from '../paginas/comprobacion.module.css';
 import type { AcuerdoDeUnCodigo } from '../tipos';
@@ -10,13 +10,13 @@ import DescargaDeConstancia from './DescargaDeConstancia';
 
 const SIN_REGISTRO = 'No quedó registrado en el acuerdo.';
 
-/** Lo que dice el acuerdo de ese código, para ponerlo al lado de la copia. */
+/** Lo que dice la constancia de ese código, para ponerlo al lado de la copia. */
 export default function AcuerdoParaComparar({
-  datos: { acuerdo, idSolicitudServicio },
+  datos: { acuerdo, estadoAlEmitir, idSolicitudServicio },
   esElUltimo,
 }: {
   datos: AcuerdoDeUnCodigo;
-  /** La descarga da siempre el último acuerdo: con un código anterior sería otro documento. */
+  /** La descarga emite siempre la del último acuerdo: con uno anterior diría otra cosa. */
   esElUltimo: boolean;
 }) {
   return (
@@ -31,6 +31,7 @@ export default function AcuerdoParaComparar({
             <b className={estilos.monto}>{montoDe(acuerdo)}</b>{' '}
             <span className={estilos.suave}>{desgloseDe(acuerdo)}</span>
           </Dato>
+          <Dato nombre="Estado al emitirla">{nombreDelEstado(estadoAlEmitir)}</Dato>
           <Dato nombre="Servicio">{acuerdo.nombreServicio}</Dato>
           <Dato nombre="Cliente">{acuerdo.nombreCliente ?? SIN_REGISTRO}</Dato>
           <Dato nombre="Prestador">{acuerdo.nombrePrestador ?? SIN_REGISTRO}</Dato>
@@ -42,7 +43,14 @@ export default function AcuerdoParaComparar({
       </section>
       <div className={estilos.acciones}>
         <Boton to={rutaDeSolicitud(idSolicitudServicio)}>Abrir la solicitud</Boton>
-        {esElUltimo ? <DescargaDeConstancia idSolicitud={idSolicitudServicio} /> : null}
+        {esElUltimo ? (
+          <>
+            <DescargaDeConstancia idSolicitud={idSolicitudServicio} />
+            <p className={estilos.suave}>
+              La nueva llevará otro código y la fecha de hoy. Esta se sigue reconociendo.
+            </p>
+          </>
+        ) : null}
       </div>
     </>
   );

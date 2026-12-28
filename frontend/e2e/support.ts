@@ -271,11 +271,33 @@ export async function contratarApi(
   }
 }
 
-/** El código que va impreso en la constancia de un acuerdo. */
-export async function codigoDeConstancia(idSolicitud: number, numero: number): Promise<string> {
+/** El prestador da por hecho el servicio, con su primer acuerdo a la vista. */
+export async function completarApi(servicio: ServicioE2E, idSolicitud: number): Promise<void> {
+  const api = await request.newContext({ baseURL });
+  await iniciarSesion(api, servicio);
+  await mutar(api, 'POST', `/api/solicitudes/${idSolicitud}/completado`, { acuerdoVisto: 1 });
+  await api.dispose();
+}
+
+/** Emite una constancia como `cuenta` y devuelve el código que quedó impreso. */
+export async function emitirConstanciaApi(cuenta: CuentaE2E, idSolicitud: number): Promise<string> {
+  const api = await request.newContext({ baseURL });
+  await iniciarSesion(api, cuenta);
+  const respuesta = await api.post(`/api/solicitudes/${idSolicitud}/constancias`, {
+    headers: { 'x-xsrf-token': await tokenCsrf(api) },
+  });
+  if (respuesta.status() !== 201) {
+    throw new Error(`Emitir la constancia respondió ${respuesta.status()}`);
+  }
+  await api.dispose();
+  return ultimoCodigoEmitido(idSolicitud);
+}
+
+/** El código de la última constancia emitida de una solicitud, o vacío si no hay ninguna. */
+export async function ultimoCodigoEmitido(idSolicitud: number): Promise<string> {
   const salida = await consultarSql(
-    `SELECT codigo FROM acuerdo_servicio ` +
-      `WHERE id_solicitud_servicio = ${idSolicitud} AND numero = ${numero};`
+    `SELECT codigo FROM constancia_emitida JOIN acuerdo_servicio USING (id_acuerdo_servicio) ` +
+      `WHERE id_solicitud_servicio = ${idSolicitud} ORDER BY id_constancia_emitida DESC LIMIT 1;`
   );
   return salida.trim();
 }
@@ -339,7 +361,7 @@ async function registrar(
   return { nombre, correo, clave, idUsuario: datos.idUsuario };
 }
 
-async function iniciarSesion(
+export async function iniciarSesion(
   api: APIRequestContext,
   cuenta: CuentaE2E
 ): Promise<RespuestaDeSesion> {

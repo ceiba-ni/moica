@@ -151,7 +151,7 @@ export const GRUPOS_DE_PREGUNTAS: readonly GrupoDePreguntas[] = [
         pregunta: '¿Qué es la constancia de un acuerdo?',
         respuesta: [
           'Un PDF con lo que acordaron: precio, horario, qué incluye y cada cambio aceptado. Lo pueden descargar los dos desde la solicitud contratada. No es una factura ni un comprobante de pago: Moica no cobra ni verifica pagos.',
-          'Lleva un código que cualquiera puede comprobar sin cuenta. Eso confirma que Moica la emitió, pero no muestra lo acordado ni prueba que nadie haya cambiado la copia. Para compararla, pedile a una de las dos personas que entre a Moica con su cuenta.',
+          'Cada descarga lleva su propio código, que cualquiera puede comprobar sin cuenta. Eso confirma que Moica la emitió y cuándo, pero no muestra lo acordado ni prueba que nadie haya cambiado la copia. Para compararla, pedile a una de las dos personas que entre a Moica con su cuenta.',
         ],
         siguiente: {
           texto: 'Descargá la tuya desde la solicitud, o comprobá el código de una que te dieron.',

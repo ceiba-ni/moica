@@ -3,10 +3,10 @@ package com.moica.constancia;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.moica.NavegadorDePrueba;
-import com.moica.chat.EscenarioDeChat;
 import java.net.URLEncoder;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -14,11 +14,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 
 /** Qué puede saber cada quien a partir del código impreso en una constancia. */
-class ComprobacionDeCodigoIT extends EscenarioDeChat {
+class ComprobacionDeCodigoIT extends EscenarioDeConstancia {
 
   @Test
   void cualquieraCompruebaElCodigoYTodosVenLoMismoSinDatosDelAcuerdo() {
-    String codigo = codigo(solicitudAceptada(), 1);
+    String codigo = codigoEmitido(cliente, solicitudAceptada());
     NavegadorDePrueba tercera = cuentaAutenticada(CORREO_TERCERO);
 
     JsonNode cuerpo = respuesta(abrirNavegador(), comprobar(codigo));
@@ -26,7 +26,7 @@ class ComprobacionDeCodigoIT extends EscenarioDeChat {
     assertThat(List.of(tercera, cliente, navegador))
         .allSatisfy(quien -> assertThat(respuesta(quien, comprobar(codigo))).isEqualTo(cuerpo));
     assertThat(cuerpo.propertyNames())
-        .containsExactlyInAnyOrder("codigo", "fechaAcuerdo", "hayUnoPosterior");
+        .containsExactlyInAnyOrder("codigo", "fechaEmision", "fechaAcuerdo", "hayUnoPosterior");
     assertThat(cuerpo.get("codigo").asString()).isEqualTo(codigo);
     assertThat(cuerpo.get("hayUnoPosterior").asBoolean()).isFalse();
   }
@@ -34,7 +34,7 @@ class ComprobacionDeCodigoIT extends EscenarioDeChat {
   @Test
   void elCodigoAnteriorSeSigueReconociendoYAvisaQueHayOtroAcuerdo() {
     long id = solicitudAceptada();
-    String primero = codigo(id, 1);
+    String primero = codigoEmitido(cliente, id);
     proponerAjuste(navegador, id, ajuste(1, 0, "900.00"));
     assertThat(aCualquiera(primero).get("hayUnoPosterior").asBoolean())
         .as("una propuesta sin aceptar no es un acuerdo")
@@ -43,12 +43,51 @@ class ComprobacionDeCodigoIT extends EscenarioDeChat {
     responderAjuste(cliente, id, "aceptacion", 1);
 
     assertThat(aCualquiera(primero).get("hayUnoPosterior").asBoolean()).isTrue();
-    assertThat(aCualquiera(codigo(id, 2)).get("hayUnoPosterior").asBoolean()).isFalse();
+    String segundo = codigoEmitido(cliente, id);
+    assertThat(segundo).isNotEqualTo(primero);
+    assertThat(aCualquiera(segundo).get("hayUnoPosterior").asBoolean()).isFalse();
+  }
+
+  /** El mismo acuerdo, descargado antes y después del cierre, son dos documentos distintos. */
+  @Test
+  void cadaEmisionSeCompruebaPorSeparadoAunqueElAcuerdoSeaElMismo() {
+    long id = solicitudAceptada();
+    String abierta = codigoEmitido(cliente, id);
+    JsonNode antes = aCualquiera(abierta);
+    completar(navegador, id);
+    String cerrada = codigoEmitido(cliente, id);
+
+    assertThat(cerrada).isNotEqualTo(abierta);
+    assertThat(aCualquiera(abierta))
+        .as("lo que se dice de la primera no cambia con el cierre ni con otra descarga")
+        .isEqualTo(antes);
+    JsonNode despues = aCualquiera(cerrada);
+    assertThat(despues.get("fechaAcuerdo")).isEqualTo(antes.get("fechaAcuerdo"));
+    assertThat(emisionDe(despues)).isAfter(emisionDe(antes));
+    assertThat(despues.get("hayUnoPosterior").asBoolean()).isFalse();
+
+    assertThat(respuesta(cliente, comparar(abierta)).get("estadoAlEmitir").asString())
+        .isEqualTo("ACEPTADA");
+    assertThat(respuesta(cliente, comparar(cerrada)).get("estadoAlEmitir").asString())
+        .isEqualTo("COMPLETADA");
+  }
+
+  @Test
+  void unAcuerdoDelQueNadieDescargoConstanciaNoTieneCodigoQueReconocer() {
+    solicitudAceptada();
+
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM constancia_emitida", Integer.class))
+        .isZero();
+    assertThat(
+            jdbc.queryForList(
+                "SELECT column_name FROM information_schema.columns"
+                    + " WHERE table_name = 'acuerdo_servicio' AND column_name = 'codigo'"))
+        .isEmpty();
   }
 
   @Test
   void seReconoceComoSeaQueLoHayanCopiado() {
-    String codigo = codigo(solicitudAceptada(), 1);
+    String codigo = codigoEmitido(cliente, solicitudAceptada());
     String aMano = codigo.toLowerCase().replace("moi-", "").replace('-', ' ');
 
     assertThat(aCualquiera(aMano).get("codigo").asString()).isEqualTo(codigo);
@@ -68,16 +107,18 @@ class ComprobacionDeCodigoIT extends EscenarioDeChat {
   @Test
   void lasDosPartesComparanSuCopiaConElAcuerdoDeEseCodigo() {
     long id = solicitudAceptada();
+    String delPrimero = codigoEmitido(cliente, id);
     proponerAjuste(navegador, id, ajuste(1, 0, "900.00"));
     responderAjuste(cliente, id, "aceptacion", 1);
     completar(navegador, id);
+    String delUltimo = codigoEmitido(navegador, id);
 
     for (NavegadorDePrueba parte : List.of(cliente, navegador)) {
-      JsonNode anterior = respuesta(parte, comparar(codigo(id, 1)));
+      JsonNode anterior = respuesta(parte, comparar(delPrimero));
       assertThat(anterior.get("idSolicitudServicio").asLong()).isEqualTo(id);
       assertThat(anterior.get("acuerdo").get("numero").asInt()).isEqualTo(1);
       assertThat(anterior.get("acuerdo").get("total").asString()).isEqualTo("750.00");
-      JsonNode ultimo = respuesta(parte, comparar(codigo(id, 2)));
+      JsonNode ultimo = respuesta(parte, comparar(delUltimo));
       assertThat(ultimo.get("acuerdo").get("total").asString()).isEqualTo("900.00");
     }
   }
@@ -85,7 +126,7 @@ class ComprobacionDeCodigoIT extends EscenarioDeChat {
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   void quienNoParticipaNoVeLoAcordadoAunqueTengaElCodigo(boolean conSesion) {
-    String codigo = codigo(solicitudAceptada(), 1);
+    String codigo = codigoEmitido(cliente, solicitudAceptada());
     NavegadorDePrueba ajeno = conSesion ? cuentaAutenticada(CORREO_TERCERO) : abrirNavegador();
 
     HttpResponse<String> respuesta = ajeno.get(comparar(codigo));
@@ -125,11 +166,7 @@ class ComprobacionDeCodigoIT extends EscenarioDeChat {
     return comprobar(codigo) + "/acuerdo";
   }
 
-  private String codigo(long idSolicitud, int numero) {
-    return jdbc.queryForObject(
-        "SELECT codigo FROM acuerdo_servicio WHERE id_solicitud_servicio = ? AND numero = ?",
-        String.class,
-        idSolicitud,
-        numero);
+  private static OffsetDateTime emisionDe(JsonNode reconocido) {
+    return OffsetDateTime.parse(reconocido.get("fechaEmision").asString());
   }
 }

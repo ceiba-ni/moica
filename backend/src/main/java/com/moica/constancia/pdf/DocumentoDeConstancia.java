@@ -68,7 +68,7 @@ final class DocumentoDeConstancia {
     Document documento =
         new Document(PageSize.LETTER, MARGEN, MARGEN, MARGEN_DE_ARRIBA, MARGEN_DE_ABAJO);
     PdfWriter salida = PdfWriter.getInstance(documento, bytes);
-    salida.setPageEvent(new MarcoDePagina(letra, TITULO, datos.codigo(), emision()));
+    salida.setPageEvent(new MarcoDePagina(letra, TITULO, constancia.codigo(), emision()));
     salida.setViewerPreferences(PdfWriter.DisplayDocTitle);
     documento.addTitle(TITULO);
     documento.addAuthor("Moica");
@@ -130,7 +130,7 @@ final class DocumentoDeConstancia {
     PdfPCell codigo = celda();
     codigo.setHorizontalAlignment(Element.ALIGN_RIGHT);
     codigo.setPaddingTop(5);
-    codigo.setPhrase(new Phrase(datos.codigo(), letra.negrita(9.5f, TINTA)));
+    codigo.setPhrase(new Phrase(constancia.codigo(), letra.negrita(9.5f, TINTA)));
 
     PdfPCell direccion = celda();
     direccion.setHorizontalAlignment(Element.ALIGN_RIGHT);

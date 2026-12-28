@@ -13,9 +13,6 @@ public interface AcuerdoServicioRepository extends JpaRepository<AcuerdoServicio
   /** Todo lo que se acordó en una solicitud, desde el acuerdo que contrató. */
   List<AcuerdoServicio> findByIdSolicitudServicioOrderByNumeroAsc(Long idSolicitudServicio);
 
-  /** El acuerdo cuya constancia lleva ese código. */
-  Optional<AcuerdoServicio> findByCodigo(String codigo);
-
   /** Si después de ese número se aceptó otro. */
   boolean existsByIdSolicitudServicioAndNumeroGreaterThan(Long idSolicitudServicio, int numero);
 

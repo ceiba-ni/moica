@@ -285,7 +285,7 @@ class AjusteDeAcuerdoIT extends EscenarioDeChat {
         .isEqualTo("TRANSICION_NO_PERMITIDA");
 
     long antigua = solicitudAceptada();
-    jdbc.execute("TRUNCATE ajuste_acuerdo, acuerdo_servicio");
+    jdbc.execute("TRUNCATE constancia_emitida, ajuste_acuerdo, acuerdo_servicio");
     assertThat(codigoDeError(proponerAjuste(cliente, antigua, ajuste(1, 0, "900.00"))))
         .isEqualTo("SIN_ACUERDO_REGISTRADO");
     JsonNode detalle = detalle(cliente, antigua);
@@ -378,7 +378,7 @@ class AjusteDeAcuerdoIT extends EscenarioDeChat {
   @Test
   void unaContratacionSinCondicionesRegistradasSeCompletaComoAntes() {
     long id = solicitudAceptada();
-    jdbc.execute("TRUNCATE ajuste_acuerdo, acuerdo_servicio");
+    jdbc.execute("TRUNCATE constancia_emitida, ajuste_acuerdo, acuerdo_servicio");
 
     assertThat(completar(navegador, id, Map.of()).statusCode()).isEqualTo(200);
   }

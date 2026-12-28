@@ -52,16 +52,12 @@ public final class NavegadorDePrueba {
     return enviar(constructor(ruta).GET(), true);
   }
 
-  /** Una descarga, con sus bytes tal como llegan. */
-  public HttpResponse<byte[]> descargar(String ruta) {
-    try {
-      return cliente.send(constructor(ruta).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
-    } catch (IOException fallo) {
-      throw new IllegalStateException("La descarga de prueba no llegó al servidor", fallo);
-    } catch (InterruptedException interrupcion) {
-      Thread.currentThread().interrupt();
-      throw new IllegalStateException("La descarga de prueba quedó interrumpida", interrupcion);
-    }
+  /** Pide un archivo que se genera al momento, con sus bytes tal como llegan. */
+  public HttpResponse<byte[]> postYDescargar(String ruta) {
+    return enviar(
+        constructor(ruta).POST(HttpRequest.BodyPublishers.noBody()),
+        true,
+        HttpResponse.BodyHandlers.ofByteArray());
   }
 
   public HttpResponse<String> post(String ruta, Object cuerpo) {
@@ -276,6 +272,13 @@ public final class NavegadorDePrueba {
   }
 
   private HttpResponse<String> enviar(HttpRequest.Builder constructor, boolean conTokenCsrf) {
+    return enviar(constructor, conTokenCsrf, HttpResponse.BodyHandlers.ofString());
+  }
+
+  private <T> HttpResponse<T> enviar(
+      HttpRequest.Builder constructor,
+      boolean conTokenCsrf,
+      HttpResponse.BodyHandler<T> comoLeerla) {
     if (conTokenCsrf) {
       Optional.ofNullable(tokenDeclarado)
           .or(() -> cookie(COOKIE_CSRF))
@@ -283,7 +286,7 @@ public final class NavegadorDePrueba {
       tokenDeclarado = null;
     }
     try {
-      return cliente.send(constructor.build(), HttpResponse.BodyHandlers.ofString());
+      return cliente.send(constructor.build(), comoLeerla);
     } catch (IOException fallo) {
       throw new IllegalStateException("La petición de prueba no llegó al servidor", fallo);
     } catch (InterruptedException interrupcion) {
