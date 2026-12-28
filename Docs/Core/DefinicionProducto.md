@@ -512,6 +512,7 @@ Quien escribe un comentario sobre un prestador elegirá de forma expresa quién 
 - Al elegir la opción anónima, Moica advertirá que lo escrito puede revelar quién es su autor: el prestador sabe a quién atendió.
 - Los comentarios anteriores a esta regla son privados. Solo su autor podrá publicarlos; Moica no los publicará ni pedirá al prestador que lo autorice.
 - El autor podrá cambiar su elección después. Volver a privado será siempre posible, también con la cuenta restringida; publicar exigirá una cuenta `ACTIVA`. El texto y las estrellas seguirán sin poder editarse.
+- Suspender la cuenta de quien escribió, de forma temporal o permanente, no cambia sus comentarios publicados: siguen con el nombre o el anonimato que eligió, y sus estrellas siguen contando. Solo dejan de verse, o cambian, por una elección de su autor o por un retiro de moderación. Como con la cuenta suspendida no puede entrar, podrá volver a cambiarlos cuando la recupere.
 - Volverlo privado no lo saca de un caso ya abierto: moderación conserva lo que se reportó para poder resolverlo. Un comentario que nadie reportó mientras era público no llega a moderación.
 - El cambio vale desde ese momento. Moica dejará de mostrar la versión anterior y no la enlazará con la nueva, pero no puede borrar lo que alguien ya leyó o copió: el texto, las estrellas y el mes pueden permitir reconocerlo. Se advertirá antes de cambiarla.
 - Una calificación sin comentario no tiene nada que publicar. Lo que un prestador escribe sobre un cliente siempre es privado, porque la reputación como cliente no es pública.
@@ -627,7 +628,7 @@ El reporte abrirá un caso con el mismo ciclo que los demás, en el que la perso
 - Desde un caso `CERRADO` como `PROCEDENTE`, el administrador responsable podrá retirar el comentario del perfil público indicando el motivo, y más tarde volver a mostrarlo.
 - El retiro prevalece sobre la elección del autor: publicarlo de nuevo no lo deshace. El autor verá que se retiró y el canal para reclamar.
 - Las estrellas de un comentario retirado siguen contando en el promedio.
-- Retirar el comentario y aplicar una medida a la cuenta son decisiones separadas.
+- Retirar el comentario y aplicar una medida a la cuenta son decisiones separadas: suspender a su autor no lo retira ni le quita la firma, y levantar la suspensión no lo vuelve a mostrar si estaba retirado.
 
 ## 12. Estructura funcional del dominio
 

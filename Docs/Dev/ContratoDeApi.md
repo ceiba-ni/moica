@@ -1098,7 +1098,7 @@ cliente antiguo, que no envia `visibilidad`, sigue funcionando y no publica nada
 | `referencia` | UUID aleatorio, lo unico que lo identifica fuera. Vale solo mientras dure esa publicacion |
 | `puntuacion`, `comentario` | Las estrellas y el texto |
 | `mes` | `AAAA-MM` en que se califico, en la hora de Managua; nunca el dia |
-| `nombreAutor` | El nombre de la cuenta si eligio `PUBLICO_CON_NOMBRE`; `null` si es anonimo |
+| `nombreAutor` | El nombre de la cuenta si eligio `PUBLICO_CON_NOMBRE`; `null` si es anonimo. Suspender esa cuenta no lo cambia |
 
 No viajan identificadores del autor, de la calificacion ni de la solicitud, ni si un
 comentario se retiro. La respuesta es **la misma con cualquier sesion**: no marca cual
