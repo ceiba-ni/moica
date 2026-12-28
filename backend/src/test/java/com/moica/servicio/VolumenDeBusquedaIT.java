@@ -15,9 +15,10 @@ import org.junit.jupiter.api.Test;
 /**
  * La exploración con un catálogo grande y ficticio.
  *
- * <p>Falla si faltan o se repiten servicios, o si una búsqueda admitida agota su plazo. Fuera de
- * eso no falla por lenta: cuánto tarda depende del equipo. Escribe los tiempos, medidos por HTTP,
- * para compararlos entre revisiones en el registro del CI.
+ * <p>Falla si faltan o se repiten servicios, si una búsqueda admitida agota su plazo o si el costo
+ * depende de cómo se escribe la misma palabra. Fuera de eso no falla por lenta: cuánto tarda
+ * depende del equipo. Escribe los tiempos, medidos por HTTP, para compararlos entre revisiones en
+ * el registro del CI.
  */
 class VolumenDeBusquedaIT extends EscenarioDeBusqueda {
 
@@ -83,6 +84,42 @@ class VolumenDeBusquedaIT extends EscenarioDeBusqueda {
           "MEDICION busqueda servicios=8000 consulta=coral-x10 total=%dms%n",
           (System.nanoTime() - inicio) / 1_000_000);
     }
+  }
+
+  /**
+   * Las descripciones dicen las palabras en plural. Escribirlas en singular recorría cada una hasta
+   * tres veces y tardaba más de vez y media. Se comparan dos búsquedas del mismo equipo,
+   * alternadas, por su mejor tiempo: así no depende de lo rápido que sea ni de una pausa.
+   */
+  @Test
+  void escribirEnSingularOEnPluralCuestaLoMismo() {
+    cargarConDescripcionesLargas(4_000);
+    jdbc.execute("ANALYZE");
+    String singular =
+        "?texto=vivienda+cliente+material+parque+trabajo+oficina+edificio+cocina+taller";
+    String plural =
+        "?texto=viviendas+clientes+materiales+parques+trabajos+oficinas+edificios+cocinas+talleres";
+    assertThat(explorar(singular)).isEqualTo(explorar(plural));
+
+    long mejorSingular = Long.MAX_VALUE;
+    long mejorPlural = Long.MAX_VALUE;
+    for (int i = 0; i < REPETICIONES; i++) {
+      mejorSingular = Math.min(mejorSingular, tardanza(singular));
+      mejorPlural = Math.min(mejorPlural, tardanza(plural));
+    }
+
+    System.out.printf(
+        Locale.ROOT,
+        "MEDICION busqueda servicios=4000 singular=%dms plural=%dms%n",
+        mejorSingular / 1_000_000,
+        mejorPlural / 1_000_000);
+    assertThat((double) mejorSingular / mejorPlural).isLessThan(1.3);
+  }
+
+  private long tardanza(String consulta) {
+    long inicio = System.nanoTime();
+    explorar(consulta);
+    return System.nanoTime() - inicio;
   }
 
   /** Cinco prestadores y descripciones de 2 900 caracteres; uno de cada siete no es «coral». */

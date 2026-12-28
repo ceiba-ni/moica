@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -52,10 +53,10 @@ public class BusquedaDeServiciosRepository {
   private static final String ENCONTRADOS =
       """
       WITH conceptos AS MATERIALIZED (
-        SELECT 1 << (CAST(numero AS INTEGER) - 1) AS valor,
-               split_part(linea, '>', 1) AS inicio,
-               string_to_array(split_part(linea, '>', 2), '|') AS formas
-        FROM unnest(string_to_array(:conceptos, chr(10))) WITH ORDINALITY AS pedidos(linea, numero)
+        SELECT CAST(split_part(linea, '>', 1) AS INTEGER) AS valor,
+               split_part(linea, '>', 2) AS inicio,
+               string_to_array(split_part(linea, '>', 3), '|') AS finales
+        FROM unnest(string_to_array(:conceptos, chr(10))) AS pedidos(linea)
       ), categorias AS MATERIALIZED (
         SELECT id_categoria_servicio AS id, $conceptosEnPalabras AS cumple
         FROM (SELECT id_categoria_servicio, palabras_de_busqueda(nombre) AS palabras
@@ -237,23 +238,51 @@ public class BusquedaDeServiciosRepository {
   /**
    * Los conceptos que cumple un texto, un bit por cada uno.
    *
-   * <p>Todas las formas de un concepto empiezan igual, y casi ningún texto tiene ese comienzo:
-   * buscarlo una vez evita buscar cada forma. Son textos literales y no una expresión regular, que
-   * en una descripción larga cuesta varias veces más.
+   * <p>Buscar cada forma por separado recorrería una descripción larga una vez por forma, y
+   * tardaría más o menos según cuál se escribió. Se busca una vez el comienzo que comparten y se
+   * mira cómo sigue. Solo si esa primera palabra es otra —«cocinero» al buscar «cocina»— se miran
+   * todas las que empiezan igual.
+   *
+   * <p>El texto se parte por el comienzo: cada trozo, menos el primero, es lo que le sigue. El
+   * espacio que se agrega es el que se llevó el corte siguiente. Son textos literales y no una
+   * expresión regular, que cuesta varias veces más.
    */
   private static String conceptosEn(String palabras) {
     return """
         (SELECT coalesce(bit_or(valor), 0) FROM conceptos
          WHERE strpos($texto, inicio) > 0
-           AND EXISTS (SELECT 1 FROM unnest(formas) AS forma WHERE strpos($texto, forma) > 0))"""
+           AND (split_part($texto, inicio, 2) || ' ' ^@ ANY (finales)
+             OR EXISTS (SELECT 1 FROM unnest((string_to_array($texto, inicio))[3:]) AS resto
+                        WHERE resto || ' ' ^@ ANY (finales))))"""
         .replace("$texto", palabras);
   }
 
   /**
-   * Un concepto como lo lee la consulta: « mecanic> mecanico | mecanica ». Los espacios exigen la
-   * palabra entera, y ninguna palabra de búsqueda lleva los separadores.
+   * Los conceptos como los lee la consulta, uno o más renglones por cada uno. «1> mecanic>o |a » es
+   * el primer concepto, el comienzo y sus finales. Los espacios exigen la palabra entera, y ninguna
+   * palabra de búsqueda lleva los separadores.
+   *
+   * <p>Van juntas las formas de una palabra que empiezan igual. «vw» y «volkswagen» son el mismo
+   * concepto, pero cada una se busca por su comienzo; un nombre de varias palabras, entero.
    */
-  private static String enLinea(Set<String> formas) {
+  private static String enRenglones(List<Set<String>> conceptos) {
+    return IntStream.range(0, conceptos.size())
+        .boxed()
+        .flatMap(
+            i ->
+                conceptos.get(i).stream()
+                    .collect(Collectors.groupingBy(BusquedaDeServiciosRepository::familia))
+                    .values()
+                    .stream()
+                    .map(formas -> (1 << i) + ">" + comienzoYFinales(formas)))
+        .collect(Collectors.joining("\n"));
+  }
+
+  private static String familia(String forma) {
+    return forma.contains(" ") ? forma : forma.substring(0, Math.min(3, forma.length()));
+  }
+
+  private static String comienzoYFinales(List<String> formas) {
     String primera = Collections.min(formas);
     String ultima = Collections.max(formas);
     int comunes = 0;
@@ -261,9 +290,10 @@ public class BusquedaDeServiciosRepository {
         && primera.charAt(comunes) == ultima.charAt(comunes)) {
       comunes++;
     }
+    int comienzo = comunes;
     return formas.stream()
-        .map(forma -> " " + forma + " ")
-        .collect(Collectors.joining("|", " " + primera.substring(0, comunes) + ">", ""));
+        .map(forma -> forma.substring(comienzo) + " ")
+        .collect(Collectors.joining("|", " " + primera.substring(0, comienzo) + ">", ""));
   }
 
   private final JdbcClient jdbc;
@@ -365,11 +395,7 @@ public class BusquedaDeServiciosRepository {
     return jdbc.sql(ENCONTRADOS + consulta)
         .param("frase", criterios.frase())
         .param("conTexto", !criterios.conceptos().isEmpty())
-        .param(
-            "conceptos",
-            criterios.conceptos().stream()
-                .map(BusquedaDeServiciosRepository::enLinea)
-                .collect(Collectors.joining("\n")))
+        .param("conceptos", enRenglones(criterios.conceptos()))
         .param("idCategoria", criterios.idCategoria())
         .param("idSubcategoria", criterios.idSubcategoria())
         .param("idMunicipio", criterios.idMunicipio())

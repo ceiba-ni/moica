@@ -277,6 +277,37 @@ class BusquedaPorRelevanciaIT extends EscenarioDeBusqueda {
     assertThat(completos(porTexto("páredes"))).containsExactly("PARED LISTA");
   }
 
+  /** La primera palabra que empieza igual no siempre es la buscada. */
+  @Test
+  void encuentraLaPalabraDespuesDeOtrasQueEmpiezanIgual() {
+    publicar("Otros", "Eventos A", "Cocinero, cocineras y dos cocinas");
+    publicar("Otros", "Eventos B", "Cocinero y cocineras");
+    publicar("Otros", "Venta A", "Materialismo material");
+    publicar("Otros", "Venta B", "Material materialismo");
+    publicar("Otros", "Venta C", "Material material");
+    publicar("Otros", "Venta D", "Materialismo materialista");
+    publicar("Otros", "Motores y una moto", "Taller");
+    publicar("Otros", "Motores", "Taller");
+    publicar("Otros", "Techo A", "Tabla y roca", "Tablaroca");
+    publicar("Otros", "Techo B", "Tablas de roca");
+    publicar("Otros", "Techo C", "Tablas, tabla roca");
+
+    for (String escrita : List.of("cocina", "cocinas")) {
+      assertThat(completos(porTexto(escrita))).as(escrita).containsExactly("Eventos A");
+    }
+    for (String escrita : List.of("material", "materiales")) {
+      assertThat(completos(porTexto(escrita)))
+          .as(escrita)
+          .containsExactly("Venta A", "Venta B", "Venta C");
+    }
+    for (String escrita : List.of("moto", "motos", "motocicleta")) {
+      assertThat(completos(porTexto(escrita))).as(escrita).containsExactly("Motores y una moto");
+    }
+    for (String escrita : List.of("gypsum", "tablaroca", "tabla roca")) {
+      assertThat(completos(porTexto(escrita))).as(escrita).containsExactly("Techo A", "Techo C");
+    }
+  }
+
   @Test
   void siSoloHayParcialesLoDicenLosTotales() {
     publicar("Fotografía", "Fotografía de bodas", "Álbum");
