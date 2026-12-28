@@ -53,6 +53,8 @@ class GeneradorDeConstanciaTest {
         .contains("Motivo Cable quemado")
         .contains("Horario Sin cambios.")
         .contains("No es factura, recibo ni comprobante de pago")
+        .contains("Moica emitió esta constancia en la fecha indicada, no que la copia esté intacta")
+        .contains("Otra descarga lleva otro código.")
         .contains(CODIGO)
         .contains("moica.example/verificar");
   }

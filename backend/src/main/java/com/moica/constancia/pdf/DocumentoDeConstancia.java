@@ -350,8 +350,9 @@ final class DocumentoDeConstancia {
         "Registra lo que las dos personas aceptaron en Moica. No es factura, recibo ni comprobante"
             + " de pago, y Moica no verifica el pago.";
     String queAcredita =
-        "El código confirma que Moica emitió esta constancia, no que la copia esté intacta:"
-            + " cualquiera de las dos personas puede compararla en su cuenta.";
+        "El código confirma que Moica emitió esta constancia en la fecha indicada, no que la copia"
+            + " esté intacta: cualquiera de las dos personas puede compararla en su cuenta. Otra"
+            + " descarga lleva otro código.";
     return faltanSimbolos
         ? List.of(
             queEs,
