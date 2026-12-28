@@ -316,10 +316,10 @@ export async function revisarEnCadaAncho(zona: Locator, nombre: string, testInfo
       path: testInfo.outputPath(`${nombre}-${ancho}.png`),
       animations: 'disabled',
     });
+    await zona.evaluate((nodo) => nodo.setAttribute('data-revisada', nodo.tagName));
+    const resultado = await new AxeBuilder({ page }).include('[data-revisada]').analyze();
+    expect(resultado.violations, `violaciones axe en ${nombre} a ${ancho}`).toEqual([]);
   }
-  await zona.evaluate((nodo) => nodo.setAttribute('data-revisada', nodo.tagName));
-  const resultado = await new AxeBuilder({ page }).include('[data-revisada]').analyze();
-  expect(resultado.violations, `violaciones axe en ${nombre}`).toEqual([]);
 }
 
 const SESION = '**/api/auth/sesion';

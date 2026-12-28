@@ -112,11 +112,17 @@ test('el autor elige quién lee su comentario y nadie más averigua quién escri
     });
     await mutar(paginaDeOtra.request, 'POST', `${ruta}/aceptacion`, { revision: 1 });
     await mutar(prestador.request, 'POST', `${ruta}/completado`, {});
-    await mutar(paginaDeOtra.request, 'POST', `${ruta}/calificacion`, {
-      puntuacion: 1,
-      comentario: 'No recomiendo. Es un inútil.',
-      visibilidad: 'PUBLICO_CON_NOMBRE',
-    });
+    await mutar(
+      paginaDeOtra.request,
+      'POST',
+      `${ruta}/calificacion`,
+      {
+        puntuacion: 1,
+        comentario: 'No recomiendo. Es un inútil.',
+        visibilidad: 'PUBLICO_CON_NOMBRE',
+      },
+      otra.idUsuario
+    );
 
     await visitante.goto(perfil);
     const lista = visitante.getByRole('list').filter({ hasText: 'Cliente anónimo' });
@@ -148,7 +154,36 @@ test('el autor elige quién lee su comentario y nadie más averigua quién escri
     const moderacion = await paginaDe(browser);
     await iniciarSesionEnPagina(moderacion, admin, secreto);
     await moderacion.goto('/admin/casos');
+    // Axe solo mide lo que se pinta: la misma fila, en cada estado que puede tener un caso.
+    const lista = /\/api\/admin\/casos(\?.*)?$/;
+    await moderacion.route(lista, async (ruta) => {
+      const respuesta = await ruta.fetch();
+      const [caso] = (await respuesta.json()) as object[];
+      const estados = [
+        ['ABIERTO', null],
+        ['EN_REVISION', null],
+        ['REABIERTO', null],
+        ['CERRADO', 'PROCEDENTE'],
+        ['CERRADO', 'DESESTIMADO'],
+      ];
+      await ruta.fulfill({
+        response: respuesta,
+        json: estados.map(([estadoActual, resultadoActual], indice) => ({
+          ...caso,
+          idCasoModeracion: indice + 1,
+          estadoActual,
+          resultadoActual,
+        })),
+      });
+    });
+    await moderacion.reload();
+    await expect(moderacion.getByRole('cell', { name: 'Cerrado Desestimado' })).toBeVisible();
+    await revisarEnCadaAncho(moderacion.getByRole('main'), 'evidencia-estados', testInfo);
+    await moderacion.unroute(lista);
+    await moderacion.reload();
     await moderacion.getByRole('link', { name: motivo }).click();
+    await expect(moderacion.getByRole('heading', { name: motivo })).toBeVisible();
+    await revisarEnCadaAncho(moderacion.getByRole('main'), 'evidencia-expediente', testInfo);
     await moderacion
       .getByRole('combobox', { name: 'Asignar responsable' })
       .selectOption(String(admin.idUsuario));
@@ -321,6 +356,27 @@ test('lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo naveg
     ).rejects.toThrow(/409.*CUENTA_CAMBIADA/);
   });
 
+  const comentarios = '**/api/prestadores/*/comentarios?pagina=0';
+  const publicados = pagina.getByRole('group', { name: 'Comentarios publicados' });
+  const descripcion = pagina.getByRole('textbox', { name: 'Descripción' });
+
+  await test.step('con la misma cuenta, lo escrito sobrevive a que la lista no se pueda releer', async () => {
+    await pagina.getByRole('textbox', { name: 'Motivo' }).fill('Motivo de Bruno');
+    await descripcion.fill('Borrador de Bruno.');
+    await pagina.route(comentarios, (ruta) => ruta.fulfill({ status: 503, body: '{}' }));
+    await recuperarFoco(pagina);
+    await expect(publicados.getByRole('alert')).toContainText('No pudimos cargar los comentarios');
+    await expect(pagina.getByText(texto)).toHaveCount(0);
+    await expect(descripcion).toHaveValue('Borrador de Bruno.');
+    await expect(pagina.getByRole('button', { name: 'Enviar reporte' })).toBeDisabled();
+    await revisarEnCadaAncho(publicados, 'evidencia-reporte-en-espera', testInfo);
+    await pagina.unroute(comentarios);
+    await publicados.getByRole('button', { name: 'Reintentar' }).press('Enter');
+    await expect(pagina.getByText(texto)).toBeVisible();
+    await expect(descripcion).toHaveValue('Borrador de Bruno.');
+    await expect(pagina.getByRole('button', { name: 'Enviar reporte' })).toBeEnabled();
+  });
+
   await test.step('una lista que no se pudo releer deja de verse, y Reintentar empieza de nuevo', async () => {
     const visitante = await paginaDe(browser);
     await visitante.goto(perfil);
@@ -332,7 +388,14 @@ test('lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo naveg
       { visibilidad: 'PRIVADO', revision: 1 },
       cliente.idUsuario
     );
-    const comentarios = '**/api/prestadores/*/comentarios?pagina=0';
+    // Quien lo estaba reportando conserva lo escrito, ya sin el comentario y sin poder enviarlo.
+    await recuperarFoco(pagina);
+    await expect(publicados.getByText(/ya no está publicado/)).toBeVisible();
+    await expect(pagina.getByText(texto)).toHaveCount(0);
+    await expect(descripcion).toHaveValue('Borrador de Bruno.');
+    await expect(pagina.getByRole('button', { name: 'Enviar reporte' })).toBeDisabled();
+    await revisarEnCadaAncho(publicados, 'evidencia-reporte-sin-comentario', testInfo);
+
     await visitante.route(comentarios, (ruta) => ruta.fulfill({ status: 503, body: '{}' }));
     await recuperarFoco(visitante);
 
