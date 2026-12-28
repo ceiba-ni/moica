@@ -4,7 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
+import java.util.Set;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -129,15 +130,18 @@ class ConceptosDeBusquedaTest {
     assertThat(cumplidos("aire acondicionado", "bomba de aire")).containsExactly(0);
   }
 
-  private static List<String> conceptos(String palabras) {
-    return ConceptosDeBusqueda.leer(palabras, EQUIVALENCIAS).patrones();
+  private static List<Set<String>> conceptos(String palabras) {
+    return ConceptosDeBusqueda.leer(palabras, EQUIVALENCIAS).conceptos();
   }
 
-  /** Las posiciones de los conceptos que cumple un texto. La sintaxis usada es común con Java. */
+  /** Las posiciones de los conceptos que cumple un texto, con la palabra entera. */
   private static List<Integer> cumplidos(String escrito, String texto) {
-    List<String> patrones = conceptos(escrito);
-    return java.util.stream.IntStream.range(0, patrones.size())
-        .filter(i -> Pattern.compile(patrones.get(i)).matcher(" " + texto + " ").find())
+    List<Set<String>> conceptos = conceptos(escrito);
+    return IntStream.range(0, conceptos.size())
+        .filter(
+            i ->
+                conceptos.get(i).stream()
+                    .anyMatch(forma -> (" " + texto + " ").contains(" " + forma + " ")))
         .boxed()
         .toList();
   }

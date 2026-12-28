@@ -3,17 +3,21 @@ package com.moica.servicio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
 
 /**
  * La exploración con un catálogo grande y ficticio.
  *
- * <p>Falla si faltan o se repiten servicios, no por lenta: cuánto tarda depende del equipo. Escribe
- * los tiempos, medidos por HTTP, para compararlos entre revisiones en el registro del CI.
+ * <p>Falla si faltan o se repiten servicios, o si una búsqueda admitida agota su plazo. Fuera de
+ * eso no falla por lenta: cuánto tarda depende del equipo. Escribe los tiempos, medidos por HTTP,
+ * para compararlos entre revisiones en el registro del CI.
  */
 class VolumenDeBusquedaIT extends EscenarioDeBusqueda {
 
@@ -53,6 +57,59 @@ class VolumenDeBusquedaIT extends EscenarioDeBusqueda {
           .forEach(tarjeta -> vistos.add(tarjeta.get("idServicioPublicado").asLong()));
     }
     assertThat(vistos).hasSize(esperados);
+  }
+
+  /**
+   * La primera palabra está en casi todos los títulos y obliga a buscar las otras once en
+   * descripciones largas. En un equipo rápido también pasaba antes: lo que cambia es la medición.
+   */
+  @Test
+  void diezBusquedasAmpliasALaVezRespondenTodas() throws Exception {
+    cargarConDescripcionesLargas(8_000);
+    String consulta =
+        "?texto=coral+ventiladores+calentadores+extensiones+jardineros+instalaciones+elevadores"
+            + "+restaurantes+contenedores+alfombras+motocicletas+construcciones";
+    int aLaVez = 10;
+    try (ExecutorService visitantes = Executors.newFixedThreadPool(aLaVez)) {
+      long inicio = System.nanoTime();
+      var pedidas =
+          visitantes.invokeAll(
+              Collections.nCopies(aLaVez, () -> explorar(consulta).get("totalParciales").asInt()));
+      for (var pedida : pedidas) {
+        assertThat(pedida.get()).isEqualTo(6_858);
+      }
+      System.out.printf(
+          Locale.ROOT,
+          "MEDICION busqueda servicios=8000 consulta=coral-x10 total=%dms%n",
+          (System.nanoTime() - inicio) / 1_000_000);
+    }
+  }
+
+  /** Cinco prestadores y descripciones de 2 900 caracteres; uno de cada siete no es «coral». */
+  private void cargarConDescripcionesLargas(int servicios) {
+    Long[] prestadores = new Long[5];
+    Arrays.setAll(prestadores, i -> prestador("Taller " + i));
+    jdbc.queryForObject("SELECT setseed(0.317)::text", String.class);
+    jdbc.update(
+        """
+        INSERT INTO servicio_publicado
+            (id_prestador, id_subcategoria_servicio, nombre, descripcion, estado)
+        SELECT (?::bigint[])[1 + n % 5],
+            (SELECT min(id_subcategoria_servicio) FROM subcategoria_servicio
+             WHERE nombre = 'Idiomas'),
+            CASE WHEN n % 7 = 0 THEN 'Revisión cuarzo ' ELSE 'Servicio coral ' END || n,
+            left(d.texto, 2900), 'ACTIVO'
+        FROM generate_series(1, ?) AS n
+        CROSS JOIN LATERAL (
+          SELECT string_agg(v.palabras[1 + floor(random() * 20)::int + 0 * n], ' ') AS texto
+          FROM generate_series(1, 460) AS g
+          CROSS JOIN (SELECT ARRAY['aluminio', 'atención', 'pintura', 'viviendas', 'clientes',
+            'servicios', 'consulta', 'comedor', 'exterior', 'materiales', 'parques', 'trabajos',
+            'oficinas', 'edificios', 'cocinas', 'residencia', 'domicilio', 'talleres', 'garantía',
+            'instalación']) AS v(palabras)
+        ) AS d
+        """,
+        prestadores, servicios);
   }
 
   private void medir(int servicios) {

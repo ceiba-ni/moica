@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.moica.NavegadorDePrueba;
 import java.net.http.HttpResponse;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.Collections;
@@ -18,6 +19,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -432,6 +434,52 @@ class BusquedaPorRelevanciaIT extends EscenarioDeBusqueda {
       assertThat(pendientes).as("consultas que siguen en PostgreSQL").isZero();
     }
     assertThat(completos(porTexto("tuberías"))).containsExactly("Cambio de tuberías");
+  }
+
+  @Test
+  void diezBusquedasDetenidasNoImpidenAbrirUnServicio() throws Exception {
+    long servicio = publicar("Fontanería", "Cambio de tuberías", "Trabajo de prueba", "bodas");
+    int aLaVez = 10;
+    try (Connection ajena = Objects.requireNonNull(jdbc.getDataSource()).getConnection();
+        Statement sentencia = ajena.createStatement();
+        ExecutorService visitantes = Executors.newFixedThreadPool(aLaVez)) {
+      ajena.setAutoCommit(false);
+      // Solo la leen las búsquedas por etiqueta: abrir un servicio no espera por este bloqueo.
+      sentencia.execute("LOCK TABLE relacion_etiqueta IN ACCESS EXCLUSIVE MODE");
+      List<Future<HttpResponse<String>>> pedidas =
+          IntStream.range(0, aLaVez)
+              .mapToObj(
+                  i ->
+                      visitantes.submit(
+                          () -> abrirNavegador().get(RUTA_BUSQUEDA + "?etiqueta=bodas")))
+              .toList();
+      esperarDetenidas(sentencia, 6);
+
+      HttpResponse<String> abierto = abrirNavegador().get(RUTA_SERVICIOS_PUBLICOS + "/" + servicio);
+
+      assertThat(abierto.statusCode()).isEqualTo(HttpStatus.OK.value());
+      assertThat(pedidas).as("se abrió sin esperar a ninguna búsqueda").noneMatch(Future::isDone);
+      ajena.rollback();
+      for (Future<HttpResponse<String>> pedida : pedidas) {
+        assertThat(pedida.get().statusCode()).isEqualTo(HttpStatus.OK.value());
+      }
+    }
+  }
+
+  private static void esperarDetenidas(Statement sentencia, int cuantas) throws Exception {
+    long limite = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+    int detenidas = 0;
+    while (detenidas < cuantas && System.nanoTime() < limite) {
+      Thread.sleep(20);
+      try (ResultSet cuenta =
+          sentencia.executeQuery(
+              "SELECT count(*) FROM pg_locks WHERE NOT granted"
+                  + " AND relation = 'relacion_etiqueta'::regclass")) {
+        cuenta.next();
+        detenidas = cuenta.getInt(1);
+      }
+    }
+    assertThat(detenidas).as("búsquedas detenidas").isGreaterThanOrEqualTo(cuantas);
   }
 
   @ParameterizedTest

@@ -37,6 +37,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -99,6 +101,17 @@ public class DescubrimientoDeServiciosService {
    */
   private static final int SEGUNDOS_POR_BUSQUEDA = 4;
 
+  /**
+   * Las búsquedas que se atienden a la vez. Las demás esperan sin ocupar una conexión: Moica tiene
+   * diez, y las que sobran son para abrir un servicio, un perfil o cualquier otra cosa.
+   *
+   * <p>Cuenta por instancia; con varias, cada una tiene también sus propias conexiones.
+   */
+  private static final int BUSQUEDAS_A_LA_VEZ = 6;
+
+  /** Sumados a los de la búsqueda, siguen por debajo de los diez que espera la web. */
+  private static final int SEGUNDOS_DE_ESPERA = 3;
+
   static final int MAXIMO_POR_PAGINA = 50;
 
   /** El mayor importe que admite {@code precio_referencia}. */
@@ -118,6 +131,8 @@ public class DescubrimientoDeServiciosService {
   private final EquivalenciasDeEtiquetasService equivalencias;
   private final PropiedadesDeBusqueda propiedades;
   private final TransactionTemplate unSoloMomento;
+  private final TransactionTemplate unaBusqueda;
+  private final Semaphore turnos = new Semaphore(BUSQUEDAS_A_LA_VEZ, true);
 
   public DescubrimientoDeServiciosService(
       ServicioPublicadoRepository servicios,
@@ -147,9 +162,17 @@ public class DescubrimientoDeServiciosService {
     this.contactos = contactos;
     this.etiquetas = etiquetas;
     this.equivalencias = equivalencias;
-    this.unSoloMomento = new TransactionTemplate(transacciones);
-    this.unSoloMomento.setReadOnly(true);
-    this.unSoloMomento.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+    this.unSoloMomento = lecturaDeUnSoloMomento(transacciones);
+    this.unaBusqueda = lecturaDeUnSoloMomento(transacciones);
+    this.unaBusqueda.setTimeout(SEGUNDOS_POR_BUSQUEDA);
+  }
+
+  private static TransactionTemplate lecturaDeUnSoloMomento(
+      PlatformTransactionManager transacciones) {
+    TransactionTemplate lectura = new TransactionTemplate(transacciones);
+    lectura.setReadOnly(true);
+    lectura.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+    return lectura;
   }
 
   /**
@@ -159,29 +182,46 @@ public class DescubrimientoDeServiciosService {
    * catálogo visible completo, nunca sobre una página ya cortada. Las reglas de nivel, puntuación y
    * desempate están en {@link BusquedaDeServiciosRepository}.
    *
-   * <p>Si no termina en {@value #SEGUNDOS_POR_BUSQUEDA} segundos, PostgreSQL la cancela y la
-   * conexión queda libre.
+   * <p>Espera su turno antes de tomar una conexión. Si no lo consigue en {@value
+   * #SEGUNDOS_DE_ESPERA} segundos, no llega a empezar. Si después no termina en {@value
+   * #SEGUNDOS_POR_BUSQUEDA}, PostgreSQL la cancela y la conexión queda libre.
    *
    * @throws ErrorDeAplicacion si el texto, el tope o la página no son válidos, o si tardó demasiado
    */
-  @Transactional(
-      readOnly = true,
-      isolation = Isolation.REPEATABLE_READ,
-      timeout = SEGUNDOS_POR_BUSQUEDA)
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
   public PaginaDeBusqueda explorar(FiltrosDeBusqueda filtros) {
     exigirFiltrosValidos(filtros);
+    if (!consigueTurno()) {
+      LOG.warn("Una búsqueda pública esperó {} segundos sin conseguir turno", SEGUNDOS_DE_ESPERA);
+      throw busquedaDemorada();
+    }
     try {
-      return buscarPagina(filtros);
+      return Objects.requireNonNull(unaBusqueda.execute(estado -> buscarPagina(filtros)));
     } catch (RuntimeException fallo) {
       if (!seAgotoElTiempo(fallo)) {
         throw fallo;
       }
       LOG.warn("Una búsqueda pública superó los {} segundos", SEGUNDOS_POR_BUSQUEDA);
-      throw new ErrorDeAplicacion(
-          HttpStatus.SERVICE_UNAVAILABLE,
-          "BUSQUEDA_DEMORADA",
-          "La búsqueda tardó demasiado. Probá con menos palabras o intentalo de nuevo.");
+      throw busquedaDemorada();
+    } finally {
+      turnos.release();
     }
+  }
+
+  private boolean consigueTurno() {
+    try {
+      return turnos.tryAcquire(SEGUNDOS_DE_ESPERA, TimeUnit.SECONDS);
+    } catch (InterruptedException interrumpida) {
+      Thread.currentThread().interrupt();
+      return false;
+    }
+  }
+
+  private static ErrorDeAplicacion busquedaDemorada() {
+    return new ErrorDeAplicacion(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        "BUSQUEDA_DEMORADA",
+        "La búsqueda tardó demasiado. Probá con menos palabras o intentalo de nuevo.");
   }
 
   /** Según en qué paso se agote, la causa llega sola o envuelta por Spring Data. */
@@ -204,7 +244,7 @@ public class DescubrimientoDeServiciosService {
             ? ConceptosDeBusqueda.leer(
                 busquedas.palabrasDe(filtros.texto()), busquedas.equivalencias())
             : new ConceptosDeBusqueda.Lectura("", List.of());
-    if (lectura.patrones().size() > MAXIMO_DE_CONCEPTOS) {
+    if (lectura.conceptos().size() > MAXIMO_DE_CONCEPTOS) {
       throw ErrorDeAplicacion.deCampo(
           "texto",
           "La búsqueda tiene demasiadas palabras: usá hasta "
@@ -213,7 +253,8 @@ public class DescubrimientoDeServiciosService {
     }
     Set<String> clavesDeEtiqueta =
         hayEtiqueta ? equivalencias.clavesDelGrupo(filtros.etiqueta()) : Set.<String>of();
-    if ((hayTexto && lectura.patrones().isEmpty()) || (hayEtiqueta && clavesDeEtiqueta.isEmpty())) {
+    if ((hayTexto && lectura.conceptos().isEmpty())
+        || (hayEtiqueta && clavesDeEtiqueta.isEmpty())) {
       // «para la» y «#» no piden nada concreto: es ningún resultado, no el catálogo entero.
       return new PaginaDeBusqueda(
           List.of(), List.of(), 0, 0, 0, orden, filtros.pagina(), filtros.tamano(), List.of());
@@ -222,7 +263,7 @@ public class DescubrimientoDeServiciosService {
     Criterios criterios =
         new Criterios(
             lectura.frase(),
-            lectura.patrones(),
+            lectura.conceptos(),
             filtros.idCategoria(),
             filtros.idSubcategoria(),
             filtros.idMunicipio(),

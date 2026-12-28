@@ -2,6 +2,7 @@ package com.moica.servicio.repository;
 
 import java.math.BigDecimal;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,37 +39,59 @@ public class BusquedaDeServiciosRepository {
    * referencia anterior a {@code V32}, que no dice qué significa; 5, a convenir. {@code dentro} es
    * si cumple el tope, que solo se compara con el grupo 1.
    *
-   * <p>Recorrer descripciones es casi todo el costo. Solo se busca en ellas lo que no apareció
-   * antes y, si no apareció nada, se abandona en el primer concepto que falte: esa descripción ya
-   * no puede dar un resultado. Los {@code OFFSET 0} no cortan filas: impiden que PostgreSQL integre
-   * la subconsulta en la de fuera y repita cada comparación por cada total que la usa, o
-   * descomprima la descripción una vez por concepto.
+   * <p>Comparar textos es casi todo el costo. Cada concepto es un bit, y lo que cumple un texto, un
+   * entero: categorías, especialidades y etiquetas se comparan una vez por texto distinto y no por
+   * servicio, y la descripción solo se lee si algún concepto no apareció antes.
+   *
+   * <p>Los {@code OFFSET 0} no cortan filas: impiden que PostgreSQL integre la subconsulta en la de
+   * fuera y repita la comparación por cada columna que la usa, o descomprima la descripción una vez
+   * por concepto. La especialidad se busca fila por fila porque, unida con un {@code JOIN},
+   * PostgreSQL puede recorrer todos los servicios una vez por especialidad. Por lo mismo las
+   * etiquetas van en un mapa por servicio: unidas, podían recorrerse enteras por cada servicio.
    */
   private static final String ENCONTRADOS =
       """
-      WITH subcategorias AS MATERIALIZED (
-        SELECT id_subcategoria_servicio AS id, id_categoria_servicio AS id_categoria,
-               palabras_de_busqueda(nombre) AS palabras
-        FROM subcategoria_servicio
+      WITH conceptos AS MATERIALIZED (
+        SELECT 1 << (CAST(numero AS INTEGER) - 1) AS valor,
+               split_part(linea, '>', 1) AS inicio,
+               string_to_array(split_part(linea, '>', 2), '|') AS formas
+        FROM unnest(string_to_array(:conceptos, chr(10))) WITH ORDINALITY AS pedidos(linea, numero)
       ), categorias AS MATERIALIZED (
-        SELECT id_categoria_servicio AS id, palabras_de_busqueda(nombre) AS palabras
-        FROM categoria_servicio
-      ), etiquetas AS (
-        SELECT id_servicio_publicado AS id, string_agg(palabras, '|') AS palabras
-        FROM etiqueta_servicio_publicado
-        WHERE :conTexto
-        GROUP BY id_servicio_publicado
+        SELECT id_categoria_servicio AS id, $conceptosEnPalabras AS cumple
+        FROM (SELECT id_categoria_servicio, palabras_de_busqueda(nombre) AS palabras
+              FROM categoria_servicio OFFSET 0) AS t
+      ), especialidades AS MATERIALIZED (
+        SELECT id_subcategoria_servicio AS id, id_categoria_servicio AS id_categoria,
+               $conceptosEnPalabras AS cumple,
+               (SELECT cumple FROM categorias WHERE id = id_categoria_servicio) AS cumple_categoria
+        FROM (SELECT id_subcategoria_servicio, id_categoria_servicio,
+                     palabras_de_busqueda(nombre) AS palabras
+              FROM subcategoria_servicio OFFSET 0) AS t
+      ), textos_de_etiqueta AS MATERIALIZED (
+        SELECT palabras, $conceptosEnPalabras AS cumple
+        FROM (SELECT DISTINCT palabras FROM etiqueta_servicio_publicado WHERE :conTexto) AS t
+      ), etiquetas AS MATERIALIZED (
+        SELECT jsonb_object_agg(id, cumple) AS por_servicio
+        FROM (SELECT e.id_servicio_publicado AS id, bit_or(t.cumple) AS cumple
+              FROM etiqueta_servicio_publicado e
+              JOIN textos_de_etiqueta t ON t.palabras = e.palabras
+              WHERE t.cumple <> 0
+              GROUP BY e.id_servicio_publicado) AS t
       ), candidatos AS (
         SELECT s.id_servicio_publicado AS id, s.id_prestador, s.palabras_nombre,
                s.fecha_publicacion, s.precio_referencia AS importe, s.modalidad_precio AS modalidad,
                s.unidad_precio AS unidad, s.unidad_personalizada,
                CASE WHEN NOT :conTexto THEN 1
                     WHEN strpos(s.palabras_nombre, :frase) > 0 THEN 1
-                    WHEN fuera.sin_descripcion = fuera.pedidos THEN 2
-                    WHEN fuera.sin_descripcion + en_descripcion.cumplidos = fuera.pedidos THEN 3
-                    WHEN fuera.sin_descripcion > 0 THEN 4 END AS nivel,
-               fuera.sin_descripcion + en_descripcion.cumplidos AS cumplidos,
-               fuera.puntos + en_descripcion.cumplidos AS puntos,
+                    WHEN fuera.cumple = fuera.pedidos THEN 2
+                    WHEN fuera.cumple | en_descripcion.cumple = fuera.pedidos THEN 3
+                    WHEN fuera.cumple > 0 THEN 4 END AS nivel,
+               bit_count(CAST(fuera.cumple | en_descripcion.cumple AS BIT(32))) AS cumplidos,
+               5 * bit_count(CAST(fuera.titulo AS BIT(32)))
+                 + 4 * bit_count(CAST(fuera.especialidad & ~fuera.titulo AS BIT(32)))
+                 + 2 * bit_count(CAST(
+                     fuera.cumple & ~(fuera.titulo | fuera.especialidad) AS BIT(32)))
+                 + bit_count(CAST(en_descripcion.cumple & ~fuera.cumple AS BIT(32))) AS puntos,
                CASE WHEN s.precio_referencia IS NULL THEN 5
                     WHEN s.modalidad_precio IS NULL THEN 4
                     WHEN s.unidad_precio <> 'TRABAJO' THEN 3
@@ -77,37 +100,25 @@ public class BusquedaDeServiciosRepository {
         FROM servicio_publicado s
         JOIN perfil_prestador p ON p.id_prestador = s.id_prestador
         JOIN usuario u ON u.id_usuario = s.id_prestador
-        JOIN subcategorias ON subcategorias.id = s.id_subcategoria_servicio
-        JOIN categorias principal ON principal.id = subcategorias.id_categoria
-        LEFT JOIN categorias secundaria ON secundaria.id = s.id_categoria_secundaria
-        LEFT JOIN etiquetas ON etiquetas.id = s.id_servicio_publicado
         CROSS JOIN LATERAL (
-          SELECT count(*) AS pedidos,
-                 count(*) FILTER (WHERE puntos > 0) AS sin_descripcion,
-                 coalesce(sum(puntos), 0) AS puntos,
-                 array_agg(patron) FILTER (WHERE puntos = 0) AS faltan
-          FROM (
-            SELECT patron,
-                   CASE WHEN s.palabras_nombre ~ patron THEN 5
-                        WHEN subcategorias.palabras ~ patron THEN 4
-                        WHEN etiquetas.palabras ~ patron OR principal.palabras ~ patron
-                          OR secundaria.palabras ~ patron THEN 2
-                        ELSE 0 END AS puntos
-            FROM unnest(string_to_array(:patrones, chr(10))) AS conceptos(patron)
-            OFFSET 0
-          ) AS por_concepto
+          SELECT * FROM especialidades WHERE id = s.id_subcategoria_servicio OFFSET 0
+        ) AS clasificacion
+        CROSS JOIN LATERAL (
+          SELECT titulo, clasificacion.cumple AS especialidad,
+                 titulo | clasificacion.cumple | clasificacion.cumple_categoria
+                   | coalesce(CAST((SELECT por_servicio FROM etiquetas)
+                       ->> CAST(s.id_servicio_publicado AS TEXT) AS INTEGER), 0)
+                   | coalesce((SELECT cumple FROM categorias WHERE id = s.id_categoria_secundaria),
+                              0) AS cumple,
+                 (SELECT coalesce(bit_or(valor), 0) FROM conceptos) AS pedidos
+          FROM (SELECT $conceptosEnTitulo AS titulo OFFSET 0) AS nombre
+          OFFSET 0
         ) AS fuera
         CROSS JOIN LATERAL (
-          SELECT CASE WHEN fuera.faltan IS NULL THEN 0
-                      WHEN fuera.sin_descripcion = 0 THEN
-                        CASE WHEN s.palabras_descripcion ~ ALL (fuera.faltan)
-                          THEN fuera.pedidos ELSE 0 END
-                      ELSE (
-                        SELECT count(*) FILTER (WHERE descripcion.palabras ~ patron)
-                        FROM (SELECT s.palabras_descripcion || '' AS palabras OFFSET 0)
-                               AS descripcion
-                        CROSS JOIN unnest(fuera.faltan) AS conceptos(patron)
-                      ) END AS cumplidos
+          SELECT CASE WHEN fuera.cumple = fuera.pedidos THEN 0
+                      ELSE (SELECT $conceptosEnDescripcion
+                            FROM (SELECT s.palabras_descripcion || '' AS palabras OFFSET 0)
+                                   AS descripcion) END AS cumple
           OFFSET 0
         ) AS en_descripcion
         WHERE s.estado = 'ACTIVO'
@@ -119,7 +130,7 @@ public class BusquedaDeServiciosRepository {
           AND (CAST(:idSubcategoria AS INTEGER) IS NULL
             OR s.id_subcategoria_servicio = CAST(:idSubcategoria AS INTEGER))
           AND (CAST(:idCategoria AS SMALLINT) IS NULL
-            OR subcategorias.id_categoria = CAST(:idCategoria AS SMALLINT)
+            OR clasificacion.id_categoria = CAST(:idCategoria AS SMALLINT)
             OR s.id_categoria_secundaria = CAST(:idCategoria AS SMALLINT))
           AND (NOT :filtraPorEtiqueta OR EXISTS (
             SELECT 1 FROM etiqueta_servicio_publicado e
@@ -132,7 +143,10 @@ public class BusquedaDeServiciosRepository {
         FROM candidatos
         WHERE nivel IS NOT NULL
       )
-      """;
+      """
+          .replace("$conceptosEnPalabras", conceptosEn("palabras"))
+          .replace("$conceptosEnTitulo", conceptosEn("s.palabras_nombre"))
+          .replace("$conceptosEnDescripcion", conceptosEn("descripcion.palabras"));
 
   /**
    * El orden es total: termina siempre en el identificador, que no se repite. Las columnas de los
@@ -192,15 +206,16 @@ public class BusquedaDeServiciosRepository {
              (SELECT e.texto
               FROM etiqueta_servicio_publicado e
               JOIN servicio_publicado s ON s.id_servicio_publicado = e.id_servicio_publicado
-              WHERE e.id_servicio_publicado = o.id AND EXISTS (
-                SELECT 1 FROM unnest(string_to_array(:patrones, chr(10))) AS conceptos(patron)
-                WHERE e.palabras ~ patron
-                  AND s.palabras_nombre !~ patron AND s.palabras_descripcion !~ patron)
+              WHERE e.id_servicio_publicado = o.id
+                AND $conceptosEnEtiqueta & ~($conceptosEnTitulo | $conceptosEnDescripcion) <> 0
               ORDER BY e.posicion LIMIT 1) AS etiqueta
       FROM totales t
       LEFT JOIN ordenados o ON o.posicion > :desde AND o.posicion <= :desde + :tamano
       ORDER BY o.posicion
-      """;
+      """
+          .replace("$conceptosEnEtiqueta", conceptosEn("e.palabras"))
+          .replace("$conceptosEnTitulo", conceptosEn("s.palabras_nombre"))
+          .replace("$conceptosEnDescripcion", conceptosEn("s.palabras_descripcion"));
 
   private static final String RELACIONADAS =
       """
@@ -219,6 +234,38 @@ public class BusquedaDeServiciosRepository {
       ORDER BY r.posicion
       """;
 
+  /**
+   * Los conceptos que cumple un texto, un bit por cada uno.
+   *
+   * <p>Todas las formas de un concepto empiezan igual, y casi ningún texto tiene ese comienzo:
+   * buscarlo una vez evita buscar cada forma. Son textos literales y no una expresión regular, que
+   * en una descripción larga cuesta varias veces más.
+   */
+  private static String conceptosEn(String palabras) {
+    return """
+        (SELECT coalesce(bit_or(valor), 0) FROM conceptos
+         WHERE strpos($texto, inicio) > 0
+           AND EXISTS (SELECT 1 FROM unnest(formas) AS forma WHERE strpos($texto, forma) > 0))"""
+        .replace("$texto", palabras);
+  }
+
+  /**
+   * Un concepto como lo lee la consulta: « mecanic> mecanico | mecanica ». Los espacios exigen la
+   * palabra entera, y ninguna palabra de búsqueda lleva los separadores.
+   */
+  private static String enLinea(Set<String> formas) {
+    String primera = Collections.min(formas);
+    String ultima = Collections.max(formas);
+    int comunes = 0;
+    while (comunes < Math.min(primera.length(), ultima.length())
+        && primera.charAt(comunes) == ultima.charAt(comunes)) {
+      comunes++;
+    }
+    return formas.stream()
+        .map(forma -> " " + forma + " ")
+        .collect(Collectors.joining("|", " " + primera.substring(0, comunes) + ">", ""));
+  }
+
   private final JdbcClient jdbc;
 
   public BusquedaDeServiciosRepository(JdbcClient jdbc) {
@@ -229,12 +276,12 @@ public class BusquedaDeServiciosRepository {
    * Qué servicios se buscan.
    *
    * @param frase lo escrito sin repeticiones, en las palabras que da {@link #palabrasDe}
-   * @param patrones una expresión por concepto. Sin ninguno no se busca por texto
+   * @param conceptos las formas de cada concepto. Sin ninguno no se busca por texto
    * @param clavesDeEtiqueta las equivalentes que se aceptan; vacías si no se filtra por etiqueta
    */
   public record Criterios(
       String frase,
-      List<String> patrones,
+      List<Set<String>> conceptos,
       Short idCategoria,
       Integer idSubcategoria,
       Integer idMunicipio,
@@ -242,7 +289,7 @@ public class BusquedaDeServiciosRepository {
       BigDecimal precioMaximo) {
 
     public Criterios {
-      patrones = List.copyOf(patrones);
+      conceptos = List.copyOf(conceptos);
       clavesDeEtiqueta = Set.copyOf(clavesDeEtiqueta);
     }
   }
@@ -317,8 +364,12 @@ public class BusquedaDeServiciosRepository {
       Criterios criterios, Collection<String> clavesDeEtiqueta, String consulta) {
     return jdbc.sql(ENCONTRADOS + consulta)
         .param("frase", criterios.frase())
-        .param("conTexto", !criterios.patrones().isEmpty())
-        .param("patrones", String.join("\n", criterios.patrones()))
+        .param("conTexto", !criterios.conceptos().isEmpty())
+        .param(
+            "conceptos",
+            criterios.conceptos().stream()
+                .map(BusquedaDeServiciosRepository::enLinea)
+                .collect(Collectors.joining("\n")))
         .param("idCategoria", criterios.idCategoria())
         .param("idSubcategoria", criterios.idSubcategoria())
         .param("idMunicipio", criterios.idMunicipio())

@@ -2,7 +2,6 @@ package com.moica.servicio.service;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -68,10 +67,10 @@ final class ConceptosDeBusqueda {
    *
    * @param frase lo escrito sin repeticiones, rodeado de espacios: «frenos y frenos» pide lo mismo
    *     que «frenos» y no puede premiar a un título por repetirlo
-   * @param patrones una expresión regular de PostgreSQL por concepto, en el orden escrito. Vacío si
-   *     no hay nada que buscar, por ejemplo «para la»
+   * @param conceptos las formas que cumplen cada concepto, en el orden escrito. Vacío si no hay
+   *     nada que buscar, por ejemplo «para la»
    */
-  record Lectura(String frase, List<String> patrones) {}
+  record Lectura(String frase, List<Set<String>> conceptos) {}
 
   /**
    * @param palabras lo escrito, ya normalizado
@@ -94,9 +93,7 @@ final class ConceptosDeBusqueda {
       conceptos.removeIf(concepto -> GENERICAS.contains(concepto.escrito()));
     }
     frase.addAll(enlaces);
-    return new Lectura(
-        " " + unir(frase) + " ",
-        conceptos.stream().map(concepto -> patron(concepto.formas())).toList());
+    return new Lectura(" " + unir(frase) + " ", conceptos.stream().map(Concepto::formas).toList());
   }
 
   private void agregar(List<String> tramo, Set<String> grupo) {
@@ -200,13 +197,6 @@ final class ConceptosDeBusqueda {
 
   private static String sinFinal(String palabra, int letras) {
     return palabra.substring(0, palabra.length() - letras);
-  }
-
-  /** Los espacios de los extremos exigen la palabra entera. */
-  private static String patron(Collection<String> formas) {
-    return formas.stream()
-        .map(forma -> forma.replace(".", "\\.").replace("+", "\\+"))
-        .collect(Collectors.joining("|", " (?:", ") "));
   }
 
   private static String unir(List<String> palabras) {
