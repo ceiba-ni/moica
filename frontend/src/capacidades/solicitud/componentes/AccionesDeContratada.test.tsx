@@ -101,6 +101,27 @@ describe('Completar o cancelar lo contratado', () => {
     expect(api.ultima(COMPLETADO)?.cuerpo).toEqual({ acuerdoVisto: 1, cambioADescartar: 3 });
   });
 
+  it.each([
+    ['completar', 'Marcar como completada', null],
+    ['completar con un cambio sin responder', 'Marcar como completada', ajusteDeEjemplo()],
+    ['cancelar', 'Cancelar con motivo', null],
+  ])(
+    'al volver de %s, el foco regresa al botón que abrió la pregunta',
+    async (_, nombre, ajuste) => {
+      const persona = userEvent.setup();
+      await abrirComo(ID_PRESTADOR, { ajuste });
+      boton(nombre).focus();
+      await persona.keyboard('{Enter}');
+      expect(screen.queryByRole('button', { name: nombre })).not.toBeInTheDocument();
+
+      boton('Volver').focus();
+      await persona.keyboard('{Enter}');
+
+      expect(boton(nombre)).toHaveFocus();
+      expect(api.peticiones.filter(({ metodo }) => metodo === 'POST')).toEqual([]);
+    }
+  );
+
   it('si aceptan el cambio mientras confirma, no completa y muestra el importe vigente', async () => {
     const persona = userEvent.setup();
     await abrirComo(ID_PRESTADOR, { ajuste: ajusteDeEjemplo() });
@@ -141,6 +162,24 @@ describe('Completar o cancelar lo contratado', () => {
       'El acuerdo vigente es de C$750 y el cambio a C$950 espera respuesta.'
     );
     expect(screen.queryByRole('button', { name: 'Sí, completar' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Algo cambió mientras confirmabas/)).toHaveFocus();
+  });
+
+  it('si la pregunta se cierra sola, no le quita el foco a quien ya pasó a otro control', async () => {
+    const persona = userEvent.setup();
+    await abrirComo(ID_PRESTADOR);
+    // Haber vuelto antes no cuenta: esta vez nadie pulsó «Volver».
+    await persona.click(boton('Marcar como completada'));
+    await persona.click(boton('Volver'));
+    await persona.click(boton('Marcar como completada'));
+    const enlace = screen.getByRole('link', { name: 'Volver a mis solicitudes' });
+    enlace.focus();
+
+    api.responder(DETALLE, detalle({ ajuste: ajusteDeEjemplo({ idAutor: ID_CLIENTE }) }));
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+
+    expect(await screen.findByText(/Algo cambió mientras confirmabas/)).not.toHaveFocus();
+    expect(enlace).toHaveFocus();
   });
 
   it('al cancelar avisa que el cambio también se pierde, y si llega otro conserva el motivo', async () => {

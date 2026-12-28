@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
 import {
   contratarApi,
@@ -17,6 +17,28 @@ async function sinViolaciones(pagina: Page) {
     .include('section[aria-labelledby="titulo-acuerdo"]')
     .analyze();
   expect(resultado.violations).toEqual([]);
+}
+
+/** Abre «Marcar como completada» y vuelve sin confirmar, todo con el teclado. */
+async function volverDeCompletar(pagina: Page) {
+  const completar = pagina.getByRole('button', { name: 'Marcar como completada' });
+  await tabHasta(pagina, completar);
+  await pagina.keyboard.press('Enter');
+  await expect(completar).toHaveCount(0);
+  await tabHasta(pagina, pagina.getByRole('button', { name: 'Volver', exact: true }));
+  await pagina.keyboard.press('Enter');
+  // Sin otro Tab de por medio.
+  await expect(completar).toBeFocused();
+  await expect(completar.and(pagina.locator(':focus-visible'))).toBeVisible();
+}
+
+async function tabHasta(pagina: Page, control: Locator) {
+  await expect(control).toBeVisible();
+  for (let i = 0; i < 60; i++) {
+    if (await control.evaluate((nodo) => nodo === document.activeElement)) return;
+    await pagina.keyboard.press('Tab');
+  }
+  await expect(control).toBeFocused();
 }
 
 /** Escribe otro importe en el formulario abierto y lo envía. */
@@ -92,6 +114,34 @@ test.describe('Cambios sobre un acuerdo', () => {
     expect((await descarga).suggestedFilename()).toBe(
       `constancia-moica-solicitud-${idSolicitud}-acuerdo-2.pdf`
     );
+    await prestadorPage.context().close();
+    await clientePage.context().close();
+  });
+
+  test('volver de completar devuelve el foco al botón y no completa', async ({ browser }) => {
+    const { clientePage, prestadorPage } = await contratada(browser);
+    const cierres: string[] = [];
+    prestadorPage.on('request', (r) => {
+      if (r.url().endsWith('/completado')) cierres.push(r.method());
+    });
+    const siguenLosImportes = async (...importes: string[]) => {
+      await prestadorPage.reload();
+      await volverDeCompletar(prestadorPage);
+      for (const importe of importes) {
+        await expect(acuerdoDe(prestadorPage)).toContainText(importe);
+      }
+      await expect(
+        prestadorPage.locator('header').getByText('Aceptada', { exact: true })
+      ).toBeVisible();
+    };
+
+    await siguenLosImportes('C$750');
+    await clientePage.getByRole('button', { name: 'Proponer un cambio' }).click();
+    await enviarImporte(clientePage, '950', 'Quiero sumar otra revisión.');
+    await expect(acuerdoDe(clientePage)).toContainText('Propusiste un cambio');
+    await siguenLosImportes('C$750', 'C$950');
+
+    expect(cierres).toEqual([]);
     await prestadorPage.context().close();
     await clientePage.context().close();
   });

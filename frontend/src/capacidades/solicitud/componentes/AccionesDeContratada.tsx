@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 import { Boton } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
 import { useSesionActual } from '../../auth';
@@ -16,6 +18,8 @@ import { cuentaEstaActiva } from '../presentacion';
 import type { Acuerdo, Ajuste, DatosDeSolicitudServicio } from '../tipos';
 import CancelacionConMotivo from './CancelacionConMotivo';
 import Confirmacion from './Confirmacion';
+
+type Paso = 'completar' | 'cancelar';
 
 /**
  * Completar o cancelar lo contratado.
@@ -39,14 +43,31 @@ export default function AccionesDeContratada({
   const completado = useCompletadoDeSolicitud(solicitud.idSolicitudServicio);
   const { ocupada } = cancelacion;
   const fallo = cancelacion.error ?? completado.error;
-  const { paso, cambioAlDecidir, aviso, ...decision } = useDecision<'completar' | 'cancelar'>({
+  const { paso, cambioAlDecidir, aviso, ...decision } = useDecision<Paso>({
     version: versionDelAcuerdo(solicitud),
     abierta: true,
     // Cancelar no depende del acuerdo: un cambio que llega no borra el motivo que se escribía.
     deEscribir: 'cancelar',
   });
+  const botonDeCompletar = useRef<HTMLButtonElement>(null);
+  const botonDeCancelar = useRef<HTMLButtonElement>(null);
+  const vueltaDe = useRef<Paso | null>(null);
 
-  function abrir(tipo: 'completar' | 'cancelar') {
+  // Al volver, el foco regresa al botón que abrió la pregunta, que recién ahora está otra vez. Si la
+  // pregunta se cerró sola, no: de eso se ocupa el aviso.
+  useEffect(() => {
+    if (paso !== null || vueltaDe.current === null) return;
+    const boton = vueltaDe.current === 'completar' ? botonDeCompletar : botonDeCancelar;
+    vueltaDe.current = null;
+    boton.current?.focus();
+  }, [paso]);
+
+  function volver() {
+    vueltaDe.current = paso;
+    decision.cerrar();
+  }
+
+  function abrir(tipo: Paso) {
     cancelacion.reset();
     completado.reset();
     decision.abrir(tipo);
@@ -79,7 +100,7 @@ export default function AccionesDeContratada({
               { onSuccess: decision.cerrar }
             );
           }}
-          alCancelar={decision.cerrar}
+          alCancelar={volver}
           alDesaparecer={decision.alDesaparecer}
         />
       ) : null}
@@ -90,7 +111,7 @@ export default function AccionesDeContratada({
           }
           enCurso={cancelacion.isPending}
           alConfirmar={(motivo) => cancelacion.mutate(motivo, { onSuccess: decision.cerrar })}
-          alCancelar={decision.cerrar}
+          alCancelar={volver}
         />
       ) : null}
       {paso === null && esPrestador && !cuentaActiva ? (
@@ -104,6 +125,7 @@ export default function AccionesDeContratada({
             <Boton
               className={propios.botonDeAccion}
               type="button"
+              ref={botonDeCompletar}
               disabled={ocupada}
               onClick={() => abrir('completar')}
             >
@@ -115,6 +137,7 @@ export default function AccionesDeContratada({
               className={propios.botonDeAccion}
               variante="secundario"
               type="button"
+              ref={botonDeCancelar}
               disabled={ocupada}
               onClick={() => abrir('cancelar')}
             >
