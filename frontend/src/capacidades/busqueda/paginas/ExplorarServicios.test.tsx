@@ -88,6 +88,88 @@ describe('Explorar servicios', () => {
     expect(await screen.findByText(/Todavía no hay servicios publicados/)).toBeVisible();
   });
 
+  it('un fallo recibe el foco si nadie lo tiene, y reintentar no lo pierde', async () => {
+    const persona = userEvent.setup();
+    const fallo = { estado: 503, cuerpo: cuerpoDeError(503, 'BUSQUEDA_DEMORADA', 'Tardó mucho.') };
+    api.responder('GET /api/servicios/busqueda', fallo);
+    renderizarConProveedores(<App />, '/explorar');
+
+    expect(await screen.findByRole('alert')).toHaveFocus();
+    await persona.tab();
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toHaveFocus();
+
+    // Mientras pregunta, el botón ya no está: el foco espera en el título.
+    const soltar = api.demorar('GET /api/servicios/busqueda', fallo);
+    await persona.keyboard('{Enter}');
+    expect(await screen.findByText('Buscando servicios…')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Explorar servicios' })).toHaveFocus();
+    soltar();
+    expect(await screen.findByRole('alert')).toHaveFocus();
+
+    api.responder('GET /api/servicios/busqueda', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
+    await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await screen.findByText(/Todavía no hay servicios publicados/);
+    expect(screen.getByRole('heading', { name: 'Explorar servicios' })).toHaveFocus();
+  });
+
+  it('un fallo no le quita el foco a quien está escribiendo', async () => {
+    const persona = userEvent.setup();
+    const soltar = api.demorar('GET /api/servicios/busqueda', { estado: 503, cuerpo: {} });
+    renderizarConProveedores(<App />, '/explorar');
+    await persona.click(screen.getByLabelText('Buscar servicios'));
+    soltar();
+
+    await screen.findByRole('alert');
+    expect(screen.getByLabelText('Buscar servicios')).toHaveFocus();
+  });
+
+  it('si el texto no se admite dice por qué y lleva a editarlo, sin reintentar', async () => {
+    const persona = userEvent.setup();
+    const largo = 'a'.repeat(151);
+    const motivo = 'La búsqueda es muy larga: usá hasta 150 caracteres.';
+    api.responder(`GET /api/servicios/busqueda?texto=${largo}`, {
+      estado: 400,
+      cuerpo: cuerpoDeError(400, 'VALIDACION', 'Revisa los datos enviados.', [
+        { campo: 'texto', mensaje: motivo },
+      ]),
+    });
+    api.responder(`GET /api/servicios/busqueda?texto=${'a'.repeat(150)}`, {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo([servicioPublicoDeEjemplo({ nombre: 'Encontrado' })]),
+    });
+    renderizarConProveedores(<App />, `/explorar?texto=${largo}`);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(motivo);
+    expect(screen.queryByText(/Revisa los datos enviados/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+
+    await persona.click(screen.getByRole('button', { name: 'Editar la búsqueda' }));
+    const campo = screen.getByLabelText('Buscar servicios');
+    expect(campo).toHaveFocus();
+    // Se conserva entero: nada se recorta sin avisar.
+    expect(campo).toHaveValue(largo);
+    expect(campo).toHaveAccessibleDescription(expect.stringContaining(motivo) as string);
+
+    await persona.keyboard('{End}{Backspace}{Enter}');
+    expect(await screen.findByRole('heading', { name: 'Encontrado' })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('otro filtro que la API no admite tampoco ofrece reintentar', async () => {
+    api.responder('GET /api/servicios/busqueda?idSubcategoria=abc', {
+      estado: 400,
+      cuerpo: cuerpoDeError(400, 'SOLICITUD_INVALIDA', 'No pudimos leer la solicitud.'),
+    });
+    renderizarConProveedores(<App />, '/explorar?idSubcategoria=abc');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos leer la solicitud.');
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Editar la búsqueda' })).not.toBeInTheDocument();
+  });
+
   it('muestra el vacío cuando no hay resultados', async () => {
     api.responder('GET /api/servicios/busqueda', {
       estado: 200,
@@ -241,6 +323,7 @@ describe('Explorar servicios', () => {
 
     expect(await screen.findByRole('heading', { name: 'Sin importe' })).toBeVisible();
     expect(screen.queryByText(/Fuera de la comparación/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Explorar servicios' })).toHaveFocus();
   });
 
   describe('orden, bloques y páginas', () => {

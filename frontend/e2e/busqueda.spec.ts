@@ -398,6 +398,121 @@ test('al volver no se ve nada retirado, ni mientras carga ni si falla, y la list
   await expect(page).toHaveURL(direccion);
 });
 
+test('a 320 px y con el teclado, un error al volver a la segunda página deja el foco en el aviso', async ({
+  page,
+}, testInfo) => {
+  const palabra = palabraPropia();
+  const prestador = await crearPrestadorApi('foco');
+  const nombres = Array.from({ length: 40 }, (_, i) => `Foco ${palabra} ${i + 1}`);
+  const conTotal = nombres.map((nombre): Publicado => ({
+    nombre,
+    precio: ['FIJO', 'TRABAJO', 300],
+  }));
+  // En dos partes: en Windows, los cuarenta no caben en una sola orden.
+  await publicar(prestador, conTotal.slice(0, 20));
+  await publicar(prestador, [
+    ...conTotal.slice(20),
+    { nombre: `Foco ${palabra} por hora`, precio: ['FIJO', 'HORA', 100] },
+  ]);
+  const consulta = '**/api/servicios/busqueda*';
+  const titulo = page.getByRole('heading', { name: 'Explorar servicios' });
+  const aviso = page.getByRole('alert');
+  const reintentar = page.getByRole('button', { name: 'Reintentar' });
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(`/explorar?texto=${palabra}&precioMaximo=500&pagina=2`);
+  const direccion = page.url();
+  await expect(tarjetas(page)).toHaveCount(16);
+  const elegida = tarjetas(page).nth(13);
+  const nombreElegido = (await elegida.textContent()) ?? '';
+  await elegida.scrollIntoViewIfNeeded();
+  const lugar = await page.evaluate(() => window.scrollY);
+  expect(lugar).toBeGreaterThan(1000);
+  await elegida.click();
+  await expect(page).toHaveURL(/\/explorar\/servicios\/\d+/);
+  await expect(tarjetas(page)).toHaveCount(0);
+
+  await ejecutarSql(
+    `UPDATE servicio_publicado SET estado = 'INACTIVO' WHERE nombre = '${nombreElegido}';`
+  );
+  await page.route(consulta, (ruta) => ruta.fulfill({ status: 503, body: '' }));
+  await page.goBack();
+  await expect(aviso).toBeFocused();
+  await expect(aviso).toBeInViewport();
+  await expect(tarjetas(page)).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('evidencia-foco-en-el-aviso-320.png') });
+
+  // Una sola tabulación hasta el botón; si vuelve a fallar, el foco vuelve al aviso.
+  await page.keyboard.press('Tab');
+  await expect(reintentar).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(aviso).toBeFocused();
+  await expect(aviso).toBeInViewport();
+
+  await page.unroute(consulta);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(tarjetas(page)).toHaveCount(15);
+  await expect(page.getByText(nombreElegido, { exact: true })).toHaveCount(0);
+  await expect(titulo).toBeFocused();
+  await expect(page).toHaveURL(direccion);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+
+  const quitarTope = page.getByRole('button', { name: 'Quitar el tope' });
+  await quitarTope.focus();
+  await page.keyboard.press('Enter');
+  await expect(quitarTope).toHaveCount(0);
+  await expect(titulo).toBeFocused();
+  await expect(titulo).toBeInViewport();
+  await expect(page).toHaveURL(new RegExp(`texto=${palabra}$`));
+});
+
+test('un texto que no se admite dice por qué y se puede editar', async ({ page }, testInfo) => {
+  const palabra = palabraPropia();
+  const prestador = await crearPrestadorApi('limites');
+  await publicar(prestador, [{ nombre: `Límite ${palabra}` }]);
+  const campo = page.getByRole('searchbox', { name: 'Buscar servicios' });
+  const aviso = page.getByRole('alert');
+  // Una sola palabra repetida: lo que se prueba es el largo y no cuántas palabras son.
+  const de = (largo: number) => `${palabra} `.repeat(20).slice(0, largo).replace(/ $/, 's');
+
+  for (const largo of [149, 150]) {
+    await page.goto(`/explorar?texto=${encodeURIComponent(de(largo))}`);
+    await expect(page.getByRole('main').getByRole('status').first()).toBeVisible();
+    await expect(aviso).toHaveCount(0);
+  }
+
+  // Un enlace con 151 caracteres, y volver a 150 con el teclado.
+  await page.goto(`/explorar?texto=${encodeURIComponent(de(151))}`);
+  await expect(aviso).toContainText('usá hasta 150 caracteres');
+  await expect(aviso).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Reintentar' })).toHaveCount(0);
+  await revisarEnCadaAncho(page, 'texto-largo', testInfo);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(campo).toBeFocused();
+  await expect(campo).toHaveValue(de(151));
+  await page.keyboard.press('End');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Enter');
+  await expect(aviso).toHaveCount(0);
+
+  // Más de doce palabras clave tampoco se recortan.
+  const doce = `${palabra} qa qb qc qd qe qf qg qh qi qj qk`;
+  await campo.fill(`${doce} ql`);
+  await campo.press('Enter');
+  await expect(aviso).toContainText('usá hasta 12 palabras clave');
+  await expect(campo).toHaveValue(`${doce} ql`);
+  await revisarEnCadaAncho(page, 'demasiadas-palabras', testInfo);
+  await campo.fill(doce);
+  await campo.press('Enter');
+  await expect(tarjetas(page).first()).toHaveText(`Límite ${palabra}`);
+
+  await page.goto('/explorar?texto=a%00b');
+  await expect(aviso).toContainText('un carácter que no se puede leer');
+});
+
 test('recorre las páginas sin repetir ni perder servicios y vuelve al inicio al filtrar', async ({
   page,
 }, testInfo) => {

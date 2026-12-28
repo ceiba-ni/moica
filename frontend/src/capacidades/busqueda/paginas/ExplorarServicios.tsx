@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type SVGProps } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type SVGProps } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 
 import logoHorizontal from '../../../assets/logos/moica-horizontal.png';
@@ -116,7 +116,7 @@ export default function ExplorarServicios() {
   // público.
   const { isFetchedAfterMount: respondida, isError, isFetching } = resultados;
   const vigentes = respondida && !isError ? resultados.data : undefined;
-  const buscando = !respondida || (isError && isFetching);
+  const buscando = vigentes === undefined && (!respondida || isFetching);
 
   // La URL manda al navegar (atrás/adelante o un enlace con query). Ajustar el
   // borrador durante el render evita un effect con setState.
@@ -165,6 +165,29 @@ export default function ExplorarServicios() {
     tituloRef.current?.focus();
   }
 
+  const fallo = isError && !buscando;
+  const error = resultados.error instanceof ErrorDeApi ? resultados.error : null;
+  // Lo que la API no admite tampoco lo admitirá después: hay que cambiarlo, no reintentarlo.
+  const noAdmitido = error?.estado === 400;
+  const textoNoAdmitido = fallo && noAdmitido && error.errores[0]?.campo === 'texto';
+  const avisoRef = useRef<HTMLParagraphElement>(null);
+  const campoRef = useRef<HTMLInputElement>(null);
+
+  // Al volver, o si lo pulsado desapareció, el foco no está en ningún control y la siguiente
+  // tabulación empezaría en el logotipo. A quien ya está en otro control no se le quita.
+  useEffect(() => {
+    const enfocado = document.activeElement;
+    if (fallo && (enfocado === document.body || enfocado === tituloRef.current)) {
+      avisoRef.current?.focus({ preventScroll: true });
+    }
+  }, [fallo]);
+
+  function reintentar() {
+    // Sin desplazar: la lista vuelve al lugar donde estaba.
+    tituloRef.current?.focus({ preventScroll: true });
+    void resultados.refetch();
+  }
+
   function quitarFiltro(cambio: Partial<FiltrosDeBusqueda>) {
     aplicar({ ...aplicados, ...cambio });
     irAlTitulo();
@@ -185,6 +208,8 @@ export default function ExplorarServicios() {
         filtros={borrador}
         onCambiar={setBorrador}
         onAplicar={(siguientes) => aplicar(siguientes)}
+        campoRef={campoRef}
+        idDelError={textoNoAdmitido ? 'aviso-de-busqueda' : undefined}
       />
 
       <div className={propios.cuerpoExplorar}>
@@ -254,7 +279,7 @@ export default function ExplorarServicios() {
                 <button
                   className={propios.reintentar}
                   type="button"
-                  onClick={() => aplicar({ ...aplicados, precioMaximo: '' })}
+                  onClick={() => quitarFiltro({ precioMaximo: '' })}
                 >
                   Quitar el tope
                 </button>
@@ -293,21 +318,31 @@ export default function ExplorarServicios() {
             </p>
           )}
 
-          {isError && !buscando && (
+          {fallo && (
             <p
+              ref={avisoRef}
+              id="aviso-de-busqueda"
+              tabIndex={-1}
               className={`${propios.aviso} ${propios.avisoDeError} ${propios.aLaVista}`}
               role="alert"
             >
-              {resultados.error instanceof ErrorDeApi
-                ? resultados.error.message
-                : 'No pudimos cargar los servicios.'}{' '}
-              <button
-                className={propios.reintentar}
-                type="button"
-                onClick={() => void resultados.refetch()}
-              >
-                Reintentar
-              </button>
+              {error === null
+                ? 'No pudimos cargar los servicios.'
+                : (error.errores[0]?.mensaje ?? error.message)}{' '}
+              {!noAdmitido && (
+                <button className={propios.reintentar} type="button" onClick={reintentar}>
+                  Reintentar
+                </button>
+              )}
+              {textoNoAdmitido && (
+                <button
+                  className={propios.reintentar}
+                  type="button"
+                  onClick={() => campoRef.current?.focus()}
+                >
+                  Editar la búsqueda
+                </button>
+              )}
             </p>
           )}
 
@@ -371,10 +406,15 @@ function BarraDeExploracion({
   filtros,
   onCambiar,
   onAplicar,
+  campoRef,
+  idDelError,
 }: {
   filtros: FiltrosDeBusqueda;
   onCambiar: (filtros: FiltrosDeBusqueda) => void;
   onAplicar: (siguientes?: FiltrosDeBusqueda) => void;
+  campoRef: RefObject<HTMLInputElement | null>;
+  /** El aviso que explica por qué no se admite el texto, si lo hay. */
+  idDelError: string | undefined;
 }) {
   const sesion = useSesionActual();
   const departamentos = useDepartamentosPublicos();
@@ -398,6 +438,8 @@ function BarraDeExploracion({
       >
         <div className={propios.campoDeBusqueda}>
           <Entrada
+            ref={campoRef}
+            aria-describedby={idDelError}
             variante="fusionada"
             type="search"
             autoComplete="off"
