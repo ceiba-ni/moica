@@ -21,6 +21,9 @@ final class Bloques {
 
   static final float RELLENO_DE_CUADRO = 14;
 
+  /** Lo que una casilla alineada a la derecha deja libre a su izquierda. */
+  static final float SANGRIA_A_LA_DERECHA = 8;
+
   private final Letra letra;
 
   Bloques(Letra letra) {
@@ -79,8 +82,8 @@ final class Bloques {
     return celda;
   }
 
-  PdfPCell casilla(String texto, boolean destacada, boolean aLaDerecha) {
-    Font fuente = destacada ? letra.negrita(10, TINTA) : letra.normal(10, TINTA);
+  PdfPCell casilla(String texto, boolean destacada, boolean aLaDerecha, float tamano) {
+    Font fuente = destacada ? letra.negrita(tamano, TINTA) : letra.normal(tamano, TINTA);
     return subrayada(new Phrase(texto, fuente), aLaDerecha);
   }
 
@@ -93,8 +96,7 @@ final class Bloques {
     celda.setPaddingTop(5);
     celda.setPaddingBottom(6);
     if (aLaDerecha) {
-      // Un importe largo parte en dos líneas antes que tocar la columna vecina.
-      celda.setPaddingLeft(8);
+      celda.setPaddingLeft(SANGRIA_A_LA_DERECHA);
       celda.setHorizontalAlignment(Element.ALIGN_RIGHT);
     }
     return celda;

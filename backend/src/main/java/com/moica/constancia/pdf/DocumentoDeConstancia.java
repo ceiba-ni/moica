@@ -13,8 +13,10 @@ import com.moica.solicitud.dto.AcuerdosDeSolicitud;
 import com.moica.solicitud.dto.DatosDeAcuerdo;
 import com.moica.solicitud.entity.EstadoSolicitud;
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 import org.openpdf.text.Document;
 import org.openpdf.text.Element;
 import org.openpdf.text.PageSize;
@@ -35,6 +37,7 @@ final class DocumentoDeConstancia {
 
   static final String TITULO = "Constancia de acuerdo de servicio";
   static final float MARGEN = 54;
+  static final float ANCHO = PageSize.LETTER.getWidth() - 2 * MARGEN;
 
   /** Donde arrancan juntos el logotipo y el QR, medido desde el borde de arriba. */
   static final float ARRANQUE = 68;
@@ -75,15 +78,61 @@ final class DocumentoDeConstancia {
     documento.addCreator("Moica");
     documento.setDocumentLanguage("es-NI");
     documento.open();
-    documento.add(portada());
-    documento.add(resumen());
-    documento.add(quienes());
-    documento.add(condiciones());
-    documento.add(cambios());
+    primeraPagina().forEach(documento::add);
     documento.add(detalle());
     documento.add(aclaracion());
     documento.close();
     return bytes.toByteArray();
+  }
+
+  /**
+   * El resumen y los cambios, que tienen que verse sin pasar de página (ceiba-ni/moica#158).
+   *
+   * <p>Si lo que incluye el acuerdo no deja lugar para la tabla, se lee completo en el detalle. Si
+   * aun así no entra, la tabla va antes que lo vigente, y con muchos acuerdos sigue en la otra
+   * hoja.
+   */
+  private List<PdfPTable> primeraPagina() {
+    List<PdfPTable> comienzo = List.of(portada(), resumen(), quienes());
+    float queda = PageSize.LETTER.getHeight() - MARGEN_DE_ARRIBA - MARGEN_DE_ABAJO - alto(comienzo);
+    PdfPTable cambios = cambios();
+    PdfPTable completas = condiciones(imprimible(vigente.alcance()));
+    if (alto(List.of(completas, cambios)) <= queda) {
+      return juntas(comienzo, completas, cambios);
+    }
+    PdfPTable abreviadas = condiciones(dondeEstaElAlcance());
+    PdfPTable breves =
+        alto(List.of(abreviadas)) < alto(List.of(completas)) ? abreviadas : completas;
+    if (alto(List.of(breves, cambios)) <= queda) {
+      return juntas(comienzo, breves, cambios);
+    }
+    breves.setKeepTogether(true);
+    return juntas(comienzo, cambios, breves);
+  }
+
+  private static List<PdfPTable> juntas(List<PdfPTable> comienzo, PdfPTable... siguen) {
+    return Stream.concat(comienzo.stream(), Stream.of(siguen)).toList();
+  }
+
+  private static float alto(List<PdfPTable> tablas) {
+    float alto = 0;
+    for (PdfPTable tabla : tablas) {
+      tabla.setTotalWidth(ANCHO);
+      alto += tabla.spacingBefore() + tabla.getTotalHeight() + tabla.spacingAfter();
+    }
+    return alto;
+  }
+
+  /** El detalle dice «Sin cambios.» en los ajustes que no lo tocaron: se nombra el que lo trae. */
+  private String dondeEstaElAlcance() {
+    int numero = vigente.numero();
+    for (DatosDeAcuerdo acuerdo : datos.acuerdos().reversed()) {
+      if (!acuerdo.alcance().equals(vigente.alcance())) {
+        break;
+      }
+      numero = acuerdo.numero();
+    }
+    return "Está completo en el detalle del acuerdo " + numero + ".";
   }
 
   private String emision() {
@@ -160,8 +209,7 @@ final class DocumentoDeConstancia {
   private PdfPCell cuadroDelMonto() {
     boolean esTarifa = vigente.total() == null;
     String monto = Lectura.dinero(esTarifa ? vigente.importe() : vigente.total());
-    float ancho =
-        (PageSize.LETTER.getWidth() - 2 * MARGEN) * 0.4f - 2 * Bloques.RELLENO_DE_CUADRO - 1;
+    float ancho = ANCHO * 0.4f - 2 * Bloques.RELLENO_DE_CUADRO - 1;
     String etiqueta = esTarifa ? "Tarifa vigente" : "Total vigente";
     if (cancelada) {
       etiqueta = esTarifa ? "Última tarifa acordada" : "Último total acordado";
@@ -199,41 +247,32 @@ final class DocumentoDeConstancia {
     return tabla;
   }
 
-  private PdfPTable condiciones() {
+  private PdfPTable condiciones(String queIncluye) {
     PdfPTable tabla =
         bloques.seccion(cancelada ? "Último acuerdo" : "Qué está vigente", ETIQUETA_Y_DATO);
     tabla.setSplitLate(false);
     bloques.fila(tabla, "Precio", imprimible(Lectura.precioCompleto(vigente)), 10.5f);
     bloques.fila(tabla, "Horario", Lectura.horario(vigente.fechaServicio()), 10.5f);
-    bloques.fila(tabla, "Qué incluye", imprimible(vigente.alcance()), 10.5f);
+    bloques.fila(tabla, "Qué incluye", queIncluye, 10.5f);
     bloques.fila(tabla, "Aceptado", Lectura.aceptado(vigente), 10.5f);
     return tabla;
   }
 
-  /** Una fila por acuerdo. Si no entra en lo que queda de la hoja, pasa entera a la siguiente. */
   private PdfPTable cambios() {
-    PdfPTable tabla = bloques.seccion("Cómo cambió el acuerdo", 27, 37, 18, 18);
-    tabla.setKeepTogether(true);
-    tabla.addCell(bloques.titular("Acuerdo", false));
-    tabla.addCell(bloques.titular("Aceptado el", false));
-    tabla.addCell(bloques.titular("Diferencia", true));
-    boolean hayTotales = datos.acuerdos().stream().allMatch(acuerdo -> acuerdo.total() != null);
-    tabla.addCell(bloques.titular(hayTotales ? "Total" : "Monto", true));
-    tabla.setHeaderRows(tabla.getHeaderRows() + 1);
+    List<TablaDeCambios.Fila> filas = new ArrayList<>();
     DatosDeAcuerdo anterior = null;
     for (DatosDeAcuerdo acuerdo : datos.acuerdos()) {
-      boolean rige = acuerdo == vigente;
-      tabla.addCell(bloques.casilla(nombreDelAcuerdo(acuerdo), rige, false));
-      tabla.addCell(bloques.casilla(Lectura.fecha(acuerdo.fechaAceptacion()), rige, false));
-      tabla.addCell(
-          bloques.casilla(
+      filas.add(
+          new TablaDeCambios.Fila(
+              nombreDelAcuerdo(acuerdo),
+              acuerdo.fechaAceptacion(),
               anterior == null ? "" : imprimible(Lectura.diferencia(anterior, acuerdo)),
-              rige,
-              true));
-      tabla.addCell(bloques.casilla(imprimible(Lectura.monto(acuerdo)), rige, true));
+              imprimible(Lectura.monto(acuerdo)),
+              acuerdo == vigente));
       anterior = acuerdo;
     }
-    return tabla;
+    boolean hayTotales = datos.acuerdos().stream().allMatch(acuerdo -> acuerdo.total() != null);
+    return new TablaDeCambios(letra, bloques, filas).dibujar(hayTotales ? "Total" : "Monto");
   }
 
   private String nombreDelAcuerdo(DatosDeAcuerdo acuerdo) {

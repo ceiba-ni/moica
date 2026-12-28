@@ -27,6 +27,8 @@ final class Lectura {
   private static final ZoneId MANAGUA = ZoneId.of("America/Managua");
   private static final DateTimeFormatter FECHA =
       DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy, h:mm a", NICARAGUA).withZone(MANAGUA);
+  private static final DateTimeFormatter FECHA_BREVE =
+      DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", NICARAGUA).withZone(MANAGUA);
   private static final DateTimeFormatter DIA =
       DateTimeFormatter.ofPattern("EEEE", NICARAGUA).withZone(MANAGUA);
 
@@ -35,6 +37,11 @@ final class Lectura {
   /** «16 de enero de 2027, 2:05 p. m.» */
   static String fecha(OffsetDateTime instante) {
     return FECHA.format(instante);
+  }
+
+  /** «16 ene 2027, 2:05 p. m.», como en la web. */
+  static String fechaBreve(OffsetDateTime instante) {
+    return FECHA_BREVE.format(instante);
   }
 
   /** «Sábado 16 de enero de 2027, 9:00 a. m.» */

@@ -40,9 +40,13 @@ final class Letra {
     return normal.getWidthPoint(texto, tamano);
   }
 
+  float anchoEnNegrita(String texto, float tamano) {
+    return negrita.getWidthPoint(texto, tamano);
+  }
+
   /** El tamaño más grande, hasta el pedido, con el que el texto entra en una línea. */
   float negritaQueCabe(String texto, float tamano, float ancho) {
-    return Math.min(tamano, tamano * ancho / negrita.getWidthPoint(texto, tamano));
+    return Math.min(tamano, tamano * ancho / anchoEnNegrita(texto, tamano));
   }
 
   /**

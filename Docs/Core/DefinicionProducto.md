@@ -409,6 +409,8 @@ Las dos personas pueden descargar un PDF con lo acordado: total vigente, horario
 
 No es factura, recibo ni comprobante de pago, y Moica no verifica el pago ni que el servicio se haya hecho.
 
+La primera página lleva el resumen y la tabla de cambios. Si lo que incluye es largo, remite al detalle del acuerdo, donde está completo. Con más acuerdos de los que caben, la tabla empieza en la primera página y sigue en la otra.
+
 Cada descarga es una emisión distinta, con su propio código impreso y en un QR. Así, una descargada antes de completar el servicio y otra descargada después no se confunden, y las dos se siguen reconociendo. Moica registra el código, la fecha y el estado impreso de cada una; no guarda el archivo ni quién lo pidió. Un código que nunca se entregó no se reconoce, y ninguno se deduce de otro. Quien la recibe puede comprobarlo sin cuenta:
 
 | Quién comprueba el código | Qué ve |

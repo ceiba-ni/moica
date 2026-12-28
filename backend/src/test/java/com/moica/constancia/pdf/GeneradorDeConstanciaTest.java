@@ -9,10 +9,13 @@ import com.moica.solicitud.dto.AcuerdosDeSolicitud;
 import com.moica.solicitud.dto.DatosDeAcuerdo;
 import com.moica.solicitud.entity.EstadoSolicitud;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.net.URI;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntFunction;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /** Lo que dice la constancia, leído del propio PDF. */
@@ -187,11 +190,77 @@ class GeneradorDeConstanciaTest {
         .allMatch(pagina -> pagina.contains("Constancia de acuerdo de servicio"));
     assertThat(String.join(" ", paginas))
         .contains("Fin 1.", "Fin 2.", "Fin 3.", "Fin 4.", "Fin 5.", "Fin 6.", "Motivo 6");
-    // La tabla de cambios no se reparte entre dos hojas.
-    assertThat(paginas)
-        .filteredOn(pagina -> pagina.contains("1, acuerdo inicial"))
-        .singleElement()
-        .satisfies(pagina -> assertThat(pagina).contains("6, ajuste (vigente)"));
+    assertThat(paginas.getFirst())
+        .contains("1, acuerdo inicial", "6, ajuste (vigente)")
+        .doesNotContain("Una frase de un alcance muy largo.");
+  }
+
+  @Test
+  void conElAlcanceYLosImportesMasLargosLaTablaSigueEnLaPortadaSinPartirNinguno() {
+    List<String> paginas =
+        LectorDePdf.paginas(generar(EstadoSolicitud.ACEPTADA, acuerdos(8, this::elMasLargo)));
+
+    assertThat(paginas.getFirst())
+        .contains("Cómo cambió el acuerdo")
+        .contains("1, acuerdo inicial", "12 ene 2027, 4:20 p. m.", "8, ajuste (vigente)")
+        .contains("+C$999,999,999,898,000,000", "−C$999,999,999,898,000,000")
+        .satisfies(
+            pagina -> assertThat(pagina.split("C\\$999,999,999,899,000,000", -1)).hasSize(6));
+    assertThat(String.join(" ", paginas))
+        .as("el alcance de cada acuerdo está completo, una sola vez")
+        .contains(IntStream.rangeClosed(1, 8).mapToObj(n -> "Fin " + n + ".").toList())
+        .satisfies(
+            texto -> assertThat(texto.split("Fin 8\\.", -1)).hasSize(2),
+            texto -> assertThat(texto).contains("en el detalle del acuerdo 8."));
+  }
+
+  @Test
+  void siElAlcanceNoCambioRemiteAlAcuerdoQueLoTraeYNoAUnoQueDiceSinCambios() {
+    String largo = "Una frase de un alcance muy largo. ".repeat(80);
+    String texto =
+        texto(
+            EstadoSolicitud.ACEPTADA,
+            porTrabajo(1, "750.00", "Otro alcance.", null),
+            porTrabajo(2, "800.00", largo, "Motivo 2"),
+            porTrabajo(3, "900.00", largo, "Motivo 3"));
+
+    assertThat(texto).contains("Está completo en el detalle del acuerdo 2.");
+  }
+
+  @Test
+  void conMuchosAcuerdosLaTablaEmpiezaEnLaPortadaYSigueConSusTitulos() {
+    List<String> paginas =
+        LectorDePdf.paginas(
+            generar(
+                EstadoSolicitud.ACEPTADA,
+                acuerdos(25, n -> porTrabajo(n, (700 + n) + ".00", "Alcance", motivo(n)))));
+
+    assertThat(paginas.getFirst())
+        .contains("Cómo cambió el acuerdo", "Aceptado el", "1, acuerdo inicial")
+        .doesNotContain("Qué está vigente");
+    assertThat(paginas.get(1))
+        .contains("Cómo cambió el acuerdo", "Aceptado el")
+        .contains("25, ajuste (vigente)")
+        .contains("Qué está vigente");
+  }
+
+  /** Importe, cantidad, alcance y motivo en el máximo que admite la aplicación. */
+  private DatosDeAcuerdo elMasLargo(int numero) {
+    BigDecimal importe = new BigDecimal(numero % 2 == 0 ? "9999999999.99" : "0.01");
+    BigDecimal cantidad = new BigDecimal("99999999.99");
+    String cierre = " Fin " + numero + ".";
+    return acuerdo(
+        numero,
+        importe,
+        UnidadPrecio.OTRA,
+        cantidad,
+        importe.multiply(cantidad).setScale(2, RoundingMode.HALF_UP),
+        "Una frase larga. ".repeat(200).substring(0, 3000 - cierre.length()) + cierre,
+        numero == 1 ? null : "Un motivo largo. ".repeat(30).substring(0, 500));
+  }
+
+  private static DatosDeAcuerdo[] acuerdos(int cuantos, IntFunction<DatosDeAcuerdo> cada) {
+    return IntStream.rangeClosed(1, cuantos).mapToObj(cada).toArray(DatosDeAcuerdo[]::new);
   }
 
   @Test
@@ -205,9 +274,10 @@ class GeneradorDeConstanciaTest {
 
     for (int tarea = 1; tarea <= 120; tarea++) {
       assertThat(texto.split("Tarea " + tarea + "\\.", -1))
-          .as("la tarea %d está en lo vigente y en el detalle", tarea)
-          .hasSize(3);
+          .as("la tarea %d está en el detalle, y la portada remite a él", tarea)
+          .hasSize(2);
     }
+    assertThat(texto).contains("Está completo en el detalle del acuerdo 1.");
   }
 
   private String texto(EstadoSolicitud estado, DatosDeAcuerdo... acuerdos) {
