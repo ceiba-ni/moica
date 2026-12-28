@@ -55,7 +55,7 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Revisión probada:** 1c6a2f9
 - **Entorno:** el de C1
 - **Resultado observado:** Aprobada. Una opción desconocida se rechaza sin guardar la calificación.
-- **Evidencia:** Protege a un cliente antiguo, que no envía el campo.
+- **Evidencia:** Protege a un cliente antiguo, que no envía el campo. C25 comprueba que publicar sí exige más.
 
 ### C5 · Lo escrito antes queda privado e intacto
 
@@ -164,7 +164,7 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Origen:** ejecutada
 - **Revisión probada:** 1c6a2f9
 - **Entorno:** el de C1
-- **Resultado observado:** Aprobada. También `quienReportaDespuesDeTenerElCasoDejaDeDecidirYOtraPersonaLoRecibe` y `laMedidaVigenteNoNombraElCasoDelComentarioAQuienLoReporto`.
+- **Resultado observado:** Aprobada. También `quienReportaDespuesDeTenerElCasoDejaDeDecidirYOtraPersonaLoRecibe`. La tercera prueba de entonces, sobre el número del caso, exigía respuestas distintas según quién mirara y se sustituyó por C26.
 - **Evidencia:** Contra `ad90b55` las tres fallaban: el segundo caso, abierto por otra cuenta, mostraba la autoría a la administradora que ya lo había reportado.
 
 ### C16 · Lo escrito por una cuenta no se atribuye a la que entró después
@@ -224,7 +224,7 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Origen:** ejecutada
 - **Revisión probada:** 223cfae
 - **Entorno:** el de C11
-- **Resultado observado:** Aprobada: sin recuperar el foco, basta que entre otra cuenta en otra pestaña para que el borrador se tape y luego se borre. Repetidos los tres archivos afectados tras la corrección, 23 de 23; el resto de la suite ya había pasado. En el CI de `673e109` falló una vez y pasó al reintento: «Reportar» no apareció en 15 s. No se reprodujo en 60 repeticiones a velocidad normal y su causa sigue sin determinarse.
+- **Resultado observado:** Aprobada: sin recuperar el foco, basta que entre otra cuenta en otra pestaña para que el borrador se tape y luego se borre. Repetidos los tres archivos afectados tras la corrección, 23 de 23; el resto de la suite ya había pasado. En el CI de `673e109` falló una vez y pasó al reintento: «Reportar» no apareció en 15 s. No se reprodujo en 60 repeticiones a velocidad normal, ni en 58 órdenes distintos de respuestas y avisos simulados con Vitest. Desde entonces pasa a la primera en el CI, pero su causa sigue sin determinarse.
 - **Evidencia:** Una primera ejecución completa dio 54 de 57. Dos fallos eran pruebas de Guardados y de «Para empresas»: el aviso entre pestañas alcanzaba a toda la aplicación. Se limitó a las pantallas de esta entrega y esas pruebas pasan sin cambiar sus afirmaciones. El tercero era el gesto con que esta prueba marcaba las estrellas. Capturas adjuntas en el PR #174. C11 ahora también recorre un conflicto que aparece con el caso ya asignado y su traspaso a otra persona.
 
 ### C22 · Con la misma cuenta, el expediente no reaparece si ya no puede verlo
@@ -256,3 +256,53 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Entorno:** el de C12
 - **Resultado observado:** Aprobada. También con la lectura en camino, con y sin un fallo previo: se vigila cada cambio de la página y el texto no llega a pintarse.
 - **Evidencia:** Contra `673e109` fallaron los tres casos. C21 lo recorre en el navegador con la primera página retenida.
+
+### C25 · Publicar al calificar exige decir para qué cuenta se escribió
+
+- **Tipo:** java
+- **Localizador:** `backend/src/test/java/com/moica/calificacion/PrivacidadDeComentariosIT.java` › `publicarAlCalificarExigeDecirParaQueCuentaSeEscribio`
+- **Origen:** ejecutada
+- **Revisión probada:** 0745445
+- **Entorno:** CI de GitHub, Ubuntu, Java 21, Testcontainers con PostgreSQL 18
+- **Resultado observado:** Aprobada. Con nombre o anónimo, sin la cabecera, vacía o que no es un número responde 400; de otra cuenta, 409; sin sesión también se rechaza. Ninguna guarda la calificación. Con la cuenta correcta se publica, y sin cabecera solo se admite un comentario privado.
+- **Evidencia:** En `1c9d6f6` las pruebas publicaban sin cabecera y recibían 201, en su CI. Límite: la prueba nueva no se ejecutó contra ese código, así que falta demostrar que fallaría con él; queda para la auditoría independiente.
+
+### C26 · Otro expediente no delata el caso de un comentario
+
+- **Tipo:** java
+- **Localizador:** `backend/src/test/java/com/moica/moderacion/ReporteDeComentarioIT.java` › `otroExpedienteNoDelataElCasoDelComentarioNiPorElNumeroNiPorSuAusencia`
+- **Origen:** ejecutada
+- **Revisión probada:** 0745445
+- **Entorno:** el de C25
+- **Resultado observado:** Aprobada. La administradora que reportó el comentario y una ajena reciben el mismo expediente, el mismo aviso 409 y el mismo historial, sin número ni motivo. `laMedidaNacidaDeUnTratoSeCitaPorSuNumero` comprueba que los demás casos sí se citan.
+- **Evidencia:** En `1c9d6f6` una prueba afirmaba lo contrario y pasaba en su CI: quien reportó recibía el número vacío y la ajena lo leía. Se sustituyó por esta, con el mismo límite que C25: no se ejecutó contra ese código. Una primera versión falló en la CI porque comparaba la hora con dos precisiones distintas; ahora compara dos lecturas. Límite: «otro caso» solo aparece cuando la medida nació de un comentario, así que indica eso, aunque no de cuál ni de quién.
+
+### C27 · Un reporte a medias sobrevive a un fallo sin enseñar lo que ya no es público
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/busqueda/paginas/PrestadorPublico.test.tsx` › `un 503 de la lista lo conserva sin dejar enviarlo, y Reintentar lo recupera`
+- **Origen:** ejecutada
+- **Revisión probada:** d5d0a83
+- **Entorno:** el de C12
+- **Resultado observado:** Aprobada con las otras siete del grupo: si el comentario deja de publicarse queda lo escrito, sin poder enviarse ni pasar a otro comentario; al cambiar de cuenta se borra. Con lo relacionado (Guardados, sesión, moderación, solicitudes y páginas institucionales), 516 de 516.
+- **Evidencia:** Contra `1c9d6f6` fallaban las ocho: el formulario desaparecía con la lista. C21 lo recorre en el navegador.
+
+### C28 · Los estados de un caso se leen con contraste suficiente
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/privacidad-resenas.spec.ts` › `el autor elige quién lee su comentario y nadie más averigua quién escribió uno anónimo`
+- **Origen:** ejecutada
+- **Revisión probada:** 0745445
+- **Entorno:** CI de GitHub, imágenes de producción, Chromium
+- **Resultado observado:** Aprobada. axe revisa la bandeja con todos los estados y resultados, y el expediente abierto, a 320, 375, 768 y 1280 píxeles, sin hallazgos.
+- **Evidencia:** «Abierto» pasó de 3,77:1 a 6,97:1. «Cerrado» usaba un color sin definir; ahora tiene 13,34:1. Los demás ya superaban 4,5:1. La bandeja con todos los estados usa respuestas simuladas.
+
+### C29 · Suspender al autor no cambia lo que publicó
+
+- **Tipo:** java
+- **Localizador:** `backend/src/test/java/com/moica/moderacion/ReporteDeComentarioIT.java` › `suspenderAlAutorNoCambiaLoQuePublicoNiElPromedio`
+- **Origen:** ejecutada
+- **Revisión probada:** 0745445
+- **Entorno:** el de C25
+- **Resultado observado:** Aprobada. Con suspensión temporal, permanente y al reactivar la cuenta, la respuesta pública es la misma: el firmado conserva el nombre y el anónimo sigue sin él. Moderación puede retirar y restaurar el firmado mientras dura la suspensión, y su autora lo vuelve privado al recuperar la cuenta. El promedio no cambia en ningún paso.
+- **Evidencia:** El código ya se comportaba así; solo se documentó la regla y se agregó la prueba, por lo que no hay un fallo anterior que mostrar.
