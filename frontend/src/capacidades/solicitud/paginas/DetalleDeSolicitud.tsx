@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router';
 
-import { useSesionActual } from '../../auth';
+import { ConSesionConfirmada, useSesionActual } from '../../auth';
 import { ErrorDeApi } from '../../../comun/api';
 import { IconoChevronIzquierda } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
@@ -20,8 +20,23 @@ import { RUTA_SOLICITUDES } from '../rutas';
 import MarcoDeSolicitudes from './MarcoDeSolicitudes';
 import propios from './solicitudes.module.css';
 
-/** Detalle, historial y acciones de una solicitud de la que la persona es participante. */
+/**
+ * Detalle, historial y acciones de una solicitud de la que la persona es participante.
+ *
+ * Lleva nombres, ubicación, contactos, mensajes y lo acordado: al volver a la ventana se tapa entero
+ * hasta saber que sigue la misma cuenta.
+ */
 export default function DetalleDeSolicitud() {
+  return (
+    <MarcoDeSolicitudes className={propios.contenidoDetalle}>
+      <ConSesionConfirmada>
+        <ContenidoDelDetalle />
+      </ConSesionConfirmada>
+    </MarcoDeSolicitudes>
+  );
+}
+
+function ContenidoDelDetalle() {
   const { idSolicitud } = useParams();
   const identificador = Number(idSolicitud);
   const valido = Number.isInteger(identificador) && identificador > 0;
@@ -31,7 +46,7 @@ export default function DetalleDeSolicitud() {
   // Con un identificador inválido la consulta no llega a habilitarse y se quedaría en «Cargando».
   if (!valido) {
     return (
-      <MarcoDeSolicitudes className={propios.contenidoDetalle}>
+      <>
         <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
           Esa solicitud no existe.
         </p>
@@ -41,17 +56,17 @@ export default function DetalleDeSolicitud() {
             Volver a mis solicitudes
           </Link>
         </p>
-      </MarcoDeSolicitudes>
+      </>
     );
   }
 
   if (detalle.isPending) {
     return (
-      <MarcoDeSolicitudes className={propios.contenidoDetalle}>
+      <>
         <p className={secciones.estado} role="status">
           Cargando la solicitud…
         </p>
-      </MarcoDeSolicitudes>
+      </>
     );
   }
 
@@ -59,7 +74,7 @@ export default function DetalleDeSolicitud() {
   // se estaba escribiendo. Un rechazo del servidor, en cambio, dice que ya no se puede ver.
   if (detalle.data === undefined || fueRechazada(detalle.error)) {
     return (
-      <MarcoDeSolicitudes className={propios.contenidoDetalle}>
+      <>
         <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
           {detalle.error instanceof ErrorDeApi
             ? detalle.error.message
@@ -78,7 +93,7 @@ export default function DetalleDeSolicitud() {
             Volver a mis solicitudes
           </Link>
         </p>
-      </MarcoDeSolicitudes>
+      </>
     );
   }
 
@@ -123,7 +138,7 @@ export default function DetalleDeSolicitud() {
   );
 
   return (
-    <MarcoDeSolicitudes className={propios.contenidoDetalle}>
+    <>
       <header className={propios.encabezado}>
         <Link className={propios.enlaceVolver} to={RUTA_SOLICITUDES}>
           <IconoChevronIzquierda />
@@ -216,7 +231,7 @@ export default function DetalleDeSolicitud() {
           </section>
         </div>
       </div>
-    </MarcoDeSolicitudes>
+    </>
   );
 }
 

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +9,7 @@ import {
   estadoDeReporteDeEjemplo,
   instalarApiFalsa,
   sesionDeEjemplo,
+  solicitudConHiloDeEjemplo,
   solicitudDeServicioDeEjemplo,
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
@@ -341,6 +342,78 @@ describe('Detalle de solicitud', () => {
       screen.queryByRole('button', { name: 'Marcar como completada' })
     ).not.toBeInTheDocument();
     expect(api.ultima('POST /api/solicitudes/21/completado')).toBeUndefined();
+  });
+
+  describe('al volver a la ventana, hasta que el servidor dice quién está', () => {
+    const SESION = 'GET /api/auth/sesion';
+    const CLIENTE = { estado: 200, cuerpo: sesionDeEjemplo({ idUsuario: 2 }) };
+    const volver = () => act(() => window.dispatchEvent(new Event('focus')));
+
+    async function abrir() {
+      api.responder(SESION, CLIENTE);
+      api.responder('GET /api/solicitudes/21', {
+        estado: 200,
+        cuerpo: solicitudConHiloDeEjemplo(),
+      });
+      renderizarConProveedores(<App />, '/solicitudes/21');
+      const mensaje = await screen.findByLabelText('Mensaje');
+      await userEvent.type(mensaje, 'Llego a las nueve');
+      return mensaje;
+    }
+
+    it('no se ve ni se puede usar nada de la solicitud, y si es la misma cuenta todo sigue igual', async () => {
+      const mensaje = await abrir();
+      const datos = [
+        screen.getByRole('heading', { level: 1 }),
+        screen.getByRole('region', { name: 'Acuerdo' }),
+        screen.getByRole('region', { name: 'Necesidad' }),
+        screen.getByRole('list', { name: 'Historial' }),
+        mensaje,
+      ];
+      const soltar = api.demorar(SESION, CLIENTE);
+      volver();
+
+      expect(await screen.findByText('Comprobando tu sesión…')).toBeVisible();
+      for (const dato of datos) {
+        expect(dato).not.toBeVisible();
+        expect(dato.closest('[inert]')).not.toBeNull();
+      }
+      expect(mensaje).not.toHaveFocus();
+
+      soltar();
+      await waitFor(() => expect(mensaje).toBeVisible());
+      expect(mensaje).toHaveValue('Llego a las nueve');
+      expect(mensaje).toHaveFocus();
+      expect(mensaje.closest('[inert]')).toBeNull();
+    });
+
+    it('si es otra cuenta, no queda nada de lo que se veía', async () => {
+      await abrir();
+      api.responder('GET /api/solicitudes/21', {
+        estado: 404,
+        cuerpo: cuerpoDeError(404, 'SOLICITUD_NO_ENCONTRADA', 'Esa solicitud no existe.'),
+      });
+      api.responder(SESION, { estado: 200, cuerpo: sesionDeEjemplo({ idUsuario: 99 }) });
+      volver();
+
+      expect(await screen.findByText(/Esa solicitud no existe/)).toBeVisible();
+      expect(screen.queryByText(/C\$750/)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Mensaje')).not.toBeInTheDocument();
+    });
+
+    it('si no se puede comprobar, sigue tapado y deja reintentar', async () => {
+      const mensaje = await abrir();
+      api.rechazar(SESION);
+      volver();
+
+      expect(await screen.findByText(/No pudimos comprobar tu sesión/)).toBeVisible();
+      expect(mensaje).not.toBeVisible();
+
+      api.responder(SESION, CLIENTE);
+      await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+      await waitFor(() => expect(mensaje).toBeVisible());
+      expect(mensaje).toHaveValue('Llego a las nueve');
+    });
   });
 
   it('una rechazada no muestra acciones de cambio', async () => {
