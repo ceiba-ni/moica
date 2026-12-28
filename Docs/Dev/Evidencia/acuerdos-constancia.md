@@ -1,7 +1,7 @@
 <!-- ficha-evidencia: 1 -->
 # Cambios de un acuerdo y su constancia
 
-Después de contratar, cualquiera de los dos propone un cambio y solo la otra persona lo acepta. Cada acuerdo aceptado queda registrado y se puede descargar en una constancia cuyo código cualquiera comprueba.
+Después de contratar, cualquiera de los dos propone un cambio y solo la otra persona lo acepta. Cada acuerdo aceptado queda registrado y se puede descargar en una constancia. Cada descarga lleva su propio código, que cualquiera comprueba.
 
 ## Ficha
 
@@ -19,14 +19,16 @@ Aportaciones de esta entrega al diccionario `Moica - Diccionario de Datos.xlsx`:
 
 | Hoja | Aportación |
 |---|---|
-| `Resumen` | Bloque «Contratación» con una entidad más y totales |
-| `Decisiones` | `AjusteAcuerdo` y «Nombres y código del acuerdo»; función de `AcuerdoServicio` |
-| `Dominios` | `EstadoAjuste`; dónde se aplican `Moneda` y `UnidadPrecio` |
+| `Resumen` | Bloque «Contratación» con dos entidades más y totales |
+| `Decisiones` | `AjusteAcuerdo`, `ConstanciaEmitida` y nombres del acuerdo; función de `AcuerdoServicio` |
+| `Dominios` | `EstadoAjuste`; dónde se aplican `EstadoSolicitud`, `Moneda` y `UnidadPrecio` |
 | `Usuario` | Relación con el cambio propuesto |
-| `AcuerdoServicio` | `motivo`, `nombreCliente`, `nombrePrestador`, `codigo`, una relación y cuatro restricciones |
-| `AjusteAcuerdo` | Hoja nueva |
+| `AcuerdoServicio` | `motivo`, `nombreCliente`, `nombrePrestador`, dos relaciones y dos restricciones |
+| `AjusteAcuerdo` y `ConstanciaEmitida` | Hojas nuevas |
 
-El servidor completo da 1300 pruebas, 0 fallos y 1 omitida (440 unitarias y 860 de integración). Quedó fuera `CargaLocalDeDemoIT`, que necesita Docker: la corre la CI.
+El servidor completo da 1313 pruebas, 0 fallos y 1 omitida (449 unitarias y 864 de integración). Quedó fuera `CargaLocalDeDemoIT`, que necesita Docker: la corre la CI.
+
+La revisión anterior de esta ficha (`0e4c013`) decía PostgreSQL 18 embebido, pero corrió con 17.11. Todo lo de abajo se repitió con 18.7, la misma versión mayor que usa Moica.
 
 ## Controles
 
@@ -35,8 +37,8 @@ El servidor completo da 1300 pruebas, 0 fallos y 1 omitida (440 unitarias y 860 
 - **Tipo:** java
 - **Localizador:** `backend/src/test/java/com/moica/solicitud/AjusteDeAcuerdoIT.java`
 - **Origen:** ejecutada
-- **Revisión probada:** 0e4c0133d6a04bb2139c5402a87f7b2d2e792e0f
-- **Entorno:** Linux, JDK 21, PostgreSQL 18 embebido en lugar de Testcontainers
+- **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
+- **Entorno:** Linux, JDK 21, PostgreSQL 18.7 embebido en lugar de Testcontainers
 - **Resultado observado:** 25 pruebas, 0 fallos.
 - **Evidencia:** De C$750 a C$950 propuesto y C$900 aceptado quedan dos acuerdos y ningún borrador. Cubre rechazo, retiro, cambio solo de horario, precio con la hora ya pasada, horario nuevo pasado (rechazado), pestaña vieja, reintento, cuenta restringida, pérdida de la verificación básica, terceros (404) y contrataciones sin condiciones. Si falla el acuerdo nuevo, el cambio sigue pendiente.
 
@@ -45,8 +47,8 @@ El servidor completo da 1300 pruebas, 0 fallos y 1 omitida (440 unitarias y 860 
 - **Tipo:** java
 - **Localizador:** `backend/src/test/java/com/moica/solicitud/AjusteDeAcuerdoIT.java` › `completarConUnCambioPendienteExigeConfirmarQueSeDescarta`
 - **Origen:** ejecutada
-- **Revisión probada:** 0e4c0133d6a04bb2139c5402a87f7b2d2e792e0f
-- **Entorno:** Linux, JDK 21, PostgreSQL 18 embebido en lugar de Testcontainers
+- **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
+- **Entorno:** Linux, JDK 21, PostgreSQL 18.7 embebido en lugar de Testcontainers
 - **Resultado observado:** Pasa, dentro de las 25 de la clase.
 - **Evidencia:** Sin confirmar responde 409 `CAMBIO_PENDIENTE` y la solicitud sigue abierta. Con otro acuerdo u otro cambio que el visto tampoco se completa. Cancelar descarta el cambio y conserva lo acordado.
 
@@ -55,8 +57,8 @@ El servidor completo da 1300 pruebas, 0 fallos y 1 omitida (440 unitarias y 860 
 - **Tipo:** java
 - **Localizador:** `backend/src/test/java/com/moica/solicitud/ConcurrenciaDeSolicitudIT.java`
 - **Origen:** ejecutada
-- **Revisión probada:** 0e4c0133d6a04bb2139c5402a87f7b2d2e792e0f
-- **Entorno:** Linux, JDK 21, PostgreSQL 18 embebido en lugar de Testcontainers
+- **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
+- **Entorno:** Linux, JDK 21, PostgreSQL 18.7 embebido en lugar de Testcontainers
 - **Resultado observado:** 57 pruebas, 0 fallos.
 - **Evidencia:** Aceptar el mismo cambio desde dos pestañas agrega un solo acuerdo. Aceptar mientras llega una contraoferta no acepta otra cifra. Dos propuestas a la vez no se tapan. Aceptar frente a retirar, cancelar o completar se aplica en orden, y nunca se cierra con un importe que no se vio.
 
@@ -65,57 +67,57 @@ El servidor completo da 1300 pruebas, 0 fallos y 1 omitida (440 unitarias y 860 
 - **Tipo:** java
 - **Localizador:** `backend/src/test/java/com/moica/ActualizacionDeAcuerdosIT.java`
 - **Origen:** ejecutada
-- **Revisión probada:** 0e4c0133d6a04bb2139c5402a87f7b2d2e792e0f
-- **Entorno:** Linux, JDK 21, PostgreSQL 18 embebido en lugar de Testcontainers
+- **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
+- **Entorno:** Linux, JDK 21, PostgreSQL 18.7 embebido en lugar de Testcontainers
 - **Resultado observado:** 1 prueba, 0 fallos.
-- **Evidencia:** Los acuerdos anteriores a `V47` reciben un código propio y ningún nombre inventado, con el disparador que impide modificarlos activo.
+- **Evidencia:** Los acuerdos anteriores a `V47` siguen idénticos, sin nombres inventados y sin ninguna constancia registrada: nadie la recibió. La base rechaza un código mal formado, repetido o de una solicitud sin contratar.
 
 ### C5 · Constancia por la API y privacidad
 
 - **Tipo:** java
 - **Localizador:** `backend/src/test/java/com/moica/constancia/ConstanciaIT.java`
 - **Origen:** ejecutada
-- **Revisión probada:** 0e4c0133d6a04bb2139c5402a87f7b2d2e792e0f
-- **Entorno:** Linux, JDK 21, PostgreSQL 18 embebido en lugar de Testcontainers
-- **Resultado observado:** 8 pruebas, 0 fallos.
-- **Evidencia:** Las dos partes descargan la misma constancia. Se lee el texto del PDF: no aparecen dirección, contactos ni motivo de cancelación. Conserva los nombres de cuando se acordó. A quien no participa le responde 404.
+- **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
+- **Entorno:** Linux, JDK 21, PostgreSQL 18.7 embebido en lugar de Testcontainers
+- **Resultado observado:** 10 pruebas, 0 fallos.
+- **Evidencia:** Las dos partes descargan lo mismo, y cada descarga lleva su propio código. Lo registrado no se puede corregir ni borrar. Se lee el texto del PDF: no aparecen dirección, contactos ni motivo de cancelación. Conserva los nombres de cuando se acordó. A quien no participa le responde 404.
 
 ### C6 · Contenido y páginas del PDF
 
 - **Tipo:** java
 - **Localizador:** `backend/src/test/java/com/moica/constancia/pdf/GeneradorDeConstanciaTest.java`
 - **Origen:** ejecutada
-- **Revisión probada:** 0e4c0133d6a04bb2139c5402a87f7b2d2e792e0f
+- **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
 - **Entorno:** Linux, JDK 21
-- **Resultado observado:** 11 pruebas, 0 fallos.
-- **Evidencia:** Total vigente e historial, hora de Nicaragua aunque el servidor use otra zona, tarifa sin total, mismo total con otro desglose, cancelada, datos no registrados, símbolos sin glifo y documentos de varias páginas identificadas, también con un solo acuerdo más alto que una hoja. Aparte se generaron 306 documentos de 2 a 4 páginas, la mitad con precio por hora: ninguno deja un título solo al final de la hoja ni parte una tabla.
+- **Resultado observado:** 14 pruebas, 0 fallos. Con el PDF de `48f35fe` fallan 5.
+- **Evidencia:** Total vigente e historial, hora de Nicaragua aunque el servidor use otra zona, tarifa sin total, mismo total con otro desglose, cancelada, datos no registrados, símbolos sin glifo y documentos de varias páginas identificadas, también con un solo acuerdo más alto que una hoja. Con ocho acuerdos, 3000 caracteres de alcance y los importes más altos, la tabla de cambios queda en la portada y ningún importe se parte. Aparte se generaron 352 documentos variando esos límites: ninguno pierde la tabla de la portada, parte un importe ni deja un título solo al final de la hoja. En `48f35fe`, 332 de esos 352 la empezaban después.
 
 ### C7 · Comprobación pública del código
 
 - **Tipo:** java
 - **Localizador:** `backend/src/test/java/com/moica/constancia/ComprobacionDeCodigoIT.java`
 - **Origen:** ejecutada
-- **Revisión probada:** 0e4c0133d6a04bb2139c5402a87f7b2d2e792e0f
-- **Entorno:** Linux, JDK 21, PostgreSQL 18 embebido en lugar de Testcontainers
-- **Resultado observado:** 9 pruebas, 0 fallos.
-- **Evidencia:** La respuesta es la misma con y sin cuenta y no trae datos del acuerdo. Un código anterior se reconoce y avisa que hay otro. Solo las dos partes ven lo acordado; otra cuenta recibe el mismo 404 que con un código inexistente.
+- **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
+- **Entorno:** Linux, JDK 21, PostgreSQL 18.7 embebido en lugar de Testcontainers
+- **Resultado observado:** 11 pruebas, 0 fallos.
+- **Evidencia:** La respuesta es la misma con y sin cuenta y no trae datos del acuerdo. Un código de un acuerdo anterior se reconoce y avisa que hay otro. Dos descargas del mismo acuerdo, antes y después de completar, se comprueban por separado, cada una con su fecha y su estado. Solo las dos partes ven lo acordado; otra cuenta recibe el mismo 404 que con un código inexistente.
 
 ### C8 · Interfaz de los cambios
 
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/capacidades/solicitud/componentes/CambiosDelAcuerdo.test.tsx` › `si llega otra propuesta mientras decide, descarta la pregunta y lleva el foco al aviso`
 - **Origen:** ejecutada
-- **Revisión probada:** 0e4c0133d6a04bb2139c5402a87f7b2d2e792e0f
+- **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
 - **Entorno:** Linux, Node 22, cuatro procesos, `TZ=UTC` como en la CI
-- **Resultado observado:** Pasa; la suite completa da 911 pruebas, 0 fallos.
-- **Evidencia:** Se muestra solo lo que cambia, con su diferencia; quien propuso no puede aceptar; volver no responde nada; si algo cambia mientras se escribe o se decide, no se envía encima y se conserva lo escrito.
+- **Resultado observado:** Pasa; la suite completa da 931 pruebas, 0 fallos.
+- **Evidencia:** Se muestra solo lo que cambia, con su diferencia; quien propuso no puede aceptar; volver no responde nada; si algo cambia mientras se escribe o se decide, no se envía encima y se conserva lo escrito. Si no se pudo enviar, el aviso sale junto al botón.
 
 ### C9 · Interfaz de la constancia y su comprobación
 
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/capacidades/constancia/paginas/ComprobacionDeConstancia.test.tsx` › `una cuenta que no participa ve lo mismo que cualquiera`
 - **Origen:** ejecutada
-- **Revisión probada:** 0e4c0133d6a04bb2139c5402a87f7b2d2e792e0f
+- **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
 - **Entorno:** Linux, Node 22, cuatro procesos, `TZ=UTC` como en la CI
 - **Resultado observado:** Pasa, dentro de la suite completa del control anterior.
 - **Evidencia:** La fecha sale en hora de Nicaragua aunque el dispositivo esté en otra. Un fallo de red no se confunde con un código falso. Quien entra desde esa página vuelve al mismo código, también con segundo factor.
@@ -125,9 +127,9 @@ El servidor completo da 1300 pruebas, 0 fallos y 1 omitida (440 unitarias y 860 
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/acuerdos.spec.ts` › `Cambios sobre un acuerdo` › `de C$750 a C$900 tras una contraoferta: dos acuerdos y una constancia para descargar`
 - **Origen:** ejecutada
-- **Revisión probada:** 0e4c0133d6a04bb2139c5402a87f7b2d2e792e0f
+- **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
 - **Entorno:** Linux, Chromium, API, web y PostgreSQL locales
-- **Resultado observado:** Pasa; la suite completa da 61 de 61.
+- **Resultado observado:** Pasa; la suite completa da 64 de 64.
 - **Evidencia:** Incluye completar con un cambio pendiente (volver lo conserva, confirmar lo descarta) y un cambio aceptado mientras el prestador completa: no se cierra con el importe viejo. axe no señala violaciones en la sección.
 
 ### C11 · Comprobar una constancia en el navegador
@@ -135,22 +137,52 @@ El servidor completo da 1300 pruebas, 0 fallos y 1 omitida (440 unitarias y 860 
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/constancia.spec.ts` › `Comprobar el código de una constancia` › `un visitante no ve lo acordado; una de las partes entra ahí mismo y lo compara`
 - **Origen:** ejecutada
-- **Revisión probada:** 0e4c0133d6a04bb2139c5402a87f7b2d2e792e0f
+- **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
 - **Entorno:** Linux, Chromium, API, web y PostgreSQL locales
 - **Resultado observado:** Pasa, dentro de la suite completa del control anterior.
-- **Evidencia:** Visitante, tercera cuenta y participante. axe no señala violaciones.
+- **Evidencia:** Visitante, tercera cuenta y participante. Una constancia descargada antes de completar y otra después tienen códigos distintos, y las dos se reconocen. axe no señala violaciones.
 
 ### C12 · Del PDF descargado al QR, en tres tamaños y con teclado
 
 - **Tipo:** manual
 - **Pasos:**
   1. Contratar en C$750, descargar la constancia desde la aplicación y pasar la primera página a grises a 100 ppp.
-  2. Leer el QR de esa imagen con un lector y abrir la dirección obtenida sin cuenta y con la del cliente.
+  2. Leer el QR de esa imagen con un lector y abrir la dirección obtenida sin cuenta y con la del cliente. Repetir la descarga con el servicio completado.
   3. Recorrer acuerdo, propuesta, confirmaciones, bandejas, panel y comprobación a 390, 820 y 1366 px con las dos cuentas.
   4. A 320 px, proponer y aceptar un cambio solo con el teclado.
   5. Comparar importes de C$950 a C$125,000.50 a 320, 360 y 375 px.
 - **Origen:** ejecutada
-- **Revisión probada:** 0e4c0133d6a04bb2139c5402a87f7b2d2e792e0f
+- **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
 - **Entorno:** Linux, Chromium de Playwright, datos ficticios
-- **Resultado observado:** El lector obtiene la dirección completa y la página reconoce el código. El cliente ve C$750 para comparar. Sin desborde horizontal a 320 px y ningún importe partido; el foco siempre se ve y pasa a la confirmación y luego al aviso del resultado. El QR también se lee a 60, 150 y 300 ppp.
-- **Evidencia:** Capturas en el PR. No se escaneó con la cámara de un teléfono ni desde un papel impreso.
+- **Resultado observado:** El lector obtiene la dirección completa a 60, 100, 150 y 300 ppp en las dos descargas, cada una con su código. El cliente ve el importe y el estado de esa constancia para comparar. Sin desborde horizontal a 320 px y ningún importe partido.
+- **Evidencia:** Capturas en el PR. Los pasos 3 a 5 se recorrieron sobre `0e4c013`; en esta revisión se repitieron la descarga, el QR y la página de comprobación a 320, 390, 820 y 1366 px. No se escaneó con la cámara de un teléfono ni desde un papel impreso.
+
+### C13 · Solo se reconoce lo que Moica entregó
+
+- **Tipo:** java
+- **Localizador:** `backend/src/test/java/com/moica/constancia/service/ConstanciaServiceTest.java`
+- **Origen:** ejecutada
+- **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
+- **Entorno:** Linux, JDK 21
+- **Resultado observado:** 5 pruebas, 0 fallos.
+- **Evidencia:** Sin dirección pública o si falla el generador no queda ningún código registrado, y si no se pudo registrar no se entrega el PDF. `ConstanciaIT` y `ComprobacionDeCodigoIT` lo confirman por la API: contratar no emite nada, y un acuerdo del que nadie descargó constancia no tiene código que reconocer.
+
+### C14 · Cambio de cuenta con un pedido en curso
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/constancia.spec.ts` › `Comprobar el código de una constancia` › `si en otra pestaña entra otra cuenta con el pedido en curso` › `el PDF no se descarga`
+- **Origen:** ejecutada
+- **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
+- **Entorno:** Linux, Chromium, API, web y PostgreSQL locales
+- **Resultado observado:** Pasa, igual que `lo acordado no se le muestra`.
+- **Evidencia:** Se retiene la respuesta del participante, entra otra cuenta y se suelta después. En `DescargaDeConstancia.test.tsx` y `ComprobacionDeConstancia.test.tsx` se prueban los dos órdenes de llegada, con otra cuenta y con la sesión cerrada: nunca se muestra ni se guarda. Con el código de `48f35fe` fallan 11 de esas 32 pruebas.
+
+### C15 · Nombres que no quedaron registrados
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/solicitud/componentes/AcuerdoDeSolicitud.test.tsx`
+- **Origen:** ejecutada
+- **Revisión probada:** 335172754f0e5330a5734ba5b42305eae969c909
+- **Entorno:** Linux, Node 22, cuatro procesos, `TZ=UTC` como en la CI
+- **Resultado observado:** Pasa, dentro de la suite completa. Con el código de `48f35fe` fallan las dos pruebas nuevas.
+- **Evidencia:** Desde las dos cuentas y con el perfil renombrado, la tarjeta y el historial dicen «el prestador» o «el cliente» y aclaran que no quedó registrado su nombre, igual que el PDF.
