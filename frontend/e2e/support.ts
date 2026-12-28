@@ -324,8 +324,12 @@ export async function revisarEnCadaAncho(zona: Locator, nombre: string, testInfo
 
 const SESION = '**/api/auth/sesion';
 
-/** Retiene la próxima consulta de sesión de una pestaña hasta que se decida qué pasa con ella. */
-export async function retenerSesion(page: Page, final: 'fallar' | 'responder') {
+/** Retiene la próxima consulta de una pestaña, por omisión la de sesión, hasta que se decida qué pasa con ella. */
+export async function retenerSesion(
+  page: Page,
+  final: 'fallar' | 'responder',
+  consulta: string | RegExp = SESION
+) {
   let soltar = () => {};
   const puerta = new Promise<void>((resolver) => (soltar = resolver));
   let pedida = () => {};
@@ -333,7 +337,7 @@ export async function retenerSesion(page: Page, final: 'fallar' | 'responder') {
   let terminar = () => {};
   const terminada = new Promise<void>((resolver) => (terminar = resolver));
   await page.route(
-    SESION,
+    consulta,
     async (ruta) => {
       // La respuesta se obtiene ya, con la cookie de este instante, y se entrega tarde.
       const respuesta = final === 'responder' ? await ruta.fetch() : null;

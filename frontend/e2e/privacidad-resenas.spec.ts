@@ -173,17 +173,27 @@ test('el autor elige quién lee su comentario y nadie más averigua quién escri
     await expect(escribir).toBeFocused();
 
     // Quien lo lleva reporta el mismo comentario: desde ahí es parte y lo termina otra persona.
-    const publicados = JSON.parse(await comentariosQueRecibe(moderacion, servicio.idUsuario));
-    const { referencia } = publicados.comentarios.find((c: { comentario: string }) =>
-      c.comentario.includes('inútil')
-    );
-    await mutar(
-      moderacion.request,
-      'POST',
-      `/api/comentarios/${referencia}/reporte`,
-      { motivo: 'Insulto', descripcion: 'También lo reporto.' },
-      admin.idUsuario
-    );
+    // Lo hace en otra pestaña: esta se tapa sin recuperar el foco y no vuelve a enseñar a la autora.
+    const segunda = await moderacion.context().newPage();
+    await segunda.goto(perfil);
+    await segunda
+      .getByRole('button', { name: /Reportar el comentario de Cliente responsive/ })
+      .click();
+    await segunda.getByRole('textbox', { name: 'Motivo' }).fill('Insulto');
+    await segunda.getByRole('textbox', { name: 'Descripción' }).fill('También lo reporto.');
+    const permiso = await retenerSesion(moderacion, 'responder', /\/api\/admin\/casos\/\d+$/);
+    await segunda.getByRole('button', { name: 'Enviar reporte' }).click();
+    await permiso.enVuelo;
+    await expect(segunda.getByText(/Recibimos tu reporte/)).toBeVisible();
+    await expect(moderacion.getByText('Cargando el expediente…')).toBeVisible();
+    await expect(moderacion.getByText(/reportó a/)).toBeHidden();
+    await expect(moderacion.getByText(/inútil/)).toBeHidden();
+    await permiso.soltar();
+    const denegado = moderacion.getByRole('alert').filter({ hasText: /Eres parte de este caso/ });
+    await expect(denegado).toBeVisible();
+    await expect(moderacion.getByText(/reportó a|inútil/)).toHaveCount(0);
+    await revisarEnCadaAncho(denegado, 'evidencia-permiso-perdido', testInfo);
+    await segunda.close();
     const expediente = moderacion.url();
     await moderacion.reload();
     await expect(moderacion.getByText(/Eres parte de este caso/)).toBeVisible();
@@ -208,6 +218,29 @@ test('el autor elige quién lee su comentario y nadie más averigua quién escri
     await revisarEnCadaAncho(reportado, 'evidencia-moderar', testInfo);
     await quienSigue.getByRole('button', { name: 'Retirar el comentario' }).click();
     await expect(reportado.getByText('Este caso lo retiró del perfil público.')).toBeVisible();
+
+    // La bandeja nombra a las mismas personas: tampoco se ve mientras entra otra cuenta.
+    await quienSigue.goto('/admin/casos');
+    await quienSigue.getByRole('button', { name: 'Cerrados' }).click();
+    const fila = quienSigue.getByRole('row').filter({ hasText: motivo });
+    await expect(fila.getByText(/reportó a Cliente responsive/)).toBeVisible();
+    const cambio = await retenerSesion(quienSigue, 'responder');
+    await iniciarSesionEnPagina(
+      await quienSigue.context().newPage(),
+      await crearCuentaApi('sin-rol', 'Persona Sin Rol')
+    );
+    await cambio.enVuelo;
+    await expect(quienSigue.getByText('Comprobando tu sesión…')).toBeVisible();
+    await expect(quienSigue.getByText(/reportó a/).first()).toBeHidden();
+    await expect(quienSigue.getByRole('link', { name: motivo })).toHaveCount(0);
+    await revisarEnCadaAncho(
+      quienSigue.getByRole('main'),
+      'evidencia-bandeja-sin-confirmar',
+      testInfo
+    );
+    await cambio.soltar();
+    await expect(quienSigue.getByText(/reportó a/)).toHaveCount(0);
+    await expect(quienSigue.getByText(motivo)).toHaveCount(0);
 
     await visitante.reload();
     await expect(visitante.getByText('Llegó a la hora y dejó todo limpio.')).toBeVisible();
@@ -307,6 +340,25 @@ test('lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo naveg
     await expect(grupo.getByRole('alert')).toContainText('No pudimos cargar los comentarios');
     await expect(visitante.getByText(texto)).toHaveCount(0);
     await revisarEnCadaAncho(grupo, 'evidencia-lista-sin-releer', testInfo);
+
+    // Entrar al servicio y volver no lo revive mientras la primera página está en camino.
+    await visitante.unroute(comentarios);
+    await visitante
+      .getByRole('region', { name: 'Servicios' })
+      .getByRole('link', { name: new RegExp(servicio.nombreServicio) })
+      .click();
+    await expect(visitante).toHaveURL(/\/explorar\/servicios\//);
+    const relectura = await retenerSesion(visitante, 'responder', comentarios);
+    await visitante.goBack();
+    await relectura.enVuelo;
+    await expect(grupo.getByText('Cargando los comentarios…')).toBeVisible();
+    await expect(visitante.getByText(texto)).toHaveCount(0);
+    await relectura.soltar();
+    await expect(grupo.getByText(/Todavía no hay comentarios publicados/)).toBeVisible();
+
+    await visitante.route(comentarios, (ruta) => ruta.fulfill({ status: 503, body: '{}' }));
+    await recuperarFoco(visitante);
+    await expect(grupo.getByRole('alert')).toBeVisible();
     await visitante.unroute(comentarios);
     await grupo.getByRole('button', { name: 'Reintentar' }).press('Enter');
     await expect(grupo.getByText(/Todavía no hay comentarios publicados/)).toBeVisible();
