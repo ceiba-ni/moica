@@ -85,9 +85,9 @@ Todos los endpoints de negocio viven bajo `/api`, que es lo que reenvia el proxy
 | `POST /api/solicitudes/{id}/ajuste` | Propone un cambio sobre el acuerdo vigente, o responde a uno con otro | Sesion plena con cuenta `ACTIVA`; los dos participantes, mientras este `ACEPTADA` |
 | `POST /api/solicitudes/{id}/ajuste/aceptacion` y `.../rechazo` | Responde el ultimo cambio; aceptarlo agrega un acuerdo | Sesion plena con cuenta `ACTIVA`; solo quien no lo propuso |
 | `POST /api/solicitudes/{id}/ajuste/retiro` | Retira el cambio propio sin responder | Sesion plena con cuenta `ACTIVA`; solo quien lo propuso |
-| `GET /api/solicitudes/{id}/constancia` | PDF con lo acordado | Sesion plena, tambien `RESTRINGIDA_TEMPORAL`; solo los dos participantes |
-| `GET /api/constancias/{codigo}` | Si Moica emitio una constancia con ese codigo | Cualquiera |
-| `GET /api/constancias/{codigo}/acuerdo` | El acuerdo de ese codigo, para compararlo con la copia | Sesion plena; solo los dos participantes |
+| `POST /api/solicitudes/{id}/constancias` | Emite una constancia y devuelve su PDF | Sesion plena, tambien `RESTRINGIDA_TEMPORAL`; solo los dos participantes |
+| `GET /api/constancias/{codigo}` | Si Moica emitio una constancia con ese codigo y cuando | Cualquiera |
+| `GET /api/constancias/{codigo}/acuerdo` | Lo que dice la constancia de ese codigo, para compararla con la copia | Sesion plena; solo los dos participantes |
 | `GET /api/solicitudes/{id}/mensajes` | Hilo de mensajes de la solicitud, en orden cronologico | Sesion plena; solo los dos participantes, si se contrato o se autorizo el contacto |
 | `POST /api/solicitudes/{id}/mensajes` | Agrega un mensaje al hilo | Sesion plena con cuenta `ACTIVA`; solo los dos participantes, mientras siga abierta y con el hilo habilitado |
 | `GET /api/solicitudes/{id}/contactos` | Contactos externos del prestador revelados al contratar | Sesion plena; **solo el cliente** participante, y solo si llego a estar `ACEPTADA` |
@@ -841,11 +841,14 @@ segunda accion decide sobre lo que dejo la primera.
 
 ### Constancia
 
-`GET /api/solicitudes/{id}/constancia` responde `application/pdf` con
-`Content-Disposition: attachment` y el nombre
-`constancia-moica-solicitud-{id}-acuerdo-{numero}.pdf`. Se arma en cada descarga con
-el ultimo acuerdo y el estado de ese momento; no se guarda. Mientras el acuerdo no
-cambie, el codigo es el mismo.
+`POST /api/solicitudes/{id}/constancias`, sin cuerpo y con token CSRF, responde 201
+`application/pdf` con `Content-Disposition: attachment` y el nombre
+`constancia-moica-solicitud-{id}-acuerdo-{numero}.pdf`. Se arma con el ultimo acuerdo
+y el estado de ese momento. El archivo no se guarda, pero si queda registrado que se
+emitio: su codigo, su fecha y el estado impreso. Por eso no es un `GET`.
+
+Cada llamada es otra emision, con otro codigo. El codigo se registra cuando el
+documento ya esta hecho: si dibujarlo falla, no existe.
 
 No lleva la direccion, los contactos, el motivo de una cancelacion ni las
 propuestas sin aceptar.
@@ -864,17 +867,20 @@ la ruta y el dominio no se pueden cambiar sin invalidar lo ya emitido.
 ```json
 {
   "codigo": "MOI-7K4Q-9XPD-2M3T",
+  "fechaEmision": "2027-01-18T21:05:00Z",
   "fechaAcuerdo": "2027-01-16T16:52:00Z",
   "hayUnoPosterior": false
 }
 ```
 
 Acepta el codigo sin guiones, sin `MOI` y en minusculas. Tiene doce caracteres
-aleatorios de un alfabeto de 30, asi que no se deduce de otro. No acredita que la
-copia este intacta, ni el pago, ni que el servicio se hiciera.
+aleatorios de un alfabeto de 30, asi que no se deduce de otro. Un codigo que Moica
+nunca entrego recibe 404 `CODIGO_DESCONOCIDO`, aunque el acuerdo exista. Reconocerlo
+no acredita que la copia este intacta, ni el pago, ni que el servicio se hiciera.
 
-`GET /api/constancias/{codigo}/acuerdo` devuelve `idSolicitudServicio` y `acuerdo`, el
-de ese codigo aunque despues haya otro. Quien no participa recibe 404
+`GET /api/constancias/{codigo}/acuerdo` devuelve `idSolicitudServicio`,
+`estadoAlEmitir` y `acuerdo`: el estado y el acuerdo que quedaron impresos, aunque
+despues hayan cambiado. Quien no participa recibe 404
 `CODIGO_DESCONOCIDO`, igual que con un codigo inexistente.
 
 ### Conversar antes de contratar

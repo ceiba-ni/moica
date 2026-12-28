@@ -409,12 +409,12 @@ Las dos personas pueden descargar un PDF con lo acordado: total vigente, horario
 
 No es factura, recibo ni comprobante de pago, y Moica no verifica el pago ni que el servicio se haya hecho.
 
-Cada acuerdo tiene un código propio, que la constancia lleva impreso y en un QR. No se deduce de otro. Quien la recibe puede comprobarlo sin cuenta:
+Cada descarga es una emisión distinta, con su propio código impreso y en un QR. Así, una descargada antes de completar el servicio y otra descargada después no se confunden, y las dos se siguen reconociendo. Moica registra el código, la fecha y el estado impreso de cada una; no guarda el archivo ni quién lo pidió. Un código que nunca se entregó no se reconoce, y ninguno se deduce de otro. Quien la recibe puede comprobarlo sin cuenta:
 
 | Quién comprueba el código | Qué ve |
 |---|---|
-| Cualquier persona, con cuenta o sin ella | Si Moica emitió una constancia con ese código, cuándo se registró el acuerdo y si después se aceptó otro |
-| El cliente o el prestador del acuerdo, con su sesión | Además, lo acordado, para compararlo con la copia |
+| Cualquier persona, con cuenta o sin ella | Si Moica emitió una constancia con ese código, cuándo la emitió, cuándo se registró el acuerdo y si después se aceptó otro |
+| El cliente o el prestador del acuerdo, con su sesión | Además, lo acordado y el estado que quedó impreso, para compararlos con la copia |
 
 Reconocer un código no prueba que la copia esté intacta: alguien pudo cambiar un número y dejar el mismo código. La página lo advierte. Tampoco dice si el servicio se hizo o se pagó.
 
@@ -641,7 +641,7 @@ El siguiente inventario resume, por área funcional, las entidades del modelo l�
 | Etiquetas | `EtiquetaServicioPublicado`, `EtiquetaConocida`, `EquivalenciaEtiqueta` | Hasta cinco textos libres por servicio; el vocabulario conocido solo sugiere y agrupa. |
 | Oferta | `ServicioPublicado`, `ImagenServicioPublicado` | Imágenes opcionales y múltiples; publicación activa o inactiva. |
 | Contratación | `SolicitudServicio`, `CambioEstadoSolicitud` | Se conserva el estado actual y cada transición. |
-| Negociación | `OfertaSolicitud`, `PeticionContacto`, `AcuerdoServicio`, `AjusteAcuerdo` | Solo existen la última oferta y el último cambio propuesto; cada petición de contacto se conserva y un acuerdo no se modifica. |
+| Negociación | `OfertaSolicitud`, `PeticionContacto`, `AcuerdoServicio`, `AjusteAcuerdo`, `ConstanciaEmitida` | Solo existen la última oferta y el último cambio propuesto; cada petición de contacto se conserva, y un acuerdo o una constancia emitida no se modifican. |
 | Comunicación | `MensajeSolicitud` | Cada mensaje pertenece directamente a una solicitud contratada o con contacto autorizado. |
 | Reputación | `CalificacionUsuario` | Las reputaciones se calculan por rol; no se almacenan como entidad separada. |
 | Moderación | `CasoModeracion`, `MedidaAdministrativa`, `HistorialCaso` | El caso concentra lo vigente, las medidas forman un catálogo y el historial conserva cada versión. |
