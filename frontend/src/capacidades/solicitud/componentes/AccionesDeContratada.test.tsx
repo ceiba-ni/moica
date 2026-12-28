@@ -182,6 +182,59 @@ describe('Completar o cancelar lo contratado', () => {
     expect(enlace).toHaveFocus();
   });
 
+  describe('si llega un cambio mientras se comprueba la sesión al volver a la ventana', () => {
+    /** Vuelve a la ventana con la pregunta abierta; el cambio llega con la pantalla tapada. */
+    async function volverYQueCambie() {
+      // La misma sesión, con su misma hora de entrada: con otra sería haber vuelto a entrar.
+      const cuerpo = cliente.getQueryData(['auth', 'sesion']);
+      const soltar = api.demorar('GET /api/auth/sesion', { estado: 200, cuerpo });
+      act(() => window.dispatchEvent(new Event('focus')));
+      await screen.findByText('Comprobando tu sesión…');
+      api.responder(DETALLE, detalle({ ajuste: ajusteDeEjemplo({ idAutor: ID_CLIENTE }) }));
+      await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+      return async () => {
+        soltar();
+        const aviso = await screen.findByText(/Algo cambió mientras confirmabas/);
+        await waitFor(() => expect(aviso).toBeVisible());
+        return aviso;
+      };
+    }
+
+    it('el foco que estaba en la pregunta pasa al aviso cuando se destapa', async () => {
+      const persona = userEvent.setup();
+      await abrirComo(ID_PRESTADOR);
+      await persona.click(boton('Marcar como completada'));
+      const confirmar = await volverYQueCambie();
+      expect(document.body).toHaveFocus();
+
+      expect(await confirmar()).toHaveFocus();
+    });
+
+    it('si el foco estaba en otro control, vuelve a ese control', async () => {
+      const persona = userEvent.setup();
+      await abrirComo(ID_PRESTADOR);
+      await persona.click(boton('Marcar como completada'));
+      const enlace = screen.getByRole('link', { name: 'Volver a mis solicitudes' });
+      enlace.focus();
+      const confirmar = await volverYQueCambie();
+
+      expect(await confirmar()).not.toHaveFocus();
+      expect(enlace).toHaveFocus();
+    });
+
+    it('si mientras tanto se pasó a algo de afuera, no se lo quita', async () => {
+      const persona = userEvent.setup();
+      await abrirComo(ID_PRESTADOR);
+      await persona.click(boton('Marcar como completada'));
+      const confirmar = await volverYQueCambie();
+      const deLaBarra = screen.getAllByRole('link')[0]!;
+      deLaBarra.focus();
+
+      expect(await confirmar()).not.toHaveFocus();
+      expect(deLaBarra).toHaveFocus();
+    });
+  });
+
   it('al cancelar avisa que el cambio también se pierde, y si llega otro conserva el motivo', async () => {
     const persona = userEvent.setup();
     await abrirComo(ID_CLIENTE);

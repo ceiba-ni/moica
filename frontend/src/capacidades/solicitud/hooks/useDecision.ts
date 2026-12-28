@@ -27,6 +27,8 @@ export function useDecision<Tipo extends string>({
   // cuenta. Comparado como número, el mismo instante escrito con otro desfase sigue siendo el mismo.
   const inicioDeSesion = Date.parse(sesion.data?.sesion.fechaInicio ?? '');
   const inicioDeLaDecision = useRef(inicioDeSesion);
+  // Mientras se comprueba la sesión el detalle está tapado y nada de adentro puede recibir el foco.
+  const tapado = sesion.isFetching || sesion.isError;
 
   const cambioAlDecidir =
     paso !== null && paso.tipo !== deEscribir && paso.version !== version && abierta;
@@ -34,14 +36,11 @@ export function useDecision<Tipo extends string>({
   // La confirmación se descarta si llega otra versión. Si se llevó el foco, lo recoge el aviso;
   // si la persona ya estaba en otro control, o decidió antes de volver a entrar, no se le mueve.
   useEffect(() => {
-    if (
-      cambioAlDecidir &&
-      focoPorRecoger.current &&
-      inicioDeLaDecision.current === inicioDeSesion
-    ) {
-      aviso.current?.focus();
-    }
-  }, [cambioAlDecidir, inicioDeSesion]);
+    if (!cambioAlDecidir || tapado || !focoPorRecoger.current) return;
+    focoPorRecoger.current = false;
+    const nadieLoTiene = document.activeElement === document.body;
+    if (nadieLoTiene && inicioDeLaDecision.current === inicioDeSesion) aviso.current?.focus();
+  }, [cambioAlDecidir, inicioDeSesion, tapado]);
 
   return {
     paso: !abierta || cambioAlDecidir || paso === null ? null : paso.tipo,
