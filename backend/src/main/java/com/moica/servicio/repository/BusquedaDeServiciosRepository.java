@@ -37,6 +37,12 @@ public class BusquedaDeServiciosRepository {
    * <p>Grupos de precio: 1, total fijo por trabajo; 2, mínimo por trabajo; 3, otras unidades; 4,
    * referencia anterior a {@code V32}, que no dice qué significa; 5, a convenir. {@code dentro} es
    * si cumple el tope, que solo se compara con el grupo 1.
+   *
+   * <p>Recorrer descripciones es casi todo el costo. Solo se busca en ellas lo que no apareció
+   * antes y, si no apareció nada, se abandona en el primer concepto que falte: esa descripción ya
+   * no puede dar un resultado. Los {@code OFFSET 0} no cortan filas: impiden que PostgreSQL integre
+   * la subconsulta en la de fuera y repita cada comparación por cada total que la usa, o
+   * descomprima la descripción una vez por concepto.
    */
   private static final String ENCONTRADOS =
       """
@@ -58,10 +64,11 @@ public class BusquedaDeServiciosRepository {
                s.unidad_precio AS unidad, s.unidad_personalizada,
                CASE WHEN NOT :conTexto THEN 1
                     WHEN strpos(s.palabras_nombre, :frase) > 0 THEN 1
-                    WHEN c.sin_descripcion = c.pedidos THEN 2
-                    WHEN c.cumplidos = c.pedidos THEN 3
-                    WHEN c.sin_descripcion > 0 THEN 4 END AS nivel,
-               c.cumplidos, c.puntos,
+                    WHEN fuera.sin_descripcion = fuera.pedidos THEN 2
+                    WHEN fuera.sin_descripcion + en_descripcion.cumplidos = fuera.pedidos THEN 3
+                    WHEN fuera.sin_descripcion > 0 THEN 4 END AS nivel,
+               fuera.sin_descripcion + en_descripcion.cumplidos AS cumplidos,
+               fuera.puntos + en_descripcion.cumplidos AS puntos,
                CASE WHEN s.precio_referencia IS NULL THEN 5
                     WHEN s.modalidad_precio IS NULL THEN 4
                     WHEN s.unidad_precio <> 'TRABAJO' THEN 3
@@ -76,19 +83,33 @@ public class BusquedaDeServiciosRepository {
         LEFT JOIN etiquetas ON etiquetas.id = s.id_servicio_publicado
         CROSS JOIN LATERAL (
           SELECT count(*) AS pedidos,
-                 count(*) FILTER (WHERE puntos > 1) AS sin_descripcion,
-                 count(*) FILTER (WHERE puntos > 0) AS cumplidos,
-                 coalesce(sum(puntos), 0) AS puntos
+                 count(*) FILTER (WHERE puntos > 0) AS sin_descripcion,
+                 coalesce(sum(puntos), 0) AS puntos,
+                 array_agg(patron) FILTER (WHERE puntos = 0) AS faltan
           FROM (
-            SELECT CASE WHEN s.palabras_nombre ~ patron THEN 5
+            SELECT patron,
+                   CASE WHEN s.palabras_nombre ~ patron THEN 5
                         WHEN subcategorias.palabras ~ patron THEN 4
                         WHEN etiquetas.palabras ~ patron OR principal.palabras ~ patron
                           OR secundaria.palabras ~ patron THEN 2
-                        WHEN s.palabras_descripcion ~ patron THEN 1
                         ELSE 0 END AS puntos
             FROM unnest(string_to_array(:patrones, chr(10))) AS conceptos(patron)
+            OFFSET 0
           ) AS por_concepto
-        ) AS c
+        ) AS fuera
+        CROSS JOIN LATERAL (
+          SELECT CASE WHEN fuera.faltan IS NULL THEN 0
+                      WHEN fuera.sin_descripcion = 0 THEN
+                        CASE WHEN s.palabras_descripcion ~ ALL (fuera.faltan)
+                          THEN fuera.pedidos ELSE 0 END
+                      ELSE (
+                        SELECT count(*) FILTER (WHERE descripcion.palabras ~ patron)
+                        FROM (SELECT s.palabras_descripcion || '' AS palabras OFFSET 0)
+                               AS descripcion
+                        CROSS JOIN unnest(fuera.faltan) AS conceptos(patron)
+                      ) END AS cumplidos
+          OFFSET 0
+        ) AS en_descripcion
         WHERE s.estado = 'ACTIVO'
           AND p.disponibilidad = 'DISPONIBLE'
           AND p.nivel_verificacion <> 'SIN_VERIFICAR'

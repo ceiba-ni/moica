@@ -39,6 +39,12 @@ final class ConceptosDeBusqueda {
       Set.of("busco", "necesito", "ocupo", "quiero", "servicio", "servicios");
 
   /**
+   * Terminan como un plural y son otra palabra. Sin tilde, «inglés» parece el plural de «ingle». La
+   * base compara sin tildes, así que «ingles» se lee siempre como el idioma.
+   */
+  private static final Set<String> NO_SON_PLURALES = Set.of("ingles");
+
+  /**
    * Desde esta longitud, dos palabras que solo difieren en la «o» o la «a» final son casi siempre
    * la misma. Más cortas suelen ser otra cosa: «puerto» y «puerta», «modo» y «moda».
    */
@@ -164,10 +170,11 @@ final class ConceptosDeBusqueda {
       return Set.of(palabra);
     }
     Set<String> raices = new LinkedHashSet<>(List.of(palabra));
-    if (palabra.length() > 3 && palabra.endsWith("s")) {
+    boolean puedeSerPlural = !NO_SON_PLURALES.contains(palabra);
+    if (puedeSerPlural && palabra.length() > 3 && palabra.endsWith("s")) {
       raices.add(sinFinal(palabra, 1));
     }
-    if (palabra.length() > 4 && palabra.endsWith("es")) {
+    if (puedeSerPlural && palabra.length() > 4 && palabra.endsWith("es")) {
       raices.add(sinFinal(palabra, 2));
     }
     if (palabra.length() > 4 && palabra.endsWith("ces")) {
@@ -187,6 +194,7 @@ final class ConceptosDeBusqueda {
       formas.add(raiz.endsWith("z") ? sinFinal(raiz, 1) + "ces" : raiz + "s");
       formas.add(raiz + "es");
     }
+    formas.removeIf(forma -> NO_SON_PLURALES.contains(forma) && !raices.contains(forma));
     return formas;
   }
 

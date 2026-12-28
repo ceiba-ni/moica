@@ -28,6 +28,9 @@ class VolumenDeBusquedaIT extends EscenarioDeBusqueda {
           "?texto=toyota",
           "?texto=mecanico+toyota+a+domicilio",
           "?texto=mecanico+toyota+a+domicilio&pagina=20",
+          // El máximo de conceptos, con varias formas cada uno y casi todos sin aciertos.
+          "?texto=mecanicos+toyota+domicilio+pintores+jardinero+cerrajero+tapizados+bordados"
+              + "+mosaicos+andamios+calderas+soldados",
           "?texto=mecanico&orden=CALIFICACION",
           "?orden=PRECIO_ASC&precioMaximo=500",
           "?etiqueta=toyota");

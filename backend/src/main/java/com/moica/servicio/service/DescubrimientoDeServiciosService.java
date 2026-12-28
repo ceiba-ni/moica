@@ -40,10 +40,14 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -77,8 +81,23 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class DescubrimientoDeServiciosService {
 
+  private static final Logger LOG = LoggerFactory.getLogger(DescubrimientoDeServiciosService.class);
+
   /** Un título completo cabe entero. Más que eso no es una búsqueda. */
   private static final int MAXIMO_DE_TEXTO = 150;
+
+  /**
+   * Cada concepto se compara con todos los textos de cada servicio visible, así que el costo crece
+   * con ellos. En 150 caracteres caben cincuenta palabras de dos letras; una búsqueda real no pasa
+   * de unas pocas.
+   */
+  private static final int MAXIMO_DE_CONCEPTOS = 12;
+
+  /**
+   * La web abandona a los diez segundos. Con cuatro, a quien espera una conexión ocupada por otra
+   * búsqueda le alcanza el tiempo para recibir su respuesta.
+   */
+  private static final int SEGUNDOS_POR_BUSQUEDA = 4;
 
   static final int MAXIMO_POR_PAGINA = 50;
 
@@ -140,10 +159,42 @@ public class DescubrimientoDeServiciosService {
    * catálogo visible completo, nunca sobre una página ya cortada. Las reglas de nivel, puntuación y
    * desempate están en {@link BusquedaDeServiciosRepository}.
    *
-   * @throws ErrorDeAplicacion si el texto, el tope o la página no son válidos
+   * <p>Si no termina en {@value #SEGUNDOS_POR_BUSQUEDA} segundos, PostgreSQL la cancela y la
+   * conexión queda libre.
+   *
+   * @throws ErrorDeAplicacion si el texto, el tope o la página no son válidos, o si tardó demasiado
    */
+  @Transactional(
+      readOnly = true,
+      isolation = Isolation.REPEATABLE_READ,
+      timeout = SEGUNDOS_POR_BUSQUEDA)
   public PaginaDeBusqueda explorar(FiltrosDeBusqueda filtros) {
     exigirFiltrosValidos(filtros);
+    try {
+      return buscarPagina(filtros);
+    } catch (RuntimeException fallo) {
+      if (!seAgotoElTiempo(fallo)) {
+        throw fallo;
+      }
+      LOG.warn("Una búsqueda pública superó los {} segundos", SEGUNDOS_POR_BUSQUEDA);
+      throw new ErrorDeAplicacion(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          "BUSQUEDA_DEMORADA",
+          "La búsqueda tardó demasiado. Probá con menos palabras o intentalo de nuevo.");
+    }
+  }
+
+  /** Según en qué paso se agote, la causa llega sola o envuelta por Spring Data. */
+  static boolean seAgotoElTiempo(Throwable fallo) {
+    for (Throwable causa = fallo; causa != null; causa = causa.getCause()) {
+      if (causa instanceof QueryTimeoutException || causa instanceof TransactionTimedOutException) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private PaginaDeBusqueda buscarPagina(FiltrosDeBusqueda filtros) {
     boolean hayTexto = filtros.texto() != null && !filtros.texto().isBlank();
     boolean hayEtiqueta = filtros.etiqueta() != null && !filtros.etiqueta().isBlank();
     OrdenDeBusqueda orden = ordenPara(filtros.orden(), hayTexto);
@@ -153,6 +204,13 @@ public class DescubrimientoDeServiciosService {
             ? ConceptosDeBusqueda.leer(
                 busquedas.palabrasDe(filtros.texto()), busquedas.equivalencias())
             : new ConceptosDeBusqueda.Lectura("", List.of());
+    if (lectura.patrones().size() > MAXIMO_DE_CONCEPTOS) {
+      throw ErrorDeAplicacion.deCampo(
+          "texto",
+          "La búsqueda tiene demasiadas palabras: usá hasta "
+              + MAXIMO_DE_CONCEPTOS
+              + " palabras clave.");
+    }
     Set<String> clavesDeEtiqueta =
         hayEtiqueta ? equivalencias.clavesDelGrupo(filtros.etiqueta()) : Set.<String>of();
     if ((hayTexto && lectura.patrones().isEmpty()) || (hayEtiqueta && clavesDeEtiqueta.isEmpty())) {
@@ -200,7 +258,16 @@ public class DescubrimientoDeServiciosService {
     return pedido;
   }
 
+  /** PostgreSQL no admite el carácter nulo en un texto: respondería un fallo interno. */
+  private static void exigirSinCaracterNulo(String texto) {
+    if (texto != null && texto.indexOf('\0') >= 0) {
+      throw ErrorDeAplicacion.deCampo(
+          "texto", "La búsqueda tiene un carácter que no se puede leer. Escribila de nuevo.");
+    }
+  }
+
   private static void exigirFiltrosValidos(FiltrosDeBusqueda filtros) {
+    exigirSinCaracterNulo(filtros.texto());
     if (filtros.texto() != null && filtros.texto().strip().length() > MAXIMO_DE_TEXTO) {
       throw ErrorDeAplicacion.deCampo(
           "texto", "La búsqueda es muy larga: usá hasta " + MAXIMO_DE_TEXTO + " caracteres.");
@@ -263,6 +330,7 @@ public class DescubrimientoDeServiciosService {
       Integer idSubcategoria,
       Integer idMunicipio,
       String etiqueta) {
+    exigirSinCaracterNulo(texto);
     boolean filtraPorEtiqueta = etiqueta != null && !etiqueta.isBlank();
     Set<String> clavesDeEtiqueta =
         filtraPorEtiqueta ? equivalencias.clavesDelGrupo(etiqueta) : Set.of();

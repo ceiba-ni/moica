@@ -90,6 +90,10 @@ class ConceptosDeBusquedaTest {
     "c #,c#",
     "quince años,quinceaños",
     "limpieza post obra,limpieza postobra",
+    "ingles,clases de ingles",
+    "ingles,ingleses",
+    "ingleses,ingles",
+    "ingle,ingle",
   })
   void cumplenLasFormasDeLaMismaPalabraYSusEquivalentes(String escrito, String texto) {
     assertThat(cumplidos(escrito, texto)).hasSameSizeAs(conceptos(escrito));
@@ -112,6 +116,8 @@ class ConceptosDeBusquedaTest {
     "modo,moda",
     "ana,anaquel",
     "plomero,fontaneria",
+    "ingles,depilacion de ingle",
+    "ingle,clases de ingles",
   })
   void noCumplenPalabrasDistintasAunqueSeParezcan(String escrito, String texto) {
     assertThat(cumplidos(escrito, texto)).isEmpty();

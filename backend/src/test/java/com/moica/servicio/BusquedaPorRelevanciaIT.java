@@ -4,11 +4,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.moica.NavegadorDePrueba;
 import java.net.http.HttpResponse;
+import java.sql.Connection;
+import java.sql.Statement;
+import java.time.Duration;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -364,5 +373,98 @@ class BusquedaPorRelevanciaIT extends EscenarioDeBusqueda {
         .isEqualTo(HttpStatus.OK.value());
     assertThat(visitante.get(RUTA_BUSQUEDA + "?texto=" + "a".repeat(151)).statusCode())
         .isEqualTo(HttpStatus.BAD_REQUEST.value());
+  }
+
+  @Test
+  void admiteDocePalabrasClaveYRechazaMasSinRecortarlas() {
+    publicar("Fontanería", "Cambio de tuberías", "Trabajo de prueba");
+    String doce =
+        "tuberías mecánico toyota frenos jardín pintura cerrajero tapizado andamio soldar vw boda";
+
+    // Lo que se repite, su plural, su equivalente y los conectores no piden nada más.
+    for (String admitida :
+        List.of(doce, doce + " tubería", doce + " volkswagen", "de la " + doce + " y para bodas")) {
+      assertThat(parciales(porTexto(admitida))).as(admitida).containsExactly("Cambio de tuberías");
+    }
+
+    HttpResponse<String> rechazada =
+        abrirNavegador().get(RUTA_BUSQUEDA + "?texto=" + codificar(doce + " techo"));
+    assertThat(rechazada.statusCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    JsonNode error = json(rechazada).get("errores").get(0);
+    assertThat(error.get("campo").asString()).isEqualTo("texto");
+    assertThat(error.get("mensaje").asString()).contains("hasta 12 palabras clave");
+  }
+
+  /** Se detiene primero la consulta que busca y después la que arma las tarjetas. */
+  @ParameterizedTest
+  @ValueSource(strings = {"servicio_publicado", "imagen_servicio_publicado"})
+  void unaBusquedaDetenidaSeCortaSueltaSuConexionYLaSiguienteResponde(String tabla)
+      throws Exception {
+    publicar("Fontanería", "Cambio de tuberías", "Trabajo de prueba");
+    int aLaVez = 9; // La décima conexión del pool es la que toma el bloqueo.
+    try (Connection ajena = Objects.requireNonNull(jdbc.getDataSource()).getConnection();
+        Statement bloqueo = ajena.createStatement();
+        ExecutorService visitantes = Executors.newFixedThreadPool(aLaVez)) {
+      ajena.setAutoCommit(false);
+      bloqueo.execute("LOCK TABLE " + tabla + " IN ACCESS EXCLUSIVE MODE");
+
+      long inicio = System.nanoTime();
+      List<Future<HttpResponse<String>>> pedidas =
+          visitantes.invokeAll(
+              Collections.nCopies(
+                  aLaVez, () -> abrirNavegador().get(RUTA_BUSQUEDA + "?texto=tuberias")),
+              20,
+              TimeUnit.SECONDS);
+      Duration tardaron = Duration.ofNanos(System.nanoTime() - inicio);
+
+      for (Future<HttpResponse<String>> pedida : pedidas) {
+        assertThat(pedida.isCancelled()).as("sin tiempo máximo").isFalse();
+        assertThat(pedida.get().statusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE.value());
+        assertThat(codigoDeError(pedida.get())).isEqualTo("BUSQUEDA_DEMORADA");
+      }
+      // La web espera diez segundos: tiene que llegarle la respuesta y no su propio corte.
+      assertThat(tardaron).isLessThan(Duration.ofSeconds(8));
+      Integer pendientes =
+          jdbc.queryForObject(
+              "SELECT count(*) FROM pg_stat_activity"
+                  + " WHERE wait_event_type = 'Lock' AND datname = current_database()",
+              Integer.class);
+      assertThat(pendientes).as("consultas que siguen en PostgreSQL").isZero();
+    }
+    assertThat(completos(porTexto("tuberías"))).containsExactly("Cambio de tuberías");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {RUTA_BUSQUEDA, RUTA_SERVICIOS_PUBLICOS})
+  void unCaracterNuloEsUnErrorDeQuienBuscaYNoUnFallo(String ruta) {
+    publicar("Fontanería", "Cambio de tuberías", "Trabajo de prueba");
+    NavegadorDePrueba visitante = abrirNavegador();
+
+    for (String texto : List.of("a%00b", "%00", "tuberias%00")) {
+      HttpResponse<String> respuesta = visitante.get(ruta + "?texto=" + texto);
+      assertThat(respuesta.statusCode()).as(texto).isEqualTo(HttpStatus.BAD_REQUEST.value());
+      assertThat(codigoDeError(respuesta)).isEqualTo("VALIDACION");
+      assertThat(json(respuesta).get("errores").get(0).get("campo").asString()).isEqualTo("texto");
+    }
+    // En una etiqueta no llega a la base: los caracteres que no se ven se ignoran, como al crearla.
+    assertThat(visitante.get(ruta + "?etiqueta=to%00yota").statusCode())
+        .isEqualTo(HttpStatus.OK.value());
+    assertThat(visitante.get(ruta + "?texto=tuber%C3%ADas").body()).contains("Cambio de tuberías");
+  }
+
+  @Test
+  void inglesEIngleSonPalabrasDistintasConTildeOSinElla() {
+    publicar("Idiomas", "Clases de inglés", "Conversación y gramática");
+    publicar("Fontanería", "Depilación de ingle", "Trabajo de prueba");
+
+    for (String escrito : List.of("inglés", "ingles", "INGLÉS", "clases de inglés")) {
+      JsonNode pagina = porTexto(escrito);
+      assertThat(completos(pagina)).as(escrito).containsExactly("Clases de inglés");
+      assertThat(parciales(pagina)).as(escrito).isEmpty();
+    }
+    assertThat(completos(porTexto("ingleses"))).containsExactly("Clases de inglés");
+    for (String escrito : List.of("ingle", "depilación de ingle")) {
+      assertThat(completos(porTexto(escrito))).as(escrito).containsExactly("Depilación de ingle");
+    }
   }
 }
