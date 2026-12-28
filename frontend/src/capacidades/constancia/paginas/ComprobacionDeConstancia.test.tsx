@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +9,7 @@ import {
   instalarApiFalsa,
   sesionDeEjemplo,
   type ApiFalsa,
+  type RespuestaPreparada,
 } from '../../../pruebas/apiFalsa';
 import { renderizarConProveedores } from '../../../pruebas/utilidades';
 
@@ -221,9 +222,136 @@ describe('Comprobar el código de una constancia', () => {
       await persona.click(await screen.findByRole('button', { name: /iniciar sesión/ }));
       await persona.type(screen.getByLabelText('Correo electrónico'), 'erving@moica.test');
       await persona.type(screen.getByLabelText('Contraseña'), 'Moica2026$segura');
+      entrar();
       await persona.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
       expect(await screen.findByRole('region', { name: 'Compará con tu copia' })).toBeVisible();
+    });
+
+    describe('si en otra pestaña cambia la cuenta', () => {
+      const NO_PARTICIPA = {
+        estado: 404,
+        cuerpo: cuerpoDeError(404, 'CODIGO_DESCONOCIDO', 'No encontramos ese código.'),
+      };
+      const SIN_SESION = {
+        estado: 401,
+        cuerpo: cuerpoDeError(401, 'NO_AUTENTICADO', 'Tu sesión no está activa.'),
+      };
+      const OTRA_CUENTA = { estado: 200, cuerpo: sesionDeEjemplo({ idUsuario: 99 }) };
+
+      const comparacion = () => screen.queryByRole('region', { name: 'Compará con tu copia' });
+      const volverALaVentana = () => act(() => window.dispatchEvent(new Event('focus')));
+      /** Deja correr todo lo que ya se puede resolver, sin esperar a que algo aparezca. */
+      const asentar = () => act(() => new Promise((listo) => setTimeout(listo, 30)));
+
+      /** El pedido de quien participa ya salió, y mientras tanto cambió la cookie. */
+      async function cambiarConElPedidoEnCurso(despues: RespuestaPreparada) {
+        reconocer();
+        entrar();
+        const soltarAcuerdo = api.demorar(`${PEDIDO}/acuerdo`, {
+          estado: 200,
+          cuerpo: { idSolicitudServicio: 21, acuerdo: acuerdoDeEjemplo() },
+        });
+        renderizarConProveedores(<App />, `/verificar/${CODIGO}`);
+        await vi.waitFor(() => expect(api.ultima(`${PEDIDO}/acuerdo`)).toBeDefined());
+
+        api.responder(`${PEDIDO}/acuerdo`, NO_PARTICIPA);
+        const soltarSesion = api.demorar('GET /api/auth/sesion', despues);
+        return { soltarAcuerdo, soltarSesion };
+      }
+
+      async function esperarElFinal(despues: RespuestaPreparada) {
+        if (despues === OTRA_CUENTA) {
+          expect(await screen.findByText(/Tu cuenta no participa en este acuerdo/)).toBeVisible();
+        } else {
+          expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+        }
+        expect(document.body).not.toHaveTextContent('C$750');
+      }
+
+      it.each([
+        ['otra cuenta', OTRA_CUENTA],
+        ['nadie', SIN_SESION],
+      ])(
+        'lo acordado que llega antes de saber que ahora está %s no se muestra',
+        async (_, despues) => {
+          const { soltarAcuerdo, soltarSesion } = await cambiarConElPedidoEnCurso(despues);
+          volverALaVentana();
+          soltarAcuerdo();
+          await asentar();
+          expect(document.body).not.toHaveTextContent('C$750');
+
+          soltarSesion();
+          await esperarElFinal(despues);
+        }
+      );
+
+      it.each([
+        ['otra cuenta', OTRA_CUENTA],
+        ['nadie', SIN_SESION],
+      ])('lo acordado que llega después de saber que está %s se descarta', async (_, despues) => {
+        const { soltarAcuerdo, soltarSesion } = await cambiarConElPedidoEnCurso(despues);
+        volverALaVentana();
+        soltarSesion();
+        await esperarElFinal(despues);
+
+        soltarAcuerdo();
+        await asentar();
+        await esperarElFinal(despues);
+      });
+
+      it('tampoco se muestra si esta ventana nunca recuperó el foco', async () => {
+        const { soltarAcuerdo, soltarSesion } = await cambiarConElPedidoEnCurso(OTRA_CUENTA);
+        soltarAcuerdo();
+        await asentar();
+        expect(document.body).not.toHaveTextContent('C$750');
+
+        soltarSesion();
+        await esperarElFinal(OTRA_CUENTA);
+      });
+
+      it('lo que ya se veía se tapa hasta confirmar y vuelve igual si es la misma cuenta', async () => {
+        reconocer();
+        entrar();
+        participar();
+        renderizarConProveedores(<App />, `/verificar/${CODIGO}`);
+        const boton = await screen.findByRole('button', { name: 'Descargar constancia' });
+        await vi.waitFor(() => expect(boton).toBeVisible());
+        boton.focus();
+
+        const soltar = api.demorar('GET /api/auth/sesion', {
+          estado: 200,
+          cuerpo: sesionDeEjemplo(),
+        });
+        volverALaVentana();
+        await vi.waitFor(() => expect(comparacion()).toBeNull());
+        expect(boton).not.toBeVisible();
+        expect(boton).not.toHaveFocus();
+
+        soltar();
+        await vi.waitFor(() => expect(comparacion()).toBeVisible());
+        expect(boton).toHaveFocus();
+      });
+
+      it('si no se puede confirmar, sigue tapado y deja reintentar', async () => {
+        const persona = userEvent.setup();
+        reconocer();
+        entrar();
+        participar();
+        renderizarConProveedores(<App />, `/verificar/${CODIGO}`);
+        await vi.waitFor(() => expect(comparacion()).toBeVisible());
+
+        api.rechazar('GET /api/auth/sesion');
+        volverALaVentana();
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          'No pudimos comprobar tu sesión.'
+        );
+        expect(comparacion()).toBeNull();
+
+        entrar();
+        await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
+        await vi.waitFor(() => expect(comparacion()).toBeVisible());
+      });
     });
   });
 });

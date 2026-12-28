@@ -2,7 +2,12 @@ import { useLocation, useNavigate } from 'react-router';
 
 import { Boton } from '../../../comun/componentes/ui';
 import formulario from '../../../comun/estilos/formulario.module.css';
-import { RUTA_INICIO_SESION, useSesionActual, volverDespuesDeEntrar } from '../../auth';
+import {
+  ConSesionConfirmada,
+  RUTA_INICIO_SESION,
+  useSesionActual,
+  volverDespuesDeEntrar,
+} from '../../auth';
 import { useAcuerdoDeUnCodigo } from '../hooks/useAcuerdoDeUnCodigo';
 import estilos from '../paginas/comprobacion.module.css';
 import type { CodigoReconocido } from '../tipos';
@@ -16,16 +21,36 @@ import AcuerdoParaComparar from './AcuerdoParaComparar';
  */
 export default function ComparacionConLaCopia({ reconocido }: { reconocido: CodigoReconocido }) {
   const sesion = useSesionActual();
-  const completa = sesion.data?.sesion.pendienteDeSegundoFactor === false;
-  const idUsuario = completa ? sesion.data?.usuario.idUsuario : undefined;
+
+  if (sesion.isPending) {
+    return <Comprobando />;
+  }
+  if (sesion.data?.sesion.pendienteDeSegundoFactor !== false) {
+    return (
+      <>
+        <LoQueNoPrueba />
+        <EntrarParaComparar />
+      </>
+    );
+  }
+  return (
+    <ConSesionConfirmada>
+      <SegunLaCuenta reconocido={reconocido} idUsuario={sesion.data.usuario.idUsuario} />
+    </ConSesionConfirmada>
+  );
+}
+
+function SegunLaCuenta({
+  reconocido,
+  idUsuario,
+}: {
+  reconocido: CodigoReconocido;
+  idUsuario: number;
+}) {
   const acuerdo = useAcuerdoDeUnCodigo(reconocido.codigo, idUsuario);
 
-  if (sesion.isPending || acuerdo.isLoading) {
-    return (
-      <p className={estilos.suave} role="status">
-        Comprobando tu sesión…
-      </p>
-    );
+  if (acuerdo.isLoading) {
+    return <Comprobando />;
   }
   if (acuerdo.data) {
     return <AcuerdoParaComparar datos={acuerdo.data} esElUltimo={!reconocido.hayUnoPosterior} />;
@@ -35,14 +60,20 @@ export default function ComparacionConLaCopia({ reconocido }: { reconocido: Codi
       <LoQueNoPrueba />
       {acuerdo.isError ? (
         <Fallo mensaje={acuerdo.error.message} reintentar={() => void acuerdo.refetch()} />
-      ) : idUsuario === undefined ? (
-        <EntrarParaComparar />
       ) : (
         <p className={estilos.suave}>
           Tu cuenta no participa en este acuerdo, así que ves lo mismo que cualquier persona.
         </p>
       )}
     </>
+  );
+}
+
+function Comprobando() {
+  return (
+    <p className={estilos.suave} role="status">
+      Comprobando tu sesión…
+    </p>
   );
 }
 

@@ -74,6 +74,20 @@ export function seguirLaSesion(cliente: QueryClient): () => boolean {
 }
 
 /**
+ * Espera a que el servidor diga quién está ahora, sin conformarse con lo último que se supo.
+ *
+ * Una respuesta privada puede llegar después de que en otra pestaña cambió la cuenta y antes de que
+ * esta se entere. Quien la recibe confirma primero y recién entonces la muestra o la guarda. Si la
+ * vigilancia cancela esta consulta para empezar otra, se espera la nueva.
+ */
+export async function confirmarSesion(cliente: QueryClient): Promise<void> {
+  const sesion = { queryKey: CLAVE_DE_SESION, exact: true };
+  do {
+    await cliente.refetchQueries(sesion, { throwOnError: true });
+  } while (cliente.isFetching(sesion) > 0);
+}
+
+/**
  * Publica quién está ahora.
  *
  * Antes cancela la consulta que hubiera en curso: salió con la identidad anterior y su respuesta,
