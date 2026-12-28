@@ -1012,9 +1012,9 @@ misma no es una peticion formulable —una solicitud sobre un servicio propio ya
 se rechaza al crearse— y `ck_calificacion_usuario_participantes` lo respalda en
 la base.
 
-Esta ruta admite la cabecera `X-Moica-Cuenta` (ver «Guardados»): si llega y no es la
-cuenta de la sesion, 409 `CUENTA_CAMBIADA` sin guardar nada. Es opcional solo aqui, para
-que un cliente anterior siga pudiendo calificar.
+La cabecera `X-Moica-Cuenta` (ver «Guardados») es obligatoria para publicar, con nombre o
+anonimo. Solo se puede omitir si el comentario queda privado: un cliente anterior no
+envia ninguna de las dos cosas y sigue pudiendo calificar. Si llega, siempre se comprueba.
 
 La respuesta es 201 con la calificacion creada: identificador, solicitud, las
 dos personas por identificador, rol, puntuacion, comentario, instante,
@@ -1035,6 +1035,8 @@ Rechazos al calificar:
 | Comentario que supera los 2000 caracteres | 400 | `VALIDACION` |
 | Publicar sin comentario o sobre un cliente | 400 | `VALIDACION`, campo `visibilidad` |
 | `visibilidad` desconocida o numerica | 400 | `SOLICITUD_INVALIDA` |
+| Publicar sin `X-Moica-Cuenta`, o una que no es un numero | 400 | `SOLICITUD_INVALIDA` |
+| `X-Moica-Cuenta` de otra cuenta | 409 | `CUENTA_CAMBIADA` |
 
 La unicidad vive tambien en PostgreSQL, en
 `uq_calificacion_usuario_solicitud_calificador`. La comprobacion previa cubre el
@@ -1618,10 +1620,11 @@ impuso, que es lo que la interfaz necesita para advertir antes de preguntar. El
 expediente ya publica lo mismo en `medidaVigente`, con `esDeEsteCaso` para
 distinguir la propia de la de otro caso.
 
-Si la medida nacio del reporte de un comentario, ni el mensaje ni `medidaVigente`
-(`idCasoModeracion` llega `null`) dan el numero del caso a quien es parte de el: lo
-reconoceria de su acuse y sabria quien escribio el comentario. Por lo mismo, el historial
-de la sustitucion dice «otro caso».
+Si la medida la impuso **otro** caso y ese caso nacio del reporte de un comentario, su
+numero no se da: `idCasoModeracion` llega `null`, y el mensaje y el historial de la
+sustitucion dicen «otro caso». Quien reporto el comentario reconoceria el numero de su
+acuse y sabria quien lo escribio. La respuesta es identica para cualquier administradora,
+porque callarlo solo a esa persona se lo diria igual, y no explica el motivo.
 
 Solo un reenvio con `"confirmaReemplazo": true` sustituye, y entonces todo ocurre
 **dentro de la misma transaccion**: se revoca la anterior, se aplica la nueva, se
