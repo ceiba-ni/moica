@@ -9,6 +9,7 @@
 
 export { crearClienteDeConsultas } from './clienteDeConsultas';
 export { default as AvisoDeEstadoDeCuenta } from './componentes/AvisoDeEstadoDeCuenta';
+export { default as ConSesionConfirmada } from './componentes/ConSesionConfirmada';
 export { default as RutaProtegida, RutaDeVerificacion } from './componentes/RutaProtegida';
 export { useSesionActual } from './hooks/useSesionActual';
 export {

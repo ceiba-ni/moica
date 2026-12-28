@@ -1,0 +1,23 @@
+/* El aviso y el contenido comparten celda: ocultar uno no mueve la página. */
+.marco {
+  display: grid;
+  gap: inherit;
+}
+
+.marco > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.contenido {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+
+.aviso {
+  position: sticky;
+  z-index: 1;
+  top: var(--gap-md);
+  align-self: start;
+}
