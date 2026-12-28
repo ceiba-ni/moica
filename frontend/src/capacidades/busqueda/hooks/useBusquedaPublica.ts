@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
+import { ErrorDeApi } from '../../../comun/api';
 import { useAlVolver } from '../../../comun/useAlVolver';
 import { avisarAOtrasPestanias } from '../../auth';
 import { useIdUsuario } from '../../auth/hooks/useSesionActual';
@@ -99,6 +100,12 @@ export function useReporteDeComentario(referencia: string) {
     onSuccess: () => {
       cliente.removeQueries({ queryKey: ['admin'] });
       avisarAOtrasPestanias();
+    },
+    onError: (fallo) => {
+      // Dejó de publicarse mientras se redactaba: la lista que lo enseña ya no vale.
+      if (fallo instanceof ErrorDeApi && fallo.codigo === 'COMENTARIO_NO_ENCONTRADO') {
+        void cliente.invalidateQueries({ queryKey: ['busqueda', 'comentarios'] });
+      }
     },
   });
 }

@@ -84,3 +84,8 @@
   outline: var(--border-width-sm) solid var(--color-primary-700);
   outline-offset: 2px;
 }
+
+/* Un reporte ya enviado cuyo comentario no se puede mostrar no tiene nada que decir. */
+.comentario:empty {
+  display: none;
+}

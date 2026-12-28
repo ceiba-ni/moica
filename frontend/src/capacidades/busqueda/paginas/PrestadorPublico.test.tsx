@@ -629,6 +629,161 @@ describe('Perfil público del prestador', () => {
       expect(api.ultima(RUTA_REPORTE)).toBeUndefined();
     });
 
+    describe('con un reporte a medias', () => {
+      const TEXTO = 'Puntual y ordenado.';
+      const descripcion = () => screen.getByRole('textbox', { name: 'Descripción' });
+      const grupo = () => within(screen.getByRole('group', { name: 'Comentarios publicados' }));
+      const enviar = () => screen.getByRole('button', { name: 'Enviar reporte' });
+      const volver = () => window.dispatchEvent(new Event('focus'));
+      const pagina = (
+        comentarios: ReturnType<typeof comentarioPublicoDeEjemplo>[],
+        hayMas = false
+      ) => api.responder(RUTA_COMENTARIOS, { estado: 200, cuerpo: { comentarios, hayMas } });
+
+      async function abrirYRedactar() {
+        const persona = userEvent.setup();
+        document.cookie = 'XSRF-TOKEN=token-de-prueba';
+        api.responder('GET /api/auth/sesion', conSesionDe(1));
+        api.responder(RUTA_REPORTE, { estado: 201, cuerpo: { idCasoModeracion: 7 } });
+        conComentarios();
+        await persona.click(await screen.findByRole('button', { name: REPORTAR }));
+        await persona.click(screen.getByRole('textbox', { name: 'Motivo' }));
+        await persona.paste('Borrador de Ana');
+        await persona.click(descripcion());
+        await persona.paste('Hechos de Ana.');
+        return persona;
+      }
+
+      it('un 503 de la lista lo conserva sin dejar enviarlo, y Reintentar lo recupera', async () => {
+        const persona = await abrirYRedactar();
+        fallar(RUTA_COMENTARIOS);
+        volver();
+
+        expect(await screen.findByText(/No pudimos cargar los comentarios/)).toBeVisible();
+        expect(screen.queryByText(TEXTO)).not.toBeInTheDocument();
+        expect(descripcion()).toHaveValue('Hechos de Ana.');
+        expect(enviar()).toBeDisabled();
+        expect(enviar()).toHaveAccessibleDescription(
+          /No sabemos si este comentario sigue publicado/
+        );
+        await persona.type(screen.getByRole('textbox', { name: 'Motivo' }), '{Enter}');
+        expect(api.ultima(RUTA_REPORTE)).toBeUndefined();
+
+        pagina([comentarioPublicoDeEjemplo()]);
+        await persona.click(grupo().getByRole('button', { name: 'Reintentar' }));
+        expect(await screen.findByText(TEXTO)).toBeVisible();
+        expect(descripcion()).toHaveValue('Hechos de Ana.');
+        await persona.click(enviar());
+        expect(await screen.findByText(/Recibimos tu reporte/)).toBeVisible();
+        expect(api.ultima(RUTA_REPORTE)?.cabeceras).toMatchObject({ 'X-Moica-Cuenta': '1' });
+      });
+
+      it('si el comentario deja de publicarse, conserva lo escrito y no lo pasa a otro', async () => {
+        const persona = await abrirYRedactar();
+        // Al cambiar de privacidad estrena referencia: el mismo texto ya es otro comentario.
+        pagina([comentarioPublicoDeEjemplo({ referencia: 'otra', nombreAutor: 'Zoe Ficticia' })]);
+        volver();
+
+        expect(await screen.findByText(/ya no está publicado/)).toBeVisible();
+        expect(descripcion()).toHaveValue('Hechos de Ana.');
+        expect(enviar()).toBeDisabled();
+        expect(screen.queryByRole('button', { name: REPORTAR })).not.toBeInTheDocument();
+        expect(screen.queryByText('Cliente anónimo')).not.toBeInTheDocument();
+        const otro = screen.getByRole('button', { name: 'Reportar el comentario de Zoe Ficticia' });
+        expect(otro).toHaveAttribute('aria-expanded', 'false');
+
+        await persona.click(screen.getByRole('button', { name: 'Descartar' }));
+        expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+        expect(screen.getByRole('group', { name: 'Comentarios publicados' })).toHaveFocus();
+        await persona.click(otro);
+        expect(descripcion()).toHaveValue('');
+        expect(api.ultima(RUTA_REPORTE)).toBeUndefined();
+      });
+
+      it('si quedan páginas por ver, no afirma que ya no esté publicado', async () => {
+        await abrirYRedactar();
+        pagina([comentarioPublicoDeEjemplo({ referencia: 'otra', comentario: 'Otro.' })], true);
+        volver();
+
+        expect(await screen.findByText(/ya no aparece entre los de esta página/)).toBeVisible();
+        expect(enviar()).toBeDisabled();
+        expect(descripcion()).toHaveValue('Hechos de Ana.');
+      });
+
+      it('si el servidor dice que ya no existe, relee la lista y deja de mostrarlo', async () => {
+        const persona = await abrirYRedactar();
+        api.responder(RUTA_REPORTE, {
+          estado: 404,
+          cuerpo: cuerpoDeError(404, 'COMENTARIO_NO_ENCONTRADO', 'Ese comentario ya no está.'),
+        });
+        pagina([]);
+        await persona.click(enviar());
+
+        expect(await screen.findByText(/ya no está publicado/)).toBeVisible();
+        expect(screen.queryByText(TEXTO)).not.toBeInTheDocument();
+        expect(descripcion()).toHaveValue('Hechos de Ana.');
+        expect(enviar()).toBeDisabled();
+      });
+
+      it.each([
+        ['la lista falla', () => fallar(RUTA_COMENTARIOS)],
+        ['el comentario ya no está', () => pagina([])],
+      ])('entra otra cuenta mientras %s y el borrador no le llega', async (_, preparar) => {
+        const persona = await abrirYRedactar();
+        preparar();
+        volver();
+        await waitFor(() => expect(enviar()).toBeDisabled());
+
+        api.responder('GET /api/auth/sesion', conSesionDe(2));
+        volver();
+        await waitFor(() =>
+          expect(screen.queryByDisplayValue('Hechos de Ana.')).not.toBeInTheDocument()
+        );
+        // Ni siquiera si después vuelve la primera.
+        api.responder('GET /api/auth/sesion', conSesionDe(1));
+        pagina([comentarioPublicoDeEjemplo()]);
+        volver();
+        await persona.click(await screen.findByRole('button', { name: REPORTAR }));
+        expect(await screen.findByRole('textbox', { name: 'Motivo' })).toHaveValue('');
+        expect(api.ultima(RUTA_REPORTE)).toBeUndefined();
+      });
+
+      it('si a la vez falla la sesión, se tapa y vuelve entero con la misma cuenta', async () => {
+        const persona = await abrirYRedactar();
+        const campo = descripcion();
+        fallar(RUTA_COMENTARIOS);
+        fallar('GET /api/auth/sesion');
+        volver();
+        await waitFor(() => expect(campo).not.toBeVisible());
+        expect(await grupo().findByText(/No pudimos comprobar tu sesión/)).toBeVisible();
+
+        api.responder('GET /api/auth/sesion', conSesionDe(1));
+        pagina([comentarioPublicoDeEjemplo()]);
+        volver();
+        await waitFor(() => expect(campo).toBeVisible());
+        expect(await screen.findByText(TEXTO)).toBeVisible();
+        expect(campo).toHaveValue('Hechos de Ana.');
+        await persona.click(enviar());
+        expect(await screen.findByText(/Recibimos tu reporte/)).toBeVisible();
+      });
+
+      it('el acuse no se repite ni ofrece reportar otra vez después de un fallo', async () => {
+        const persona = await abrirYRedactar();
+        await persona.click(enviar());
+        expect(await screen.findByText(/Recibimos tu reporte/)).toBeVisible();
+        fallar(RUTA_COMENTARIOS);
+        volver();
+        expect(await screen.findByText(/No pudimos cargar los comentarios/)).toBeVisible();
+        // Dice que el comentario sigue publicado, y ahora no se sabe.
+        expect(screen.queryByText(/Recibimos tu reporte/)).not.toBeInTheDocument();
+
+        pagina([comentarioPublicoDeEjemplo()]);
+        await persona.click(grupo().getByRole('button', { name: 'Reintentar' }));
+        expect(await screen.findByText(/Recibimos tu reporte/)).toBeVisible();
+        expect(screen.queryByRole('button', { name: REPORTAR })).not.toBeInTheDocument();
+      });
+    });
+
     it('la respuesta que llega después del cambio de cuenta no se atribuye a la nueva', async () => {
       const persona = userEvent.setup();
       document.cookie = 'XSRF-TOKEN=token-de-prueba';

@@ -5,6 +5,7 @@ import { EstrellasCalificacion } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
 import secciones from '../../../comun/estilos/secciones.module.css';
 import { ConSesionConfirmada, rutaDeInicioSesion, useSesionActual } from '../../auth';
+import { useIdUsuario } from '../../auth/hooks/useSesionActual';
 import { FormularioDeReporte } from '../../solicitud';
 import { useComentarios, useReporteDeComentario } from '../hooks/useBusquedaPublica';
 import type { ComentarioPublico } from '../tipos';
@@ -16,11 +17,21 @@ import propios from './comentarios.module.css';
  * Al abrirla no enseña la copia que haya quedado de una visita anterior, y si no se puede releer deja
  * de mostrarse: alguno pudo volverse privado y no hay forma de saber cuál. Que falle solo la página
  * siguiente no pone en duda las que ya se leyeron.
+ *
+ * Un reporte a medias sobrevive a su comentario: si la lista no se puede releer, o si vuelve sin él,
+ * queda el formulario con lo escrito y sin poder enviarse. Va atado a la referencia, que cambia con la
+ * privacidad, y a la cuenta: ni se pasa a otro comentario ni lo hereda otra persona.
  */
 export default function ComentariosPublicados({ idPrestador }: { idPrestador: number }) {
   const { comentarios, verMas } = useComentarios(idPrestador);
   const marco = useRef<HTMLDivElement>(null);
   const falloLaLista = comentarios.isError && !comentarios.isFetchNextPageError;
+
+  const cuenta = useIdUsuario();
+  const [reportes, setReportes] = useState({ cuenta, referencias: [] as string[] });
+  if (reportes.cuenta !== cuenta) {
+    setReportes({ cuenta, referencias: [] });
+  }
 
   // Una lista en duda no se ve mientras se lee, solo cuando se leyó. Toda visita empieza en duda.
   const [enDuda, setEnDuda] = useState(true);
@@ -44,6 +55,28 @@ export default function ComentariosPublicados({ idPrestador }: { idPrestador: nu
         ).values(),
       ];
 
+  const sinComentario = reportes.referencias.filter(
+    (referencia) => !publicados.some((comentario) => comentario.referencia === referencia)
+  );
+  const porQueNo = enDuda
+    ? 'No sabemos si este comentario sigue publicado. Vas a poder enviarlo cuando se vuelva a cargar la lista.'
+    : comentarios.hasNextPage
+      ? 'Este comentario ya no aparece entre los de esta página. Buscalo con «Ver más comentarios» para enviar el reporte.'
+      : 'Este comentario ya no está publicado, así que no se puede reportar. Lo que escribiste sigue aquí por si lo querés copiar.';
+
+  function alAbrir(referencia: string, abierto: boolean) {
+    setReportes(({ referencias }) => ({
+      cuenta,
+      referencias: [
+        ...referencias.filter((otra) => otra !== referencia),
+        ...(abierto ? [referencia] : []),
+      ],
+    }));
+    if (!abierto && sinComentario.includes(referencia)) {
+      marco.current?.focus({ preventScroll: true });
+    }
+  }
+
   function reintentar() {
     // El botón va a desaparecer: sin esto, el foco volvería al principio de la página.
     marco.current?.focus({ preventScroll: true });
@@ -64,10 +97,20 @@ export default function ComentariosPublicados({ idPrestador }: { idPrestador: nu
           Cargando los comentarios…
         </p>
       ) : null}
-      {publicados.length > 0 ? (
+      {publicados.length + sinComentario.length > 0 ? (
         <ul className={propios.lista}>
-          {publicados.map((comentario) => (
-            <Comentario key={comentario.referencia} comentario={comentario} />
+          {[
+            ...sinComentario.map((referencia) => ({ referencia, comentario: null })),
+            ...publicados.map((comentario) => ({ referencia: comentario.referencia, comentario })),
+          ].map(({ referencia, comentario }) => (
+            <Comentario
+              key={referencia}
+              referencia={referencia}
+              comentario={comentario}
+              porQueNo={porQueNo}
+              abierto={reportes.referencias.includes(referencia)}
+              alAbrir={(abierto) => alAbrir(referencia, abierto)}
+            />
           ))}
         </ul>
       ) : null}
@@ -100,47 +143,69 @@ export default function ComentariosPublicados({ idPrestador }: { idPrestador: nu
   );
 }
 
-function Comentario({ comentario }: { comentario: ComentarioPublico }) {
+interface EstadoDelReporte {
+  /** Por qué no se puede enviar un reporte cuyo comentario no está a la vista. */
+  porQueNo: string;
+  abierto: boolean;
+  alAbrir: (abierto: boolean) => void;
+}
+
+/** Un comentario y su reporte. Sin `comentario` no se dice nada de él: queda solo lo que escribió quien reporta. */
+function Comentario({
+  referencia,
+  comentario,
+  ...reporte
+}: EstadoDelReporte & { referencia: string; comentario: ComentarioPublico | null }) {
   const sesion = useSesionActual();
-  const autor = comentario.nombreAutor ?? 'Cliente anónimo';
+  const autor = comentario?.nombreAutor ?? 'Cliente anónimo';
 
   return (
     <li className={propios.comentario}>
-      <div className={propios.cabecera}>
-        <strong className={propios.autor}>{autor}</strong>
-        <EstrellasCalificacion calificacion={comentario.puntuacion} />
-      </div>
-      <p className={propios.texto}>{comentario.comentario}</p>
-      <div className={propios.pie}>
-        <span className={propios.mes}>{mesVisible(comentario.mes)}</span>
-        {sesion.data === null ? (
-          <Link
-            className={propios.enlace}
-            to={rutaDeInicioSesion()}
-            aria-label={`Iniciá sesión para reportar el comentario de ${autor}`}
-          >
-            Iniciá sesión para reportar
-          </Link>
-        ) : null}
-      </div>
+      {comentario === null ? null : (
+        <>
+          <div className={propios.cabecera}>
+            <strong className={propios.autor}>{autor}</strong>
+            <EstrellasCalificacion calificacion={comentario.puntuacion} />
+          </div>
+          <p className={propios.texto}>{comentario.comentario}</p>
+          <div className={propios.pie}>
+            <span className={propios.mes}>{mesVisible(comentario.mes)}</span>
+            {sesion.data === null ? (
+              <Link
+                className={propios.enlace}
+                to={rutaDeInicioSesion()}
+                aria-label={`Iniciá sesión para reportar el comentario de ${autor}`}
+              >
+                Iniciá sesión para reportar
+              </Link>
+            ) : null}
+          </div>
+        </>
+      )}
       {sesion.data != null && !sesion.data.sesion.pendienteDeSegundoFactor ? (
         // La clave descarta lo escrito si cambia la cuenta con la pantalla abierta.
         <Reporte
           key={sesion.data.usuario.idUsuario}
-          referencia={comentario.referencia}
-          autor={autor}
+          referencia={referencia}
+          autor={comentario === null ? null : autor}
+          {...reporte}
         />
       ) : null}
     </li>
   );
 }
 
-function Reporte({ referencia, autor }: { referencia: string; autor: string }) {
-  const [abierto, setAbierto] = useState(false);
+function Reporte({
+  referencia,
+  autor,
+  porQueNo,
+  abierto,
+  alAbrir,
+}: EstadoDelReporte & { referencia: string; autor: string | null }) {
   const envio = useReporteDeComentario(referencia);
 
   if (envio.isSuccess) {
-    return (
+    return autor === null ? null : (
       <ConSesionConfirmada>
         <p className={estilos.aviso} role="status">
           Recibimos tu reporte. Una persona del equipo lo va a revisar; mientras tanto el comentario
@@ -152,22 +217,26 @@ function Reporte({ referencia, autor }: { referencia: string; autor: string }) {
 
   return (
     <>
-      <button
-        className={propios.reportar}
-        type="button"
-        aria-expanded={abierto}
-        aria-label={`Reportar el comentario de ${autor}`}
-        disabled={envio.isPending}
-        onClick={() => setAbierto(!abierto)}
-      >
-        Reportar
-      </button>
+      {autor === null ? null : (
+        <button
+          className={propios.reportar}
+          type="button"
+          aria-expanded={abierto}
+          aria-label={`Reportar el comentario de ${autor}`}
+          disabled={envio.isPending}
+          onClick={() => alAbrir(!abierto)}
+        >
+          Reportar
+        </button>
+      )}
       {abierto ? (
         <ConSesionConfirmada>
           <FormularioDeReporte
             envio={envio}
             explicacion="Se abrirá un caso para que una persona del equipo revise este comentario. Quien lo escribió no sabrá quién lo reportó. Reportar no lo quita automáticamente y no se puede deshacer."
-            alCancelar={() => setAbierto(false)}
+            bloqueo={autor === null ? porQueNo : undefined}
+            textoDeCancelar={autor === null ? 'Descartar' : 'Volver'}
+            alCancelar={() => alAbrir(false)}
           />
         </ConSesionConfirmada>
       ) : null}

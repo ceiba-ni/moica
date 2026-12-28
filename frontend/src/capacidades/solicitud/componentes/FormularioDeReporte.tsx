@@ -15,10 +15,16 @@ import propios from './reporte.module.css';
 const MAXIMO_MOTIVO = 120;
 const MAXIMO_DESCRIPCION = 3000;
 
-/** Motivo y descripción de un reporte. Lo comparten la solicitud y los comentarios publicados. */
+/**
+ * Motivo y descripción de un reporte. Lo comparten la solicitud y los comentarios publicados.
+ *
+ * Con `bloqueo` no se puede enviar y se dice por qué, pero lo escrito sigue ahí.
+ */
 export default function FormularioDeReporte({
   envio,
   explicacion,
+  bloqueo,
+  textoDeCancelar = 'Volver',
   alCancelar,
 }: {
   envio: Pick<
@@ -26,11 +32,14 @@ export default function FormularioDeReporte({
     'error' | 'isPending' | 'isSuccess' | 'mutate'
   >;
   explicacion: string;
+  bloqueo?: string | undefined;
+  textoDeCancelar?: string;
   alCancelar: () => void;
 }) {
   const idDelMotivo = useId();
   const idDeLaDescripcion = useId();
   const idDelContador = useId();
+  const idDelBloqueo = useId();
   const {
     register,
     handleSubmit,
@@ -59,7 +68,7 @@ export default function FormularioDeReporte({
       // y la descripción siguen ahí para reintentar sin volver a escribirlos.
       onSubmit={(evento) =>
         void handleSubmit((campos) => {
-          if (enCurso) {
+          if (enCurso || bloqueo !== undefined) {
             return;
           }
           envio.mutate({ motivo: campos.motivo.trim(), descripcion: campos.descripcion.trim() });
@@ -67,7 +76,13 @@ export default function FormularioDeReporte({
       }
       noValidate
     >
-      <p className={secciones.explicacion}>{explicacion}</p>
+      {bloqueo === undefined ? (
+        <p className={secciones.explicacion}>{explicacion}</p>
+      ) : (
+        <p className={estilos.aviso} id={idDelBloqueo} role="status">
+          {bloqueo}
+        </p>
+      )}
 
       {falloAlEnviar !== null ? (
         <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
@@ -134,7 +149,12 @@ export default function FormularioDeReporte({
           {caracteres} de {MAXIMO_DESCRIPCION} caracteres
         </span>
         <div className={propios.acciones}>
-          <button className={estilos.boton} type="submit" disabled={enCurso}>
+          <button
+            className={estilos.boton}
+            type="submit"
+            disabled={enCurso || bloqueo !== undefined}
+            aria-describedby={bloqueo === undefined ? undefined : idDelBloqueo}
+          >
             {enCurso ? 'Enviando…' : 'Enviar reporte'}
           </button>
           <button
@@ -143,7 +163,7 @@ export default function FormularioDeReporte({
             disabled={enCurso}
             onClick={alCancelar}
           >
-            Volver
+            {textoDeCancelar}
           </button>
         </div>
       </div>
