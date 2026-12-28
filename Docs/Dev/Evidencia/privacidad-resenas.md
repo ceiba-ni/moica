@@ -122,7 +122,7 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/privacidad-resenas.spec.ts` › `el autor elige quién lee su comentario y nadie más averigua quién escribió uno anónimo`
 - **Origen:** ejecutada
-- **Revisión probada:** 239434d
+- **Revisión probada:** 223cfae
 - **Entorno:** Windows, Docker con las imágenes de producción, Chromium
 - **Resultado observado:** Aprobada. Elegir, leer como visitante, reportar y moderar se revisaron a 320, 375, 768 y 1280 píxeles, sin desborde ni hallazgos de axe en la zona, y con teclado.
 - **Evidencia:** Capturas adjuntas en el PR #174. Cuando se escribió este recorrido fallaron dos pruebas: las estrellas llevaban un nombre accesible sobre un elemento sin rol, defecto anterior a esta entrega que se corrigió, y el índice de «Seguridad en Moica» ganó un apartado que la prueba no conocía.
@@ -132,9 +132,9 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/capacidades/solicitud/componentes/CalificacionDeSolicitud.test.tsx` › `no guarda un comentario hasta que su autor elige quién lo lee`
 - **Origen:** ejecutada
-- **Revisión probada:** 5cf3dbb
+- **Revisión probada:** bb9a21e
 - **Entorno:** Windows, Node 22, Vitest
-- **Resultado observado:** En `dfaca80` pasaron las 846 pruebas de 66 archivos. Después se acotó el aviso entre pestañas y se repitieron los 14 archivos afectados: 161 de 161. También pasan formato, lint, tipos y build.
+- **Resultado observado:** En `dfaca80` pasaron las 846 pruebas de 66 archivos. Después se acotó el aviso entre pestañas y se repitieron los 14 archivos afectados: 161 de 161. Tras proteger la bandeja, el expediente y la lista se repitieron los 36 archivos relacionados: 426 de 426. También pasan formato, lint, tipos y build.
 - **Evidencia:** Ninguna opción viene marcada; un conflicto de revisión se explica y vuelve a leer; un listado que falla se puede reintentar.
 
 ### C13 · Smoke de producción local
@@ -182,7 +182,7 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/capacidades/busqueda/paginas/PrestadorPublico.test.tsx` › `si la cuenta es otra, el borrador se borra y no se envía nada`
 - **Origen:** ejecutada
-- **Revisión probada:** 5cf3dbb
+- **Revisión probada:** bb9a21e
 - **Entorno:** el de C12
 - **Resultado observado:** Aprobada, igual que las otras tres del reporte: con la misma cuenta se conserva lo escrito, una respuesta tardía no se atribuye a la nueva y un aviso del servidor vuelve a comprobar la sesión.
 - **Evidencia:** Se retienen las respuestas para probar los dos órdenes de llegada.
@@ -202,9 +202,9 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/capacidades/moderacion/paginas/ExpedienteDeCaso.test.tsx` › `no muestra a la autora mientras se confirma quién está ni si la relectura falla`
 - **Origen:** ejecutada
-- **Revisión probada:** 5cf3dbb
+- **Revisión probada:** bb9a21e
 - **Entorno:** el de C12
-- **Resultado observado:** Aprobada. `CalificacionDeSolicitud.test.tsx` comprueba lo mismo con lo que el cliente escribió y `ConSesionConfirmada.test.tsx`, que basta el aviso de otra pestaña.
+- **Resultado observado:** Aprobada. `CalificacionDeSolicitud.test.tsx` comprueba lo mismo con lo que el cliente escribió y `ConSesionConfirmada.test.tsx`, que basta el aviso de otra pestaña. El permiso sobre el caso se comprueba en C22.
 - **Evidencia:** Contra `ad90b55` fallaban las dos primeras y la versión inicial de la tercera: el contenido de la cuenta anterior seguía a la vista.
 
 ### C20 · Una lista que no se puede releer deja de mostrarse
@@ -212,7 +212,7 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/capacidades/busqueda/paginas/PrestadorPublico.test.tsx` › `si no puede releerlos al volver, deja de mostrarlos y reintenta desde el principio`
 - **Origen:** ejecutada
-- **Revisión probada:** 5cf3dbb
+- **Revisión probada:** bb9a21e
 - **Entorno:** el de C12
 - **Resultado observado:** Aprobada, con sus controles: si solo falla la página siguiente se conserva lo leído, y al reintentar el foco pasa a la lista en vez de perderse.
 - **Evidencia:** Contra `ad90b55` fallaba: el comentario seguía a la vista tras el error.
@@ -222,7 +222,37 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/privacidad-resenas.spec.ts` › `lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo navegador`
 - **Origen:** ejecutada
-- **Revisión probada:** 239434d
+- **Revisión probada:** 223cfae
 - **Entorno:** el de C11
-- **Resultado observado:** Aprobada: sin recuperar el foco, basta que entre otra cuenta en otra pestaña para que el borrador se tape y luego se borre. Repetidos los tres archivos afectados tras la corrección, 23 de 23; el resto de la suite ya había pasado.
+- **Resultado observado:** Aprobada: sin recuperar el foco, basta que entre otra cuenta en otra pestaña para que el borrador se tape y luego se borre. Repetidos los tres archivos afectados tras la corrección, 23 de 23; el resto de la suite ya había pasado. En el CI de `673e109` falló una vez y pasó al reintento: «Reportar» no apareció en 15 s. No se reprodujo en 60 repeticiones a velocidad normal y su causa sigue sin determinarse.
 - **Evidencia:** Una primera ejecución completa dio 54 de 57. Dos fallos eran pruebas de Guardados y de «Para empresas»: el aviso entre pestañas alcanzaba a toda la aplicación. Se limitó a las pantallas de esta entrega y esas pruebas pasan sin cambiar sus afirmaciones. El tercero era el gesto con que esta prueba marcaba las estrellas. Capturas adjuntas en el PR #174. C11 ahora también recorre un conflicto que aparece con el caso ya asignado y su traspaso a otra persona.
+
+### C22 · Con la misma cuenta, el expediente no reaparece si ya no puede verlo
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/moderacion/paginas/ExpedienteDeCaso.test.tsx` › `basta el aviso de la otra pestaña, también con la primera lectura en camino`
+- **Origen:** ejecutada
+- **Revisión probada:** bb9a21e
+- **Entorno:** el de C12
+- **Resultado observado:** Aprobada. También al volver a la ventana, conteste antes la sesión o el caso: con 403 o 503 sigue tapado y, si sigue autorizada, recupera lo que escribía. El expediente de una solicitud no cambia.
+- **Evidencia:** Contra `673e109` fallaron siete casos: al confirmarse la misma cuenta se volvía a ver a la autora. C11 lo recorre con dos pestañas reales y un reporte enviado desde la segunda.
+
+### C23 · La bandeja se tapa mientras no se sabe quién mira
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/moderacion/paginas/BandejaDeCasos.test.tsx` › `se tapa y se bloquea mientras entra otra cuenta, y no vuelve para quien no tiene rol`
+- **Origen:** ejecutada
+- **Revisión probada:** bb9a21e
+- **Entorno:** el de C12
+- **Resultado observado:** Aprobada, con la misma cuenta en los dos órdenes, un fallo que se reintenta y el regreso desde el expediente.
+- **Evidencia:** Contra `673e109` fallaron los cinco casos: los nombres y el enlace seguían a la vista. C11 lo recorre con una cuenta sin rol.
+
+### C24 · Volver con Atrás no revive un comentario privatizado
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/busqueda/paginas/PrestadorPublico.test.tsx` › `si vuelve a fallar sigue sin mostrarse, y Reintentar recupera lo que siga publicado`
+- **Origen:** ejecutada
+- **Revisión probada:** bb9a21e
+- **Entorno:** el de C12
+- **Resultado observado:** Aprobada. También con la lectura en camino, con y sin un fallo previo: se vigila cada cambio de la página y el texto no llega a pintarse.
+- **Evidencia:** Contra `673e109` fallaron los tres casos. C21 lo recorre en el navegador con la primera página retenida.

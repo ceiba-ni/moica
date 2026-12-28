@@ -620,7 +620,7 @@ El administrador responsable registrará en el caso la apelación recibida por e
 
 Cualquier persona con sesión iniciada podrá reportar un comentario publicado, haya participado o no en la solicitud, una vez por comentario y nunca el propio. Quien visita sin sesión podrá leerlo, pero no reportarlo. Un comentario privado o retirado no se podrá reportar.
 
-El reporte abrirá un caso con el mismo ciclo que los demás, en el que la persona reportada es quien escribió el comentario. El expediente mostrará el comentario, su autor y el prestador, pero no la solicitud ni los mensajes privados. No lo llevará ni lo verá una persona administradora que lo haya escrito, recibido o reportado, aunque el caso lo haya abierto otra persona. Si lo reporta cuando ya lo llevaba, dejará de verlo y otra persona administradora deberá continuarlo, también si ya estaba cerrado.
+El reporte abrirá un caso con el mismo ciclo que los demás, en el que la persona reportada es quien escribió el comentario. El expediente mostrará el comentario, su autor y el prestador, pero no la solicitud ni los mensajes privados. No lo llevará ni lo verá una persona administradora que lo haya escrito, recibido o reportado, aunque el caso lo haya abierto otra persona. Si lo reporta cuando ya lo llevaba, dejará de verlo, también en las pestañas que tuviera abiertas, y otra persona administradora deberá continuarlo, incluso si ya estaba cerrado.
 
 - Reportar no retira el comentario ni sanciona a nadie.
 - Desde un caso `CERRADO` como `PROCEDENTE`, el administrador responsable podrá retirar el comentario del perfil público indicando el motivo, y más tarde volver a mostrarlo.
