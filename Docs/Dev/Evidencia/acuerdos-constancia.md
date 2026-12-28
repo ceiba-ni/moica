@@ -30,7 +30,7 @@ El servidor completo da 1313 pruebas, 0 fallos y 1 omitida (449 unitarias y 864 
 
 La revisión anterior de esta ficha (`0e4c013`) decía PostgreSQL 18 embebido, pero corrió con 17.11. Todo lo de abajo se repitió con 18.7, la misma versión mayor que usa Moica.
 
-Los controles del servidor se corrieron sobre `3351727` y los de la web sobre `9d089a8`: entre las dos revisiones solo cambió la web.
+Los controles del servidor se corrieron sobre `3351727` y los de la web sobre `ea745e6`: entre las dos revisiones solo cambió la web.
 
 ## Controles
 
@@ -109,9 +109,9 @@ Los controles del servidor se corrieron sobre `3351727` y los de la web sobre `9
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/capacidades/solicitud/componentes/CambiosDelAcuerdo.test.tsx` › `si llega otra propuesta mientras decide, descarta la pregunta y lleva el foco al aviso`
 - **Origen:** ejecutada
-- **Revisión probada:** 9d089a810e0b5c2a4592e358aa10d01fd706d715
+- **Revisión probada:** ea745e6d24aff389c7a0c29bee9a791876385783
 - **Entorno:** Linux, Node 22, cuatro procesos, `TZ=UTC` como en la CI
-- **Resultado observado:** Pasa; la suite completa da 935 pruebas, 0 fallos.
+- **Resultado observado:** Pasa; la suite completa da 941 pruebas, 0 fallos.
 - **Evidencia:** Se muestra solo lo que cambia, con su diferencia; quien propuso no puede aceptar; volver no responde nada; si algo cambia mientras se escribe o se decide, no se envía encima y se conserva lo escrito. Si no se pudo enviar, el aviso sale junto al botón.
 
 ### C9 · Interfaz de la constancia y su comprobación
@@ -119,7 +119,7 @@ Los controles del servidor se corrieron sobre `3351727` y los de la web sobre `9
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/capacidades/constancia/paginas/ComprobacionDeConstancia.test.tsx` › `una cuenta que no participa ve lo mismo que cualquiera`
 - **Origen:** ejecutada
-- **Revisión probada:** 9d089a810e0b5c2a4592e358aa10d01fd706d715
+- **Revisión probada:** ea745e6d24aff389c7a0c29bee9a791876385783
 - **Entorno:** Linux, Node 22, cuatro procesos, `TZ=UTC` como en la CI
 - **Resultado observado:** Pasa, dentro de la suite completa del control anterior.
 - **Evidencia:** La fecha sale en hora de Nicaragua aunque el dispositivo esté en otra. Un fallo de red no se confunde con un código falso. Quien entra desde esa página vuelve al mismo código, también con segundo factor.
@@ -129,9 +129,9 @@ Los controles del servidor se corrieron sobre `3351727` y los de la web sobre `9
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/acuerdos.spec.ts` › `Cambios sobre un acuerdo` › `de C$750 a C$900 tras una contraoferta: dos acuerdos y una constancia para descargar`
 - **Origen:** ejecutada
-- **Revisión probada:** 9d089a810e0b5c2a4592e358aa10d01fd706d715
+- **Revisión probada:** ea745e6d24aff389c7a0c29bee9a791876385783
 - **Entorno:** Linux, Chromium, API, web y PostgreSQL locales
-- **Resultado observado:** Pasa; la suite completa da 66 de 66.
+- **Resultado observado:** Pasa; la suite completa da 84 de 84.
 - **Evidencia:** Incluye completar con un cambio pendiente (volver lo conserva, confirmar lo descarta) y un cambio aceptado mientras el prestador completa: no se cierra con el importe viejo. axe no señala violaciones en la sección.
 
 ### C11 · Comprobar una constancia en el navegador
@@ -139,7 +139,7 @@ Los controles del servidor se corrieron sobre `3351727` y los de la web sobre `9
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/constancia.spec.ts` › `Comprobar el código de una constancia` › `un visitante no ve lo acordado; una de las partes entra ahí mismo y lo compara`
 - **Origen:** ejecutada
-- **Revisión probada:** 9d089a810e0b5c2a4592e358aa10d01fd706d715
+- **Revisión probada:** ea745e6d24aff389c7a0c29bee9a791876385783
 - **Entorno:** Linux, Chromium, API, web y PostgreSQL locales
 - **Resultado observado:** Pasa, dentro de la suite completa del control anterior.
 - **Evidencia:** Visitante, tercera cuenta y participante. Una constancia descargada antes de completar y otra después tienen códigos distintos, y las dos se reconocen. axe no señala violaciones.
@@ -174,7 +174,7 @@ Los controles del servidor se corrieron sobre `3351727` y los de la web sobre `9
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/constancia.spec.ts` › `Comprobar el código de una constancia` › `si en otra pestaña entra otra cuenta con el pedido en curso` › `el PDF no se descarga`
 - **Origen:** ejecutada
-- **Revisión probada:** 9d089a810e0b5c2a4592e358aa10d01fd706d715
+- **Revisión probada:** ea745e6d24aff389c7a0c29bee9a791876385783
 - **Entorno:** Linux, Chromium, API, web y PostgreSQL locales
 - **Resultado observado:** Pasa, igual que `lo acordado no se le muestra`.
 - **Evidencia:** Se retiene la respuesta del participante, entra otra cuenta y se suelta después. En `DescargaDeConstancia.test.tsx` y `ComprobacionDeConstancia.test.tsx` se prueban los dos órdenes de llegada, con otra cuenta y con la sesión cerrada: nunca se muestra ni se guarda. Con el código de `48f35fe` fallan 11 de esas 32 pruebas.
@@ -184,7 +184,7 @@ Los controles del servidor se corrieron sobre `3351727` y los de la web sobre `9
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/capacidades/solicitud/componentes/AcuerdoDeSolicitud.test.tsx`
 - **Origen:** ejecutada
-- **Revisión probada:** 9d089a810e0b5c2a4592e358aa10d01fd706d715
+- **Revisión probada:** ea745e6d24aff389c7a0c29bee9a791876385783
 - **Entorno:** Linux, Node 22, cuatro procesos, `TZ=UTC` como en la CI
 - **Resultado observado:** Pasa, dentro de la suite completa. Con el código de `48f35fe` fallan las dos pruebas nuevas.
 - **Evidencia:** Desde las dos cuentas y con el perfil renombrado, la tarjeta y el historial dicen «el prestador» o «el cliente» y aclaran que no quedó registrado su nombre, igual que el PDF.
@@ -194,7 +194,7 @@ Los controles del servidor se corrieron sobre `3351727` y los de la web sobre `9
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/acuerdos.spec.ts` › `Cambios sobre un acuerdo` › `volver de completar devuelve el foco al botón y no completa`
 - **Origen:** ejecutada
-- **Revisión probada:** 9d089a810e0b5c2a4592e358aa10d01fd706d715
+- **Revisión probada:** ea745e6d24aff389c7a0c29bee9a791876385783
 - **Entorno:** Linux, Chromium, API, web y PostgreSQL locales
 - **Resultado observado:** Pasa. Con el código de `797a743` falla: el botón no tiene el foco.
 - **Evidencia:** Con Tab y Enter, el foco vuelve a «Marcar como completada» sin otro Tab, y se ve. Se prueba sin nada pendiente y con C$750 vigentes y C$950 propuestos: siguen los importes, la solicitud sigue contratada y no sale ningún pedido de completar. En `AccionesDeContratada.test.tsx`, si la pregunta se cierra sola el foco va al aviso, y si la persona ya está en otro control no se mueve. «Cancelar con motivo» también recupera el foco.
@@ -204,7 +204,17 @@ Los controles del servidor se corrieron sobre `3351727` y los de la web sobre `9
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/calidad.spec.ts` › `en el panel del prestador, la promoción se lee en todos los tamaños`
 - **Origen:** ejecutada
-- **Revisión probada:** 9d089a810e0b5c2a4592e358aa10d01fd706d715
+- **Revisión probada:** ea745e6d24aff389c7a0c29bee9a791876385783
 - **Entorno:** Linux, Chromium, API, web y PostgreSQL locales
 - **Resultado observado:** Pasa. Con el código de `797a743` falla.
 - **Evidencia:** axe midió el texto de 14 px sobre `#fff3e0` con dos cuentas, a 320, 375, 768 y 1280 px. Antes daba 4,4:1 (`#6b7280`) en los cuatro tamaños; ahora da 13,38:1 (`#1f2937`), sin violaciones en toda la página. El estilo se usa solo en ese párrafo.
+
+### C18 · Volver a una solicitud abierta después de un cambio de sesión
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/sesion-en-otra-pestana.spec.ts` › `al volver a una pantalla abierta, nada privado se ve hasta saber quién está`
+- **Origen:** ejecutada
+- **Revisión probada:** ea745e6d24aff389c7a0c29bee9a791876385783
+- **Entorno:** Linux, Chromium, API, web y PostgreSQL locales
+- **Resultado observado:** Pasan los 18 casos. Con el código de `c471ee3` fallan los 9 del detalle, porque nunca se tapa; los 9 de la comparación del QR ya pasaban y quedan como control.
+- **Evidencia:** Tres situaciones (entró otra cuenta, se cerró la sesión, sigue la misma) por tres órdenes (sin descargar, llega antes el PDF, llega antes la sesión), en el detalle y en la comparación del QR. Con 700 ms de espera, lo privado se veía en los 43 a 45 fotogramas; ahora en ninguno, salvo uno a los 2 ms de volver en un caso. En 60 vueltas seguidas a cada pantalla, el tapado tardó como mucho dos fotogramas (23 ms), igual en las dos. Durante la espera no hay foco en lo tapado ni con Tab, y no se guarda nada. Con otra cuenta o sin sesión hay cero descargas; con la misma se recuperan el texto y el foco, y el PDF se guarda una vez. El detalle se ve idéntico, píxel por píxel, a 320, 375, 768 y 1280 px. En `AccionesDeContratada.test.tsx`, si el acuerdo cambia mientras está tapado, el foco va al aviso al destaparse.
