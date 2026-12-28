@@ -351,10 +351,16 @@ preparo esta guia:
    (<https://github.com/settings/installations>). Se comprueba en el panel o en la
    configuracion del servicio (`checkSuites: true`); hasta entonces Railway
    despliega cada push a `main` sin esperar al CI.
-2. **Regla de `develop` en GitHub.** Su conjunto de reglas (**Protect develop**)
-   solo impide borrar la rama. Conviene exigir lo mismo que en `main` (PR con una
-   aprobacion y los checks). Lo configura un administrador del repositorio en
+2. **PR y checks en `develop`.** Conviene exigir lo mismo que en `main` (PR con
+   una aprobacion y los checks); hoy **Protect develop** no lo exige. Lo
+   configura un administrador del repositorio en
    **Settings → Rules → Rulesets**.
+
+**Regla de `develop` en GitHub (ya aplicada).** El conjunto de reglas
+**Protect develop** impide borrar la rama y el force-push, sin actores que
+puedan saltarlo. No exige PR ni checks (accion pendiente 2). `gh api
+repos/ceiba-ni/moica/rules/branches/develop` devuelve `deletion` y
+`non_fast_forward`.
 
 **Regla de `main` en GitHub (ya aplicada).** El conjunto de reglas **Protec main**
 impide borrar la rama y el force-push, exige PR con una aprobacion (descarta las
@@ -363,6 +369,11 @@ aprobaciones obsoletas al subir cambios) y exige, con la rama al dia respecto de
 (Node 22)`, `E2E (MVP, seguridad, PWA y accesibilidad)`, `Produccion (Docker y
 smoke)` y `Entorno local (docker compose)`) y `Título y commits convencionales` de
 `convenciones.yml`.
+
+**Borrado automatico de ramas (ya activo).** GitHub borra la rama de origen al
+fusionar un PR. Al promover `develop` → `main`, `develop` se conserva porque
+**Protect develop** impide borrarla: no quitar esa restriccion mientras el
+borrado automatico siga activo.
 
 ## Redeploy, rollback y limites
 
