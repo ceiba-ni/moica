@@ -10,6 +10,7 @@ import {
   emitirConstanciaApi,
   iniciarSesion,
   iniciarSesionEnPagina,
+  retener,
   ultimoCodigoEmitido,
   type CuentaE2E,
   type ServicioE2E,
@@ -114,22 +115,6 @@ test.describe('Comprobar el código de una constancia', () => {
   });
 
   test.describe('si en otra pestaña entra otra cuenta con el pedido en curso', () => {
-    /** Retiene la respuesta que ya dio el servidor. `llego` avisa que está lista y `soltar` la entrega. */
-    async function retener(pagina: Page, url: string, metodo: string) {
-      let soltar = () => {};
-      let avisar = () => {};
-      const permiso = new Promise<void>((listo) => (soltar = listo));
-      const llego = new Promise<void>((listo) => (avisar = listo));
-      await pagina.route(url, async (ruta) => {
-        if (ruta.request().method() !== metodo) return ruta.fallback();
-        const respuesta = await ruta.fetch();
-        avisar();
-        await permiso;
-        await ruta.fulfill({ response: respuesta });
-      });
-      return { llego, soltar };
-    }
-
     /** Lo mismo que entrar desde otra pestaña: la cookie es de todo el navegador. */
     async function entrarEnOtraPestana(pagina: Page) {
       await iniciarSesion(pagina.context().request, await crearCuentaApi('despues'));

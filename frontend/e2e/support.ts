@@ -340,6 +340,22 @@ export async function iniciarSesionEnPagina(
   }
 }
 
+/** Retiene la respuesta que ya dio el servidor. `llego` avisa que está lista y `soltar` la entrega. */
+export async function retener(pagina: Page, url: string, metodo: string) {
+  let soltar = () => {};
+  let avisar = () => {};
+  const permiso = new Promise<void>((listo) => (soltar = listo));
+  const llego = new Promise<void>((listo) => (avisar = listo));
+  await pagina.route(url, async (ruta) => {
+    if (ruta.request().method() !== metodo) return ruta.fallback();
+    const respuesta = await ruta.fetch();
+    avisar();
+    await permiso;
+    await ruta.fulfill({ response: respuesta });
+  });
+  return { llego, soltar };
+}
+
 export function codigoTotp(secreto: string, instante = Date.now()): string {
   return new TOTP({ secret: secreto, algorithm: 'SHA1', digits: 6, period: 30 }).generate({
     timestamp: instante,
