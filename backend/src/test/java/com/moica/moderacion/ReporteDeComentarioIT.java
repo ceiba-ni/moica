@@ -403,7 +403,7 @@ class ReporteDeComentarioIT extends EscenarioDeComentarios {
 
     HttpResponse<String> sustitucion = aplicarMedida(parte, otroTrato, medida, null, true);
     assertThat(sustitucion.statusCode()).as(sustitucion.body()).isEqualTo(HttpStatus.OK.value());
-    JsonNode historial = json(sustitucion).get("historial");
+    JsonNode historial = json(consultarExpediente(parte, otroTrato)).get("historial");
     assertThat(historial.toString())
         .contains("la que sostenía otro caso.")
         .doesNotContain("caso " + delComentario);
