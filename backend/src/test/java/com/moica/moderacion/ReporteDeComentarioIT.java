@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.moica.NavegadorDePrueba;
 import com.moica.calificacion.EscenarioDeComentarios;
 import java.net.http.HttpResponse;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -150,6 +151,67 @@ class ReporteDeComentarioIT extends EscenarioDeComentarios {
     assertThat(codigoDeError(decidir(admin, idCaso, "restauracion")))
         .isEqualTo("COMENTARIO_NO_RETIRADO");
     assertThat(vigenciasSuperpuestas(idCaso)).isZero();
+  }
+
+  /**
+   * Suspender a quien escribió no reescribe lo publicado: ni le quita el nombre, ni se lo pone a un
+   * anónimo, ni mueve el promedio. Solo su elección o un retiro cambian lo que se lee.
+   */
+  @Test
+  void suspenderAlAutorNoCambiaLoQuePublicoNiElPromedio() {
+    long firmada = solicitudComentada(cliente, TEXTO, CON_NOMBRE);
+    solicitudComentada(cliente, "Marcador anonimo", ANONIMO);
+    long idCaso = casoCerrado(admin, tercero, firmada, "PROCEDENTE");
+    String antes = comentariosVistosPor(abrirNavegador()).body();
+    JsonNode promedio = reputacionPublica();
+    assertThat(antes)
+        .containsOnlyOnce("\"" + AUTORA + "\"")
+        .containsOnlyOnce("\"nombreAutor\":null");
+    assertThat(promedio.get("cantidad").asInt()).isEqualTo(2);
+
+    assertThat(
+            aplicarMedida(admin, idCaso, medidaDeSuspension(), OffsetDateTime.now().plusDays(7))
+                .statusCode())
+        .isEqualTo(HttpStatus.OK.value());
+    assertThat(estadoDeCuentaEnBase(CORREO_CLIENTE)).isEqualTo("SUSPENDIDA_TEMPORAL");
+    assertThat(comentariosVistosPor(abrirNavegador()).body()).isEqualTo(antes);
+    assertThat(reputacionPublica()).isEqualTo(promedio);
+
+    assertThat(aplicarMedida(admin, idCaso, medidaPermanente(), null, true).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
+    assertThat(estadoDeCuentaEnBase(CORREO_CLIENTE)).isEqualTo("SUSPENDIDA_PERMANENTE");
+    assertThat(comentariosVistosPor(abrirNavegador()).body()).isEqualTo(antes);
+    // Con la cuenta suspendida no hay sesión con la que cambiar la elección.
+    assertThat(elegir(cliente, firmada, PRIVADO, null).statusCode())
+        .isIn(HttpStatus.UNAUTHORIZED.value(), HttpStatus.FORBIDDEN.value());
+
+    // Moderación sigue pudiendo retirarlo, y volver a mostrarlo con la firma que eligió su autora.
+    assertThat(decidir(admin, idCaso, "retiro").statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(comentariosVistosPor(abrirNavegador()).body())
+        .contains("Marcador anonimo")
+        .doesNotContain(AUTORA, TEXTO);
+    assertThat(reputacionPublica()).isEqualTo(promedio);
+    assertThat(decidir(admin, idCaso, "restauracion").statusCode())
+        .isEqualTo(HttpStatus.OK.value());
+    assertThat(comentariosVistosPor(abrirNavegador()).body())
+        .containsOnlyOnce("\"" + AUTORA + "\"");
+
+    String restaurado = comentariosVistosPor(abrirNavegador()).body();
+    assertThat(revocarMedida(admin, idCaso).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(estadoDeCuentaEnBase(CORREO_CLIENTE)).isEqualTo("ACTIVA");
+    assertThat(comentariosVistosPor(abrirNavegador()).body()).isEqualTo(restaurado);
+
+    // Al recuperar la cuenta, vuelve a decidir ella.
+    iniciarSesion(cliente, CORREO_CLIENTE, CLAVE);
+    assertThat(elegir(cliente, firmada, PRIVADO, null).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
+    assertThat(comentariosVistosPor(abrirNavegador()).body()).doesNotContain(AUTORA, TEXTO);
+    assertThat(reputacionPublica()).isEqualTo(promedio);
+  }
+
+  private JsonNode reputacionPublica() {
+    return json(abrirNavegador().get("/api/prestadores/" + idDe(CORREO)))
+        .get("reputacionPrestador");
   }
 
   @Test
