@@ -507,7 +507,7 @@ filtra:
 
 | Parametro | Significado |
 |---|---|
-| `texto` | Hasta 150 caracteres. Se separa en conceptos |
+| `texto` | Hasta 150 caracteres y 12 conceptos |
 | `idCategoria` | Categoria principal o secundaria |
 | `idSubcategoria` | Subcategoria de la principal |
 | `idMunicipio` | Municipio principal del prestador |
@@ -519,6 +519,15 @@ filtra:
 
 Sin `orden` se usa `RELEVANCIA` si hay texto y `RECIENTES` si no. `RELEVANCIA` sin
 texto equivale a `RECIENTES`. Un valor invalido responde 400.
+
+El texto no se recorta: si se pasa de alguno de los dos limites, o si trae el caracter nulo
+(`%00`), responde 400 `VALIDACION` con el motivo en `errores`, campo `texto`. Los conceptos
+se cuentan despues de quitar conectores, palabras genericas, repeticiones y equivalentes. El
+caracter nulo se rechaza igual en `GET /api/servicios`; en `etiqueta` se ignora, como los
+demas que no se ven.
+
+Si una busqueda no termina en 4 segundos, PostgreSQL la cancela, su conexion queda libre y
+responde 503 `BUSQUEDA_DEMORADA`. Se puede reintentar.
 
 ```json
 {
@@ -545,7 +554,8 @@ ser un total. `orden` es el que se aplico.
 sin mayusculas ni tildes. Un nombre tecnico conocido es una sola palabra aunque se escriba en dos
 partes: «Java» no encuentra «JavaScript» ni «Java Script», «C» no encuentra «C#», «C ++» ni
 «C Sharp», y «JavaScript» no encuentra «Node JS». Valen el singular, el plural, el genero de las palabras de siete
-letras o mas («mecanico» y «Mecanica») y las equivalencias de etiquetas. No hay otros
+letras o mas («mecanico» y «Mecanica») y las equivalencias de etiquetas. «Ingles» es siempre
+el idioma y no el plural de «ingle», que sin tilde se escribe igual. No hay otros
 sinonimos ni correccion de errores de escritura. Los conectores no cuentan; «busco»,
 «necesito», «ocupo», «quiero» y «servicio» tampoco, salvo que sean lo unico escrito.
 Repetir una palabra o su equivalente no cambia los resultados ni su orden, tampoco en el
@@ -600,6 +610,7 @@ resultado con los demas filtros. No agregan servicios a la busqueda.
 En la pantalla, `/explorar` usa los mismos nombres de parametros. Cambiar el texto, un
 filtro o el orden vuelve a la primera pagina. Al volver del detalle se pregunta otra vez:
 mientras se espera, o si falla, no se muestra ningun resultado ni sugerencia anterior.
+Un 400 muestra su motivo y no ofrece reintentar; si es del texto, lleva a editarlo.
 
 #### Listado completo
 
