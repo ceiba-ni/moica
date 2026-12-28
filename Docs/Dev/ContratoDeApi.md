@@ -526,15 +526,26 @@ se cuentan despues de quitar conectores, palabras genericas, repeticiones y equi
 caracter nulo se rechaza igual en `GET /api/servicios`; en `etiqueta` se ignora, como los
 demas que no se ven.
 
-Si una busqueda no termina en 4 segundos, PostgreSQL la cancela, su conexion queda libre y
-responde 503 `BUSQUEDA_DEMORADA`. Se puede reintentar.
+Se atienden seis busquedas a la vez, para que siempre queden conexiones con las que abrir un
+servicio o un perfil. Las demas esperan su turno, por orden de llegada, hasta 3 segundos. La
+que no lo consigue, o no termina en los 4 segundos siguientes, responde 503
+`BUSQUEDA_DEMORADA`. Al agotarse el plazo PostgreSQL la cancela y su conexion queda libre. Se
+puede reintentar.
+
+Respuesta a `?texto=laptops&idMunicipio=3` con los datos de demostracion. La tarjeta esta
+recortada; entera, en `README.md`:
 
 ```json
 {
-  "completos": [],
+  "completos": [
+    {
+      "idServicioPublicado": 7,
+      "nombre": "Diagnóstico y mantenimiento de laptops"
+    }
+  ],
   "parciales": [],
-  "totalCompletos": 3,
-  "totalParciales": 5,
+  "totalCompletos": 1,
+  "totalParciales": 0,
   "sinTotalComparable": 0,
   "orden": "RELEVANCIA",
   "pagina": 1,
