@@ -122,6 +122,9 @@ export default function FormularioDeCambio({
         >
           {tituloDe(partida, idUsuario)}
         </h3>
+        <CamposDeUnCambio vigente={vigente} contraparte={contraparte} enCurso={enCurso} />
+
+        {/* Junto al botón: arriba de un formulario largo, en un teléfono no se verían. */}
         {cambio ? (
           <div className={estilos.aviso} role="alert">
             <p>
@@ -140,9 +143,6 @@ export default function FormularioDeCambio({
               : 'No pudimos enviar la propuesta. Lo que escribiste sigue aquí.'}
           </p>
         ) : null}
-
-        <CamposDeUnCambio vigente={vigente} contraparte={contraparte} enCurso={enCurso} />
-
         <div className={propios.acciones}>
           <Boton className={propios.botonDeAccion} type="submit" disabled={ocupada || cambio}>
             {enCurso ? 'Enviando…' : 'Enviar la propuesta'}

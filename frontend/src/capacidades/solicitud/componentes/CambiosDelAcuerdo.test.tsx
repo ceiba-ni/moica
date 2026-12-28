@@ -466,6 +466,20 @@ describe('Cambios sobre un acuerdo', () => {
     expect(boton('Enviar la propuesta')).toBeEnabled();
   });
 
+  it('si no se pudo enviar, el aviso queda junto al botón y no arriba del formulario', async () => {
+    const persona = userEvent.setup();
+    await abrirComo(ID_CLIENTE);
+    await persona.click(boton('Proponer un cambio'));
+    await persona.click(screen.getByRole('checkbox', { name: /^Qué incluye/ }));
+    await persona.type(screen.getByLabelText('Qué incluye'), ' Y el tubo.');
+    await persona.type(screen.getByLabelText('Por qué lo proponés'), 'Falta algo.');
+    api.rechazar(AJUSTE);
+    await persona.click(boton('Enviar la propuesta'));
+
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.nextElementSibling).toContainElement(boton('Enviar la propuesta'));
+  });
+
   it('si falla una actualización, no se pierde lo escrito', async () => {
     const persona = userEvent.setup();
     await abrirComo(ID_CLIENTE);
