@@ -12,7 +12,8 @@ import {
   versionDeCasoDeEjemplo,
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
-import { renderizarConProveedores } from '../../../pruebas/utilidades';
+import App from '../../../App';
+import { aLaVista, renderizarConProveedores } from '../../../pruebas/utilidades';
 import ExpedienteDeCaso from './ExpedienteDeCaso';
 
 /**
@@ -469,6 +470,19 @@ describe('expediente de un caso de moderación', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('el de una solicitud no se vuelve a pedir ni se tapa al regresar', async () => {
+    api.responder(RUTA_EXPEDIENTE, { estado: 200, cuerpo: expedienteDeCasoDeEjemplo() });
+    montar();
+    const titulo = await screen.findByRole('heading', { level: 1 });
+    const antes = api.peticiones.length;
+
+    window.dispatchEvent(new Event('focus'));
+    await new Promise((seguir) => setTimeout(seguir, 50));
+
+    expect(titulo).toBeVisible();
+    expect(api.peticiones).toHaveLength(antes);
+  });
+
   describe('de un comentario publicado', () => {
     const RUTA_RETIRO = 'POST /api/admin/casos/5/comentario/retiro';
 
@@ -574,6 +588,125 @@ describe('expediente de un caso de moderación', () => {
       await cliente.invalidateQueries({ queryKey: ['admin', 'casos', 5] });
       expect(await screen.findByText(/Eres parte de este caso/)).toBeVisible();
       expect(screen.queryByText(AUTORA)).not.toBeInTheDocument();
+    });
+
+    describe('con la misma cuenta, que pudo reportar el comentario en otra pestaña', () => {
+      const IMPLICADA = {
+        estado: 403,
+        cuerpo: cuerpoDeError(403, 'CASO_PROPIO', 'Eres parte de este caso.'),
+      };
+      const SIN_SERVICIO = {
+        estado: 503,
+        cuerpo: cuerpoDeError(503, 'SERVICIO_NO_DISPONIBLE', 'Moica no responde ahora.'),
+      };
+      const SESION = {
+        estado: 200,
+        cuerpo: sesionDeEjemplo({
+          esAdministrador: true,
+          segundoFactorRequerido: true,
+          segundoFactorVerificado: true,
+        }),
+      };
+      const PERMITIDO = () => ({ estado: 200, cuerpo: expedienteDeComentario(null) });
+
+      const recibidas = (ruta: string) =>
+        api.peticiones.filter((p) => `${p.metodo} ${p.ruta}` === ruta).length;
+
+      async function abrirConBorrador() {
+        api.responder(RUTA_SESION, SESION);
+        api.responder(RUTA_EXPEDIENTE, PERMITIDO());
+        renderizarConProveedores(<App />, '/admin/casos/5');
+        const motivo = await screen.findByLabelText('Motivo para retirar el comentario');
+        await userEvent.type(motivo, 'Contiene insultos.');
+        return motivo;
+      }
+
+      const autoraALaVista = () => aLaVista(screen.queryByText(AUTORA));
+
+      describe.each(['la sesión', 'el caso'] as const)('si contesta antes %s', (primero) => {
+        it.each([
+          ['ya no puede', IMPLICADA, /Eres parte de este caso/],
+          ['no se pudo comprobar', SIN_SERVICIO, /Moica no responde ahora/],
+        ])('al volver no reaparece: %s', async (_, respuesta, aviso) => {
+          await abrirConBorrador();
+          const sesionAntes = recibidas(RUTA_SESION);
+          const casoAntes = recibidas(RUTA_EXPEDIENTE);
+          const soltarSesion = api.demorar(RUTA_SESION, SESION);
+          const soltarCaso = api.demorar(RUTA_EXPEDIENTE, respuesta);
+
+          window.dispatchEvent(new Event('focus'));
+          await waitFor(() => expect(recibidas(RUTA_SESION)).toBe(sesionAntes + 1));
+          await waitFor(() => expect(recibidas(RUTA_EXPEDIENTE)).toBe(casoAntes + 1));
+          await waitFor(() => expect(autoraALaVista()).toBe(false));
+
+          (primero === 'la sesión' ? soltarSesion : soltarCaso)();
+          await expect(
+            waitFor(() => expect(autoraALaVista()).toBe(true), { timeout: 300 })
+          ).rejects.toThrow();
+
+          (primero === 'la sesión' ? soltarCaso : soltarSesion)();
+          expect(await screen.findByText(aviso)).toBeVisible();
+          expect(autoraALaVista()).toBe(false);
+          expect(screen.queryByRole('button', { name: 'Retirar el comentario' })).toBeNull();
+        });
+
+        it('al volver, quien sigue autorizada recupera el caso y lo que escribía', async () => {
+          const motivo = await abrirConBorrador();
+          const soltarSesion = api.demorar(RUTA_SESION, SESION);
+          const soltarCaso = api.demorar(RUTA_EXPEDIENTE, PERMITIDO());
+
+          window.dispatchEvent(new Event('focus'));
+          await waitFor(() => expect(autoraALaVista()).toBe(false));
+          (primero === 'la sesión' ? soltarSesion : soltarCaso)();
+          await expect(
+            waitFor(() => expect(autoraALaVista()).toBe(true), { timeout: 300 })
+          ).rejects.toThrow();
+          (primero === 'la sesión' ? soltarCaso : soltarSesion)();
+
+          await waitFor(() => expect(autoraALaVista()).toBe(true));
+          expect(motivo).toHaveValue('Contiene insultos.');
+          expect(motivo).toHaveFocus();
+        });
+      });
+
+      it('un fallo pasajero no pierde lo escrito, y una denegación lo retira del todo', async () => {
+        const persona = userEvent.setup();
+        const motivo = await abrirConBorrador();
+        api.responder(RUTA_EXPEDIENTE, SIN_SERVICIO);
+        window.dispatchEvent(new Event('focus'));
+        expect(await screen.findByText(/Moica no responde ahora/)).toBeVisible();
+
+        api.responder(RUTA_EXPEDIENTE, PERMITIDO());
+        await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
+        await waitFor(() => expect(autoraALaVista()).toBe(true));
+        expect(motivo).toHaveValue('Contiene insultos.');
+
+        api.responder(RUTA_EXPEDIENTE, IMPLICADA);
+        window.dispatchEvent(new Event('focus'));
+        expect(await screen.findByText(/Eres parte de este caso/)).toBeVisible();
+        expect(screen.queryByText(AUTORA)).not.toBeInTheDocument();
+      });
+
+      it('basta el aviso de la otra pestaña, también con la primera lectura en camino', async () => {
+        const otraPestania = new BroadcastChannel('moica-sesion');
+        try {
+          api.responder(RUTA_SESION, SESION);
+          // Esta respuesta salió cuando todavía podía verlo y llega después de reportar.
+          const soltarAnterior = api.demorar(RUTA_EXPEDIENTE, PERMITIDO());
+          renderizarConProveedores(<App />, '/admin/casos/5');
+          await waitFor(() => expect(recibidas(RUTA_EXPEDIENTE)).toBe(1));
+
+          api.responder(RUTA_EXPEDIENTE, IMPLICADA);
+          otraPestania.postMessage(null);
+          await waitFor(() => expect(recibidas(RUTA_EXPEDIENTE)).toBe(2));
+          soltarAnterior();
+
+          expect(await screen.findByText(/Eres parte de este caso/)).toBeVisible();
+          expect(screen.queryByText(AUTORA)).not.toBeInTheDocument();
+        } finally {
+          otraPestania.close();
+        }
+      });
     });
 
     it('un caso cerrado se traspasa solo si quien lo lleva ya no puede decidir', async () => {

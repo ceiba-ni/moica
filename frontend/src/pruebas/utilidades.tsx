@@ -33,3 +33,8 @@ export function renderizarConProveedores(ui: ReactElement, rutaInicial = '/') {
     cliente,
   };
 }
+
+/** Si alguien lo está viendo: existe y ningún contenedor lo oculta. */
+export function aLaVista(elemento: Element | null): boolean {
+  return elemento !== null && getComputedStyle(elemento).visibility !== 'hidden';
+}

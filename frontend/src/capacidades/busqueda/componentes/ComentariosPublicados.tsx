@@ -13,25 +13,26 @@ import propios from './comentarios.module.css';
 /**
  * Los comentarios que sus autores decidieron publicar sobre un prestador.
  *
- * Si la lista no se puede releer, deja de mostrarse: alguno pudo volverse privado y no hay forma de
- * saber cuál. Que falle solo la página siguiente no pone en duda las que ya se leyeron.
+ * Al abrirla no enseña la copia que haya quedado de una visita anterior, y si no se puede releer deja
+ * de mostrarse: alguno pudo volverse privado y no hay forma de saber cuál. Que falle solo la página
+ * siguiente no pone en duda las que ya se leyeron.
  */
 export default function ComentariosPublicados({ idPrestador }: { idPrestador: number }) {
   const { comentarios, verMas } = useComentarios(idPrestador);
   const marco = useRef<HTMLDivElement>(null);
   const falloLaLista = comentarios.isError && !comentarios.isFetchNextPageError;
 
-  // Una lista en duda no vuelve a verse mientras se reintenta, solo cuando se leyó de nuevo.
-  const [enDuda, setEnDuda] = useState(false);
+  // Una lista en duda no se ve mientras se lee, solo cuando se leyó. Toda visita empieza en duda.
+  const [enDuda, setEnDuda] = useState(true);
   if (falloLaLista && !comentarios.isFetching && !enDuda) {
     setEnDuda(true);
   }
-  if (comentarios.isSuccess && enDuda) {
+  if (comentarios.isSuccess && !comentarios.isFetching && enDuda) {
     setEnDuda(false);
   }
 
   const fallo = comentarios.isFetchNextPageError || (enDuda && !comentarios.isFetching);
-  const cargando = comentarios.isPending || (enDuda && comentarios.isFetching);
+  const cargando = enDuda && comentarios.isFetching;
   // Si se publica otro entre dos páginas, el último de una se repite en la siguiente.
   const publicados = enDuda
     ? []
@@ -78,7 +79,7 @@ export default function ComentariosPublicados({ idPrestador }: { idPrestador: nu
           </button>
         </p>
       ) : null}
-      {comentarios.hasNextPage && !comentarios.isError ? (
+      {comentarios.hasNextPage && !comentarios.isError && !enDuda ? (
         <button
           className={secciones.botonSecundario}
           type="button"

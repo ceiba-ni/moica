@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from '../../../App';
@@ -434,6 +435,94 @@ describe('Perfil público del prestador', () => {
       expect(screen.getByRole('group', { name: 'Comentarios publicados' })).toHaveFocus();
     });
 
+    describe('al salir a un servicio y volver con Atrás', () => {
+      const TEXTO = 'Puntual y ordenado.';
+      const VACIA = { estado: 200, cuerpo: { comentarios: [], hayMas: false } };
+
+      /** El botón Atrás del navegador, que el enrutador de pruebas no tiene. */
+      function Atras() {
+        const navegar = useNavigate();
+        return <button onClick={() => void navegar(-1)}>Atrás del navegador</button>;
+      }
+
+      async function salirAlServicio(conFallo: boolean) {
+        const persona = userEvent.setup();
+        api.responder(RUTA_PERFIL, { estado: 200, cuerpo: perfilPublicoDeEjemplo() });
+        api.responder('GET /api/servicios/10', {
+          estado: 200,
+          cuerpo: detallePublicoDeServicioDeEjemplo(),
+        });
+        api.responder(RUTA_COMENTARIOS, {
+          estado: 200,
+          cuerpo: { comentarios: [comentarioPublicoDeEjemplo()], hayMas: false },
+        });
+        renderizarConProveedores(
+          <>
+            <App />
+            <Atras />
+          </>,
+          '/explorar/prestadores/1'
+        );
+        expect(await screen.findByText(TEXTO)).toBeVisible();
+        if (conFallo) {
+          fallar(RUTA_COMENTARIOS);
+          window.dispatchEvent(new Event('focus'));
+          expect(await screen.findByText(/No pudimos cargar los comentarios/)).toBeVisible();
+        }
+        const servicios = screen.getByRole('region', { name: 'Servicios' });
+        await persona.click(within(servicios).getByRole('link'));
+        await waitFor(() =>
+          expect(screen.queryByRole('group', { name: 'Comentarios publicados' })).toBeNull()
+        );
+        return () => persona.click(screen.getByRole('button', { name: 'Atrás del navegador' }));
+      }
+
+      /** Anota si el texto llega a pintarse en algún momento, no solo al final. */
+      function vigilarElTexto() {
+        let visto = false;
+        const observador = new MutationObserver(() => {
+          visto ||= document.body.textContent.includes(TEXTO);
+        });
+        observador.observe(document.body, { childList: true, subtree: true, characterData: true });
+        return () => visto;
+      }
+
+      it.each([
+        ['tras un fallo', true],
+        ['sin fallo previo', false],
+      ])('no revive un comentario privatizado mientras se relee, %s', async (_, conFallo) => {
+        const volver = await salirAlServicio(conFallo);
+        const seVio = vigilarElTexto();
+        const soltar = api.demorar(RUTA_COMENTARIOS, VACIA);
+        await volver();
+
+        expect(await screen.findByText('Cargando los comentarios…')).toBeVisible();
+        // Recuperar el foco con la lectura en camino tampoco lo adelanta.
+        window.dispatchEvent(new Event('focus'));
+        await new Promise((seguir) => setTimeout(seguir, 100));
+        soltar();
+        expect(await screen.findByText(/Todavía no hay comentarios publicados/)).toBeVisible();
+        expect(seVio()).toBe(false);
+      });
+
+      it('si vuelve a fallar sigue sin mostrarse, y Reintentar recupera lo que siga publicado', async () => {
+        const persona = userEvent.setup();
+        const volver = await salirAlServicio(true);
+        const seVio = vigilarElTexto();
+        await volver();
+        expect(await screen.findByText(/No pudimos cargar los comentarios/)).toBeVisible();
+        expect(seVio()).toBe(false);
+
+        api.responder(RUTA_COMENTARIOS, {
+          estado: 200,
+          cuerpo: { comentarios: [comentarioPublicoDeEjemplo()], hayMas: false },
+        });
+        await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
+        expect(await screen.findByText(TEXTO)).toBeVisible();
+        expect(screen.getByRole('group', { name: 'Comentarios publicados' })).toHaveFocus();
+      });
+    });
+
     it('un comentario que ya es privado desaparece al volver a la pestaña', async () => {
       conComentarios();
       expect(await screen.findByText('Puntual y ordenado.')).toBeVisible();
@@ -560,6 +649,37 @@ describe('Perfil público del prestador', () => {
       await persona.click(await screen.findByRole('button', { name: REPORTAR }));
       expect(await screen.findByRole('textbox', { name: 'Motivo' })).toHaveValue('');
       expect(screen.queryByText(/Recibimos tu reporte/)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      [
+        'confirmado avisa a las demás pestañas sin decir nada más',
+        { estado: 201, cuerpo: {} },
+        [null],
+      ],
+      [
+        'rechazado no avisa',
+        { estado: 409, cuerpo: cuerpoDeError(409, 'REPORTE_DUPLICADO', 'Ya lo reportaste.') },
+        [],
+      ],
+    ])('un reporte %s', async (_, respuesta, esperados) => {
+      const persona = userEvent.setup();
+      const otraPestania = new BroadcastChannel('moica-sesion');
+      try {
+        api.responder('GET /api/auth/sesion', conSesionDe(1));
+        conComentarios();
+        await redactarUnReporte(persona);
+        const avisos: unknown[] = [];
+        otraPestania.onmessage = ({ data }) => avisos.push(data);
+        api.responder(RUTA_REPORTE, respuesta);
+        await persona.click(screen.getByRole('button', { name: 'Enviar reporte' }));
+
+        await screen.findByText(/Recibimos tu reporte|Ya lo reportaste/);
+        await new Promise((seguir) => setTimeout(seguir, 50));
+        expect(avisos).toEqual(esperados);
+      } finally {
+        otraPestania.close();
+      }
     });
 
     it('si el servidor avisa primero del cambio, vuelve a preguntar quién está', async () => {

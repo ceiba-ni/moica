@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useCallback } from 'react';
 
 import { useAlVolver } from '../../../comun/useAlVolver';
+import { avisarAOtrasPestanias } from '../../auth';
 import { useIdUsuario } from '../../auth/hooks/useSesionActual';
 import {
   buscarServiciosPublicos,
@@ -86,13 +87,19 @@ export function useComentarios(idPrestador: number) {
   return { comentarios, verMas };
 }
 
-/** Quien administra y reporta deja de poder ver los casos sobre ese comentario. */
+/**
+ * Quien administra y reporta deja de poder ver los casos sobre ese comentario, también en las demás
+ * pestañas: allí se vuelve a comprobar, sin decir qué se reportó ni quién.
+ */
 export function useReporteDeComentario(referencia: string) {
   const idUsuario = useIdUsuario();
   const cliente = useQueryClient();
   return useMutation({
     mutationFn: (reporte: ReporteAPresentar) => reportarComentario(idUsuario, referencia, reporte),
-    onSuccess: () => cliente.removeQueries({ queryKey: ['admin'] }),
+    onSuccess: () => {
+      cliente.removeQueries({ queryKey: ['admin'] });
+      avisarAOtrasPestanias();
+    },
   });
 }
 

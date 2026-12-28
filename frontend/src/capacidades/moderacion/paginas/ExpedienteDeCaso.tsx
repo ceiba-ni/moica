@@ -1,6 +1,5 @@
 import { Link, useParams } from 'react-router';
 
-import { ErrorDeApi } from '../../../comun/api';
 import { IconoChevronIzquierda } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
 import secciones from '../../../comun/estilos/secciones.module.css';
@@ -66,29 +65,8 @@ function Expediente({ idCaso }: { idCaso: number }) {
           </Link>
         </p>
 
-        <ConSesionConfirmada>
-          {expediente.isPending && (
-            <p className={secciones.estado} role="status">
-              Cargando el expediente…
-            </p>
-          )}
-
-          {expediente.isError && (
-            <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
-              {expediente.error instanceof ErrorDeApi
-                ? expediente.error.message
-                : 'No pudimos cargar el expediente.'}{' '}
-              <button
-                className={estilos.enlaceDeTexto}
-                type="button"
-                onClick={() => void expediente.refetch()}
-              >
-                Reintentar
-              </button>
-            </p>
-          )}
-
-          {expediente.data !== undefined && !expediente.isError && (
+        <ConSesionConfirmada lectura={expediente} cargando="Cargando el expediente…">
+          {expediente.data !== undefined && (
             <>
               <header className={propios.encabezado}>
                 <h1 className={propios.titulo}>{expediente.data.caso.motivo}</h1>

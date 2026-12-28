@@ -82,6 +82,11 @@ export function seguirLaSesion(cliente: QueryClient): () => boolean {
 export function fijarSesion(cliente: QueryClient, sesion: SesionActual | null): void {
   void cliente.cancelQueries({ queryKey: CLAVE_DE_SESION, exact: true });
   cliente.setQueryData(CLAVE_DE_SESION, sesion);
+  avisarAOtrasPestanias();
+}
+
+/** Pide a las demás pestañas que vuelvan a comprobar quién está y qué puede ver, sin decir por qué. */
+export function avisarAOtrasPestanias(): void {
   canalDeSesion()?.postMessage(null);
 }
 
@@ -102,7 +107,7 @@ function canalDeSesion(): BroadcastChannel | null {
 }
 
 /**
- * Avisa cuando la sesión cambia en otra pestaña; un canal no se oye a sí mismo.
+ * Avisa cuando otra pestaña cambió la sesión o lo que puede ver; un canal no se oye a sí mismo.
  *
  * Lo usa {@link ConSesionConfirmada}: con dos ventanas a la vista, en una puede salir una cuenta
  * mientras la otra sigue enseñando lo suyo sin recuperar nunca el foco. El resto de la aplicación

@@ -7,6 +7,7 @@
  * la toma de ahí. Lo que esta capacidad publica son sus propias piezas de acceso.
  */
 
+export { alCambiarEnOtraPestania, avisarAOtrasPestanias } from './cacheDeSesion';
 export { crearClienteDeConsultas } from './clienteDeConsultas';
 export { default as AvisoDeEstadoDeCuenta } from './componentes/AvisoDeEstadoDeCuenta';
 export { default as ConSesionConfirmada } from './componentes/ConSesionConfirmada';

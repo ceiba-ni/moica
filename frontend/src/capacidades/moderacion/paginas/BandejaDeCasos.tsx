@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 
-import { ErrorDeApi } from '../../../comun/api';
 import { IconoChevronIzquierda } from '../../../comun/componentes/ui';
-import estilos from '../../../comun/estilos/formulario.module.css';
 import secciones from '../../../comun/estilos/secciones.module.css';
+import { ConSesionConfirmada } from '../../auth';
 import { fechaLegible, nombreDelEstado, nombreDelResultado } from '../etiquetas';
 import { useBandejaDeCasos } from '../hooks/useRevisionDeCasos';
 import { RUTA_ADMIN_MEDIDAS, rutaDeExpediente } from '../rutas';
@@ -47,94 +46,76 @@ export default function BandejaDeCasos() {
 
         <Filtros filtro={filtro} alCambiar={setFiltro} />
 
-        {bandeja.isPending && (
-          <p className={secciones.estado} role="status">
-            Cargando la bandeja…
-          </p>
-        )}
-
-        {bandeja.isError && (
-          <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
-            {bandeja.error instanceof ErrorDeApi
-              ? bandeja.error.message
-              : 'No pudimos cargar la bandeja de casos.'}{' '}
-            <button
-              className={estilos.enlaceDeTexto}
-              type="button"
-              onClick={() => void bandeja.refetch()}
-            >
-              Reintentar
-            </button>
-          </p>
-        )}
-
-        {bandeja.data !== undefined &&
-          (bandeja.data.length === 0 ? (
-            <p className={secciones.vacio}>No hay casos con estos filtros.</p>
-          ) : (
-            <div className={propios.tablaDesplazable}>
-              <table className={propios.tabla}>
-                <caption className={secciones.explicacion}>
-                  Casos de moderación, del más antiguo al más reciente.
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Caso</th>
-                    <th scope="col">Estado</th>
-                    <th scope="col">Responsable</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {bandeja.data.map((caso) => (
-                    <tr key={caso.idCasoModeracion}>
-                      {/*
+        {/* Las filas nombran a quien reportó y a quien escribió: hay que saber quién mira. */}
+        <ConSesionConfirmada lectura={bandeja} cargando="Cargando la bandeja…">
+          {bandeja.data !== undefined &&
+            (bandeja.data.length === 0 ? (
+              <p className={secciones.vacio}>No hay casos con estos filtros.</p>
+            ) : (
+              <div className={propios.tablaDesplazable}>
+                <table className={propios.tabla}>
+                  <caption className={secciones.explicacion}>
+                    Casos de moderación, del más antiguo al más reciente.
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Caso</th>
+                      <th scope="col">Estado</th>
+                      <th scope="col">Responsable</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {bandeja.data.map((caso) => (
+                      <tr key={caso.idCasoModeracion}>
+                        {/*
                         El motivo, las personas y la fecha acompañan al enlace en
                         lugar de ocupar columnas propias: con seis columnas la
                         tabla no cabe en un teléfono y las palabras se parten a
                         la mitad. Con tres se lee entera en 375 px.
                       */}
-                      <th scope="row" className={propios.celdaDelCaso}>
-                        <Link
-                          className={propios.enlaceDelCaso}
-                          to={rutaDeExpediente(caso.idCasoModeracion)}
-                        >
-                          {caso.motivo}
-                        </Link>
-                        <span className={propios.detalleDeLaFila}>
-                          {caso.nombreReportante} reportó a {caso.nombreReportado}
-                          {caso.sobreComentario ? ' por un comentario publicado' : ''} · Abierto el{' '}
-                          {fechaLegible(caso.fechaApertura)}
-                        </span>
-                      </th>
-                      <td className={propios.celdaEstado}>
-                        <span
-                          className={`${propios.pildoraEstado} ${claseDeEstado(caso.estadoActual)}`}
-                        >
-                          {nombreDelEstado(caso.estadoActual)}
-                        </span>
-                        {caso.resultadoActual !== null && (
-                          <span
-                            className={`${propios.pildoraResultado} ${claseDeResultado(caso.resultadoActual)}`}
+                        <th scope="row" className={propios.celdaDelCaso}>
+                          <Link
+                            className={propios.enlaceDelCaso}
+                            to={rutaDeExpediente(caso.idCasoModeracion)}
                           >
-                            {nombreDelResultado(caso.resultadoActual)}
+                            {caso.motivo}
+                          </Link>
+                          <span className={propios.detalleDeLaFila}>
+                            {caso.nombreReportante} reportó a {caso.nombreReportado}
+                            {caso.sobreComentario ? ' por un comentario publicado' : ''} · Abierto
+                            el {fechaLegible(caso.fechaApertura)}
                           </span>
-                        )}
-                      </td>
-                      <td className={propios.celdaResponsable}>
-                        {caso.nombreAdministradorResponsable !== null ? (
-                          <span className={propios.nombreResponsable}>
-                            {caso.nombreAdministradorResponsable}
+                        </th>
+                        <td className={propios.celdaEstado}>
+                          <span
+                            className={`${propios.pildoraEstado} ${claseDeEstado(caso.estadoActual)}`}
+                          >
+                            {nombreDelEstado(caso.estadoActual)}
                           </span>
-                        ) : (
-                          <span className={propios.sinAsignar}>Sin asignar</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ))}
+                          {caso.resultadoActual !== null && (
+                            <span
+                              className={`${propios.pildoraResultado} ${claseDeResultado(caso.resultadoActual)}`}
+                            >
+                              {nombreDelResultado(caso.resultadoActual)}
+                            </span>
+                          )}
+                        </td>
+                        <td className={propios.celdaResponsable}>
+                          {caso.nombreAdministradorResponsable !== null ? (
+                            <span className={propios.nombreResponsable}>
+                              {caso.nombreAdministradorResponsable}
+                            </span>
+                          ) : (
+                            <span className={propios.sinAsignar}>Sin asignar</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+        </ConSesionConfirmada>
 
         <p className={propios.pie}>
           <Link className={propios.enlaceDePie} to="/admin">
