@@ -137,20 +137,22 @@ describe('cómo se lee un acuerdo', () => {
     expect(tieneCambioPorResponder(conAjuste({ estado: 'RETIRADO' }), 2)).toBe(false);
   });
 
-  it('nombra a cada parte como se llamaba al aceptar, y si no se guardó, como hoy', () => {
+  it('nombra a cada parte como se llamaba al aceptar, y si no se guardó lo dice', () => {
     const acuerdo = acuerdoDeEjemplo();
 
-    expect(firmasDe(acuerdo, 2, 'Nombre de hoy')).toMatch(
+    expect(firmasDe(acuerdo, 2)).toMatch(
       /^Lo propuso Taller La Esperanza y lo aceptaste vos el .*\.$/
     );
-    expect(firmasDe(acuerdo, 1, 'Nombre de hoy')).toMatch(
-      /^Lo propusiste vos y lo aceptó Ana Cliente el .*[^.]\.$/
+    expect(firmasDe(acuerdo, 1)).toMatch(/^Lo propusiste vos y lo aceptó Ana Cliente el .*[^.]\.$/);
+    const sinNombres = { ...acuerdo, nombreCliente: null, nombrePrestador: null };
+    expect(firmasDe(sinNombres, 1)).toMatch(
+      /^Lo propusiste vos y lo aceptó el cliente el .*[^.]\. No quedó registrado su nombre\.$/
     );
-    expect(firmasDe({ ...acuerdo, nombreCliente: null }, 1, 'Nombre de hoy')).toMatch(
-      /lo aceptó Nombre de hoy/
+    expect(firmasDe(sinNombres, 2)).toMatch(
+      /^Lo propuso el prestador y lo aceptaste vos el .*[^.]\. No quedó registrado su nombre\.$/
     );
     // En hora de Nicaragua, aunque el dispositivo esté en otra.
-    expect(firmasDe({ ...acuerdo, fechaAceptacion: '2027-01-16T03:30:00Z' }, 2, '')).toMatch(
+    expect(firmasDe({ ...acuerdo, fechaAceptacion: '2027-01-16T03:30:00Z' }, 2)).toMatch(
       /el 15 ene 2027, 9:30/
     );
   });

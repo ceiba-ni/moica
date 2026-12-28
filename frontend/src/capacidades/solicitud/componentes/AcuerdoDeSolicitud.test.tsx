@@ -95,6 +95,27 @@ describe('El acuerdo de una solicitud contratada', () => {
     expect(primero).toHaveTextContent('Horario:');
   });
 
+  it.each([
+    [ID_CLIENTE, 'Lo propuso el prestador y lo aceptaste vos', 'Taller Renombrado'],
+    [ID_PRESTADOR, 'Lo propusiste vos y lo aceptó el cliente', 'Ana Renombrada'],
+  ])(
+    'si el acuerdo no guardó los nombres, a la cuenta %i no le atribuye los de ahora',
+    async (idUsuario, firmas, nombreDeAhora) => {
+      const persona = userEvent.setup();
+      const sinNombres = { nombreCliente: null, nombrePrestador: null };
+      const acuerdo = await abrirComo(idUsuario, {
+        nombreCliente: 'Ana Renombrada',
+        nombrePublicoPrestador: 'Taller Renombrado',
+        acuerdo: acuerdoDeEjemplo(sinNombres),
+      });
+      await persona.click(within(acuerdo).getByText('Historial del acuerdo (1)'));
+
+      expect(within(acuerdo).getAllByText(new RegExp(firmas))).toHaveLength(2);
+      expect(within(acuerdo).getAllByText(/No quedó registrado su nombre\./)).toHaveLength(2);
+      expect(acuerdo).not.toHaveTextContent(nombreDeAhora);
+    }
+  );
+
   it('con el mismo total, el historial dice qué cambió en el precio', async () => {
     const persona = userEvent.setup();
     const porHoras = { unidadPrecio: 'HORA', total: '800.00' } as const;

@@ -4,7 +4,7 @@ import { DescargaDeConstancia } from '../../constancia';
 import { useIdUsuario } from '../../auth/hooks/useSesionActual';
 import { cambioPendiente, desgloseDe, firmasDe, montoDe, nombreDelMonto } from '../acuerdos';
 import propios from '../paginas/solicitudes.module.css';
-import { horarioVisible, nombreDeContraparte } from '../presentacion';
+import { horarioVisible } from '../presentacion';
 import type { Acuerdo, DatosDeSolicitudServicio } from '../tipos';
 import estilos from './acuerdo.module.css';
 import CambiosDelAcuerdo from './CambiosDelAcuerdo';
@@ -69,7 +69,6 @@ function Condiciones({
   abierta: boolean;
 }) {
   const idUsuario = useIdUsuario();
-  const contraparte = nombreDeContraparte(solicitud, idUsuario);
   const acuerdos = [...solicitud.acuerdosAnteriores, acuerdo];
 
   return (
@@ -83,7 +82,7 @@ function Condiciones({
       {cambioPendiente(solicitud) === null ? (
         <>
           <Detalle acuerdo={acuerdo} />
-          <p className={propios.explicacion}>{firmasDe(acuerdo, idUsuario, contraparte)}</p>
+          <p className={propios.explicacion}>{firmasDe(acuerdo, idUsuario)}</p>
         </>
       ) : (
         <Plegable titulo="Ver todo lo que está vigente">
@@ -109,7 +108,7 @@ function Condiciones({
       </CambiosDelAcuerdo>
 
       <Plegable titulo={`Historial del acuerdo (${acuerdos.length})`}>
-        <HistorialDeAcuerdos acuerdos={acuerdos} idUsuario={idUsuario} contraparte={contraparte} />
+        <HistorialDeAcuerdos acuerdos={acuerdos} idUsuario={idUsuario} />
         <div className={estilos.referencia}>
           <PreciosDelCaso solicitud={solicitud} />
           <p className={estilos.suave}>Es lo que decía el anuncio. Vale lo acordado.</p>

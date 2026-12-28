@@ -14,12 +14,10 @@ import type { Acuerdo } from '../tipos';
 export default function HistorialDeAcuerdos({
   acuerdos,
   idUsuario,
-  contraparte,
 }: {
   /** Del primero al último. */
   acuerdos: Acuerdo[];
   idUsuario: number | undefined;
-  contraparte: string;
 }) {
   return (
     <ol className={propios.historial} aria-label="Acuerdos, del más reciente al primero" reversed>
@@ -41,7 +39,7 @@ export default function HistorialDeAcuerdos({
             </p>
             <p className={propios.metaDeCambio}>
               {previo === undefined ? 'Con este se contrató. ' : ''}
-              {firmasDe(acuerdo, idUsuario, contraparte)}
+              {firmasDe(acuerdo, idUsuario)}
             </p>
             {acuerdo.motivo !== null ? (
               <p className={propios.motivoDeCambio}>
