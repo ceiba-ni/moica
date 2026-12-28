@@ -6,6 +6,7 @@ import com.moica.NavegadorDePrueba;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -112,6 +113,55 @@ class PrivacidadDeComentariosIT extends EscenarioDeComentarios {
                 "SELECT fecha_visibilidad IS NULL FROM calificacion_usuario", Boolean.class))
         .as("nadie eligió nada")
         .isTrue();
+  }
+
+  /** Sin saber para quién se escribió, publicar podría ponerlo a nombre de otra cuenta. */
+  @Test
+  void publicarAlCalificarExigeDecirParaQueCuentaSeEscribio() {
+    long idSolicitud = solicitudCompletadaPor(cliente);
+    cuentaAutenticada(CORREO_TERCERO);
+
+    for (String privacidad : List.of(CON_NOMBRE, ANONIMO)) {
+      Map<String, Object> cuerpo =
+          Map.of("puntuacion", 5, "comentario", TEXTO, "visibilidad", privacidad);
+      for (String cuenta : new String[] {null, "", "ana", "1.5"}) {
+        HttpResponse<String> rechazo =
+            cliente.declarandoCuenta(cuenta).post(rutaDeCalificacion(idSolicitud), cuerpo);
+        assertThat(rechazo.statusCode()).as("cuenta " + cuenta).isEqualTo(400);
+        assertThat(codigoDeError(rechazo)).isEqualTo("SOLICITUD_INVALIDA");
+      }
+      HttpResponse<String> ajena =
+          cliente
+              .declarandoCuenta(idDe(CORREO_TERCERO))
+              .post(rutaDeCalificacion(idSolicitud), cuerpo);
+      assertThat(ajena.statusCode()).isEqualTo(HttpStatus.CONFLICT.value());
+      assertThat(codigoDeError(ajena)).isEqualTo("CUENTA_CAMBIADA");
+      // La cabecera no identifica a nadie: quien no tiene sesión sigue sin tenerla.
+      assertThat(
+              abrirNavegador()
+                  .declarandoCuenta(idDe(CORREO_CLIENTE))
+                  .post(rutaDeCalificacion(idSolicitud), cuerpo)
+                  .statusCode())
+          .isIn(HttpStatus.UNAUTHORIZED.value(), HttpStatus.FORBIDDEN.value());
+    }
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM calificacion_usuario", Integer.class))
+        .isZero();
+
+    cliente.declarandoCuenta(idDe(CORREO_CLIENTE));
+    assertThat(calificar(cliente, idSolicitud, 5, TEXTO, ANONIMO).statusCode())
+        .isEqualTo(HttpStatus.CREATED.value());
+    assertThat(cuantosSePublican()).isEqualTo(1);
+
+    // Dejarlo privado no publica nada: ahí la cabecera sigue sin hacer falta.
+    long privada = solicitudCompletadaPor(cliente);
+    HttpResponse<String> sinDeclarar =
+        cliente
+            .declarandoCuenta((String) null)
+            .post(
+                rutaDeCalificacion(privada),
+                Map.of("puntuacion", 5, "comentario", TEXTO, "visibilidad", PRIVADO));
+    assertThat(sinDeclarar.statusCode()).isEqualTo(HttpStatus.CREATED.value());
+    assertThat(cuantosSePublican()).isEqualTo(1);
   }
 
   @Test

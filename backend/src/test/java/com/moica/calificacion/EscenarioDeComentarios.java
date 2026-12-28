@@ -44,6 +44,7 @@ public abstract class EscenarioDeComentarios extends EscenarioDeMedidas {
     return idSolicitud;
   }
 
+  /** Con {@code valor} nulo es la versión anterior de la aplicación: ni privacidad ni cuenta. */
   protected HttpResponse<String> calificar(
       NavegadorDePrueba desde, long idSolicitud, int puntuacion, String comentario, Object valor) {
     Map<String, Object> cuerpo = new HashMap<>();
@@ -51,6 +52,7 @@ public abstract class EscenarioDeComentarios extends EscenarioDeMedidas {
     cuerpo.put("comentario", comentario);
     if (valor != null) {
       cuerpo.put("visibilidad", valor);
+      declarando(desde);
     }
     return desde.post(rutaDeCalificacion(idSolicitud), cuerpo);
   }
