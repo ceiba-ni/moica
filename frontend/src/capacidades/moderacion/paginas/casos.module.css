@@ -261,7 +261,7 @@
 
 .pildoraAbierto {
   background-color: #fff8e1;
-  color: #b76e00;
+  color: var(--color-primary-700);
   border: var(--border-width-xs) solid #ffe082;
 }
 
@@ -279,7 +279,7 @@
 
 .pildoraCerrado {
   background-color: var(--color-neutral-100);
-  color: var(--color-neutral-700);
+  color: var(--color-neutral-800);
   border: var(--border-width-xs) solid var(--color-neutral-300);
 }
 
