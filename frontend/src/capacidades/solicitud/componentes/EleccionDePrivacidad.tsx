@@ -36,7 +36,7 @@ export default function EleccionDePrivacidad({
   const quienLoVe: Record<VisibilidadComentario, string> = {
     PUBLICO_CON_NOMBRE: `Cualquiera lo lee en el perfil de ${nombrePrestador}, junto a tu nombre: ${sesion.data?.usuario.nombreCompleto ?? ''}.`,
     PUBLICO_ANONIMO: `Cualquiera lo lee en el perfil de ${nombrePrestador}, sin tu nombre, tu foto ni enlaces a tu cuenta.`,
-    PRIVADO: `Solo lo lees tú. ${nombrePrestador} no lo ve.`,
+    PRIVADO: `No se publica y ${nombrePrestador} no lo ve. Si alguien lo reportó cuando era público, el equipo de Moica que revisa ese reporte lo sigue leyendo.`,
   };
 
   return (

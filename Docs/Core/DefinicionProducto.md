@@ -505,13 +505,14 @@ Quien escribe un comentario sobre un prestador elegirá de forma expresa quién 
 |---|---|---|
 | Público con mi nombre | Cualquiera, en el perfil del prestador | El nombre completo de su cuenta |
 | Público y anónimo | Cualquiera, en el perfil del prestador | Nada: «Cliente anónimo», sin nombre, foto, enlaces ni identificadores |
-| Privado | Solo su autor | No se publica |
+| Privado | Su autor. Si lo reportaron cuando era público, también quien revisa ese caso | No se publica |
 
 - **Las estrellas cuentan igual con las tres opciones.** La privacidad decide quién lee el texto, no el aporte al promedio.
 - Junto a un comentario publicado se verán sus estrellas y el mes en que se calificó, sin el día ni la solicitud.
 - Al elegir la opción anónima, Moica advertirá que lo escrito puede revelar quién es su autor: el prestador sabe a quién atendió.
 - Los comentarios anteriores a esta regla son privados. Solo su autor podrá publicarlos; Moica no los publicará ni pedirá al prestador que lo autorice.
 - El autor podrá cambiar su elección después. Volver a privado será siempre posible, también con la cuenta restringida; publicar exigirá una cuenta `ACTIVA`. El texto y las estrellas seguirán sin poder editarse.
+- Volverlo privado no lo saca de un caso ya abierto: moderación conserva lo que se reportó para poder resolverlo. Un comentario que nadie reportó mientras era público no llega a moderación.
 - El cambio vale desde ese momento. Moica dejará de mostrar la versión anterior y no la enlazará con la nueva, pero no puede borrar lo que alguien ya leyó o copió: el texto, las estrellas y el mes pueden permitir reconocerlo. Se advertirá antes de cambiarla.
 - Una calificación sin comentario no tiene nada que publicar. Lo que un prestador escribe sobre un cliente siempre es privado, porque la reputación como cliente no es pública.
 - Moica conservará siempre la autoría. De un comentario anónimo solo la verá la persona administradora que revise un reporte sobre él, y no podrá comunicarla a nadie.

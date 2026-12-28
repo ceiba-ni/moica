@@ -63,7 +63,7 @@ export default function ComentarioDelCaso({
       <p className={secciones.explicacion} role="status">
         {comentario.idCasoRetiro === null
           ? comentario.visibilidad === 'PRIVADO'
-            ? 'Su autor ya lo hizo privado: nadie más lo lee.'
+            ? 'Su autor ya lo hizo privado: fuera de los casos que lo revisan, nadie más lo lee.'
             : 'Está publicado en el perfil del prestador.'
           : loRetiroEsteCaso
             ? 'Este caso lo retiró del perfil público.'

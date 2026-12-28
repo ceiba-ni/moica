@@ -220,7 +220,9 @@ describe('Calificación de una solicitud', () => {
     const anonimo = screen.getByRole('radio', { name: 'Público y anónimo' });
     expect(anonimo).toHaveAccessibleDescription(/sin tu nombre, tu foto ni enlaces/);
     const privado = screen.getByRole('radio', { name: 'Privado' });
-    expect(privado).toHaveAccessibleDescription('Solo lo lees tú. Taller La Esperanza no lo ve.');
+    expect(privado).toHaveAccessibleDescription(
+      'No se publica y Taller La Esperanza no lo ve. Si alguien lo reportó cuando era público, el equipo de Moica que revisa ese reporte lo sigue leyendo.'
+    );
     expect(screen.queryByText(/puede revelar quién eres/)).not.toBeInTheDocument();
 
     // Con el teclado: la flecha recorre las tres.

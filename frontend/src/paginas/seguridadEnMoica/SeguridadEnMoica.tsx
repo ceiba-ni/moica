@@ -124,8 +124,10 @@ export default function SeguridadEnMoica() {
               escribió.
             </Regla>
             <Regla titulo="Privado">
-              Solo lo leés vos. Así quedan también los comentarios que escribiste antes de que
-              existiera esta opción, hasta que vos decidas otra cosa.
+              No se publica y el prestador no lo ve. Si alguien lo reportó cuando era público, el
+              equipo que revisa ese reporte lo sigue leyendo; el resto de tus comentarios privados
+              no llega a moderación. Así quedan también los que escribiste antes de que existiera
+              esta opción, hasta que vos decidas otra cosa.
             </Regla>
           </div>
           <p className={estilos.aviso}>
