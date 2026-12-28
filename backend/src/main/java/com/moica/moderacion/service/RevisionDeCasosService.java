@@ -384,7 +384,7 @@ public class RevisionDeCasosService {
         esResponsable(caso, sujeto),
         imparcialidad.necesitaOtroResponsable(caso),
         usuarios.obtener(caso.getIdReportado()).estadoCuenta(),
-        medidaVigenteDe(caso, sujeto),
+        medidaVigenteDe(caso),
         EstadoDeApelacion.deLasVersiones(historia));
   }
 
@@ -395,13 +395,13 @@ public class RevisionDeCasosService {
    * persona, y quien mira un expediente necesita saber que sancionarla aquí sustituiría algo
    * impuesto en otro. Es lo que permite a la interfaz advertirlo antes de recibir el 409.
    *
-   * <p>El número de ese otro caso se calla si quien mira reportó el comentario del que nació: lo
-   * reconocería de su propio acuse y aquí vería a quién se sancionó, o sea, quién lo escribió.
+   * <p>La respuesta es la misma para cualquier administradora: ver {@link
+   * CasoModeracion#seCitaDesde}.
    *
    * <p>Describir la medida no es aplicarla: P10A sigue sin sancionar a nadie. Aplicar, revocar y
    * sustituir viven en {@code MedidasDeCasoService}.
    */
-  private MedidaVigenteDeCuenta medidaVigenteDe(CasoModeracion caso, UsuarioAutenticado sujeto) {
+  private MedidaVigenteDeCuenta medidaVigenteDe(CasoModeracion caso) {
     return casos
         .findByIdReportadoAndIdMedidaAdministrativaActualNotNull(caso.getIdReportado())
         .map(
@@ -410,7 +410,7 @@ public class RevisionDeCasosService {
                     conMedida,
                     catalogo.obtener(conMedida.getIdMedidaAdministrativaActual()),
                     conMedida.getIdCasoModeracion().equals(caso.getIdCasoModeracion()),
-                    !imparcialidad.involucraA(conMedida, sujeto.idUsuario())))
+                    conMedida.seCitaDesde(caso.getIdCasoModeracion())))
         .orElse(null);
   }
 

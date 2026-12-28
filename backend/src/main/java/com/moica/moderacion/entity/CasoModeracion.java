@@ -134,6 +134,17 @@ public class CasoModeracion {
     return idCalificacionUsuario;
   }
 
+  /**
+   * Si este caso se puede citar por su número en el expediente de ese otro.
+   *
+   * <p>El nacido de un comentario, no. Quien lo reportó o lo recibió podría conocer el número, y
+   * verlo en un expediente que nombra a la persona sancionada le diría quién escribió el
+   * comentario. Se calla para cualquiera que mire: callarlo solo a esa persona diría lo mismo.
+   */
+  public boolean seCitaDesde(Long idCaso) {
+    return idCalificacionUsuario == null || idCaso.equals(idCasoModeracion);
+  }
+
   public Long getIdReportante() {
     return idReportante;
   }

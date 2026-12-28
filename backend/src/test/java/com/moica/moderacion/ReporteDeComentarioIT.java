@@ -297,9 +297,12 @@ class ReporteDeComentarioIT extends EscenarioDeComentarios {
     assertThat(vigenciasSuperpuestas(idCaso)).isZero();
   }
 
-  /** Quien reportó sabe el número de su caso: verlo en otro expediente nombraría a la autora. */
+  /**
+   * Quien reportó el comentario sabe el número de su caso: verlo en otro expediente nombraría a la
+   * autora. Y si solo a esa persona se le callara, el hueco se lo diría igual.
+   */
   @Test
-  void laMedidaVigenteNoNombraElCasoDelComentarioAQuienLoReporto() {
+  void otroExpedienteNoDelataElCasoDelComentarioNiPorElNumeroNiPorSuAusencia() {
     long idSolicitud = solicitudComentada(cliente, TEXTO, ANONIMO);
     long delComentario = casoCerrado(admin, tercero, idSolicitud, "PROCEDENTE");
     short medida = medidaDeAdvertencia();
@@ -311,26 +314,72 @@ class ReporteDeComentarioIT extends EscenarioDeComentarios {
     iniciarSesion(parte, CORREO_TERCERO, CLAVE);
     activarSegundoFactor(parte);
 
-    JsonNode vista = json(consultarExpediente(parte, delTrato)).get("medidaVigente");
-    assertThat(vista.get("esDeEsteCaso").asBoolean()).isFalse();
-    assertThat(vista.get("idCasoModeracion").isNull()).isTrue();
-    assertThat(
-            json(consultarExpediente(admin, delTrato))
-                .get("medidaVigente")
-                .get("idCasoModeracion")
-                .asLong())
-        .isEqualTo(delComentario);
+    JsonNode expediente = json(consultarExpediente(parte, delTrato));
+    assertThat(expediente).isEqualTo(json(consultarExpediente(admin, delTrato)));
+    JsonNode vigente = expediente.get("medidaVigente");
+    assertThat(vigente.get("esDeEsteCaso").asBoolean()).isFalse();
+    assertThat(vigente.get("idCasoModeracion").isNull()).isTrue();
 
-    asignar(parte, delTrato, idDe(CORREO_TERCERO));
-    iniciarRevision(parte, delTrato);
-    cerrar(parte, delTrato, "PROCEDENTE");
-    HttpResponse<String> sinConfirmar = aplicarMedida(parte, delTrato, medida, null);
-    assertThat(codigoDeError(sinConfirmar)).isEqualTo("MEDIDA_VIGENTE_EXISTENTE");
-    assertThat(sinConfirmar.body()).doesNotContain("caso " + delComentario);
-    HttpResponse<String> sustitucion = aplicarMedida(parte, delTrato, medida, null, true);
+    cerrarComoProcedente(admin, CORREO_ADMIN, delTrato);
+    HttpResponse<String> paraLaAjena = aplicarMedida(admin, delTrato, medida, null);
+    long otroTrato = idDeCaso(reportar(navegador, solicitudCompletadaPor(cliente)));
+    cerrarComoProcedente(parte, CORREO_TERCERO, otroTrato);
+    HttpResponse<String> paraLaParte = aplicarMedida(parte, otroTrato, medida, null);
+    for (HttpResponse<String> conflicto : List.of(paraLaAjena, paraLaParte)) {
+      assertThat(codigoDeError(conflicto)).isEqualTo("MEDIDA_VIGENTE_EXISTENTE");
+      assertThat(json(conflicto).get("mensaje")).isEqualTo(json(paraLaAjena).get("mensaje"));
+      assertThat(json(conflicto).get("mensaje").asString()).contains("impuesta por otro caso.");
+    }
+
+    // Dentro del propio caso del comentario no hay nada que callar: solo lo abre quien es ajena.
+    JsonNode propia = json(consultarExpediente(admin, delComentario)).get("medidaVigente");
+    assertThat(propia.get("esDeEsteCaso").asBoolean()).isTrue();
+    assertThat(propia.get("idCasoModeracion").asLong()).isEqualTo(delComentario);
+    assertThat(json(aplicarMedida(admin, delComentario, medida, null)).get("mensaje").asString())
+        .contains("impuesta por este mismo caso.");
+    assertThat(codigoDeError(consultarExpediente(parte, delComentario))).isEqualTo("CASO_PROPIO");
+
+    HttpResponse<String> sustitucion = aplicarMedida(parte, otroTrato, medida, null, true);
     assertThat(sustitucion.statusCode()).as(sustitucion.body()).isEqualTo(HttpStatus.OK.value());
-    assertThat(json(sustitucion).get("historial").toString())
+    JsonNode historial = json(sustitucion).get("historial");
+    assertThat(historial.toString())
+        .contains("la que sostenía otro caso.")
         .doesNotContain("caso " + delComentario);
+    assertThat(json(consultarExpediente(admin, otroTrato)).get("historial")).isEqualTo(historial);
+  }
+
+  /** El control: una medida nacida de un trato se cita con su número, también a esa persona. */
+  @Test
+  void laMedidaNacidaDeUnTratoSeCitaPorSuNumero() {
+    long comentada = solicitudComentada(cliente, TEXTO, ANONIMO);
+    casoCerrado(admin, tercero, comentada, "PROCEDENTE");
+    long primero = idDeCaso(reportar(navegador, comentada));
+    long segundo = idDeCaso(reportar(navegador, solicitudCompletadaPor(cliente)));
+    short medida = medidaDeAdvertencia();
+    cerrarComoProcedente(admin, CORREO_ADMIN, primero);
+    assertThat(aplicarMedida(admin, primero, medida, null).statusCode())
+        .isEqualTo(HttpStatus.OK.value());
+    darRolAdministrativo(CORREO_TERCERO);
+    NavegadorDePrueba parte = abrirNavegador();
+    iniciarSesion(parte, CORREO_TERCERO, CLAVE);
+    activarSegundoFactor(parte);
+
+    for (NavegadorDePrueba quien : List.of(admin, parte)) {
+      JsonNode vigente = json(consultarExpediente(quien, segundo)).get("medidaVigente");
+      assertThat(vigente.get("idCasoModeracion").asLong()).isEqualTo(primero);
+      assertThat(vigente.get("esDeEsteCaso").asBoolean()).isFalse();
+    }
+    cerrarComoProcedente(parte, CORREO_TERCERO, segundo);
+    assertThat(json(aplicarMedida(parte, segundo, medida, null)).get("mensaje").asString())
+        .contains("impuesta por el caso " + primero + ".");
+    assertThat(json(aplicarMedida(parte, segundo, medida, null, true)).get("historial").toString())
+        .contains("la que sostenía el caso " + primero + ".");
+  }
+
+  private void cerrarComoProcedente(NavegadorDePrueba quien, String correo, long idCaso) {
+    assertThat(asignar(quien, idCaso, idDe(correo)).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(iniciarRevision(quien, idCaso).statusCode()).isEqualTo(HttpStatus.OK.value());
+    assertThat(cerrar(quien, idCaso, "PROCEDENTE").statusCode()).isEqualTo(HttpStatus.OK.value());
   }
 
   /**

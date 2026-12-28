@@ -130,7 +130,7 @@ export interface MedidaAdministrativa {
  * otro caso. Es lo que permite advertir del reemplazo antes de que el backend responda 409.
  */
 export interface MedidaVigenteDeCuenta {
-  /** `null` si nació de un comentario que quien consulta reportó o recibió. */
+  /** `null` si nació del reporte de un comentario en otro caso, consulte quien consulte. */
   idCasoModeracion: number | null;
   esDeEsteCaso: boolean;
   idMedidaAdministrativa: number;

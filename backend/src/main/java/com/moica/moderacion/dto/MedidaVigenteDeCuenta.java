@@ -13,7 +13,7 @@ import java.time.OffsetDateTime;
  * necesita saberlo antes de aplicar otra, y por eso la respuesta del expediente la incluye aunque
  * la medida venga de otro caso.
  *
- * @param idCasoModeracion nulo si nació de un comentario que quien consulta reportó o recibió
+ * @param idCasoModeracion nulo, para cualquiera que consulte, si no se puede citar desde aquí
  * @param esDeEsteCaso si la sostiene el expediente que se está mirando. Cuando es {@code false}, la
  *     interfaz debe advertir que aplicar aquí sustituirá una sanción impuesta en otro expediente
  * @param fechaFinMedida cuándo termina; nulo cuando la medida solo se levanta revocándola
@@ -32,10 +32,10 @@ public record MedidaVigenteDeCuenta(
       CasoModeracion caso,
       MedidaAdministrativa medida,
       boolean esDeEsteCaso,
-      boolean seNombraElCaso) {
+      boolean seCitaElCaso) {
 
     return new MedidaVigenteDeCuenta(
-        seNombraElCaso ? caso.getIdCasoModeracion() : null,
+        seCitaElCaso ? caso.getIdCasoModeracion() : null,
         esDeEsteCaso,
         medida.getIdMedidaAdministrativa(),
         medida.getCodigo(),

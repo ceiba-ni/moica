@@ -144,7 +144,7 @@ public class MedidasDeCasoService {
     Optional<Long> idAnterior = casos.idDelCasoConMedidaVigenteDe(caso.getIdReportado());
 
     if (idAnterior.isPresent() && !pedido.confirmaReemplazo()) {
-      throw medidaVigenteExistente(idAnterior.get(), idCaso, sujeto);
+      throw medidaVigenteExistente(idAnterior.get(), idCaso);
     }
 
     // El expediente anterior se lee por primera vez ya bloqueado. Los demás
@@ -194,7 +194,8 @@ public class MedidasDeCasoService {
         sujeto.idUsuario(),
         TipoEventoHistorial.MEDIDA_APLICADA,
         estadoResultante,
-        detalleDeAplicacion(medida, idAnterior.orElse(null), anterior, pedido.justificacion()),
+        detalleDeAplicacion(
+            caso, medida, idAnterior.orElse(null), anterior, pedido.justificacion()),
         instante);
 
     revocarSesionesSiElAccesoSeCierra(caso.getIdReportado(), estadoResultante);
@@ -377,13 +378,15 @@ public class MedidasDeCasoService {
   /**
    * Lo que queda escrito en el historial.
    *
-   * <p>Si la medida anterior nació del reporte de un comentario, no se escribe su número: este
-   * expediente lo pueden abrir quienes lo reportaron, que sabrían así quién era su autor.
-   *
+   * @param caso el expediente que aplica la medida, donde queda escrito
    * @param anterior el otro expediente que pierde la medida; nulo si la sostenía este mismo
    */
   private static String detalleDeAplicacion(
-      MedidaAdministrativa medida, Long idAnterior, CasoModeracion anterior, String justificacion) {
+      CasoModeracion caso,
+      MedidaAdministrativa medida,
+      Long idAnterior,
+      CasoModeracion anterior,
+      String justificacion) {
 
     if (idAnterior == null) {
       return "Se aplicó la medida «" + medida.getNombre() + "». " + justificacion;
@@ -397,7 +400,7 @@ public class MedidasDeCasoService {
     return "Se aplicó la medida «"
         + medida.getNombre()
         + "» en sustitución de la que sostenía "
-        + (anterior.getIdCalificacionUsuario() == null ? "el caso " + idAnterior : "otro caso")
+        + citar(anterior, caso.getIdCasoModeracion())
         + ". "
         + justificacion;
   }
@@ -406,26 +409,24 @@ public class MedidasDeCasoService {
    * El conflicto que obliga a confirmar la sustitución.
    *
    * <p>Nombra el expediente y la situación vigentes porque quien decide necesita saber qué va a
-   * sustituir antes de confirmarlo. Se calla el número por lo mismo que en el expediente.
+   * sustituir antes de confirmarlo.
    */
-  private ErrorDeAplicacion medidaVigenteExistente(
-      Long idAnterior, Long idCaso, UsuarioAutenticado sujeto) {
-
-    String donde = "por este mismo caso";
-    if (!idAnterior.equals(idCaso)) {
-      boolean leInvolucra =
-          casos
-              .findById(idAnterior)
-              .filter(anterior -> imparcialidad.involucraA(anterior, sujeto.idUsuario()))
-              .isPresent();
-      donde = leInvolucra ? "por otro caso" : "por el caso " + idAnterior;
-    }
+  private ErrorDeAplicacion medidaVigenteExistente(Long idAnterior, Long idCaso) {
+    String donde =
+        idAnterior.equals(idCaso)
+            ? "este mismo caso"
+            : citar(casos.findById(idAnterior).orElseThrow(), idCaso);
 
     return new ErrorDeAplicacion(
         HttpStatus.CONFLICT,
         "MEDIDA_VIGENTE_EXISTENTE",
-        "Esta cuenta ya tiene una medida vigente impuesta "
+        "Esta cuenta ya tiene una medida vigente impuesta por "
             + donde
             + ". Confirma la sustitución para revocarla y aplicar la nueva.");
+  }
+
+  /** Cómo se nombra otro expediente en el que se está decidiendo. */
+  private static String citar(CasoModeracion otro, Long desde) {
+    return otro.seCitaDesde(desde) ? "el caso " + otro.getIdCasoModeracion() : "otro caso";
   }
 }
