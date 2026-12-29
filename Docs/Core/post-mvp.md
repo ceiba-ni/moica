@@ -12,7 +12,7 @@ descartada por ahora (sección 5).
 Cuando el plan cambie, este documento se actualiza en el mismo PR que la
 decisión. Si una fecha compromete la calidad, gana la calidad.
 
-Última revisión: 19 de diciembre de 2026.
+Última revisión: 26 de diciembre de 2026.
 
 ## 1. Plan hasta febrero de 2027
 
@@ -96,6 +96,26 @@ aparezca después pasa a la versión siguiente.
   ramas al mergear.
 - **Pruebas y publicación** del 25 al 31 de enero
   ([#87](https://github.com/ceiba-ni/moica/issues/87)).
+
+### Si queda margen antes de enero
+
+Tres mejoras continúan la búsqueda de [#118](https://github.com/ceiba-ni/moica/issues/118).
+Tienen la misma prioridad entre sí y están **en espera**: solo se toman si el
+alcance comprometido de la v1.0 termina con margen antes de enero, y entonces van
+antes de adelantar el mapa o los pagos. Si no hay margen quedan pendientes, sin
+bloquear la v1.0 ni mover sus fechas. La semana de
+[#87](https://github.com/ceiba-ni/moica/issues/87) sigue reservada para pruebas,
+correcciones y publicación, sin funciones nuevas.
+
+- Relacionar etiquetas según su uso conjunto
+  ([#169](https://github.com/ceiba-ni/moica/issues/169)), como complemento de las
+  relaciones elegidas a mano.
+- Rotar los servicios al explorar sin consulta ni orden elegido, para dar
+  oportunidades a prestadores nuevos
+  ([#133](https://github.com/ceiba-ni/moica/issues/133)). La prioridad es solo de
+  esa rotación: el resto de #133 conserva su planificación.
+- Estimar el costo de un trabajo según cantidades y tarifas comparables
+  ([#170](https://github.com/ceiba-ni/moica/issues/170)).
 
 ## 3. v1.1 — Mapa de cobertura
 

@@ -299,7 +299,7 @@ La modalidad y la unidad son independientes. Fijo y Desde exigen un importe y un
 
 Un importe publicado antes de que existieran las modalidades se muestra como «C$500 de referencia» hasta que el prestador diga qué significa. Moica no lo deduce. Ningún precio es una cotización final ni un pago dentro de Moica.
 
-En la búsqueda, el tope de precio compara solo totales: precios fijos por trabajo. Los mínimos, las tarifas por otra unidad, las referencias y los servicios a convenir quedan fuera de esa comparación, y la página lo avisa.
+En la búsqueda, el tope de precio compara solo totales: precios fijos por trabajo. Los mínimos, las tarifas por otra unidad, las referencias y los servicios a convenir quedan fuera de esa comparación, y la página lo avisa. Al ordenar por precio tampoco se mezclan: primero los totales fijos por trabajo, después los mínimos por trabajo, luego las demás unidades —cada una aparte— y las referencias, y al final los servicios a convenir.
 
 La clasificación utiliza categorías generales y subcategorías (#114). Cada servicio tiene una categoría principal con una subcategoría obligatoria de esa categoría, y puede sumar una categoría secundaria, distinta de la principal y sin subcategoría: como máximo dos categorías por publicación. No hay límite de servicios ni de categorías por prestador para trabajos distintos. El servicio aparece al explorar cualquiera de sus dos categorías, una sola vez por resultado; al filtrar por subcategoría solo cuenta la principal.
 
@@ -324,7 +324,8 @@ Se admiten trabajos personalizados, incluidas artesanías por encargo según el 
 Cada servicio admite hasta cinco **etiquetas** opcionales de hasta 40 caracteres (#115): una marca, herramienta, ocasión o especialidad, como «Lenovo» o «Bodas». Precisan la oferta y no sustituyen la clasificación ni certifican nada. El prestador las escribe libremente, las cambia o las retira cuando quiera, y ningún servicio las recibe de forma automática.
 
 - Se muestran con la escritura del prestador. Mayúsculas, tildes y espacios no crean etiquetas distintas, y una lista de equivalencias aprobada une términos intercambiables. La ñ y los signos sí distinguen: «C++» no es «C#».
-- Toda etiqueta válida se puede buscar desde su primer uso, al pulsarla en el detalle —sin perder los filtros con que se llegó— o al escribirla completa en el buscador general. No cambia el orden de los resultados.
+- Toda etiqueta válida se puede buscar desde su primer uso, al pulsarla en el detalle —sin perder los filtros con que se llegó— o al escribirla en el buscador general, sola o junto a otras palabras. Pulsarla filtra por esa etiqueta exacta; tener más etiquetas no mejora la posición de un servicio.
+- Al explorar una etiqueta, Moica puede ofrecer hasta cinco **relacionadas**, como «Maquillaje social» después de «Bodas» (#118). Son pocas y elegidas a mano entre las conocidas, en un solo sentido; no son equivalencias ni salen de estadísticas. Solo aparecen las que hoy darían algún resultado con los demás filtros, y pulsar una reemplaza la etiqueta sin quitarlos.
 - Al escribir se sugieren 72 términos iniciales, repartidos entre las once categorías, y los que usen al menos cinco prestadores distintos en servicios visibles. Un término que baja de cinco deja de sugerirse, salvo que sea inicial. No aparecer en las sugerencias no impide usarlo.
 - No admiten enlaces, correos ni teléfonos, ni letras decorativas que los disimulen; los nombres de tecnologías como «ASP.NET» o «Node.js» sí. No hay una lista de palabras prohibidas: las exclusiones de actividades de esta sección se revisan según el contexto, con los reportes y las medidas existentes.
 - Las corrige y las retira su propietario. La administración ve las vigentes en el expediente de un caso y no las edita. Un caso nace de una solicitud: por ahora no se puede reportar una publicación sin haberla solicitado (#163) ni desactivar solo ese servicio (#162). Volver a agregar una etiqueta retirada no tiene bloqueo ni aviso especial.
@@ -341,7 +342,17 @@ Todo servicio nacerá `INACTIVO`, aunque el perfil ya esté verificado: activarl
 | `ACTIVO` | Desactivar publicación | `INACTIVO` | Deja de aparecer como opción habilitada y no admite nuevas solicitudes. Desactivar no exige verificación ni disponibilidad. |
 | `INACTIVO` | Activar publicación | `ACTIVO` | Solo se permite con cuenta activa, prestador disponible y verificación básica vigente; en otro caso, la activación se rechaza. Una vez activo, puede mostrarse y recibir solicitudes. |
 
-La exploración se hará por servicios y podrá combinar texto, categoría o subcategoría y municipio. El texto se buscará en el nombre y la descripción del servicio y, si completo equivale a una etiqueta, también en los servicios que la llevan; también se puede filtrar por una etiqueta. El municipio se comparará con el municipio principal del prestador. El perfil público de un prestador se abrirá desde cada servicio; un prestador sin servicios visibles no aparecerá en los resultados de búsqueda. El texto libre de cobertura se mostrará junto al perfil para complementar el filtro territorial cuando un prestador no atienda todo el municipio, pero no interviene en la búsqueda. El descubrimiento público solo incluirá perfiles con verificación básica vigente y cuenta activa, y cada resultado mostrará la insignia correspondiente al nivel del prestador. El perfil de un prestador verificado que esté no disponible seguirá visible con su portafolio, pero sin servicios listados ni opción de contratación. El perfil público muestra además cuántos trabajos completó esa persona como prestador, tengan o no calificación; es una cifra aparte de las calificaciones y del portafolio, y no incluye lo que contrató como cliente.
+La exploración se hará por servicios y podrá combinar texto, categoría o subcategoría y municipio. El texto se separa en conceptos —«mecánico Toyota a domicilio» son tres— que se buscan en el nombre, la subcategoría, las categorías, las etiquetas y la descripción; también se puede filtrar por una etiqueta. El municipio se comparará con el municipio principal del prestador. El perfil público de un prestador se abrirá desde cada servicio; un prestador sin servicios visibles no aparecerá en los resultados de búsqueda. El texto libre de cobertura se mostrará junto al perfil para complementar el filtro territorial cuando un prestador no atienda todo el municipio, pero no interviene en la búsqueda. El descubrimiento público solo incluirá perfiles con verificación básica vigente y cuenta activa, y cada resultado mostrará la insignia correspondiente al nivel del prestador. El perfil de un prestador verificado que esté no disponible seguirá visible con su portafolio, pero sin servicios listados ni opción de contratación. El perfil público muestra además cuántos trabajos completó esa persona como prestador, tengan o no calificación; es una cifra aparte de las calificaciones y del portafolio, y no incluye lo que contrató como cliente.
+
+Los resultados se ordenan sobre todo el catálogo visible que cumple los filtros, y después se muestran por páginas (#118):
+
+- Primero van los servicios que cumplen **todo** lo escrito. Los que cumplen solo una parte quedan aparte, en «Otros resultados relacionados»; si nadie cumple todo, la página lo dice.
+- Con texto, el orden inicial es **Relevancia**: antes quien lleva lo escrito tal cual en el nombre, después quien lo cumple con su nombre, clasificación o etiquetas, y al final quien necesita la descripción. No cuentan la antigüedad, los trabajos completados, las calificaciones, repetir palabras ni tener más etiquetas.
+- Sin texto, el orden inicial es **Más recientes**, por la fecha en que el servicio se publicó por primera vez. Editarlo, desactivarlo o reactivarlo no lo hace pasar por nuevo.
+- **Mejor calificación** tiene en cuenta cuántas calificaciones respaldan el promedio: con pocas, la posición se acerca a la media general de Moica, y con muchas, a la nota propia. La tarjeta muestra siempre el promedio y la cantidad reales, y quien no tiene calificaciones va al final solo en este orden.
+- **Menor precio** y **Mayor precio** respetan los grupos descritos arriba.
+
+Elegir otro orden no mezcla los completos con los parciales. La dirección conserva la búsqueda, los filtros, el orden y la página.
 
 Una persona con sesión podrá guardar servicios y prestadores, en dos listas independientes y privadas que se consultan en «Guardados». Guardar un servicio no guarda a quien lo ofrece, ni al revés; no implica seguir, recibir avisos ni crear colecciones. Lo guardado que deje de ser visible se indica como no disponible, sin mostrar sus datos, y se puede quitar.
 
@@ -640,7 +651,7 @@ El siguiente inventario resume, por área funcional, las entidades del modelo l�
 | Perfil | `MedioContactoPrestador`, `TrabajoPortafolio`, `ImagenTrabajoPortafolio` | Contactos libres y trabajos vinculados directamente al perfil. |
 | Verificación | `SolicitudVerificacionPrestador`, `DocumentoVerificacionPrestador` | Cada intento de verificación conserva su expediente documental privado; el nivel vigente se proyecta en `PerfilPrestador`. |
 | Clasificación | `CategoriaServicio`, `SubcategoriaServicio` | Un servicio elige una subcategoría principal y, opcionalmente, una categoría secundaria. |
-| Etiquetas | `EtiquetaServicioPublicado`, `EtiquetaConocida`, `EquivalenciaEtiqueta` | Hasta cinco textos libres por servicio; el vocabulario conocido solo sugiere y agrupa. |
+| Etiquetas | `EtiquetaServicioPublicado`, `EtiquetaConocida`, `EquivalenciaEtiqueta`, `RelacionEtiqueta` | Hasta cinco textos libres por servicio; el vocabulario conocido solo sugiere, agrupa y relaciona. |
 | Oferta | `ServicioPublicado`, `ImagenServicioPublicado` | Imágenes opcionales y múltiples; publicación activa o inactiva. |
 | Contratación | `SolicitudServicio`, `CambioEstadoSolicitud` | Se conserva el estado actual y cada transición. |
 | Negociación | `OfertaSolicitud`, `PeticionContacto`, `AcuerdoServicio`, `AjusteAcuerdo`, `ConstanciaEmitida` | Solo existen la última oferta y el último cambio propuesto; cada petición de contacto se conserva, y un acuerdo o una constancia emitida no se modifican. |
@@ -659,7 +670,7 @@ No se crearán tablas independientes `Cliente`, `Portafolio`, `Conversacion` ni 
 | Portafolio | Gestión de trabajos e imágenes como sección del perfil. |
 | Verificación de prestadores | Solicitudes por nivel, expediente documental privado, revisión manual y nivel vigente del perfil. |
 | Servicios y categorías | Publicación, edición, consulta y clasificación jerárquica. |
-| Descubrimiento | Exploración pública y búsqueda por texto, categoría y municipio. |
+| Descubrimiento | Exploración pública por texto, categoría, municipio, etiqueta y precio, con orden y páginas. |
 | Solicitudes | Envío, ofertas, contratación con su acuerdo, cambios posteriores, rechazo, cancelación, finalización e historial. |
 | Constancia | PDF de lo acordado para sus dos participantes y comprobación pública de su código. |
 | Chat | Mensajes de texto persistentes, al contratar o antes con autorización de la contraparte. |

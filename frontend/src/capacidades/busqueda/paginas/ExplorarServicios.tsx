@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type SVGProps } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type SVGProps } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 
 import logoHorizontal from '../../../assets/logos/moica-horizontal.png';
@@ -26,13 +26,13 @@ import {
   PieDePagina,
   TextoEnEspera,
 } from '../../../comun/componentes/ui';
-import { esTotalDelTrabajo } from '../../../comun/precio';
 import FiltrosPublicos from '../componentes/FiltrosPublicos';
-import TarjetaDeServicio from '../componentes/TarjetaDeServicio';
-import lista from '../componentes/tarjeta.module.css';
+import filtrosCss from '../componentes/filtros.module.css';
+import ResultadosDeBusqueda from '../componentes/ResultadosDeBusqueda';
 import { useDepartamentosPublicos, useServiciosPublicos } from '../hooks/useBusquedaPublica';
-import { topeDePrecio } from '../presentacion';
-import type { FiltrosDeBusqueda } from '../tipos';
+import { ORDENES, ordenHabitual, ordenVigente, topeDePrecio } from '../presentacion';
+import { RUTA_EXPLORAR, rutaDeEtiqueta } from '../rutas';
+import type { FiltrosDeBusqueda, OrdenDeBusqueda } from '../tipos';
 import { RUTA_GUARDADOS } from '../../guardados/rutas';
 import propios from './explorar.module.css';
 
@@ -46,16 +46,22 @@ const FILTROS_VACIOS: FiltrosDeBusqueda = {
 };
 
 function filtrosDesdeParametros(params: URLSearchParams): FiltrosDeBusqueda {
+  const texto = params.get('texto') ?? '';
+  const orden = ordenVigente({ texto, orden: params.get('orden') as OrdenDeBusqueda });
+  const pagina = params.get('pagina') ?? '';
   return {
-    texto: params.get('texto') ?? '',
+    texto,
     idCategoria: params.get('idCategoria') ?? '',
     idSubcategoria: params.get('idSubcategoria') ?? '',
     idMunicipio: params.get('idMunicipio') ?? '',
     precioMaximo: String(topeDePrecio(params.get('precioMaximo') ?? '') ?? ''),
     etiqueta: (params.get('etiqueta') ?? '').trim(),
+    orden: orden === ordenHabitual(texto) ? undefined : orden,
+    pagina: /^[1-9]\d{0,5}$/.test(pagina) ? Number(pagina) : 1,
   };
 }
 
+/** Sin la página: todo lo que cambia lo que se busca o su orden vuelve a la primera. */
 function parametrosDesdeFiltros(filtros: FiltrosDeBusqueda): Record<string, string> {
   const parametros: Record<string, string> = {};
   const texto = filtros.texto.trim();
@@ -78,7 +84,50 @@ function parametrosDesdeFiltros(filtros: FiltrosDeBusqueda): Record<string, stri
   if (filtros.etiqueta) {
     parametros.etiqueta = filtros.etiqueta;
   }
+  const orden = ordenVigente(filtros);
+  if (orden !== ordenHabitual(texto)) {
+    parametros.orden = orden;
+  }
   return parametros;
+}
+
+/**
+ * Cuánto medía la lista en cada entrada del historial. Al volver se reserva ese alto hasta
+ * tener la respuesta, y el navegador puede devolver a la persona adonde estaba sin que se conserve
+ * ni se muestre ningún resultado anterior.
+ */
+const altosVistos = new Map<string, number>();
+
+/** Cuánto se ve de un elemento en la ventana, sin contar lo que tapa la barra fija de arriba. */
+function altoALaVista(elemento: Element, tapado: number): number {
+  const { top, bottom } = elemento.getBoundingClientRect();
+  return Math.min(bottom, window.innerHeight) - Math.max(top, tapado);
+}
+
+/**
+ * La lista recuperada vuelve al lugar donde estaba, y ahí tiene que seguir el foco: en el título si
+ * se ve y, si no, en el enlace que más se ve, casi siempre una tarjeta. En un título fuera de la
+ * vista, la siguiente tabulación devolvería la página al comienzo.
+ */
+function enfocarLoQueSeVe(
+  principal: HTMLElement | null,
+  titulo: HTMLElement | null,
+  campo: HTMLElement | null
+) {
+  const tapado = campo?.closest('header')?.getBoundingClientRect().bottom ?? 0;
+  let destino = titulo;
+  let mayor = 0;
+  if (titulo && altoALaVista(titulo, tapado) < titulo.offsetHeight) {
+    for (const enlace of principal?.querySelectorAll('a') ?? []) {
+      const alto = altoALaVista(enlace, tapado);
+      if (alto > mayor) {
+        destino = enlace;
+        mayor = alto;
+      }
+    }
+  }
+  // Si no se ve ninguno, se va hasta el título.
+  destino?.focus({ preventScroll: mayor > 0 });
 }
 
 /**
@@ -95,6 +144,11 @@ export default function ExplorarServicios() {
   const [borrador, setBorrador] = useState<FiltrosDeBusqueda>(aplicados);
   const [serialVisto, setSerialVisto] = useState(serialDeUrl);
   const resultados = useServiciosPublicos(aplicados);
+  // Lo de antes de entrar no vale, ni mientras se pregunta ni si falla: puede haber dejado de ser
+  // público.
+  const { isFetchedAfterMount: respondida, isError, isFetching } = resultados;
+  const vigentes = respondida && !isError ? resultados.data : undefined;
+  const buscando = vigentes === undefined && (!respondida || isFetching);
 
   // La URL manda al navegar (atrás/adelante o un enlace con query). Ajustar el
   // borrador durante el render evita un effect con setState.
@@ -103,24 +157,12 @@ export default function ExplorarServicios() {
     setBorrador(aplicados);
   }
 
-  // La API devuelve el listado completo, sin páginas, así que filtrar aquí no deja coincidencias
-  // fuera. Un mínimo, una tarifa o una referencia no prometen un total y A convenir no es cero.
   const tope = topeDePrecio(aplicados.precioMaximo);
-  const serviciosFiltrados = useMemo(() => {
-    const todos = resultados.data ?? [];
-    return tope === null
-      ? todos
-      : todos.filter(
-          (servicio) =>
-            esTotalDelTrabajo(servicio) &&
-            servicio.precioReferencia !== null &&
-            servicio.precioReferencia <= tope
-        );
-  }, [resultados.data, tope]);
   // Un tope que no se puede comparar sale de la dirección, que así dice lo que se aplica. El aviso
   // viaja con esa entrada del historial y se va con la próxima búsqueda.
   const topeInvalido = tope === null && (parametros.get('precioMaximo') ?? '') !== '';
-  const topeDescartado = useLocation().state?.topeDescartado === true;
+  const { key: entrada, state: estadoDeEntrada } = useLocation();
+  const topeDescartado = estadoDeEntrada?.topeDescartado === true;
   useEffect(() => {
     if (topeInvalido) {
       const limpios = new URLSearchParams(serialDeUrl);
@@ -128,10 +170,14 @@ export default function ExplorarServicios() {
       setParametros(limpios, { replace: true, state: { topeDescartado: true } });
     }
   }, [topeInvalido, serialDeUrl, setParametros]);
-  const sinTotalComparable =
-    tope === null
-      ? 0
-      : (resultados.data ?? []).filter((servicio) => !esTotalDelTrabajo(servicio)).length;
+
+  const principalRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (vigentes !== undefined && principalRef.current) {
+      altosVistos.set(entrada, principalRef.current.offsetHeight);
+    }
+  }, [vigentes, entrada]);
+  const sinTotalComparable = vigentes?.sinTotalComparable ?? 0;
 
   function aplicar(siguientes?: FiltrosDeBusqueda) {
     const destino = siguientes ?? borrador;
@@ -140,13 +186,66 @@ export default function ExplorarServicios() {
   }
 
   const texto = aplicados.texto.trim();
-  const hayOtrosFiltros = Object.keys(parametrosDesdeFiltros(aplicados)).length > 1;
+  const orden = ordenVigente(aplicados);
+  const filtrosActivos = Object.keys(
+    parametrosDesdeFiltros({ ...aplicados, orden: undefined })
+  ).length;
   const tituloRef = useRef<HTMLHeadingElement>(null);
 
-  /** El botón que quita el filtro desaparece con él: el foco pasa al título de los resultados. */
+  /** Lo que se pulsó desaparece con los resultados anteriores: el foco pasa a su título. */
+  function irAlTitulo() {
+    tituloRef.current?.focus();
+  }
+
+  const fallo = isError && !buscando;
+  const error = resultados.error instanceof ErrorDeApi ? resultados.error : null;
+  // Lo que la API no admite tampoco lo admitirá después: hay que cambiarlo, no reintentarlo.
+  const noAdmitido = error?.estado === 400;
+  const textoNoAdmitido = fallo && noAdmitido && error.errores[0]?.campo === 'texto';
+  const avisoRef = useRef<HTMLParagraphElement>(null);
+  const esperaRef = useRef<HTMLParagraphElement>(null);
+  const recuperando = useRef(false);
+  const campoRef = useRef<HTMLInputElement>(null);
+
+  // Al volver, o si lo pulsado desapareció, el foco no está en ningún control y la siguiente
+  // tabulación empezaría en el logotipo. A quien ya está en otro control no se le quita.
+  useEffect(() => {
+    const enfocado = document.activeElement;
+    const libre = enfocado === document.body || enfocado === tituloRef.current;
+    if (fallo) {
+      recuperando.current = false;
+      if (libre) {
+        avisoRef.current?.focus({ preventScroll: true });
+      }
+    } else if (recuperando.current && buscando) {
+      if (libre) {
+        esperaRef.current?.focus({ preventScroll: true });
+      }
+    } else if (recuperando.current) {
+      recuperando.current = false;
+      if (libre) {
+        enfocarLoQueSeVe(principalRef.current, tituloRef.current, campoRef.current);
+      }
+    }
+  }, [fallo, buscando]);
+
+  function reintentar() {
+    recuperando.current = true;
+    void resultados.refetch();
+  }
+
   function quitarFiltro(cambio: Partial<FiltrosDeBusqueda>) {
     aplicar({ ...aplicados, ...cambio });
-    tituloRef.current?.focus();
+    irAlTitulo();
+  }
+
+  function rutaDePagina(pagina: number): string {
+    const destino = new URLSearchParams(serialDeUrl);
+    destino.delete('pagina');
+    if (pagina > 1) {
+      destino.set('pagina', String(pagina));
+    }
+    return `?${destino}`;
   }
 
   return (
@@ -155,6 +254,8 @@ export default function ExplorarServicios() {
         filtros={borrador}
         onCambiar={setBorrador}
         onAplicar={(siguientes) => aplicar(siguientes)}
+        campoRef={campoRef}
+        idDelError={textoNoAdmitido ? 'aviso-de-busqueda' : undefined}
       />
 
       <div className={propios.cuerpoExplorar}>
@@ -168,7 +269,11 @@ export default function ExplorarServicios() {
           }}
         />
 
-        <main className={propios.principalExplorar}>
+        <main
+          ref={principalRef}
+          className={propios.principalExplorar}
+          style={vigentes === undefined ? { minHeight: altosVistos.get(entrada) } : undefined}
+        >
           <header className={propios.encabezadoDeResultados}>
             <h1 ref={tituloRef} tabIndex={-1} className={propios.tituloDeResultados}>
               Explorar servicios
@@ -194,6 +299,24 @@ export default function ExplorarServicios() {
                 El precio máximo del enlace no es un importe válido, así que no se aplicó.
               </p>
             )}
+            {vigentes !== undefined && vigentes.etiquetasRelacionadas.length > 0 && (
+              <nav className={propios.relacionadas} aria-labelledby="titulo-relacionadas">
+                <span id="titulo-relacionadas">Etiquetas relacionadas</span>
+                <ul className={propios.filtrosActivos}>
+                  {vigentes.etiquetasRelacionadas.map((etiqueta) => (
+                    <li key={etiqueta}>
+                      <Link
+                        className={propios.enlaceDeEtiqueta}
+                        to={rutaDeEtiqueta(etiqueta, serialDeUrl)}
+                        onClick={irAlTitulo}
+                      >
+                        {etiqueta}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
             {tope !== null && sinTotalComparable > 0 && (
               <p className={propios.estado} role="status">
                 Fuera de la comparación:{' '}
@@ -202,49 +325,99 @@ export default function ExplorarServicios() {
                 <button
                   className={propios.reintentar}
                   type="button"
-                  onClick={() => aplicar({ ...aplicados, precioMaximo: '' })}
+                  onClick={() => quitarFiltro({ precioMaximo: '' })}
                 >
                   Quitar el tope
                 </button>
               </p>
             )}
+            <div className={propios.orden}>
+              <label htmlFor="orden-de-resultados">Ordenar por</label>
+              <select
+                id="orden-de-resultados"
+                className={filtrosCss.desplegable}
+                value={orden}
+                aria-describedby={orden === 'CALIFICACION' ? 'pista-del-orden' : undefined}
+                onChange={(evento) =>
+                  aplicar({ ...aplicados, orden: evento.target.value as OrdenDeBusqueda })
+                }
+              >
+                {ORDENES.filter(({ valor }) => valor !== 'RELEVANCIA' || texto !== '').map(
+                  ({ valor, texto: nombre }) => (
+                    <option key={valor} value={valor}>
+                      {nombre}
+                    </option>
+                  )
+                )}
+              </select>
+              {orden === 'CALIFICACION' && (
+                <p className={propios.estado} id="pista-del-orden">
+                  También cuenta cuántas calificaciones tiene cada prestador.
+                </p>
+              )}
+            </div>
           </header>
 
-          {resultados.isPending && (
-            <p className={propios.estado} role="status">
+          {buscando && (
+            <p
+              ref={esperaRef}
+              tabIndex={-1}
+              className={`${propios.estado} ${propios.aLaVista}`}
+              role="status"
+            >
               Buscando servicios…
             </p>
           )}
 
-          {resultados.isError && (
-            <p className={`${propios.aviso} ${propios.avisoDeError}`} role="alert">
-              {resultados.error instanceof ErrorDeApi
-                ? resultados.error.message
-                : 'No pudimos cargar los servicios.'}{' '}
-              <button
-                className={propios.reintentar}
-                type="button"
-                onClick={() => void resultados.refetch()}
-              >
-                Reintentar
-              </button>
+          {fallo && (
+            <p
+              ref={avisoRef}
+              id="aviso-de-busqueda"
+              tabIndex={-1}
+              className={`${propios.aviso} ${propios.avisoDeError} ${propios.aLaVista}`}
+              role="alert"
+            >
+              {error === null
+                ? 'No pudimos cargar los servicios.'
+                : (error.errores[0]?.mensaje ?? error.message)}{' '}
+              {!noAdmitido && (
+                <button className={propios.reintentar} type="button" onClick={reintentar}>
+                  Reintentar
+                </button>
+              )}
+              {textoNoAdmitido && (
+                <button
+                  className={propios.reintentar}
+                  type="button"
+                  onClick={() => campoRef.current?.focus()}
+                >
+                  Editar la búsqueda
+                </button>
+              )}
             </p>
           )}
 
-          {resultados.data !== undefined && serviciosFiltrados.length === 0 && (
-            <p className={propios.vacio}>
-              {aplicados.etiqueta
-                ? `No hay servicios con la etiqueta «${aplicados.etiqueta}»${hayOtrosFiltros ? ' y esos filtros. Probá quitar alguno.' : '.'}`
-                : 'No hay servicios que coincidan con esos filtros. Prueba otra combinación.'}
-            </p>
-          )}
-
-          {serviciosFiltrados.length > 0 && (
-            <ul className={lista.lista}>
-              {serviciosFiltrados.map((servicio) => (
-                <TarjetaDeServicio key={servicio.idServicioPublicado} servicio={servicio} />
-              ))}
-            </ul>
+          {vigentes !== undefined && (
+            <ResultadosDeBusqueda
+              resultado={vigentes}
+              hayTexto={texto !== ''}
+              vacio={
+                <>
+                  {aplicados.etiqueta
+                    ? `No hay servicios con la etiqueta «${aplicados.etiqueta}»${filtrosActivos > 1 ? ' y esos filtros. Probá quitar alguno.' : '.'}`
+                    : filtrosActivos === 0
+                      ? 'Todavía no hay servicios publicados.'
+                      : `No hay servicios que coincidan con esos filtros. Probá ${texto === '' ? 'otra combinación' : 'con menos palabras o quitá algún filtro'}.`}{' '}
+                  {filtrosActivos > 0 && (
+                    <Link className={propios.reintentar} to={RUTA_EXPLORAR} onClick={irAlTitulo}>
+                      Ver todos los servicios
+                    </Link>
+                  )}
+                </>
+              }
+              rutaDePagina={rutaDePagina}
+              onCambiarDePagina={irAlTitulo}
+            />
           )}
         </main>
       </div>
@@ -284,10 +457,15 @@ function BarraDeExploracion({
   filtros,
   onCambiar,
   onAplicar,
+  campoRef,
+  idDelError,
 }: {
   filtros: FiltrosDeBusqueda;
   onCambiar: (filtros: FiltrosDeBusqueda) => void;
   onAplicar: (siguientes?: FiltrosDeBusqueda) => void;
+  campoRef: RefObject<HTMLInputElement | null>;
+  /** El aviso que explica por qué no se admite el texto, si lo hay. */
+  idDelError: string | undefined;
 }) {
   const sesion = useSesionActual();
   const departamentos = useDepartamentosPublicos();
@@ -311,6 +489,8 @@ function BarraDeExploracion({
       >
         <div className={propios.campoDeBusqueda}>
           <Entrada
+            ref={campoRef}
+            aria-describedby={idDelError}
             variante="fusionada"
             type="search"
             autoComplete="off"
