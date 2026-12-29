@@ -4,13 +4,14 @@ import type {
   DepartamentoPublico,
   DetallePublicoDeServicio,
   FiltrosDeBusqueda,
+  PaginaDeBusqueda,
   PerfilPublico,
-  ResumenPublicoDeServicio,
 } from './tipos';
 
 export async function buscarServiciosPublicos(
-  filtros: FiltrosDeBusqueda
-): Promise<ResumenPublicoDeServicio[]> {
+  filtros: FiltrosDeBusqueda,
+  senal?: AbortSignal
+): Promise<PaginaDeBusqueda> {
   const parametros = new URLSearchParams();
   if (filtros.texto.trim() !== '') {
     parametros.set('texto', filtros.texto.trim());
@@ -32,9 +33,20 @@ export async function buscarServiciosPublicos(
   if (etiqueta !== '') {
     parametros.set('etiqueta', etiqueta);
   }
+  if (filtros.precioMaximo) {
+    parametros.set('precioMaximo', filtros.precioMaximo);
+  }
+  if (filtros.orden) {
+    parametros.set('orden', filtros.orden);
+  }
+  if (filtros.pagina !== undefined && filtros.pagina > 1) {
+    parametros.set('pagina', String(filtros.pagina));
+  }
   const consulta = parametros.toString();
-  return obtenerJson<ResumenPublicoDeServicio[]>(
-    consulta === '' ? '/api/servicios' : `/api/servicios?${consulta}`
+  return obtenerJson<PaginaDeBusqueda>(
+    consulta === '' ? '/api/servicios/busqueda' : `/api/servicios/busqueda?${consulta}`,
+    undefined,
+    senal
   );
 }
 

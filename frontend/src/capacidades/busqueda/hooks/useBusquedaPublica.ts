@@ -21,10 +21,18 @@ export function claveDePrestadorPublico(idPrestador: number) {
   return ['busqueda', 'prestador', idPrestador] as const;
 }
 
+/**
+ * Los resultados de una búsqueda, que se vuelven a preguntar al entrar. Lo que ya no se mira se
+ * cancela.
+ *
+ * `data` puede traer lo de una visita anterior, que quizá ya no es público: solo vale con
+ * `isFetchedAfterMount`.
+ */
 export function useServiciosPublicos(filtros: FiltrosDeBusqueda) {
   return useQuery({
     queryKey: [...CLAVE_DE_BUSQUEDA, filtros],
-    queryFn: () => buscarServiciosPublicos(filtros),
+    queryFn: ({ signal }) => buscarServiciosPublicos(filtros, signal),
+    staleTime: 0,
     retry: false,
   });
 }

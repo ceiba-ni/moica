@@ -143,7 +143,7 @@ flowchart LR
 * **Monorepo unificado:** Frontend (`frontend/`), backend (`backend/`) y especificaciones (`Docs/`) conviven en el mismo árbol, sincronizando contratos y tipos de forma atómica.
 * **Mismo origen en producción (*Same-Origin*):** Nginx sirve la PWA y enruta `/api/*` hacia el backend en el mismo host. Erradica CORS en producción y habilita cookies de sesión `HttpOnly`, `SameSite=Lax` y `Secure`.
 * **Cloudflare R2 para almacenamiento de objetos:** Sin binarios en PostgreSQL. Dos buckets estrictamente segregados mediante compatibilidad S3: **Público** (imágenes con entrega directa) y **Privado** (expedientes de identidad sin acceso anónimo, servidos exclusivamente mediante URLs temporales prefirmadas de 5 minutos generadas con `S3Presigner`).
-* **Flyway para migraciones versionadas:** 26 scripts SQL versionados (`V10` a `V92`) ejecutados al arranque con validación estricta de Hibernate (`ddl-auto=validate`).
+* **Flyway para migraciones versionadas:** 28 scripts SQL versionados (`V10` a `V93`) ejecutados al arranque con validación estricta de Hibernate (`ddl-auto=validate`).
 * **Docker para construcción y empaquetado:** *Multi-stage builds* reproducibles sobre imágenes base ligeras (Eclipse Temurin JRE 21 y Nginx Alpine).
 
 ---
@@ -199,7 +199,7 @@ moica/
 │       │   ├── solicitud/         # Máquina de estados de contratación e historial
 │       │   ├── usuario/           # Cuentas, roles y estados disciplinarios
 │       │   └── verificacion/      # Expedientes documentales y validación de insignias
-│       └── main/resources/db/     # 26 migraciones Flyway versionadas (V10 a V92)
+│       └── main/resources/db/     # 28 migraciones Flyway versionadas (V10 a V93)
 ├── frontend/                      # Cliente PWA con React 19 y TypeScript
 │   ├── Dockerfile                 # Multi-stage build con Nginx Alpine de producción
 │   ├── package.json               # Dependencias npm y scripts de compilación
@@ -412,62 +412,71 @@ Content-Type: application/json
 }
 ```
 
-#### 2. Búsqueda pública de servicios (`GET /api/servicios`)
+#### 2. Búsqueda pública de servicios (`GET /api/servicios/busqueda`)
 ```bash
-curl -X GET "http://localhost:8080/api/servicios?texto=laptops&idMunicipio=3"
+curl -X GET "http://localhost:8080/api/servicios/busqueda?texto=laptops&idMunicipio=3"
 ```
 
 ```json
-[
-  {
-    "idServicioPublicado": 7,
-    "nombre": "Diagnóstico y mantenimiento de laptops",
-    "descripcion": "Revisión de fallas, limpieza interna y mantenimiento preventivo desde C$800. Repuestos y recuperación de información requieren presupuesto previo. Servicio ficticio para demostración.",
-    "precioReferencia": 800.00,
-    "moneda": "NIO",
-    "modalidadPrecio": "DESDE",
-    "unidadPrecio": "TRABAJO",
-    "unidadPersonalizada": null,
-    "precioNegociable": false,
-    "idCategoriaServicio": 3,
-    "nombreCategoria": "Tecnología y servicios digitales",
-    "idSubcategoriaServicio": 7,
-    "nombreSubcategoria": "Reparación de computadoras",
-    "imagenPrincipal": {
-      "idImagenServicioPublicado": 1,
-      "urlImagen": "https://pub-ejemplo.r2.dev/servicios/1ae971b72b92480d9a84822b145786cb.jpg",
-      "textoAlternativo": "Aplicación de pasta térmica sobre un procesador de laptop durante su mantenimiento",
-      "ordenVisualizacion": 0,
-      "fechaCreacion": "2026-09-05T10:02:11.904-06:00"
-    },
-    "prestador": {
-      "idPrestador": 5,
-      "nombrePublico": "Punto Técnico Managua",
-      "urlImagenPerfil": null,
-      "descripcion": "Mantenimiento de computadoras y asistencia para pequeñas oficinas. Presentamos un diagnóstico antes de cotizar repuestos. Perfil ficticio de demostración.",
-      "tipoPrestador": "PYME",
-      "municipioPrincipal": { "idMunicipio": 3, "nombreMunicipio": "Managua", "nombreDepartamento": "Managua" },
-      "descripcionCobertura": "Managua urbana y Ticuantepe. Diagnóstico a domicilio o recepción de equipos con cita.",
-      "disponibilidad": "DISPONIBLE",
-      "nivelVerificacion": "PROFESIONAL_VERIFICADO",
-      "significadoVerificacion": "Además de la identidad, una persona administradora revisó documentación profesional, técnica o comercial que respalda la actividad declarada.",
-      "advertenciaDeInsignia": "Una insignia confirma que Moica revisó la documentación presentada en un momento determinado. No garantiza la calidad futura del trabajo ni sustituye el criterio de quien contrata."
-    },
-    "reputacionPrestador": {
-      "rol": "PRESTADOR",
-      "promedio": 4.8,
-      "cantidad": 26,
-      "desglose": [
-        { "estrellas": 5, "cantidad": 21 },
-        { "estrellas": 4, "cantidad": 5 },
-        { "estrellas": 3, "cantidad": 0 },
-        { "estrellas": 2, "cantidad": 0 },
-        { "estrellas": 1, "cantidad": 0 }
-      ]
+{
+  "completos": [
+    {
+      "idServicioPublicado": 7,
+      "nombre": "Diagnóstico y mantenimiento de laptops",
+      "descripcion": "Revisión de fallas, limpieza interna y mantenimiento preventivo desde C$800. Repuestos y recuperación de información requieren presupuesto previo. Servicio ficticio para demostración.",
+      "precioReferencia": 800.00,
+      "moneda": "NIO",
+      "modalidadPrecio": "DESDE",
+      "unidadPrecio": "TRABAJO",
+      "unidadPersonalizada": null,
+      "precioNegociable": false,
+      "idCategoriaServicio": 3,
+      "nombreCategoria": "Tecnología",
+      "idSubcategoriaServicio": 9,
+      "nombreSubcategoria": "Reparación de equipos",
+      "idCategoriaSecundaria": null,
+      "nombreCategoriaSecundaria": null,
+      "etiquetaCoincidente": null,
+      "imagenPrincipal": null,
+      "prestador": {
+        "idPrestador": 5,
+        "nombrePublico": "Punto Técnico Managua",
+        "urlImagenPerfil": null,
+        "descripcion": "Mantenimiento de computadoras y asistencia para pequeñas oficinas. Presentamos un diagnóstico antes de cotizar repuestos. Perfil ficticio de demostración.",
+        "tipoPrestador": "PYME",
+        "municipioPrincipal": { "idMunicipio": 3, "nombreMunicipio": "Managua", "nombreDepartamento": "Managua" },
+        "descripcionCobertura": "Managua urbana y Ticuantepe. Diagnóstico a domicilio o recepción de equipos con cita.",
+        "disponibilidad": "DISPONIBLE",
+        "nivelVerificacion": "PROFESIONAL_VERIFICADO",
+        "significadoVerificacion": "Además de la identidad, una persona administradora revisó documentación profesional, técnica o comercial que respalda la actividad declarada.",
+        "advertenciaDeInsignia": "Una insignia confirma que Moica revisó la documentación presentada en un momento determinado. No garantiza la calidad futura del trabajo ni sustituye el criterio de quien contrata."
+      },
+      "reputacionPrestador": {
+        "rol": "PRESTADOR",
+        "promedio": null,
+        "cantidad": 0,
+        "desglose": [
+          { "estrellas": 5, "cantidad": 0 },
+          { "estrellas": 4, "cantidad": 0 },
+          { "estrellas": 3, "cantidad": 0 },
+          { "estrellas": 2, "cantidad": 0 },
+          { "estrellas": 1, "cantidad": 0 }
+        ]
+      }
     }
-  }
-]
+  ],
+  "parciales": [],
+  "totalCompletos": 1,
+  "totalParciales": 0,
+  "sinTotalComparable": 0,
+  "orden": "RELEVANCIA",
+  "pagina": 1,
+  "tamano": 24,
+  "etiquetasRelacionadas": []
+}
 ```
+
+La respuesta es una página: `completos` son los servicios que cumplen todo lo escrito, `parciales` los que cumplen solo una parte, y los totales cuentan todas las páginas. Este ejemplo sale de los datos de demostración. Parámetros, límites y orden: [`Docs/Dev/ContratoDeApi.md`](Docs/Dev/ContratoDeApi.md).
 
 `promedio` es `null` mientras el prestador no tenga calificaciones; nunca se envía `0.0`.
 

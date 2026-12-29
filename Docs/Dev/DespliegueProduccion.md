@@ -207,9 +207,9 @@ R2, el resumen saneado de logs y la comprobación de permanencia e idempotencia.
 
 
 Flyway es el unico creador del esquema: `ddl-auto=validate`, sin `create` ni
-edicion de migraciones publicadas. La base limpia aplica 26 migraciones:
-V10, V11, V20–V24, V30–V34, V40–V46, V50–V52, V60 y V90–V92. La ultima version es V92,
-las etiquetas conocidas; comprobar la secuencia completa, incluidas V24, V46 y V52.
+edicion de migraciones publicadas. La base limpia aplica 28 migraciones:
+V10, V11, V20–V24, V30–V35, V40–V46, V50–V52, V60 y V90–V93. La ultima version es V93,
+las relaciones entre etiquetas; comprobar la secuencia completa, incluidas V24, V46 y V52.
 `out-of-order=true` permite actualizar instalaciones que ya tenian V90.
 
 V51 exige que el rol de Flyway pueda instalar `btree_gist`: superusuario o `CREATE` sobre

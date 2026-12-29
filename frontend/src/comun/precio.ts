@@ -223,3 +223,43 @@ export function textosDelCambio(
 export function esTotalDelTrabajo(precio: PrecioPublicado): boolean {
   return precio.modalidadPrecio === 'FIJO' && precio.unidadPrecio === 'TRABAJO';
 }
+
+/**
+ * Con qué otros precios se puede comparar este, para separar los que no son comparables.
+ *
+ * Los servicios ordenados por precio llegan ya agrupados: aquí solo se decide cómo se llama el
+ * grupo de cada uno.
+ */
+export function grupoDePrecio(precio: PrecioPublicado): string {
+  if (precio.precioReferencia === null) {
+    return 'A convenir';
+  }
+  if (precio.modalidadPrecio === 'REFERENCIA') {
+    return 'Importe de referencia';
+  }
+  const esDesde = precio.modalidadPrecio === 'DESDE';
+  if (precio.unidadPrecio === 'TRABAJO') {
+    return esDesde ? 'Desde, por trabajo' : 'Total fijo por trabajo';
+  }
+  return `${esDesde ? 'Desde, por' : 'Por'} ${nombreDeUnidad(precio)}`;
+}
+
+/**
+ * «Persona» y «persona» son la misma unidad propia; «1/2 kg» y «1-2 kg», no.
+ *
+ * No miran mayúsculas, tildes ni espacios de más. Es la regla con la que la API ordena
+ * (`BusquedaDeServiciosRepository`): si cambia una, cambia la otra.
+ */
+export function mismoGrupoDePrecio(uno: string, otro: string): boolean {
+  return claveDeGrupo(uno) === claveDeGrupo(otro);
+}
+
+function claveDeGrupo(nombre: string): string {
+  return nombre
+    .normalize('NFKD')
+    .toLowerCase()
+    .replaceAll('n\u0303', 'ñ')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

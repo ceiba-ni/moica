@@ -105,6 +105,26 @@ class LecturaPublicaCoherenteIT extends EscenarioDeServicio {
     assertThat(resultados.get(0).get("etiquetaCoincidente").asString()).isEqualTo("Bodas");
   }
 
+  /** Los resultados se eligen en una consulta y sus tarjetas se arman en otras. */
+  @Test
+  void laExploracionNoArmaTarjetasConLoEscritoDespuesDeOcultarse() {
+    EtiquetasDeServicioService espia = AopTestUtils.getUltimateTargetObject(etiquetas);
+    doAnswer(
+            lectura -> {
+              desactivarYEditar("BoDaS");
+              return lectura.callRealMethod();
+            })
+        .when(espia)
+        .coincidentesEn(any(), any());
+
+    var pagina = json(abrirNavegador().get(RUTA_SERVICIOS_PUBLICOS + "/busqueda?etiqueta=bodas"));
+
+    assertThat(pagina.get("totalCompletos").asInt()).isEqualTo(1);
+    var tarjeta = pagina.get("completos").get(0);
+    assertThat(tarjeta.get("nombre").asString()).isEqualTo("Público");
+    assertThat(tarjeta.get("etiquetaCoincidente").asString()).isEqualTo("Bodas");
+  }
+
   @Test
   void elPerfilPublicoNoListaLoEditadoCuandoYaNoEstabaDisponible() throws Exception {
     HttpResponse<String> enCurso =

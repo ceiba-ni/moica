@@ -20,14 +20,18 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 class ActualizacionDeEtiquetasIT {
 
   @Test
-  void v34YV92NoTocanLosServiciosNiLesInfierenEtiquetas(@TempDir Path previas) throws IOException {
+  void v34YV92NoTocanLosServiciosNiLesInfierenEtiquetas(@TempDir Path previas, @TempDir Path nuevas)
+      throws IOException {
     for (Resource migracion :
         new PathMatchingResourcePatternResolver().getResources("classpath:db/migration/V*.sql")) {
       String nombre = Objects.requireNonNull(migracion.getFilename());
-      if (!nombre.startsWith("V34__") && !nombre.startsWith("V92__")) {
-        try (var contenido = migracion.getInputStream()) {
-          Files.copy(contenido, previas.resolve(nombre));
-        }
+      // V35 y V93 llegaron después y necesitan las tablas de V34.
+      if (nombre.startsWith("V35__") || nombre.startsWith("V93__")) {
+        continue;
+      }
+      boolean esDeEtiquetas = nombre.startsWith("V34__") || nombre.startsWith("V92__");
+      try (var contenido = migracion.getInputStream()) {
+        Files.copy(contenido, (esDeEtiquetas ? nuevas : previas).resolve(nombre));
       }
     }
     var postgres = PruebaDeIntegracionConPostgres.POSTGRES;
@@ -68,7 +72,7 @@ class ActualizacionDeEtiquetasIT {
     var actualizacion =
         Flyway.configure()
             .dataSource(datos)
-            .locations("classpath:db/migration")
+            .locations("filesystem:" + previas, "filesystem:" + nuevas)
             .outOfOrder(true)
             .load()
             .migrate();

@@ -80,8 +80,12 @@ export class ErrorDeApi extends Error {
 }
 
 /** Lee un recurso JSON. */
-export async function obtenerJson<T>(ruta: string, propias?: Record<string, string>): Promise<T> {
-  const respuesta = await enviar('GET', ruta, undefined, propias);
+export async function obtenerJson<T>(
+  ruta: string,
+  propias?: Record<string, string>,
+  senal?: AbortSignal
+): Promise<T> {
+  const respuesta = await enviar('GET', ruta, undefined, propias, senal);
   return (await comoJson(respuesta)) as T;
 }
 
