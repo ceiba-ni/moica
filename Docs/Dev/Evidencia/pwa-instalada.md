@@ -9,7 +9,7 @@ Moica se instala en un teléfono Android y en un escritorio Linux con su icono y
 - **Capacidad:** Instalación de Moica como aplicación
 - **Requisito:** issue #83: instalada en Android y Linux, icono y nombre, ventana propia, sin conexión y actualizaciones
 - **Issue:** #83
-- **PR:** pendiente
+- **PR:** #176
 - **Rama inicial:** feature/pwa-instalada
 - **Decisión:** no aplica: corrige cuándo se carga una versión nueva, sin cambiar reglas, permisos ni contrato
 - **Base verificada:** 0e05a9aeecd400f2b98cc03c1a350d78a76ac8ec
