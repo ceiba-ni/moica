@@ -34,6 +34,8 @@ Los controles del servidor se corrieron sobre `3351727` y los de la web sobre `e
 
 Después se incorporó `develop` con la búsqueda por relevancia (#118). Sobre esa fusión, `4f65317`, se repitió todo: el servidor da 1464 pruebas, 0 fallos y 1 omitida, otra vez sin `CargaLocalDeDemoIT`; la web, 963 pruebas, 0 fallos; y los recorridos, 96 de 96.
 
+Las correcciones de la tercera revisión solo cambian la web. Sobre `fff5d93` se repitieron la suite web, 971 pruebas, 0 fallos, y los recorridos, 102 de 102. De ahí salen C18, C20 y C21.
+
 ## Controles
 
 ### C1 · Cambios sobre un acuerdo por la API
@@ -216,10 +218,10 @@ Después se incorporó `develop` con la búsqueda por relevancia (#118). Sobre e
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/sesion-en-otra-pestana.spec.ts` › `al volver a una pantalla abierta, nada privado se ve hasta saber quién está`
 - **Origen:** ejecutada
-- **Revisión probada:** ea745e6d24aff389c7a0c29bee9a791876385783
+- **Revisión probada:** fff5d93e7a4574136e1cec80b0f5cc72abf753b1
 - **Entorno:** Linux, Chromium, API, web y PostgreSQL locales
-- **Resultado observado:** Pasan los 18 casos. Con el código de `c471ee3` fallan los 9 del detalle, porque nunca se tapa; los 9 de la comparación del QR ya pasaban y quedan como control.
-- **Evidencia:** Tres situaciones (entró otra cuenta, se cerró la sesión, sigue la misma) por tres órdenes (sin descargar, llega antes el PDF, llega antes la sesión), en el detalle y en la comparación del QR. Con 700 ms de espera, lo privado se veía en los 43 a 45 fotogramas; ahora en ninguno, salvo uno a los 2 ms de volver en un caso. En 60 vueltas seguidas a cada pantalla, el tapado tardó como mucho dos fotogramas (23 ms), igual en las dos. Durante la espera no hay foco en lo tapado ni con Tab, y no se guarda nada. Con otra cuenta o sin sesión hay cero descargas; con la misma se recuperan el texto y el foco, y el PDF se guarda una vez. El detalle se ve idéntico, píxel por píxel, a 320, 375, 768 y 1280 px. En `AccionesDeContratada.test.tsx`, si el acuerdo cambia mientras está tapado, el foco va al aviso al destaparse.
+- **Resultado observado:** Pasan los 20 casos. Con el código de `bb6f69e` fallan los 20: entre la señal y el tapado había una o dos muestras con datos y foco.
+- **Evidencia:** Tres situaciones (entró otra cuenta, se cerró la sesión, sigue la misma) por tres órdenes (sin descargar, llega antes el PDF, llega antes la sesión), en el detalle y en la comparación del QR. Los otros dos casos usan dos pestañas reales: en una se cierra la sesión y la otra se tapa con el aviso, sin recuperar la ventana. Se mide desde la señal: apenas termina de atenderse, cuando sale el pedido de la sesión y en cada fotograma. En todas las muestras hay cero datos privados y cero foco en lo tapado, tampoco con Tab. Con otra cuenta o sin sesión hay cero descargas; con la misma se recuperan el texto y el foco, y el PDF se guarda una vez. `ConSesionConfirmada.test.tsx` comprueba que ya está tapado cuando sale el pedido, también al confirmar la sesión antes de guardar el PDF. La protección es la misma que usa el #174: con esta versión en una copia de `113ed30` pasan 442 pruebas de ese PR: sesión, búsqueda, moderación y solicitudes.
 
 ### C19 · Escanear la constancia con un teléfono, en pantalla y en papel
 
@@ -233,3 +235,23 @@ Después se incorporó `develop` con la búsqueda por relevancia (#118). Sobre e
 - **Entorno:** Teléfono Samsung con Android y una aplicación lectora de QR, en la misma Wi-Fi que la computadora; datos ficticios
 - **Resultado observado:** Las dos veces el teléfono lee la dirección completa, con el código impreso `MOI-GYNC-ZHZN-FJJV`, y abre «El código es auténtico», sin nombres ni montos.
 - **Evidencia:** Recortes de la grabación de pantalla en el PR. Se probó con un solo teléfono y una sola impresora. Falta un iPhone y repetirlo con el dominio definitivo, porque la dirección cambia el dibujo del QR.
+
+### C20 · Cuándo se propuso y cuándo se aceptó cada acuerdo
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/solicitud/componentes/AcuerdoDeSolicitud.test.tsx`
+- **Origen:** ejecutada
+- **Revisión probada:** fff5d93e7a4574136e1cec80b0f5cc72abf753b1
+- **Entorno:** Linux, Node 22, dos mitades de cuatro procesos, `TZ=UTC` como en la CI
+- **Resultado observado:** Pasa; la suite completa da 971 pruebas, 0 fallos. Con el código de `bb6f69e` fallan las dos cuentas.
+- **Evidencia:** Con dos acuerdos propuestos y aceptados a horas distintas, el cliente y el prestador ven las dos fechas, en hora de Nicaragua, en la tarjeta y en el historial. Ninguna se calcula: `fecha_propuesta` y `fecha_aceptacion` son obligatorias desde que existe la tabla, y ninguna migración rellenó acuerdos.
+
+### C21 · Envío de un cambio que se corta, solo con el teclado
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/acuerdos.spec.ts` › `Cambios sobre un acuerdo`
+- **Origen:** ejecutada
+- **Revisión probada:** fff5d93e7a4574136e1cec80b0f5cc72abf753b1
+- **Entorno:** Linux, Chromium, API, web y PostgreSQL locales
+- **Resultado observado:** Pasa a 320 × 720, 375 × 812, 768 × 1024 y 1280 × 800. Con el código de `bb6f69e` fallan los cuatro.
+- **Evidencia:** Son las cuatro pruebas «si se corta el envío se lee el aviso entero y se reintenta con Enter», una por tamaño. Se cambia precio y materiales y se corta la red dos veces: una enviando desde el botón y otra con Enter desde el importe. Las dos veces el aviso y el botón quedan enteros a la vista, el foco queda en «Enviar la propuesta» y no se pierde lo escrito. Dos Enter seguidos mandan un solo pedido, y el reintento registra un solo cambio. En `CambiosDelAcuerdo.test.tsx`, si el servidor rechaza un dato el foco va a ese campo, y si la persona ya estaba en otra parte de la página no se mueve.
