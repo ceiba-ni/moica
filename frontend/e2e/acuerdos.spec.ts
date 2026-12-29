@@ -118,6 +118,64 @@ test.describe('Cambios sobre un acuerdo', () => {
     await clientePage.context().close();
   });
 
+  for (const [ancho, alto] of [
+    [320, 720],
+    [375, 812],
+    [768, 1024],
+    [1280, 800],
+  ] as const) {
+    test(`a ${ancho} px, si se corta el envío el foco queda listo y se reintenta con Enter`, async ({
+      page,
+    }) => {
+      const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
+      await contratarApi(servicio, cliente, idSolicitud, 750);
+      await page.setViewportSize({ width: ancho, height: alto });
+      await iniciarSesionEnPagina(page, servicio);
+      await page.goto(`/solicitudes/${idSolicitud}`);
+      await page.getByRole('button', { name: 'Proponer un cambio' }).press('Enter');
+      await page.getByRole('checkbox', { name: /^Qué incluye/ }).press('Space');
+      const materiales = page.getByLabel('Qué incluye', { exact: true });
+      await materiales.fill('Cable y tubo nuevos.');
+      await page.getByLabel('Por qué lo proponés').fill('El tubo está roto.');
+      await page.getByRole('checkbox', { name: /^Precio/ }).press('Space');
+      const importe = page.getByLabel('Importe en córdobas');
+      await importe.fill('980');
+
+      let envios = 0;
+      await page.route('**/ajuste', async (ruta) => {
+        envios += 1;
+        // Lo que tarda en cortarse: durante ese rato el formulario no se puede tocar.
+        await new Promise((listo) => setTimeout(listo, 300));
+        await ruta.abort();
+      });
+      const enviar = page.getByRole('button', { name: 'Enviar la propuesta' });
+      const aviso = page.getByRole('alert');
+      // Desde el botón y desde el campo, que mientras se envía queda deshabilitado.
+      for (const [intento, desde] of [enviar, importe].entries()) {
+        await desde.press('Enter');
+        await page.keyboard.press('Enter');
+        await expect(aviso).toHaveCount(0);
+        await expect(aviso).toBeVisible();
+        await expect(enviar).toBeFocused();
+        expect(envios).toBe(intento + 1);
+      }
+      await expect(importe).toHaveValue('980');
+      await expect(materiales).toHaveValue('Cable y tubo nuevos.');
+      await expect(page.getByLabel('Por qué lo proponés')).toHaveValue('El tubo está roto.');
+      await sinViolaciones(page);
+
+      await page.unroute('**/ajuste');
+      page.on('request', (pedido) => {
+        if (pedido.method() === 'POST' && pedido.url().endsWith('/ajuste')) envios += 1;
+      });
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      await expect(acuerdoDe(page)).toContainText('Propusiste un cambio');
+      await expect(acuerdoDe(page)).toContainText('C$980');
+      expect(envios).toBe(3);
+    });
+  }
+
   test('volver de completar devuelve el foco al botón y no completa', async ({ browser }) => {
     const { clientePage, prestadorPage } = await contratada(browser);
     const cierres: string[] = [];

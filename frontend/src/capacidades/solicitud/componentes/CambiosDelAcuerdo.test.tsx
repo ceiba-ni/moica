@@ -434,7 +434,9 @@ describe('Cambios sobre un acuerdo', () => {
     expect(await screen.findByText(/Algo cambió mientras escribías/)).toHaveTextContent(
       'El acuerdo vigente es de C$750 y el cambio a C$950 espera respuesta.'
     );
-    expect(boton('Enviar la propuesta')).toBeDisabled();
+    expect(boton('Enviar la propuesta')).toHaveAttribute('aria-disabled', 'true');
+    await persona.click(boton('Enviar la propuesta'));
+    expect(api.ultima(AJUSTE)).toBeUndefined();
     expect(screen.getByLabelText('Por qué lo proponés')).toHaveValue('Falta algo.');
 
     await persona.click(boton('Ya lo revisé, quiero proponer igual'));
@@ -463,21 +465,65 @@ describe('Cambios sobre un acuerdo', () => {
       await screen.findByRole('button', { name: 'Ya lo revisé, quiero proponer igual' })
     );
     expect(screen.queryByText('La propuesta ya no es la misma.')).not.toBeInTheDocument();
-    expect(boton('Enviar la propuesta')).toBeEnabled();
+    expect(boton('Enviar la propuesta')).toHaveAttribute('aria-disabled', 'false');
   });
 
-  it('si no se pudo enviar, el aviso queda junto al botón y no arriba del formulario', async () => {
+  async function escribirCambio(persona: ReturnType<typeof userEvent.setup>) {
+    await persona.click(boton('Proponer un cambio'));
+    await persona.click(screen.getByRole('checkbox', { name: /^Precio/ }));
+    await persona.clear(screen.getByLabelText('Importe en córdobas'));
+    await persona.type(screen.getByLabelText('Importe en córdobas'), '900');
+    await persona.type(screen.getByLabelText('Por qué lo proponés'), 'Falta algo.');
+  }
+
+  it.each(['el botón', 'el campo'])(
+    'si se corta el envío hecho desde %s, deja el foco para reintentar',
+    async (origen) => {
+      const persona = userEvent.setup();
+      await abrirComo(ID_CLIENTE);
+      await escribirCambio(persona);
+      const cortar = api.demorar(AJUSTE, {
+        estado: 503,
+        cuerpo: cuerpoDeError(503, 'NO_DISPONIBLE', 'Moica no está disponible.'),
+      });
+      const enviar = boton('Enviar la propuesta');
+      const desde = origen === 'el botón' ? enviar : screen.getByLabelText('Importe en córdobas');
+      act(() => desde.focus());
+      await persona.keyboard('{Enter}{Enter}');
+      expect(boton('Enviando…')).toHaveFocus();
+      cortar();
+
+      const aviso = await screen.findByRole('alert');
+      expect(aviso.nextElementSibling).toContainElement(enviar);
+      expect(enviar).toHaveFocus();
+      expect(screen.getByLabelText('Importe en córdobas')).toHaveValue('900');
+
+      const propuestas = () => api.peticiones.filter((p) => `${p.metodo} ${p.ruta}` === AJUSTE);
+      expect(propuestas()).toHaveLength(1);
+      const conCambio = detalle({ ajuste: ajusteDeEjemplo({ idAutor: ID_CLIENTE }) });
+      api.responder(AJUSTE, conCambio);
+      api.responder(DETALLE, conCambio);
+      await persona.keyboard('{Enter}');
+      expect(await screen.findByText('Propusiste un cambio')).toBeVisible();
+      expect(propuestas()).toHaveLength(2);
+    }
+  );
+
+  it('si mientras se envía la persona se fue a otra parte, el fallo no la trae de vuelta', async () => {
     const persona = userEvent.setup();
     await abrirComo(ID_CLIENTE);
-    await persona.click(boton('Proponer un cambio'));
-    await persona.click(screen.getByRole('checkbox', { name: /^Qué incluye/ }));
-    await persona.type(screen.getByLabelText('Qué incluye'), ' Y el tubo.');
-    await persona.type(screen.getByLabelText('Por qué lo proponés'), 'Falta algo.');
-    api.rechazar(AJUSTE);
+    await escribirCambio(persona);
+    const responder = api.demorar(AJUSTE, {
+      estado: 503,
+      cuerpo: cuerpoDeError(503, 'NO_DISPONIBLE', 'Moica no está disponible.'),
+    });
     await persona.click(boton('Enviar la propuesta'));
+    const otraParte = screen.getAllByRole('link')[0]!;
+    act(() => otraParte.focus());
+    responder();
 
-    const aviso = await screen.findByRole('alert');
-    expect(aviso.nextElementSibling).toContainElement(boton('Enviar la propuesta'));
+    expect(await screen.findByText('Moica no está disponible.')).toBeVisible();
+    expect(otraParte).toHaveFocus();
   });
 
   it('si falla una actualización, no se pierde lo escrito', async () => {
@@ -511,25 +557,24 @@ describe('Cambios sobre un acuerdo', () => {
     expect(screen.queryByRole('region', { name: 'Acuerdo' })).not.toBeInTheDocument();
   });
 
-  it('lo que rechaza el servidor aparece junto a su campo y no borra nada', async () => {
+  it('lo que rechaza el servidor aparece junto a su campo, con el foco en el primero, y no borra nada', async () => {
     const persona = userEvent.setup();
     await abrirComo(ID_CLIENTE);
-    await persona.click(boton('Proponer un cambio'));
-    await persona.click(screen.getByRole('checkbox', { name: /^Precio/ }));
-    await persona.clear(screen.getByLabelText('Importe en córdobas'));
-    await persona.type(screen.getByLabelText('Importe en córdobas'), '900');
-    await persona.type(screen.getByLabelText('Por qué lo proponés'), 'Falta algo.');
+    await escribirCambio(persona);
     api.responder(AJUSTE, {
       estado: 400,
       cuerpo: cuerpoDeError(400, 'VALIDACION', 'Hay datos por corregir.', [
+        { campo: 'motivo', mensaje: 'El motivo no es válido.' },
         { campo: 'precio.importe', mensaje: 'El importe no es válido.' },
       ]),
     });
     await persona.click(boton('Enviar la propuesta'));
 
     expect(await screen.findByText('El importe no es válido.')).toBeVisible();
+    expect(screen.getByText('El motivo no es válido.')).toBeVisible();
+    expect(screen.getByLabelText('Importe en córdobas')).toHaveFocus();
     expect(screen.getByLabelText('Importe en córdobas')).toHaveValue('900');
-    expect(boton('Enviar la propuesta')).toBeEnabled();
+    expect(boton('Enviar la propuesta')).toHaveAttribute('aria-disabled', 'false');
   });
 
   it('sin acuerdo registrado no hay nada que cambiar', async () => {

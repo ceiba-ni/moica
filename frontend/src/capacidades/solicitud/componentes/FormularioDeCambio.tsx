@@ -48,6 +48,7 @@ export default function FormularioDeCambio({
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
+  const botonDeEnviar = useRef<HTMLButtonElement>(null);
   const pendiente = ajuste?.estado === 'VIGENTE' ? ajuste : null;
   const [partida] = useState(pendiente);
   const actual = {
@@ -67,7 +68,7 @@ export default function FormularioDeCambio({
     // El foco va al primer campo con error de la pantalla, no al primero que se registró.
     shouldFocusError: false,
   });
-  const { handleSubmit, setError, clearErrors, formState } = formulario;
+  const { handleSubmit, setError, setFocus, clearErrors, formState } = formulario;
   const { submitCount } = formState;
 
   useEffect(() => titulo.current?.focus(), []);
@@ -77,15 +78,24 @@ export default function FormularioDeCambio({
     }
   }, [submitCount]);
   useEffect(() => {
-    if (fallo instanceof ErrorDeApi) {
-      fallo.errores.forEach(({ campo, mensaje }) => {
-        const propio = campo === 'fechaServicio' ? 'horario' : campo.replace(/^precio\./, '');
-        if (esCampo(propio)) {
-          setError(propio, { message: mensaje });
-        }
-      });
-    }
-  }, [fallo, setError]);
+    if (fallo === null) return;
+    const rechazados = erroresPorCampo(fallo);
+    rechazados.forEach(([campo, message]) => setError(campo, { message }));
+
+    // Si mientras se enviaba la persona se fue a otra parte de la página, no se la trae de vuelta.
+    const conElFoco = document.activeElement;
+    if (conElFoco !== document.body && !form.current?.contains(conElFoco)) return;
+    const [primero] = rechazados;
+    if (primero !== undefined) setFocus(primero[0]);
+  }, [fallo, setError, setFocus]);
+
+  function enviar(propuesta: CambioAProponer) {
+    if (cambio || ocupada) return;
+    // Los campos se deshabilitan mientras se envía: si se mandó con Enter desde uno, el foco se
+    // perdería. En el botón queda listo para reintentar.
+    botonDeEnviar.current?.focus({ preventScroll: true });
+    alEnviar({ ...propuesta, acuerdoVisto: visto.acuerdo, revisionVista: visto.revision });
+  }
 
   function revisar() {
     alRevisar();
@@ -101,17 +111,7 @@ export default function FormularioDeCambio({
         ref={form}
         // «Es igual al acuerdo vigente» habla de todo el formulario: vale hasta que se toca algo.
         onChange={() => clearErrors('cambiaPrecio')}
-        onSubmit={(evento) =>
-          void handleSubmit((propuesta) => {
-            if (!cambio && !ocupada) {
-              alEnviar({
-                ...propuesta,
-                acuerdoVisto: visto.acuerdo,
-                revisionVista: visto.revision,
-              });
-            }
-          })(evento)
-        }
+        onSubmit={(evento) => void handleSubmit(enviar)(evento)}
         noValidate
       >
         <h3
@@ -144,7 +144,13 @@ export default function FormularioDeCambio({
           </p>
         ) : null}
         <div className={propios.acciones}>
-          <Boton className={propios.botonDeAccion} type="submit" disabled={ocupada || cambio}>
+          {/* `aria-disabled` y no `disabled`: si el envío falla, el foco sigue acá. */}
+          <Boton
+            className={propios.botonDeAccion}
+            type="submit"
+            ref={botonDeEnviar}
+            aria-disabled={ocupada || cambio}
+          >
             {enCurso ? 'Enviando…' : 'Enviar la propuesta'}
           </Boton>
           <Boton
@@ -195,6 +201,16 @@ const CAMPOS = [
   'motivo',
 ] as const satisfies ReadonlyArray<keyof CamposDeCambio>;
 
-function esCampo(campo: string): campo is keyof CamposDeCambio {
-  return (CAMPOS as readonly string[]).includes(campo);
+/** Lo que rechazó el servidor, con el nombre que tiene acá cada campo y en el orden de la pantalla. */
+function erroresPorCampo(fallo: Error): [keyof CamposDeCambio, string][] {
+  const errores = new Map(
+    (fallo instanceof ErrorDeApi ? fallo.errores : []).map(({ campo, mensaje }) => [
+      campo === 'fechaServicio' ? 'horario' : campo.replace(/^precio\./, ''),
+      mensaje,
+    ])
+  );
+  return CAMPOS.flatMap((campo) => {
+    const mensaje = errores.get(campo);
+    return mensaje === undefined ? [] : [[campo, mensaje]];
+  });
 }
