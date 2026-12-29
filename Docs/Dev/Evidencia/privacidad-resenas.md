@@ -225,7 +225,7 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Revisión probada:** 223cfae
 - **Entorno:** el de C11
 - **Resultado observado:** Aprobada: sin recuperar el foco, basta que entre otra cuenta en otra pestaña para que el borrador se tape y luego se borre. Repetidos los tres archivos afectados tras la corrección, 23 de 23; el resto de la suite ya había pasado. En el CI de `673e109` falló una vez y pasó al reintento: «Reportar» no apareció en 15 s. No se reprodujo en 60 repeticiones a velocidad normal, ni en 58 órdenes distintos de respuestas y avisos simulados con Vitest. Desde entonces pasa a la primera en el CI, pero su causa sigue sin determinarse.
-- **Evidencia:** Una primera ejecución completa dio 54 de 57. Dos fallos eran pruebas de Guardados y de «Para empresas»: el aviso entre pestañas alcanzaba a toda la aplicación. Se limitó a las pantallas de esta entrega y esas pruebas pasan sin cambiar sus afirmaciones. El tercero era el gesto con que esta prueba marcaba las estrellas. Capturas adjuntas en el PR #174. C11 ahora también recorre un conflicto que aparece con el caso ya asignado y su traspaso a otra persona.
+- **Evidencia:** Una primera ejecución completa dio 54 de 57. Dos fallos eran pruebas de Guardados y de «Para empresas»: el aviso entre pestañas alcanzaba a toda la aplicación. Se limitó a las pantallas de esta entrega y esas pruebas pasan sin cambiar sus afirmaciones. El tercero era el gesto con que esta prueba marcaba las estrellas. Capturas adjuntas en el PR #174. Desde C30 recorre además el rechazo real de un reporte con la lista retenida. C11 ahora también recorre un conflicto que aparece con el caso ya asignado y su traspaso a otra persona.
 
 ### C22 · Con la misma cuenta, el expediente no reaparece si ya no puede verlo
 
@@ -295,7 +295,7 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Revisión probada:** 0745445
 - **Entorno:** CI de GitHub, imágenes de producción, Chromium
 - **Resultado observado:** Aprobada. axe revisa la bandeja con todos los estados y resultados, y el expediente abierto, a 320, 375, 768 y 1280 píxeles, sin hallazgos.
-- **Evidencia:** «Abierto» pasó de 3,77:1 a 6,97:1. «Cerrado» usaba un color sin definir; ahora tiene 13,34:1. Los demás ya superaban 4,5:1. La bandeja con todos los estados usa respuestas simuladas.
+- **Evidencia:** «Abierto» pasó de 3,77:1 a 6,97:1. «Cerrado» usaba un color sin definir; ahora tiene 13,34:1. Los demás ya superaban 4,5:1. La bandeja con todos los estados usa respuestas simuladas. A ese control le faltaba un caso sin responsable, que C31 mide con la fila real.
 
 ### C29 · Suspender al autor no cambia lo que publicó
 
@@ -306,3 +306,23 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Entorno:** el de C25
 - **Resultado observado:** Aprobada. Con suspensión temporal, permanente y al reactivar la cuenta, la respuesta pública es la misma: el firmado conserva el nombre y el anónimo sigue sin él. Moderación puede retirar y restaurar el firmado mientras dura la suspensión, y su autora lo vuelve privado al recuperar la cuenta. El promedio no cambia en ningún paso.
 - **Evidencia:** El código ya se comportaba así; solo se documentó la regla y se agregó la prueba, por lo que no hay un fallo anterior que mostrar.
+
+### C30 · Si el servidor contesta que el comentario ya no está, deja de verse en ese momento
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/busqueda/paginas/PrestadorPublico.test.tsx` › `si la persona ya salió de la página, al volver tampoco lo repone`
+- **Origen:** ejecutada
+- **Revisión probada:** b502d85
+- **Entorno:** el de C12
+- **Resultado observado:** Aprobadas las nueve del grupo `cuando el servidor contesta que ese comentario ya no está`. Con la relectura retenida, firmado y anónimo, con clic y con Enter: no quedan el texto ni la firma, lo escrito se conserva sin poder enviarse, no sale un segundo envío y el comentario de al lado sigue a la vista. Una lectura que salió antes no lo repone, llegue antes o después; publicado otra vez es otro comentario y su formulario abre vacío. Con lo relacionado, 461 de 461.
+- **Evidencia:** Contra `47e995e` fallaron ocho de las nueve; la otra es un control. Al dejar de descartar la lectura anterior, en el código corregido, falló la de esta ficha. En el navegador, C21 lo recorre con el 404 real, anónimo y firmado; contra `47e995e` el texto seguía visible.
+
+### C31 · «Sin asignar» se lee con contraste suficiente
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/privacidad-resenas.spec.ts` › `el autor elige quién lee su comentario y nadie más averigua quién escribió uno anónimo`
+- **Origen:** ejecutada
+- **Revisión probada:** b502d85
+- **Entorno:** el de C11
+- **Resultado observado:** Aprobada con un caso real recién abierto, sin simular la bandeja: el contraste calculado de la insignia llega a 4,5:1 y axe no marca nada a 320, 375, 768 y 1280 píxeles.
+- **Evidencia:** Contra `47e995e` la misma prueba midió 4,39:1 y falló. Ahora son 13,34:1.
