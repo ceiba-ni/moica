@@ -1,7 +1,7 @@
 <!-- ficha-evidencia: 1 -->
 # PWA instalada en Android y Linux
 
-Moica se instala en un teléfono Android y en un escritorio Linux con su icono y su nombre, abre en su propia ventana y explica la falta de conexión. Las versiones nuevas llegan, pero tarde: la primera reapertura tras publicar todavía muestra la anterior.
+Moica se instala en un teléfono Android y en un escritorio Linux con su icono y su nombre, abre en su propia ventana y explica la falta de conexión. Las versiones nuevas llegaban tarde: la primera reapertura tras publicar todavía mostraba la anterior. Ahora un aviso las ofrece al volver a la app y la persona elige cuándo cargarlas.
 
 ## Ficha
 
@@ -11,7 +11,7 @@ Moica se instala en un teléfono Android y en un escritorio Linux con su icono y
 - **Issue:** #83
 - **PR:** pendiente
 - **Rama inicial:** feature/pwa-instalada
-- **Decisión:** no aplica: comprobación del comportamiento existente, sin cambios de código
+- **Decisión:** no aplica: corrige cuándo se carga una versión nueva, sin cambiar reglas, permisos ni contrato
 - **Base verificada:** 0e05a9aeecd400f2b98cc03c1a350d78a76ac8ec
 - **Sustituye:** ninguna
 
@@ -21,11 +21,17 @@ Imágenes de producción de `compose.smoke.yml` (Nginx, backend y PostgreSQL 18)
 
 La «versión dos» es el mismo código construido con otro `VITE_MOICA_CORREO_DE_AYUDA`, que cambia el nombre del JavaScript y permite saber cuál está en uso.
 
+## Qué cambia
+
+El service worker nuevo ya no se activa solo: queda en espera hasta que se acepta el aviso o se cierra Moica del todo. Se busca una versión al volver a primer plano y cada hora. «Actualizar» recarga solo la pestaña donde se pulsó, y el aviso advierte que se pierde lo no enviado. «Ahora no» lo quita, y la versión entra en la siguiente apertura.
+
+Quien ya tenga instalada una versión anterior a este cambio todavía necesita abrirla dos veces para recibirlo, porque su código no conoce el aviso.
+
 ## Hallazgos
 
-- **Actualización tardía.** `registerSW.js` registra el service worker, pero nada comprueba versiones con la app abierta ni recarga al llegar una. Tras un despliegue se puede usar el frontend anterior contra la API nueva durante toda una sesión.
-- **Inicio sin conexión.** «Categorías populares» desaparece sin aviso; Explorar sí lo explica.
-- **Buscador del inicio en el teléfono.** A 1080 px físicos (densidad 420) se cortan los textos: «¿Qué ser» y «Todo e».
+- **Actualización tardía, corregida aquí.** Nada comprobaba versiones con la app abierta ni avisaba al llegar una (C4). Hasta aceptar el aviso se sigue usando el frontend anterior contra la API nueva.
+- **Inicio sin conexión, pendiente.** «Categorías populares» desaparece sin aviso; Explorar sí lo explica.
+- **Buscador del inicio en el teléfono, pendiente.** A 1080 px físicos (densidad 420) se cortan los textos: «¿Qué ser» y «Todo e».
 
 ## Controles
 
@@ -68,7 +74,7 @@ La «versión dos» es el mismo código construido con otro `VITE_MOICA_CORREO_D
 - **Resultado observado:** En ambos la app abre desde la caché. Explorar muestra «No pudimos comunicarnos con Moica. Revisa tu conexión e inténtalo otra vez.» con «Reintentar», que en Android recupera los resultados; las categorías tienen su propio «Reintentar». El inicio omite las categorías sin aviso. No se probó el modo avión.
 - **Evidencia:** En la caché del teléfono solo había recursos estáticos, sin rutas de `/api`. Capturas preparadas para adjuntar al PR, todavía sin publicar.
 
-### C4 · Llegada de una versión nueva
+### C4 · Llegada de una versión nueva antes del cambio
 
 - **Tipo:** manual
 - **Pasos:**
@@ -80,3 +86,37 @@ La «versión dos» es el mismo código construido con otro `VITE_MOICA_CORREO_D
 - **Entorno:** Los de C1 y C2
 - **Resultado observado:** Igual en ambos. Abierta, navegando o al volver a ella sigue la versión uno. La primera reapertura carga la uno y descarga la dos en segundo plano. La segunda reapertura carga la dos.
 - **Evidencia:** `index-DeRISmkI.js` hasta la primera reapertura, con `index-DaGqDdoR.js` ya en caché a los 6 o 7 segundos, e `index-DaGqDdoR.js` en la segunda. No se midió cuánto tarda si la app queda abierta por horas.
+
+### C5 · Reglas del aviso
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/comun/versionNueva/AvisoDeVersionNueva.test.tsx` › `al actualizar, recarga una vez activada la versión nueva y no antes`
+- **Origen:** ejecutada
+- **Revisión probada:** fede9b92d334b0b0ca72f6466cc6df4df746e7d4
+- **Entorno:** Linux, Node 22, registro del service worker simulado
+- **Resultado observado:** 7 de 7 en el archivo y 850 de 850 en la suite completa del frontend.
+- **Evidencia:** También cubre que el aviso no toma el foco, que otra pestaña no fuerza la recarga, «Ahora no», la búsqueda al volver a primer plano y cada hora, y que fallar sin conexión no rompe nada.
+
+### C6 · Recorrido con un service worker real
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/pwa.spec.ts` › `una versión nueva se ofrece al volver a Moica y solo se carga al aceptarla`
+- **Origen:** ejecutada
+- **Revisión probada:** fede9b92d334b0b0ca72f6466cc6df4df746e7d4
+- **Entorno:** El entorno común, Chromium 156 sin interfaz. Un servidor intermedio cambia los bytes de `sw.js`.
+- **Resultado observado:** 2 de 2 en el archivo. No se ejecutó el resto de los recorridos E2E.
+- **Evidencia:** El correo escrito se conserva al aparecer el aviso y solo se pierde al aceptar. Después no queda ninguna versión en espera.
+
+### C7 · Aviso en la app instalada y en tres tamaños
+
+- **Tipo:** manual
+- **Pasos:**
+  1. En Android, publicar otra versión con la app abierta, salir al inicio y volver.
+  2. Pulsar «Actualizar». Repetir con otra versión y «Ahora no», y después cerrar y abrir.
+  3. En Linux, repetir con «Actualizar» en la app instalada, simulando la vuelta a primer plano.
+  4. Revisar el aviso a 375, 768 y 1280 px con axe.
+- **Origen:** ejecutada
+- **Revisión probada:** fede9b92d334b0b0ca72f6466cc6df4df746e7d4
+- **Entorno:** Los de C1 y C2, y Chromium 156 sin interfaz para los tamaños
+- **Resultado observado:** En Android el aviso aparece al volver, «Actualizar» carga la versión nueva en la misma pantalla y, tras «Ahora no», la primera reapertura ya la trae. En Linux «Actualizar» también la carga. Sin desborde ni hallazgos de axe en el aviso, que no tapa el final de la página.
+- **Evidencia:** Capturas del aviso en el teléfono y en los tres tamaños preparadas para adjuntar al PR, todavía sin publicar.
