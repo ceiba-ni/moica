@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import {
   activarSegundoFactorApi,
+  contraste,
   crearAdministradorApi,
   crearCasoModeracionApi,
   crearCuentaApi,
@@ -154,6 +155,13 @@ test('el autor elige quién lee su comentario y nadie más averigua quién escri
     const moderacion = await paginaDe(browser);
     await iniciarSesionEnPagina(moderacion, admin, secreto);
     await moderacion.goto('/admin/casos');
+    // El caso recién abierto no tiene responsable: esa insignia se mide aquí, con la fila real.
+    const sinAsignar = moderacion
+      .getByRole('row')
+      .filter({ hasText: motivo })
+      .getByText('Sin asignar');
+    expect(await contraste(sinAsignar)).toBeGreaterThanOrEqual(4.5);
+    await revisarEnCadaAncho(moderacion.getByRole('main'), 'evidencia-sin-asignar', testInfo);
     // Axe solo mide lo que se pinta: la misma fila, en cada estado que puede tener un caso.
     const lista = /\/api\/admin\/casos(\?.*)?$/;
     await moderacion.route(lista, async (ruta) => {
@@ -377,20 +385,71 @@ test('lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo naveg
     await expect(pagina.getByRole('button', { name: 'Enviar reporte' })).toBeEnabled();
   });
 
+  const privacidad = (visibilidad: string, revision: number) =>
+    mutar(
+      autor.request,
+      'PUT',
+      `/api/solicitudes/${idSolicitud}/calificacion/visibilidad`,
+      { visibilidad, revision },
+      cliente.idUsuario
+    );
+  const enviar = pagina.getByRole('button', { name: 'Enviar reporte' });
+  let envios = 0;
+  pagina.on('request', (peticion) => {
+    envios += Number(peticion.method() === 'POST' && peticion.url().endsWith('/reporte'));
+  });
+
+  /** Envía un reporte sobre algo que ya es privado, con la relectura de la lista retenida. */
+  async function enviarSobreAlgoYaPrivado() {
+    const antes = envios;
+    const relectura = await retenerSesion(pagina, 'responder', comentarios);
+    await enviar.press('Enter');
+    await expect(publicados.getByRole('alert')).toContainText('ya no está publicado');
+    await relectura.enVuelo;
+    await expect(pagina.getByText(texto)).toHaveCount(0);
+    await expect(publicados.getByText(cliente.nombre)).toHaveCount(0);
+    await expect(descripcion).toHaveValue('Borrador de Bruno.');
+    await expect(enviar).toBeDisabled();
+    await pagina.keyboard.press('Enter');
+    await pagina.getByRole('textbox', { name: 'Motivo' }).press('Enter');
+    expect(envios).toBe(antes + 1);
+    return relectura;
+  }
+
+  await test.step('si el servidor contesta que ya no está, se retira sin esperar a la lista', async () => {
+    await privacidad('PRIVADO', 1);
+    const relectura = await enviarSobreAlgoYaPrivado();
+    await revisarEnCadaAncho(publicados, 'evidencia-reporte-rechazado', testInfo);
+    await relectura.soltar();
+    await expect(publicados).toHaveAttribute('aria-busy', 'false');
+    await expect(pagina.getByText(texto)).toHaveCount(0);
+
+    // Publicado otra vez, ahora con firma, es otro comentario: no hereda lo escrito.
+    await privacidad('PUBLICO_CON_NOMBRE', 2);
+    await recuperarFoco(pagina);
+    const elNuevo = pagina.getByRole('button', {
+      name: `Reportar el comentario de ${cliente.nombre}`,
+    });
+    await expect(elNuevo).toHaveAttribute('aria-expanded', 'false');
+    await expect(descripcion).toHaveValue('Borrador de Bruno.');
+    await expect(enviar).toBeDisabled();
+    await pagina.getByRole('button', { name: 'Descartar' }).press('Enter');
+    await expect(publicados).toBeFocused();
+    await elNuevo.press('Enter');
+    await expect(descripcion).toHaveValue('');
+    await pagina.getByRole('textbox', { name: 'Motivo' }).fill('Motivo de Bruno');
+    await descripcion.fill('Borrador de Bruno.');
+  });
+
   await test.step('una lista que no se pudo releer deja de verse, y Reintentar empieza de nuevo', async () => {
     const visitante = await paginaDe(browser);
     await visitante.goto(perfil);
     await expect(visitante.getByText(texto)).toBeVisible();
-    await mutar(
-      autor.request,
-      'PUT',
-      `/api/solicitudes/${idSolicitud}/calificacion/visibilidad`,
-      { visibilidad: 'PRIVADO', revision: 1 },
-      cliente.idUsuario
-    );
-    // Quien lo estaba reportando conserva lo escrito, ya sin el comentario y sin poder enviarlo.
-    await recuperarFoco(pagina);
-    await expect(publicados.getByText(/ya no está publicado/)).toBeVisible();
+    await privacidad('PRIVADO', 3);
+    // Quien lo estaba reportando conserva lo escrito, ya sin el comentario ni la firma.
+    await (await enviarSobreAlgoYaPrivado()).soltar();
+    await expect(publicados).toHaveAttribute('aria-busy', 'false');
+    await expect(publicados.getByText(/ya no está publicado, así que/)).toBeVisible();
     await expect(pagina.getByText(texto)).toHaveCount(0);
     await expect(descripcion).toHaveValue('Borrador de Bruno.');
     await expect(pagina.getByRole('button', { name: 'Enviar reporte' })).toBeDisabled();

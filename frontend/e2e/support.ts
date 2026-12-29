@@ -322,6 +322,24 @@ export async function revisarEnCadaAncho(zona: Locator, nombre: string, testInfo
   }
 }
 
+/** El contraste entre el texto y el fondo opaco de un elemento, calculado como lo define WCAG. */
+export function contraste(elemento: Locator): Promise<number> {
+  return elemento.evaluate((nodo) => {
+    const { color, backgroundColor } = getComputedStyle(nodo);
+    const luminancia = (rgb: string) => {
+      const [r = 0, g = 0, b = 0] = (rgb.match(/[\d.]+/g) ?? []).map((canal) => {
+        const valor = Number(canal) / 255;
+        return valor <= 0.04045 ? valor / 12.92 : ((valor + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const [claro = 0, oscuro = 0] = [luminancia(color), luminancia(backgroundColor)].sort(
+      (a, b) => b - a
+    );
+    return (claro + 0.05) / (oscuro + 0.05);
+  });
+}
+
 const SESION = '**/api/auth/sesion';
 
 /** Retiene la próxima consulta de una pestaña, por omisión la de sesión, hasta que se decida qué pasa con ella. */
