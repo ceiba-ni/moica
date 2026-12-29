@@ -1,4 +1,11 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import { ErrorDeApi } from '../../../comun/api';
@@ -15,7 +22,7 @@ import {
   reportarComentario,
 } from '../api';
 import type { ReporteAPresentar } from '../../solicitud';
-import type { FiltrosDeBusqueda } from '../tipos';
+import type { FiltrosDeBusqueda, PaginaDeComentarios } from '../tipos';
 
 export const CLAVE_DE_BUSQUEDA = ['busqueda', 'servicios'] as const;
 export const CLAVE_DE_CATEGORIAS_PUBLICAS = ['catalogo', 'categorias'] as const;
@@ -102,12 +109,44 @@ export function useReporteDeComentario(referencia: string) {
       avisarAOtrasPestanias();
     },
     onError: (fallo) => {
-      // Dejó de publicarse mientras se redactaba: la lista que lo enseña ya no vale.
-      if (fallo instanceof ErrorDeApi && fallo.codigo === 'COMENTARIO_NO_ENCONTRADO') {
-        void cliente.invalidateQueries({ queryKey: ['busqueda', 'comentarios'] });
+      if (yaNoEstaPublicado(fallo)) {
+        retirarDeLasListas(cliente, referencia);
       }
     },
   });
+}
+
+/** El servidor contestó que ese comentario ya no lo puede leer nadie. */
+export function yaNoEstaPublicado(fallo: Error | null): boolean {
+  return fallo instanceof ErrorDeApi && fallo.codigo === 'COMENTARIO_NO_ENCONTRADO';
+}
+
+/**
+ * Deja de enseñar un comentario en el momento en que se sabe que ya no está, sin esperar a releer.
+ *
+ * Los demás siguen a la vista. Lo que se estuviera leyendo salió antes de saberlo y lo traería de
+ * vuelta, así que se descarta; solo lo repone una lectura que salga desde ahora. Se cambian los datos
+ * y nada más: `setQueryData` daría además por buena una lista que no se pudo releer.
+ */
+function retirarDeLasListas(cliente: QueryClient, referencia: string) {
+  const queryKey = ['busqueda', 'comentarios'];
+  type Lista = InfiniteData<PaginaDeComentarios>;
+  for (const lista of cliente.getQueryCache().findAll({ queryKey })) {
+    void lista.cancel({ silent: true });
+    const leida = lista.state.data as Lista | undefined;
+    if (leida !== undefined) {
+      lista.setState({
+        data: {
+          ...leida,
+          pages: leida.pages.map((pagina) => ({
+            ...pagina,
+            comentarios: pagina.comentarios.filter((otro) => otro.referencia !== referencia),
+          })),
+        },
+      });
+    }
+  }
+  void cliente.invalidateQueries({ queryKey });
 }
 
 export function useCategoriasPublicas() {
