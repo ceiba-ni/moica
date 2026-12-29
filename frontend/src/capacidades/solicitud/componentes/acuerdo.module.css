@@ -196,6 +196,14 @@
   gap: var(--gap-lg);
 }
 
+.cierreDeFormulario {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  /* Al traerlo a la vista no queda pegado al borde de la pantalla. */
+  scroll-margin-block: var(--gap-md);
+}
+
 .formulario textarea,
 .formulario select {
   width: 100%;

@@ -124,7 +124,7 @@ test.describe('Cambios sobre un acuerdo', () => {
     [768, 1024],
     [1280, 800],
   ] as const) {
-    test(`a ${ancho} px, si se corta el envío el foco queda listo y se reintenta con Enter`, async ({
+    test(`a ${ancho} px, si se corta el envío se lee el aviso entero y se reintenta con Enter`, async ({
       page,
     }) => {
       const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
@@ -155,7 +155,8 @@ test.describe('Cambios sobre un acuerdo', () => {
         await desde.press('Enter');
         await page.keyboard.press('Enter');
         await expect(aviso).toHaveCount(0);
-        await expect(aviso).toBeVisible();
+        await expect(aviso).toBeInViewport({ ratio: 1 });
+        await expect(enviar).toBeInViewport({ ratio: 1 });
         await expect(enviar).toBeFocused();
         expect(envios).toBe(intento + 1);
       }

@@ -48,6 +48,7 @@ export default function FormularioDeCambio({
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
+  const cierre = useRef<HTMLDivElement>(null);
   const botonDeEnviar = useRef<HTMLButtonElement>(null);
   const pendiente = ajuste?.estado === 'VIGENTE' ? ajuste : null;
   const [partida] = useState(pendiente);
@@ -86,8 +87,13 @@ export default function FormularioDeCambio({
     const conElFoco = document.activeElement;
     if (conElFoco !== document.body && !form.current?.contains(conElFoco)) return;
     const [primero] = rechazados;
-    if (primero !== undefined) setFocus(primero[0]);
-  }, [fallo, setError, setFocus]);
+    if (primero !== undefined) {
+      setFocus(primero[0]);
+    } else {
+      // El aviso empuja los botones hacia abajo: en un teléfono quedaban cortados los dos.
+      cierre.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [fallo, cambio, setError, setFocus]);
 
   function enviar(propuesta: CambioAProponer) {
     if (cambio || ocupada) return;
@@ -125,43 +131,47 @@ export default function FormularioDeCambio({
         <CamposDeUnCambio vigente={vigente} contraparte={contraparte} enCurso={enCurso} />
 
         {/* Junto al botón: arriba de un formulario largo, en un teléfono no se verían. */}
-        {cambio ? (
-          <div className={estilos.aviso} role="alert">
-            <p>
-              Algo cambió mientras escribías. {comoEstaAhora(vigente, pendiente)} Lo que escribiste
-              sigue aquí.
+        <div className={estilosDeAcuerdo.cierreDeFormulario} ref={cierre}>
+          {cambio ? (
+            <div className={estilos.aviso} role="alert">
+              <p>
+                Algo cambió mientras escribías. {comoEstaAhora(vigente, pendiente)} Lo que
+                escribiste sigue aquí.
+              </p>
+              <button className={estilos.enlaceDeTexto} type="button" onClick={revisar}>
+                Ya lo revisé, quiero proponer igual
+              </button>
+            </div>
+          ) : null}
+          {!cambio &&
+          fallo !== null &&
+          !(fallo instanceof ErrorDeApi && fallo.errores.length > 0) ? (
+            <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
+              {fallo instanceof ErrorDeApi
+                ? fallo.message
+                : 'No pudimos enviar la propuesta. Lo que escribiste sigue aquí.'}
             </p>
-            <button className={estilos.enlaceDeTexto} type="button" onClick={revisar}>
-              Ya lo revisé, quiero proponer igual
-            </button>
+          ) : null}
+          <div className={propios.acciones}>
+            {/* `aria-disabled` y no `disabled`: si el envío falla, el foco sigue acá. */}
+            <Boton
+              className={propios.botonDeAccion}
+              type="submit"
+              ref={botonDeEnviar}
+              aria-disabled={ocupada || cambio}
+            >
+              {enCurso ? 'Enviando…' : 'Enviar la propuesta'}
+            </Boton>
+            <Boton
+              className={propios.botonDeAccion}
+              variante="secundario"
+              type="button"
+              disabled={enCurso}
+              onClick={alCancelar}
+            >
+              Volver
+            </Boton>
           </div>
-        ) : null}
-        {!cambio && fallo !== null && !(fallo instanceof ErrorDeApi && fallo.errores.length > 0) ? (
-          <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
-            {fallo instanceof ErrorDeApi
-              ? fallo.message
-              : 'No pudimos enviar la propuesta. Lo que escribiste sigue aquí.'}
-          </p>
-        ) : null}
-        <div className={propios.acciones}>
-          {/* `aria-disabled` y no `disabled`: si el envío falla, el foco sigue acá. */}
-          <Boton
-            className={propios.botonDeAccion}
-            type="submit"
-            ref={botonDeEnviar}
-            aria-disabled={ocupada || cambio}
-          >
-            {enCurso ? 'Enviando…' : 'Enviar la propuesta'}
-          </Boton>
-          <Boton
-            className={propios.botonDeAccion}
-            variante="secundario"
-            type="button"
-            disabled={enCurso}
-            onClick={alCancelar}
-          >
-            Volver
-          </Boton>
         </div>
       </form>
     </FormProvider>

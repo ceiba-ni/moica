@@ -28,6 +28,8 @@ describe('Cambios sobre un acuerdo', () => {
   let cliente: ReturnType<typeof renderizarConProveedores>['cliente'];
 
   beforeEach(() => {
+    // jsdom no desplaza la página.
+    Element.prototype.scrollIntoView = vi.fn();
     api = instalarApiFalsa();
     document.cookie = 'XSRF-TOKEN=token-de-prueba';
     for (const ruta of ['enviadas', 'recibidas', '21/mensajes', '21/contactos']) {
@@ -477,7 +479,7 @@ describe('Cambios sobre un acuerdo', () => {
   }
 
   it.each(['el botón', 'el campo'])(
-    'si se corta el envío hecho desde %s, deja el foco para reintentar',
+    'si se corta el envío hecho desde %s, trae el aviso a la vista y deja el foco para reintentar',
     async (origen) => {
       const persona = userEvent.setup();
       await abrirComo(ID_CLIENTE);
@@ -495,6 +497,8 @@ describe('Cambios sobre un acuerdo', () => {
 
       const aviso = await screen.findByRole('alert');
       expect(aviso.nextElementSibling).toContainElement(enviar);
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts[0]).toContainElement(aviso);
       expect(enviar).toHaveFocus();
       expect(screen.getByLabelText('Importe en córdobas')).toHaveValue('900');
 
@@ -524,6 +528,7 @@ describe('Cambios sobre un acuerdo', () => {
 
     expect(await screen.findByText('Moica no está disponible.')).toBeVisible();
     expect(otraParte).toHaveFocus();
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
   });
 
   it('si falla una actualización, no se pierde lo escrito', async () => {
