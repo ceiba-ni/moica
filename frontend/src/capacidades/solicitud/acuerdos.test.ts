@@ -141,19 +141,32 @@ describe('cómo se lee un acuerdo', () => {
     const acuerdo = acuerdoDeEjemplo();
 
     expect(firmasDe(acuerdo, 2)).toMatch(
-      /^Lo propuso Taller La Esperanza y lo aceptaste vos el .*\.$/
+      /^Lo propuso Taller La Esperanza el .* y lo aceptaste vos el .*[^.]\.$/
     );
-    expect(firmasDe(acuerdo, 1)).toMatch(/^Lo propusiste vos y lo aceptó Ana Cliente el .*[^.]\.$/);
+    expect(firmasDe(acuerdo, 1)).toMatch(
+      /^Lo propusiste vos el .* y lo aceptó Ana Cliente el .*[^.]\.$/
+    );
     const sinNombres = { ...acuerdo, nombreCliente: null, nombrePrestador: null };
     expect(firmasDe(sinNombres, 1)).toMatch(
-      /^Lo propusiste vos y lo aceptó el cliente el .*[^.]\. No quedó registrado su nombre\.$/
+      /^Lo propusiste vos el .* y lo aceptó el cliente el .*[^.]\. No quedó registrado su nombre\.$/
     );
     expect(firmasDe(sinNombres, 2)).toMatch(
-      /^Lo propuso el prestador y lo aceptaste vos el .*[^.]\. No quedó registrado su nombre\.$/
+      /^Lo propuso el prestador el .* y lo aceptaste vos el .*[^.]\. No quedó registrado su nombre\.$/
     );
-    // En hora de Nicaragua, aunque el dispositivo esté en otra.
-    expect(firmasDe({ ...acuerdo, fechaAceptacion: '2027-01-16T03:30:00Z' }, 2)).toMatch(
-      /el 15 ene 2027, 9:30/
+  });
+
+  it('dice cuándo se propuso y cuándo se aceptó, en hora de Nicaragua', () => {
+    // El dispositivo puede estar en otra hora: en UTC ya es el día siguiente.
+    const acuerdo = acuerdoDeEjemplo({
+      fechaPropuesta: '2027-01-16T03:29:00Z',
+      fechaAceptacion: '2027-01-16T03:30:00Z',
+    });
+
+    expect(firmasDe(acuerdo, 1)).toMatch(
+      /^Lo propusiste vos el 15 ene 2027, 9:29\D+ y lo aceptó Ana Cliente el 15 ene 2027, 9:30\D+$/
+    );
+    expect(firmasDe(acuerdo, 2)).toMatch(
+      /^Lo propuso Taller La Esperanza el 15 ene 2027, 9:29\D+ y lo aceptaste vos el 15 ene 2027, 9:30\D+$/
     );
   });
 });

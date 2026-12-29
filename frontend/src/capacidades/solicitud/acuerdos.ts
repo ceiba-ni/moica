@@ -241,7 +241,7 @@ function deCentavos(centavos: bigint): string {
 }
 
 /**
- * Quién lo propuso, quién lo aceptó y cuándo, dicho a quien lo lee.
+ * Quién lo propuso, quién lo aceptó y cuándo cada cosa, dicho a quien lo lee.
  *
  * Usa el nombre que quedó en el acuerdo. Si no se guardó, lo dice y pone el papel que tuvo: el que
  * usa hoy pudo cambiar, y sería atribuirle al acuerdo algo que no consta.
@@ -252,11 +252,13 @@ export function firmasDe(acuerdo: Acuerdo, idUsuario: number | undefined): strin
       ? [acuerdo.nombrePrestador, 'el prestador']
       : [acuerdo.nombreCliente, 'el cliente'];
   const nombre = registrado ?? papel;
-  const quienes =
+  const [propuso, acepto] =
     acuerdo.idAutor === idUsuario
-      ? `Lo propusiste vos y lo aceptó ${nombre}`
-      : `Lo propuso ${nombre} y lo aceptaste vos`;
-  const frase = `${quienes} el ${momentoDelAcuerdo(acuerdo.fechaAceptacion)}`;
+      ? ['Lo propusiste vos', `lo aceptó ${nombre}`]
+      : [`Lo propuso ${nombre}`, 'lo aceptaste vos'];
+  const propuesta = momentoDelAcuerdo(acuerdo.fechaPropuesta);
+  const aceptacion = momentoDelAcuerdo(acuerdo.fechaAceptacion);
+  const frase = `${propuso} el ${propuesta} y ${acepto} el ${aceptacion}`;
   const cerrada = frase.endsWith('.') ? frase : `${frase}.`;
   return registrado === null ? `${cerrada} No quedó registrado su nombre.` : cerrada;
 }

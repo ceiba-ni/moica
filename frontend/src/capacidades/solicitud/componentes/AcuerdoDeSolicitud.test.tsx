@@ -70,7 +70,7 @@ describe('El acuerdo de una solicitud contratada', () => {
     expect(acuerdo).toHaveTextContent('Acuerdo 1, vigente');
     expect(acuerdo).toHaveTextContent('Total acordadoC$750por trabajo');
     expect(acuerdo).toHaveTextContent(/20 de enero de 2099.*9:00/);
-    expect(acuerdo).toHaveTextContent('Lo propuso Taller La Esperanza y lo aceptaste vos');
+    expect(acuerdo).toHaveTextContent(/Lo propuso Taller La Esperanza el .* y lo aceptaste vos el/);
     const necesidad = screen.getByRole('region', { name: 'Necesidad' });
     expect(acuerdo.compareDocumentPosition(necesidad)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
@@ -96,8 +96,40 @@ describe('El acuerdo de una solicitud contratada', () => {
   });
 
   it.each([
-    [ID_CLIENTE, 'Lo propuso el prestador y lo aceptaste vos', 'Taller Renombrado'],
-    [ID_PRESTADOR, 'Lo propusiste vos y lo aceptó el cliente', 'Ana Renombrada'],
+    [ID_CLIENTE, 'Lo propuso Taller La Esperanza', 'lo aceptaste vos'],
+    [ID_PRESTADOR, 'Lo propusiste vos', 'lo aceptó Ana Cliente'],
+  ])(
+    'la cuenta %i ve cuándo se propuso y cuándo se aceptó cada acuerdo, arriba y en el historial',
+    async (idUsuario, propuso, acepto) => {
+      const persona = userEvent.setup();
+      const primero = acuerdoDeEjemplo({
+        fechaPropuesta: '2026-08-29T10:30:00-06:00',
+        fechaAceptacion: '2026-08-29T11:05:00-06:00',
+      });
+      const acuerdo = await abrirComo(idUsuario, {
+        acuerdo: {
+          ...segundo,
+          idAutor: primero.idAutor,
+          idAceptante: primero.idAceptante,
+          fechaPropuesta: '2026-09-02T19:53:43-06:00',
+          fechaAceptacion: '2026-09-02T19:54:44-06:00',
+        },
+        acuerdosAnteriores: [primero],
+      });
+      await persona.click(within(acuerdo).getByText('Historial del acuerdo (2)'));
+
+      const firmas = (dia: string, propuesta: string, aceptacion: string) =>
+        new RegExp(
+          `${propuso} el ${dia}, ${propuesta}\\D+ y ${acepto} el ${dia}, ${aceptacion}\\D+$`
+        );
+      expect(within(acuerdo).getAllByText(firmas('2 sept 2026', '7:53', '7:54'))).toHaveLength(2);
+      expect(within(acuerdo).getAllByText(firmas('29 ago 2026', '10:30', '11:05'))).toHaveLength(1);
+    }
+  );
+
+  it.each([
+    [ID_CLIENTE, 'Lo propuso el prestador el .* y lo aceptaste vos', 'Taller Renombrado'],
+    [ID_PRESTADOR, 'Lo propusiste vos el .* y lo aceptó el cliente', 'Ana Renombrada'],
   ])(
     'si el acuerdo no guardó los nombres, a la cuenta %i no le atribuye los de ahora',
     async (idUsuario, firmas, nombreDeAhora) => {
