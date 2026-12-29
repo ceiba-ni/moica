@@ -1,0 +1,33 @@
+/*
+ * Pegado al borde inferior y dentro del flujo: al llegar al final de la página
+ * no tapa nada. Por encima de las cabeceras (20) y por debajo de los menús (40).
+ */
+.region {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+}
+
+.aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-sm) var(--gap-lg);
+  padding: var(--gap-sm) var(--gap-md);
+  /* En un teléfono con barra de gestos, los botones quedan por encima de ella. */
+  padding-bottom: calc(var(--gap-sm) + env(safe-area-inset-bottom, 0px));
+  border-top: var(--border-width-sm) solid var(--color-primary-500);
+  background-color: var(--color-neutral-0);
+  box-shadow: var(--shadow-lg);
+}
+
+.texto {
+  margin: 0;
+  color: var(--color-neutral-900);
+}
+
+.acciones {
+  display: flex;
+  gap: var(--gap-xs);
+}

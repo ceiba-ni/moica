@@ -64,6 +64,7 @@ import {
   RUTA_SEGURIDAD_EN_MOICA,
   RUTA_SOBRE_MOICA,
 } from './comun/rutas';
+import AvisoDeVersionNueva from './comun/versionNueva/AvisoDeVersionNueva';
 import CentroDeAyuda from './paginas/centroDeAyuda/CentroDeAyuda';
 import ComoFunciona from './paginas/comoFunciona/ComoFunciona';
 import ConvertiteEnPrestador from './paginas/convertiteEnPrestador/ConvertiteEnPrestador';
@@ -86,8 +87,8 @@ import SobreMoica from './paginas/sobreMoica/SobreMoica';
  * quien pida una ruta protegida de la API sin permiso recibe 401 o 403 del backend aunque llegue a
  * pintar la pantalla.
  *
- * Lo que si vive aqui y no en una pantalla concreta es lo transversal: la vigilancia de la sesion y
- * el aviso de una cuenta restringida o suspendida. Los dos deben seguir funcionando al cambiar de
+ * Lo que si vive aqui y no en una pantalla concreta es lo transversal: la vigilancia de la sesion,
+ * el aviso de una cuenta restringida o suspendida y el de una version nueva. Los tres deben seguir funcionando al cambiar de
  * ruta, porque enterarse de por que algo no funciona no deberia depender de en que pantalla se este.
  */
 export default function App() {
@@ -253,6 +254,7 @@ export default function App() {
         <Route path="/403-2fa" element={<AccesoNoAutorizado tipo="requiere-segundo-factor" />} />
         <Route path="*" element={<RutaNoEncontrada />} />
       </Routes>
+      <AvisoDeVersionNueva />
     </>
   );
 }

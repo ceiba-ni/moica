@@ -1,3 +1,6 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
 import { expect, test, type Page } from '@playwright/test';
 
 import { crearCuentaApi, iniciarSesionEnPagina } from './support';
@@ -58,6 +61,71 @@ test('PWA instalable, rutas SPA offline y caché sin API ni datos privados', asy
   await expect(page.getByRole('heading', { name: 'Seguridad de tu cuenta' })).toBeVisible();
   await comprobarCacheSoloEstatica(page);
 });
+
+test('una versión nueva se ofrece al volver a Moica y solo se carga al aceptarla', async ({
+  page,
+  baseURL,
+}) => {
+  const moica = await servirConVersiones(baseURL!);
+  try {
+    await page.goto(`${moica.origen}/iniciar-sesion`);
+    await expect
+      .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+      .toBe(true);
+    const correo = page.getByLabel('Correo electrónico');
+    const actualizar = page.getByRole('button', { name: 'Actualizar' });
+    await correo.fill('borrador@example.org');
+
+    moica.publicarOtraVersion();
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(actualizar).toBeVisible();
+    await expect(correo).toHaveValue('borrador@example.org');
+
+    await Promise.all([page.waitForEvent('load'), actualizar.click()]);
+    await expect(correo).toHaveValue('');
+    await expect(actualizar).toBeHidden();
+    expect(
+      await page.evaluate(async () => {
+        const registro = await navigator.serviceWorker.ready;
+        return registro.waiting === null;
+      })
+    ).toBe(true);
+  } finally {
+    await moica.cerrar();
+  }
+});
+
+/**
+ * Sirve la misma aplicación desde otro puerto y permite cambiar su service worker.
+ *
+ * Playwright no intercepta la búsqueda de actualizaciones, que hace el navegador y no la página.
+ * Basta con que `sw.js` tenga otros bytes para que sea una versión nueva.
+ */
+async function servirConVersiones(destino: string) {
+  let sufijo = '';
+  const servidor = createServer((peticion, respuesta) => {
+    void (async () => {
+      const original = await fetch(new URL(peticion.url ?? '/', destino));
+      const cuerpo = Buffer.from(await original.arrayBuffer());
+      respuesta.writeHead(original.status, {
+        'Content-Type': original.headers.get('Content-Type') ?? 'application/octet-stream',
+        'Cache-Control': 'no-cache',
+      });
+      respuesta.end(peticion.url === '/sw.js' ? cuerpo + sufijo : cuerpo);
+    })().catch(() => respuesta.destroy());
+  });
+  await new Promise<void>((listo) => servidor.listen(0, '127.0.0.1', listo));
+  return {
+    origen: `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`,
+    publicarOtraVersion: () => {
+      sufijo = '\n// otra versión';
+    },
+    cerrar: () => {
+      servidor.closeAllConnections();
+      return new Promise((listo) => servidor.close(listo));
+    },
+  };
+}
 
 /** Devuelve todas las URL guardadas por el service worker en cualquier cache. */
 async function recursosEnCache(page: Page): Promise<string[]> {
