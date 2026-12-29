@@ -30,6 +30,7 @@ export {
   IconoPin,
   IconoPulgarArriba,
   IconoReloj,
+  IconoDescarga,
   IconoSubida,
   IconoUsuario,
   IconoX,

@@ -19,6 +19,8 @@ erDiagram
     %% TRAS_CONTRATAR, SIEMPRE.
     %% EstadoOferta:
     %% VIGENTE, RECHAZADA, ACEPTADA.
+    %% EstadoAjuste:
+    %% VIGENTE, ACEPTADO, RECHAZADO, RETIRADO, DESCARTADO.
     %% EstadoPeticionContacto:
     %% PENDIENTE, AUTORIZADA, RECHAZADA.
     %% RolCalificado:
@@ -333,6 +335,35 @@ erDiagram
         timestamptz fechaServicio
         timestamptz fechaPropuesta
         timestamptz fechaAceptacion
+        varchar motivo "opcional solo en el numero 1"
+        varchar nombreCliente "nulo si no se registro"
+        varchar nombrePrestador "nulo si no se registro"
+    }
+
+    ConstanciaEmitida {
+        bigint idConstanciaEmitida PK
+        bigint idAcuerdoServicio FK
+        varchar codigo UK
+        EstadoSolicitud estadoAlEmitir "ACEPTADA, COMPLETADA o CANCELADA"
+        timestamptz fechaEmision
+    }
+
+    AjusteAcuerdo {
+        bigint idSolicitudServicio PK, FK
+        integer revision
+        integer numeroBase FK
+        bigint idAutor FK
+        EstadoAjuste estado
+        varchar motivo
+        numeric importe "numeric(12,2)"
+        Moneda moneda
+        UnidadPrecio unidadPrecio
+        varchar unidadPersonalizada "opcional"
+        numeric cantidad "opcional numeric(10,2)"
+        text alcance
+        timestamptz fechaServicio
+        timestamptz fechaPropuesta
+        timestamptz fechaRespuesta "opcional"
     }
 
     MensajeSolicitud {
@@ -448,6 +479,9 @@ erDiagram
     SolicitudServicio ||--o{ AcuerdoServicio : solicitudAcuerdos
     Usuario ||--o{ AcuerdoServicio : clienteAcuerdos
     Usuario ||--o{ AcuerdoServicio : prestadorAcuerdos
+    AcuerdoServicio ||--o{ ConstanciaEmitida : acuerdoConstancias
+    AcuerdoServicio ||--o| AjusteAcuerdo : acuerdoAjuste
+    Usuario ||--o{ AjusteAcuerdo : autorAjustes
     SolicitudServicio ||--o{ MensajeSolicitud : solicitudMensajes
     Usuario ||--o{ MensajeSolicitud : remitenteMensajes
 
@@ -478,5 +512,5 @@ erDiagram
     class Departamento,Municipio ubicacion
     class PerfilPrestador,MedioContactoPrestador,TrabajoPortafolio,ImagenTrabajoPortafolio,SolicitudVerificacionPrestador,DocumentoVerificacionPrestador prestador
     class CategoriaServicio,SubcategoriaServicio,ServicioPublicado,ImagenServicioPublicado,EtiquetaServicioPublicado,EtiquetaConocida,EquivalenciaEtiqueta,RelacionEtiqueta catalogo
-    class SolicitudServicio,CambioEstadoSolicitud,OfertaSolicitud,PeticionContacto,AcuerdoServicio,MensajeSolicitud contratacion
+    class SolicitudServicio,CambioEstadoSolicitud,OfertaSolicitud,PeticionContacto,AcuerdoServicio,ConstanciaEmitida,AjusteAcuerdo,MensajeSolicitud contratacion
     class CalificacionUsuario,CasoModeracion,MedidaAdministrativa,HistorialCaso moderacion

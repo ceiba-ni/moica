@@ -232,7 +232,7 @@ test.describe('Recorrido principal del marketplace', () => {
       prestadorPage.getByRole('textbox', { name: 'Mensaje', exact: true })
     ).toBeVisible();
     const accesibilidad = await new AxeBuilder({ page: prestadorPage })
-      .include('section[aria-labelledby="titulo-oferta"]')
+      .include('section[aria-labelledby="titulo-acuerdo"]')
       .analyze();
     expect(accesibilidad.violations).toEqual([]);
 

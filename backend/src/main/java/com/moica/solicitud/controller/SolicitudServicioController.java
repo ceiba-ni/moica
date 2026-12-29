@@ -4,6 +4,7 @@ import com.moica.auth.seguridad.UsuarioAutenticado;
 import com.moica.solicitud.dto.DatosDeSolicitudServicio;
 import com.moica.solicitud.dto.ResumenDeSolicitudServicio;
 import com.moica.solicitud.dto.SolicitudDeCancelacion;
+import com.moica.solicitud.dto.SolicitudDeCompletado;
 import com.moica.solicitud.dto.SolicitudDeContratacion;
 import com.moica.solicitud.service.SolicitudServicioService;
 import jakarta.validation.Valid;
@@ -75,7 +76,9 @@ public class SolicitudServicioController {
 
   @PostMapping("/{idSolicitudServicio}/completado")
   public DatosDeSolicitudServicio completar(
-      @AuthenticationPrincipal UsuarioAutenticado sujeto, @PathVariable Long idSolicitudServicio) {
-    return solicitudes.completar(sujeto, idSolicitudServicio);
+      @AuthenticationPrincipal UsuarioAutenticado sujeto,
+      @PathVariable Long idSolicitudServicio,
+      @Valid @RequestBody(required = false) SolicitudDeCompletado pedido) {
+    return solicitudes.completar(sujeto, idSolicitudServicio, pedido);
   }
 }

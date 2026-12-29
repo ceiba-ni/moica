@@ -393,6 +393,10 @@
   order: 2;
 }
 
+.primero {
+  order: 0;
+}
+
 .bloqueContactoPrevio {
   order: 3;
 }

@@ -251,6 +251,57 @@ export async function crearSolicitudPendienteApi(servicio: ServicioE2E) {
   return { cliente, idSolicitud: solicitud.idSolicitudServicio };
 }
 
+/** Deja contratada una solicitud pendiente: el prestador oferta ese importe y el cliente acepta. */
+export async function contratarApi(
+  servicio: ServicioE2E,
+  cliente: CuentaE2E,
+  idSolicitud: number,
+  importe: number
+): Promise<void> {
+  const ruta = `/api/solicitudes/${idSolicitud}`;
+  const pasos = [
+    [servicio, 'oferta', { ...OFERTA_E2E, importe }],
+    [cliente, 'aceptacion', { revision: 1 }],
+  ] as const;
+  for (const [cuenta, paso, cuerpo] of pasos) {
+    const api = await request.newContext({ baseURL });
+    await iniciarSesion(api, cuenta);
+    await mutar(api, 'POST', `${ruta}/${paso}`, cuerpo);
+    await api.dispose();
+  }
+}
+
+/** El prestador da por hecho el servicio, con su primer acuerdo a la vista. */
+export async function completarApi(servicio: ServicioE2E, idSolicitud: number): Promise<void> {
+  const api = await request.newContext({ baseURL });
+  await iniciarSesion(api, servicio);
+  await mutar(api, 'POST', `/api/solicitudes/${idSolicitud}/completado`, { acuerdoVisto: 1 });
+  await api.dispose();
+}
+
+/** Emite una constancia como `cuenta` y devuelve el código que quedó impreso. */
+export async function emitirConstanciaApi(cuenta: CuentaE2E, idSolicitud: number): Promise<string> {
+  const api = await request.newContext({ baseURL });
+  await iniciarSesion(api, cuenta);
+  const respuesta = await api.post(`/api/solicitudes/${idSolicitud}/constancias`, {
+    headers: { 'x-xsrf-token': await tokenCsrf(api) },
+  });
+  if (respuesta.status() !== 201) {
+    throw new Error(`Emitir la constancia respondió ${respuesta.status()}`);
+  }
+  await api.dispose();
+  return ultimoCodigoEmitido(idSolicitud);
+}
+
+/** El código de la última constancia emitida de una solicitud, o vacío si no hay ninguna. */
+export async function ultimoCodigoEmitido(idSolicitud: number): Promise<string> {
+  const salida = await consultarSql(
+    `SELECT codigo FROM constancia_emitida JOIN acuerdo_servicio USING (id_acuerdo_servicio) ` +
+      `WHERE id_solicitud_servicio = ${idSolicitud} ORDER BY id_constancia_emitida DESC LIMIT 1;`
+  );
+  return salida.trim();
+}
+
 export async function seedVerificationRequest(idPrestador: number): Promise<number> {
   const salida = await consultarSql(
     `INSERT INTO solicitud_verificacion_prestador (id_prestador, nivel_solicitado) ` +
@@ -289,6 +340,22 @@ export async function iniciarSesionEnPagina(
   }
 }
 
+/** Retiene la respuesta que ya dio el servidor. `llego` avisa que está lista y `soltar` la entrega. */
+export async function retener(pagina: Page, url: string, metodo: string) {
+  let soltar = () => {};
+  let avisar = () => {};
+  const permiso = new Promise<void>((listo) => (soltar = listo));
+  const llego = new Promise<void>((listo) => (avisar = listo));
+  await pagina.route(url, async (ruta) => {
+    if (ruta.request().method() !== metodo) return ruta.fallback();
+    const respuesta = await ruta.fetch();
+    avisar();
+    await permiso;
+    await ruta.fulfill({ response: respuesta });
+  });
+  return { llego, soltar };
+}
+
 export function codigoTotp(secreto: string, instante = Date.now()): string {
   return new TOTP({ secret: secreto, algorithm: 'SHA1', digits: 6, period: 30 }).generate({
     timestamp: instante,
@@ -310,7 +377,7 @@ async function registrar(
   return { nombre, correo, clave, idUsuario: datos.idUsuario };
 }
 
-async function iniciarSesion(
+export async function iniciarSesion(
   api: APIRequestContext,
   cuenta: CuentaE2E
 ): Promise<RespuestaDeSesion> {

@@ -12,6 +12,7 @@ import com.moica.servicio.dto.ReferenciaDeServicio;
 import com.moica.servicio.entity.EstadoServicio;
 import com.moica.servicio.service.ServicioPublicadoService;
 import com.moica.solicitud.dto.DatosDeAcuerdo;
+import com.moica.solicitud.dto.DatosDeAjuste;
 import com.moica.solicitud.dto.DatosDeCambioEstadoSolicitud;
 import com.moica.solicitud.dto.DatosDeOferta;
 import com.moica.solicitud.dto.DatosDePeticionContacto;
@@ -19,14 +20,19 @@ import com.moica.solicitud.dto.DatosDeSolicitudServicio;
 import com.moica.solicitud.dto.ParticipacionEnSolicitud;
 import com.moica.solicitud.dto.ResumenDeSolicitudServicio;
 import com.moica.solicitud.dto.SolicitudDeCancelacion;
+import com.moica.solicitud.dto.SolicitudDeCompletado;
 import com.moica.solicitud.dto.SolicitudDeContratacion;
 import com.moica.solicitud.entity.AcuerdoServicio;
+import com.moica.solicitud.entity.AjusteDeAcuerdo;
 import com.moica.solicitud.entity.CambioEstadoSolicitud;
+import com.moica.solicitud.entity.EstadoAjuste;
 import com.moica.solicitud.entity.EstadoPeticionContacto;
 import com.moica.solicitud.entity.EstadoSolicitud;
 import com.moica.solicitud.entity.OfertaSolicitud;
+import com.moica.solicitud.entity.PartesDelAcuerdo;
 import com.moica.solicitud.entity.SolicitudServicio;
 import com.moica.solicitud.repository.AcuerdoServicioRepository;
+import com.moica.solicitud.repository.AjusteDeAcuerdoRepository;
 import com.moica.solicitud.repository.CambioEstadoSolicitudRepository;
 import com.moica.solicitud.repository.OfertaSolicitudRepository;
 import com.moica.solicitud.repository.PeticionContactoRepository;
@@ -36,6 +42,7 @@ import com.moica.usuario.entity.EstadoCuenta;
 import com.moica.usuario.service.UsuarioService;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -52,8 +59,9 @@ import org.springframework.transaction.annotation.Transactional;
  * recursos propios. Ni los mensajes ni los contactos viajan en estos DTO: viven en su propia
  * superficie autorizada, que atiende la capacidad {@code chat}.
  *
- * <p>Ofertar, autorizar el contacto y contratar viven en {@link NegociacionDeSolicitudService}, que
- * comparte el bloqueo de la fila, el registro de transiciones y el detalle de esta clase.
+ * <p>Ofertar, autorizar el contacto y contratar viven en {@link NegociacionDeSolicitudService}, y
+ * cambiar lo acordado en {@link AjusteDeAcuerdoService}. Los dos comparten el bloqueo de la fila,
+ * el registro de transiciones y el detalle de esta clase.
  */
 @Service
 public class SolicitudServicioService {
@@ -63,6 +71,7 @@ public class SolicitudServicioService {
   private final OfertaSolicitudRepository ofertas;
   private final PeticionContactoRepository peticiones;
   private final AcuerdoServicioRepository acuerdos;
+  private final AjusteDeAcuerdoRepository ajustes;
   private final ServicioPublicadoService servicios;
   private final PerfilPrestadorService perfiles;
   private final CatalogoTerritorialService catalogo;
@@ -74,6 +83,7 @@ public class SolicitudServicioService {
       OfertaSolicitudRepository ofertas,
       PeticionContactoRepository peticiones,
       AcuerdoServicioRepository acuerdos,
+      AjusteDeAcuerdoRepository ajustes,
       ServicioPublicadoService servicios,
       PerfilPrestadorService perfiles,
       CatalogoTerritorialService catalogo,
@@ -83,6 +93,7 @@ public class SolicitudServicioService {
     this.ofertas = ofertas;
     this.peticiones = peticiones;
     this.acuerdos = acuerdos;
+    this.ajustes = ajustes;
     this.servicios = servicios;
     this.perfiles = perfiles;
     this.catalogo = catalogo;
@@ -315,15 +326,48 @@ public class SolicitudServicioService {
     return participacionDe(solicitudBloqueada(sujeto, idSolicitudServicio));
   }
 
-  /** El prestador destinatario marca una solicitud {@code ACEPTADA} como completada. */
+  /**
+   * El prestador destinatario marca una solicitud {@code ACEPTADA} como completada.
+   *
+   * <p>Cierra sobre el acuerdo que tenía delante: si cambió mientras confirmaba, primero tiene que
+   * ver el importe nuevo. Un cambio sin responder se descarta solo si confirmó descartar ese.
+   */
   @Transactional
-  public DatosDeSolicitudServicio completar(UsuarioAutenticado sujeto, Long idSolicitudServicio) {
+  public DatosDeSolicitudServicio completar(
+      UsuarioAutenticado sujeto, Long idSolicitudServicio, SolicitudDeCompletado pedido) {
     exigirCuentaActiva(
         sujeto, "Tu cuenta está restringida y por ahora no puede completar solicitudes.");
     SolicitudServicio solicitud = solicitudBloqueada(sujeto, idSolicitudServicio);
     exigirPrestador(sujeto, solicitud);
+    if (solicitud.getEstadoActual() == EstadoSolicitud.ACEPTADA) {
+      exigirQueVioLoQueCierra(
+          idSolicitudServicio, pedido == null ? new SolicitudDeCompletado(null, null) : pedido);
+    }
     return transicionar(
         solicitud, sujeto, EstadoSolicitud.ACEPTADA, EstadoSolicitud.COMPLETADA, null);
+  }
+
+  private void exigirQueVioLoQueCierra(Long idSolicitudServicio, SolicitudDeCompletado pedido) {
+    Integer vigente =
+        acuerdos
+            .findFirstByIdSolicitudServicioOrderByNumeroDesc(idSolicitudServicio)
+            .map(AcuerdoServicio::getNumero)
+            .orElse(null);
+    if (!Objects.equals(vigente, pedido.acuerdoVisto())) {
+      throw AjusteDeAcuerdoService.acuerdoDesactualizado();
+    }
+    ajustes
+        .findById(idSolicitudServicio)
+        .filter(AjusteDeAcuerdo::esperaRespuesta)
+        .filter(ajuste -> !Objects.equals(ajuste.getRevision(), pedido.cambioADescartar()))
+        .ifPresent(
+            ajuste -> {
+              throw new ErrorDeAplicacion(
+                  HttpStatus.CONFLICT,
+                  "CAMBIO_PENDIENTE",
+                  "Hay un cambio propuesto sin responder. Si continuás, se descarta: revisalo"
+                      + " antes de confirmar.");
+            });
   }
 
   private DatosDeSolicitudServicio transicionar(
@@ -369,6 +413,13 @@ public class SolicitudServicioService {
     }
 
     solicitud.cambiarEstado(destino, instante);
+    if (origen == EstadoSolicitud.ACEPTADA) {
+      // Cerrada la solicitud ya nadie puede responderlo: rige el último acuerdo aceptado.
+      ajustes
+          .findById(solicitud.getIdSolicitudServicio())
+          .filter(AjusteDeAcuerdo::esperaRespuesta)
+          .ifPresent(ajuste -> ajuste.responder(EstadoAjuste.DESCARTADO, instante));
+    }
     cambios.save(
         new CambioEstadoSolicitud(
             solicitud.getIdSolicitudServicio(),
@@ -460,6 +511,7 @@ public class SolicitudServicioService {
   }
 
   private ResumenDeSolicitudServicio resumenDe(SolicitudServicio solicitud) {
+    Long idSolicitud = solicitud.getIdSolicitudServicio();
     ReferenciaDeServicio servicio = servicioDe(solicitud);
     ResumenDePerfilPrestador prestador = prestadorDe(servicio.idPrestador());
     return ResumenDeSolicitudServicio.de(
@@ -470,7 +522,12 @@ public class SolicitudServicioService {
         prestador.nombrePublico(),
         municipioDe(solicitud).nombreMunicipio(),
         participacionDe(solicitud).tieneChat(),
-        ofertas.findById(solicitud.getIdSolicitudServicio()).map(DatosDeOferta::de).orElse(null));
+        ofertas.findById(idSolicitud).map(DatosDeOferta::de).orElse(null),
+        acuerdos
+            .findFirstByIdSolicitudServicioOrderByNumeroDesc(idSolicitud)
+            .map(DatosDeAcuerdo::de)
+            .orElse(null),
+        ajustes.findById(idSolicitud).map(DatosDeAjuste::de).orElse(null));
   }
 
   /**
@@ -492,6 +549,10 @@ public class SolicitudServicioService {
                         cambio.esPorRevocacionBasica()
                             ? null
                             : usuarios.obtener(cambio.getIdActor()).nombreCompleto()))
+            .toList();
+    List<DatosDeAcuerdo> acordados =
+        acuerdos.findByIdSolicitudServicioOrderByNumeroAsc(idSolicitud).stream()
+            .map(DatosDeAcuerdo::de)
             .toList();
     ParticipacionEnSolicitud participacion = participacionDe(solicitud);
     DatosDePrecio precioVisto =
@@ -517,10 +578,9 @@ public class SolicitudServicioService {
         DatosDePrecio.de(servicio.precio()),
         precioVisto != null && !precioVisto.describe(servicio.precio()),
         ofertas.findById(idSolicitud).map(DatosDeOferta::de).orElse(null),
-        acuerdos
-            .findByIdSolicitudServicioAndNumero(idSolicitud, AcuerdoServicio.PRIMERO)
-            .map(DatosDeAcuerdo::de)
-            .orElse(null),
+        acordados.isEmpty() ? null : acordados.getLast(),
+        acordados.isEmpty() ? List.of() : acordados.subList(0, acordados.size() - 1),
+        ajustes.findById(idSolicitud).map(DatosDeAjuste::de).orElse(null),
         peticiones
             .findFirstByIdSolicitudServicioOrderByIdPeticionContactoDesc(idSolicitud)
             .map(DatosDePeticionContacto::de)
@@ -558,6 +618,15 @@ public class SolicitudServicioService {
                                 > rechazada.getRevisionAlResponder())
                     .isPresent())
         .orElse(true);
+  }
+
+  /** Las dos personas con el nombre que tienen ahora, que es el que conserva el acuerdo. */
+  PartesDelAcuerdo partesDe(Long idCliente, Long idPrestador) {
+    return new PartesDelAcuerdo(
+        idCliente,
+        usuarios.obtener(idCliente).nombreCompleto(),
+        idPrestador,
+        prestadorDe(idPrestador).nombrePublico());
   }
 
   /** La última revisión de la oferta, 0 si nadie ofertó. */

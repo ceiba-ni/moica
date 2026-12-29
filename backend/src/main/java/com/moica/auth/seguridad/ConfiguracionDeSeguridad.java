@@ -113,6 +113,10 @@ public class ConfiguracionDeSeguridad {
                     .permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/prestadores/*")
                     .permitAll()
+                    // Quien recibe una constancia comprueba su código sin cuenta. Lo
+                    // acordado, en la ruta de al lado, sigue pidiendo sesión.
+                    .requestMatchers(HttpMethod.GET, "/api/constancias/*")
+                    .permitAll()
                     // Lo único que puede hacer una sesión provisional: mirar en
                     // qué estado está, presentar su código y marcharse. Es
                     // también lo único que le queda a una cuenta suspendida.

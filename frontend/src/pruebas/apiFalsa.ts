@@ -602,19 +602,46 @@ function ofertaBase() {
   };
 }
 
-export function acuerdoDeEjemplo() {
+/** Con lo que se contrató: lo propuso el prestador (cuenta 1) y lo aceptó el cliente (cuenta 2). */
+export function acuerdoDeEjemplo(cambios: Partial<ReturnType<typeof acuerdoBase>> = {}) {
+  return { ...acuerdoBase(), ...cambios };
+}
+
+function acuerdoBase() {
   return {
     ...condicionesDeEjemplo(),
     idAcuerdoServicio: 5,
     numero: 1,
     idCliente: 2,
+    nombreCliente: 'Ana Cliente' as string | null,
     idPrestador: 1,
+    nombrePrestador: 'Taller La Esperanza' as string | null,
     idAutor: 1,
     idAceptante: 2,
     revisionAceptada: 1,
     nombreServicio: 'Reparación de fugas',
+    motivo: null as string | null,
     fechaPropuesta: '2026-08-29T10:30:00-06:00',
     fechaAceptacion: '2026-08-29T11:00:00-06:00',
+  };
+}
+
+/** Un cambio que propuso el prestador (cuenta 1) sobre el acuerdo de ejemplo, sin responder. */
+export function ajusteDeEjemplo(cambios: Partial<ReturnType<typeof ajusteBase>> = {}) {
+  return { ...ajusteBase(), ...cambios };
+}
+
+function ajusteBase() {
+  return {
+    ...condicionesDeEjemplo(),
+    importe: 950,
+    total: '950.00' as string | null,
+    revision: 1,
+    idAutor: 1,
+    estado: 'VIGENTE' as 'VIGENTE' | 'ACEPTADO' | 'RECHAZADO' | 'RETIRADO' | 'DESCARTADO',
+    motivo: 'El tubo está roto.',
+    fechaPropuesta: '2026-08-30T10:30:00-06:00',
+    fechaRespuesta: null as string | null,
   };
 }
 
@@ -662,6 +689,8 @@ function solicitudDeServicioBase() {
     precioCambio: false,
     oferta: null as ReturnType<typeof ofertaDeEjemplo> | null,
     acuerdo: null as ReturnType<typeof acuerdoDeEjemplo> | null,
+    acuerdosAnteriores: [] as ReturnType<typeof acuerdoDeEjemplo>[],
+    ajuste: null as ReturnType<typeof ajusteDeEjemplo> | null,
     peticionContacto: null as ReturnType<typeof peticionDeContactoDeEjemplo> | null,
     puedePedirContacto: true,
     tieneChat: false,
@@ -706,6 +735,8 @@ function resumenDeSolicitudBase() {
     fechaCreacion: detalle.fechaCreacion,
     tieneChat: detalle.tieneChat,
     oferta: detalle.oferta,
+    acuerdo: detalle.acuerdo,
+    ajuste: detalle.ajuste,
   };
 }
 

@@ -12,7 +12,7 @@ import {
   obtenerSolicitud,
   rechazarSolicitud,
 } from '../api';
-import type { DatosDeSolicitudServicio } from '../tipos';
+import type { CierreDeSolicitud, DatosDeSolicitudServicio } from '../tipos';
 
 export const CLAVE_DE_CATALOGO = ['catalogo', 'departamentos'] as const;
 
@@ -98,6 +98,8 @@ export function useCreacionDeSolicitud() {
  * la caché ve también la que empezó hace un instante y la que quedó en vuelo al cambiar de pantalla.
  * Termine bien o mal, deja de contar sola y se puede volver a intentar.
  *
+ * Un 409 significa que la otra persona se adelantó: se vuelve a pedir para mostrar lo que cambió.
+ *
  * El detalle que devuelve se pinta sin esperar otra petición: al quedar libre, la pantalla ya no
  * ofrece lo que valía antes.
  *
@@ -105,8 +107,7 @@ export function useCreacionDeSolicitud() {
  */
 function useOrden<TVariables>(
   idSolicitud: number,
-  mutationFn: (variables: TVariables) => Promise<DatosDeSolicitudServicio>,
-  onError?: (fallo: Error) => void
+  mutationFn: (variables: TVariables) => Promise<DatosDeSolicitudServicio>
 ) {
   const idUsuario = useIdUsuario();
   const cliente = useQueryClient();
@@ -119,7 +120,11 @@ function useOrden<TVariables>(
       cliente.setQueryData(claveDeSolicitud(idSolicitud, idUsuario), detalle);
       invalidar();
     },
-    onError,
+    onError: (fallo) => {
+      if (fallo instanceof ErrorDeApi && fallo.estado === 409) {
+        invalidar();
+      }
+    },
   });
   const ocupada = useIsMutating({ mutationKey, exact: true }) > 0;
   const mutate: typeof orden.mutate = (...argumentos) => {
@@ -130,22 +135,9 @@ function useOrden<TVariables>(
   return { ...orden, mutate, ocupada };
 }
 
-/**
- * Ofertar, responder una oferta, contratar y todo lo del contacto previo.
- *
- * Un 409 significa que la otra persona se adelantó: se vuelve a pedir para mostrar lo que cambió.
- */
+/** Ofertar, responder una oferta, contratar, cambiar el acuerdo y todo lo del contacto previo. */
 export function useNegociacion(idSolicitud: number) {
-  const invalidar = useInvalidarSolicitudes();
-  return useOrden(
-    idSolicitud,
-    (accion: () => Promise<DatosDeSolicitudServicio>) => accion(),
-    (fallo) => {
-      if (fallo instanceof ErrorDeApi && fallo.estado === 409) {
-        invalidar();
-      }
-    }
-  );
+  return useOrden(idSolicitud, (accion: () => Promise<DatosDeSolicitudServicio>) => accion());
 }
 
 export function useRechazoDeSolicitud(idSolicitud: number) {
@@ -159,7 +151,9 @@ export function useCancelacionDeSolicitud(idSolicitud: number) {
 }
 
 export function useCompletadoDeSolicitud(idSolicitud: number) {
-  return useOrden<void>(idSolicitud, () => completarSolicitud(idSolicitud));
+  return useOrden(idSolicitud, (cierre: CierreDeSolicitud) =>
+    completarSolicitud(idSolicitud, cierre)
+  );
 }
 
 function useInvalidarSolicitudes() {

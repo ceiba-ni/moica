@@ -22,6 +22,7 @@ import {
   useSolicitudesEnviadas,
   useSolicitudesRecibidas,
 } from '../../solicitud/hooks/useSolicitudes';
+import { tieneCambioPorResponder } from '../../solicitud/acuerdos';
 import {
   conversacionesDeBandeja,
   esperaTuRespuesta,
@@ -67,7 +68,12 @@ export default function PanelUsuario() {
   const primerNombre = primerNombreDe(usuario?.nombreCompleto ?? '');
   // Una consulta fallida no tiene datos: contarla como vacía diría «0» o «Vas al día» sin serlo.
   const solicitudesFallaron = enviadas.isError || recibidas.isError;
-  const solicitudesListas = !enviadas.isLoading && !recibidas.isLoading && !solicitudesFallaron;
+  const solicitudesCargando = enviadas.isLoading || recibidas.isLoading;
+  const solicitudesListas = !solicitudesCargando && !solicitudesFallaron;
+  function reintentarSolicitudes() {
+    if (enviadas.isError) void enviadas.refetch();
+    if (recibidas.isError) void recibidas.refetch();
+  }
   const hilos = useMemo(
     () => conversacionesDeBandeja(enviadas.data, recibidas.data),
     [enviadas.data, recibidas.data]
@@ -108,6 +114,9 @@ export default function PanelUsuario() {
         pendientesRecibidas: (recibidas.data ?? []).filter((solicitud) =>
           esperaTuRespuesta(solicitud, usuario?.idUsuario)
         ).length,
+        cambiosPorResponder: [...(recibidas.data ?? []), ...(enviadas.data ?? [])]
+          .filter((solicitud) => tieneCambioPorResponder(solicitud, usuario?.idUsuario))
+          .map((solicitud) => solicitud.idSolicitudServicio),
         perfil: perfil.isLoading ? undefined : (perfil.data ?? null),
         cantidadDeServicios: servicios.data?.length ?? 0,
         serviciosConsultados: servicios.data !== undefined,
@@ -115,7 +124,14 @@ export default function PanelUsuario() {
         destinoPerfil: RUTA_PRESTADOR,
         destinoNuevoServicio: RUTA_NUEVO_SERVICIO,
       }),
-    [recibidas.data, usuario?.idUsuario, perfil.isLoading, perfil.data, servicios.data]
+    [
+      enviadas.data,
+      recibidas.data,
+      usuario?.idUsuario,
+      perfil.isLoading,
+      perfil.data,
+      servicios.data,
+    ]
   );
 
   if (perfil.isLoading) {
@@ -203,10 +219,7 @@ export default function PanelUsuario() {
                   enviadas.error ?? recibidas.error,
                   'No pudimos cargar tus solicitudes.'
                 )}
-                alReintentar={() => {
-                  if (enviadas.isError) void enviadas.refetch();
-                  if (recibidas.isError) void recibidas.refetch();
-                }}
+                alReintentar={reintentarSolicitudes}
               />
             ) : enviadas.isLoading || recibidas.isLoading ? (
               <p className={estilos.estadoDeCarga} role="status">
@@ -252,15 +265,19 @@ export default function PanelUsuario() {
               <h2 className={estilos.tituloDeTarjeta} id="titulo-tareas">
                 Próximas tareas
               </h2>
-              {recibidas.isError ? (
+              {solicitudesFallaron ? (
                 <AvisoDeFallo
                   mensaje="No pudimos comprobar si tienes solicitudes pendientes."
-                  alReintentar={() => void recibidas.refetch()}
+                  alReintentar={reintentarSolicitudes}
                 />
               ) : null}
               {tareas.length === 0 ? (
-                recibidas.isError ? null : (
-                  <p className={estilos.vacio}>No tienes tareas pendientes. Vas al día.</p>
+                solicitudesFallaron ? null : (
+                  <p className={estilos.vacio}>
+                    {solicitudesCargando
+                      ? 'Comprobando si tienes tareas pendientes…'
+                      : 'No tienes tareas pendientes. Vas al día.'}
+                  </p>
                 )
               ) : (
                 <ul className={estilos.listaTareas}>

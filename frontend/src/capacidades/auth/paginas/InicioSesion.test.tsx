@@ -10,6 +10,7 @@ import {
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
 import { renderizarConProveedores } from '../../../pruebas/utilidades';
+import { volverDespuesDeEntrar } from '../rutas';
 
 describe('pantalla de inicio de sesión', () => {
   let api: ApiFalsa;
@@ -83,6 +84,23 @@ describe('pantalla de inicio de sesión', () => {
     expect(await screen.findByRole('button', { name: 'Hola, Erving' })).toBeVisible();
     expect(api.ultima('POST /api/auth/sesion')?.cuerpo).toMatchObject({ recordarme: false });
     expect(screen.queryByRole('button', { name: 'Regístrate' })).not.toBeInTheDocument();
+  });
+
+  it('vuelve a la pantalla desde la que se pidió entrar', async () => {
+    const persona = userEvent.setup();
+    api.responder('POST /api/auth/sesion', { estado: 201, cuerpo: sesionDeEjemplo() });
+    renderizarConProveedores(<App />, {
+      pathname: '/iniciar-sesion',
+      state: volverDespuesDeEntrar('/sobre-moica'),
+    });
+
+    await persona.type(screen.getByLabelText('Correo electrónico'), 'erving@moica.test');
+    await persona.type(screen.getByLabelText('Contraseña'), 'Moica2026$segura');
+    await persona.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'La confianza se construye entre todos' })
+    ).toBeVisible();
   });
 
   it('envía la preferencia marcada junto al correo normalizado', async () => {

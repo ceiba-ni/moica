@@ -1,0 +1,4 @@
+/* El botón comparte fila con otras acciones; su error ocupa la siguiente entera. */
+.fallo {
+  flex: 1 0 100%;
+}

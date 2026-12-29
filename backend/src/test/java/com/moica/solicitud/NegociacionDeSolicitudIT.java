@@ -319,13 +319,34 @@ class NegociacionDeSolicitudIT extends EscenarioDeChat {
                     INSERT INTO acuerdo_servicio (id_solicitud_servicio, numero, id_cliente,
                         id_prestador, id_autor, id_aceptante, revision_aceptada, nombre_servicio,
                         importe, moneda, unidad_precio, alcance, fecha_servicio, fecha_propuesta,
-                        fecha_aceptacion)
+                        fecha_aceptacion, motivo, nombre_cliente, nombre_prestador)
                     SELECT id_solicitud_servicio, 2, id_cliente, id_prestador, id_cliente,
                         id_cliente, 2, nombre_servicio, importe, moneda, unidad_precio, alcance,
-                        fecha_servicio, fecha_propuesta, fecha_aceptacion
+                        fecha_servicio, fecha_propuesta, fecha_aceptacion, 'Cambio',
+                        nombre_cliente, nombre_prestador
                     FROM acuerdo_servicio
                     """))
         .hasMessageContaining("ck_acuerdo_servicio_partes");
+  }
+
+  @Test
+  void elAcuerdoConservaLosNombresDeEseMomentoYElDetalleNoTraeNingunCodigo() {
+    long id = solicitudPendiente();
+    contratar(navegador, cliente, id);
+    JsonNode antes = detalle(cliente, id).get("acuerdo");
+
+    jdbc.update("UPDATE usuario SET nombre_completo = 'Otro nombre'");
+    jdbc.update("UPDATE perfil_prestador SET nombre_publico = 'Otro taller'");
+
+    JsonNode despues = detalle(navegador, id);
+    assertThat(despues.get("nombreCliente").asString()).isEqualTo("Otro nombre");
+    assertThat(despues.get("nombrePublicoPrestador").asString()).isEqualTo("Otro taller");
+    assertThat(despues.get("acuerdo")).isEqualTo(antes);
+    assertThat(antes.get("nombreCliente").asString()).isNotBlank().isNotEqualTo("Otro nombre");
+    assertThat(antes.get("nombrePrestador").asString()).isNotBlank().isNotEqualTo("Otro taller");
+    assertThat(antes.get("motivo").isNull()).isTrue();
+    // El código solo sale impreso en la constancia.
+    assertThat(despues.toString()).doesNotContain("MOI-").doesNotContain("codigo");
   }
 
   @Test

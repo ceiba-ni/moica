@@ -32,6 +32,8 @@ services:
       MOICA_BACKEND_PORT: 8080
       MOICA_COOKIE_SEGURA: "${MOICA_SMOKE_COOKIE_SEGURA:-true}"
       MOICA_SOPORTE_CANAL: demo@example.org
+      # `prod` rechaza la direccion local de `.env.example`: quedaria impresa.
+      MOICA_URL_PUBLICA: https://moica.example
     depends_on:
       postgres:
         condition: service_healthy

@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router';
 
-import { useSesionActual } from '../../auth';
+import { ConSesionConfirmada, useSesionActual } from '../../auth';
 import { ErrorDeApi } from '../../../comun/api';
 import { IconoChevronIzquierda } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
@@ -14,14 +14,29 @@ import NegociacionDeSolicitud from '../componentes/NegociacionDeSolicitud';
 import PildoraDeEstado from '../componentes/PildoraDeEstado';
 import ReporteDeSolicitud from '../componentes/ReporteDeSolicitud';
 import { useSolicitud } from '../hooks/useSolicitudes';
-import { diaVisible, fechaVisible, nombreDelEstado } from '../presentacion';
+import { diaVisible, fechaVisible, nombreDelEstado, seContrato } from '../presentacion';
 import type { EstadoSolicitud } from '../tipos';
 import { RUTA_SOLICITUDES } from '../rutas';
 import MarcoDeSolicitudes from './MarcoDeSolicitudes';
 import propios from './solicitudes.module.css';
 
-/** Detalle, historial y acciones de una solicitud de la que la persona es participante. */
+/**
+ * Detalle, historial y acciones de una solicitud de la que la persona es participante.
+ *
+ * Lleva nombres, ubicación, contactos, mensajes y lo acordado: al volver a la ventana se tapa entero
+ * hasta saber que sigue la misma cuenta.
+ */
 export default function DetalleDeSolicitud() {
+  return (
+    <MarcoDeSolicitudes className={propios.contenidoDetalle}>
+      <ConSesionConfirmada>
+        <ContenidoDelDetalle />
+      </ConSesionConfirmada>
+    </MarcoDeSolicitudes>
+  );
+}
+
+function ContenidoDelDetalle() {
   const { idSolicitud } = useParams();
   const identificador = Number(idSolicitud);
   const valido = Number.isInteger(identificador) && identificador > 0;
@@ -31,7 +46,7 @@ export default function DetalleDeSolicitud() {
   // Con un identificador inválido la consulta no llega a habilitarse y se quedaría en «Cargando».
   if (!valido) {
     return (
-      <MarcoDeSolicitudes className={propios.contenidoDetalle}>
+      <>
         <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
           Esa solicitud no existe.
         </p>
@@ -41,23 +56,25 @@ export default function DetalleDeSolicitud() {
             Volver a mis solicitudes
           </Link>
         </p>
-      </MarcoDeSolicitudes>
+      </>
     );
   }
 
   if (detalle.isPending) {
     return (
-      <MarcoDeSolicitudes className={propios.contenidoDetalle}>
+      <>
         <p className={secciones.estado} role="status">
           Cargando la solicitud…
         </p>
-      </MarcoDeSolicitudes>
+      </>
     );
   }
 
-  if (detalle.isError || detalle.data === undefined) {
+  // Si solo falló una actualización, se sigue mostrando lo último que llegó: quitarlo borraría lo que
+  // se estaba escribiendo. Un rechazo del servidor, en cambio, dice que ya no se puede ver.
+  if (detalle.data === undefined || fueRechazada(detalle.error)) {
     return (
-      <MarcoDeSolicitudes className={propios.contenidoDetalle}>
+      <>
         <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
           {detalle.error instanceof ErrorDeApi
             ? detalle.error.message
@@ -76,7 +93,7 @@ export default function DetalleDeSolicitud() {
             Volver a mis solicitudes
           </Link>
         </p>
-      </MarcoDeSolicitudes>
+      </>
     );
   }
 
@@ -84,9 +101,44 @@ export default function DetalleDeSolicitud() {
   const idUsuario = sesion.data?.usuario.idUsuario;
   const contraparte =
     idUsuario === solicitud.idCliente ? solicitud.nombrePublicoPrestador : solicitud.nombreCliente;
+  // Contratada, lo primero es lo acordado. Con `key` el bloque se mueve en vez de crearse otra vez:
+  // si no, al contratar olvidaría que tiene que llevar el foco al acuerdo.
+  const contratada = seContrato(solicitud);
+  const necesidad = (
+    <section key="necesidad" className={propios.tarjetaInfo} aria-labelledby="titulo-necesidad">
+      <h2 className={propios.tituloDeSeccion} id="titulo-necesidad">
+        Necesidad
+      </h2>
+      <p className={propios.necesidad}>{solicitud.descripcionNecesidad}</p>
+      <div className={propios.datoDeInfo}>
+        <span className={propios.etiquetaDeDato}>Ubicación</span>
+        <p className={propios.valorDeDato}>
+          {solicitud.indicacionUbicacion}
+          {' · '}
+          {solicitud.nombreMunicipio}, {solicitud.nombreDepartamento}
+        </p>
+      </div>
+      <div className={propios.datoDeInfo}>
+        <span className={propios.etiquetaDeDato}>Fecha preferida</span>
+        {solicitud.fechaPreferida !== null ? (
+          <p className={propios.valorDeDato}>{diaVisible(solicitud.fechaPreferida)}</p>
+        ) : (
+          <p className={propios.explicacion}>Sin fecha preferida.</p>
+        )}
+      </div>
+    </section>
+  );
+  const negociacion = (
+    <div
+      key="negociacion"
+      className={unirClases(propios.bloqueOferta, contratada ? propios.primero : undefined)}
+    >
+      <NegociacionDeSolicitud solicitud={solicitud} />
+    </div>
+  );
 
   return (
-    <MarcoDeSolicitudes className={propios.contenidoDetalle}>
+    <>
       <header className={propios.encabezado}>
         <Link className={propios.enlaceVolver} to={RUTA_SOLICITUDES}>
           <IconoChevronIzquierda />
@@ -101,36 +153,23 @@ export default function DetalleDeSolicitud() {
         <p className={propios.explicacion}>
           {contraparte} · {solicitud.nombreMunicipio}, {solicitud.nombreDepartamento}
         </p>
+        {detalle.isError ? (
+          <p className={estilos.aviso} role="status">
+            No pudimos actualizar la solicitud: puede haber algo nuevo.{' '}
+            <button
+              className={estilos.enlaceDeTexto}
+              type="button"
+              onClick={() => void detalle.refetch()}
+            >
+              Reintentar
+            </button>
+          </p>
+        ) : null}
       </header>
 
       <div className={propios.cuerpoDetalle}>
         <div className={propios.columnaPrincipal}>
-          <section className={propios.tarjetaInfo} aria-labelledby="titulo-necesidad">
-            <h2 className={propios.tituloDeSeccion} id="titulo-necesidad">
-              Necesidad
-            </h2>
-            <p className={propios.necesidad}>{solicitud.descripcionNecesidad}</p>
-            <div className={propios.datoDeInfo}>
-              <span className={propios.etiquetaDeDato}>Ubicación</span>
-              <p className={propios.valorDeDato}>
-                {solicitud.indicacionUbicacion}
-                {' · '}
-                {solicitud.nombreMunicipio}, {solicitud.nombreDepartamento}
-              </p>
-            </div>
-            <div className={propios.datoDeInfo}>
-              <span className={propios.etiquetaDeDato}>Fecha preferida</span>
-              {solicitud.fechaPreferida !== null ? (
-                <p className={propios.valorDeDato}>{diaVisible(solicitud.fechaPreferida)}</p>
-              ) : (
-                <p className={propios.explicacion}>Sin fecha preferida.</p>
-              )}
-            </div>
-          </section>
-
-          <div className={propios.bloqueOferta}>
-            <NegociacionDeSolicitud solicitud={solicitud} />
-          </div>
+          {contratada ? [negociacion, necesidad] : [necesidad, negociacion]}
 
           <div className={propios.bloqueContactoPrevio}>
             <ContactoPrevio solicitud={solicitud} />
@@ -163,7 +202,7 @@ export default function DetalleDeSolicitud() {
 
           <section className={propios.bloqueHistorial} aria-labelledby="titulo-historial">
             <h2 className={propios.tituloDeSeccion} id="titulo-historial">
-              Historial
+              Historial de la solicitud
             </h2>
             <ol className={propios.historial} aria-label="Historial">
               {solicitud.historial.map((cambio) => (
@@ -192,8 +231,12 @@ export default function DetalleDeSolicitud() {
           </section>
         </div>
       </div>
-    </MarcoDeSolicitudes>
+    </>
   );
+}
+
+function fueRechazada(error: Error | null): boolean {
+  return error instanceof ErrorDeApi && error.estado >= 400 && error.estado < 500;
 }
 
 function claseDeNodo(estado: EstadoSolicitud): string | undefined {

@@ -1,5 +1,7 @@
 import { enviarJson, obtenerJson } from '../../comun/api';
 import type {
+  AjusteAProponer,
+  CierreDeSolicitud,
   CalificacionAEmitir,
   ContactoRevelado,
   DatosDeCasoModeracion,
@@ -62,6 +64,23 @@ export function aceptarOferta(
   return enviarJson('POST', `${RUTA}/${idSolicitud}/aceptacion`, { revision });
 }
 
+/** Propone un cambio del acuerdo, o contraoferta el que está pendiente. */
+export function proponerAjuste(
+  idSolicitud: number,
+  ajuste: AjusteAProponer
+): Promise<DatosDeSolicitudServicio> {
+  return enviarJson('POST', `${RUTA}/${idSolicitud}/ajuste`, ajuste);
+}
+
+/** Acepta, rechaza o retira esa revisión del cambio propuesto. Aceptar agrega un acuerdo. */
+export function responderAjuste(
+  idSolicitud: number,
+  revision: number,
+  respuesta: 'aceptacion' | 'rechazo' | 'retiro'
+): Promise<DatosDeSolicitudServicio> {
+  return enviarJson('POST', `${RUTA}/${idSolicitud}/ajuste/${respuesta}`, { revision });
+}
+
 export function pedirContacto(idSolicitud: number): Promise<DatosDeSolicitudServicio> {
   return enviarJson('POST', `${RUTA}/${idSolicitud}/contacto`, {});
 }
@@ -89,8 +108,11 @@ export function cancelarSolicitud(
   );
 }
 
-export function completarSolicitud(idSolicitud: number): Promise<DatosDeSolicitudServicio> {
-  return enviarJson('POST', `${RUTA}/${idSolicitud}/completado`, {});
+export function completarSolicitud(
+  idSolicitud: number,
+  cierre: CierreDeSolicitud
+): Promise<DatosDeSolicitudServicio> {
+  return enviarJson('POST', `${RUTA}/${idSolicitud}/completado`, cierre);
 }
 
 /** El hilo completo de una solicitud, en orden cronológico. */
