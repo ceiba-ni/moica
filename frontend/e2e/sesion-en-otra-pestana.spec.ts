@@ -16,45 +16,56 @@ import {
 const INTERVALO = 400;
 
 type Conteo = {
-  fotogramas: number;
-  /** Milisegundos desde que se volvió hasta el primer fotograma sin nada privado. */
-  tapadoA: number | null;
-  /** Desde ese fotograma en adelante. */
+  muestras: number;
   conDatos: number;
   conFoco: number;
 };
 
 /**
- * Vuelve a la ventana y desde ahí anota, fotograma a fotograma, si se ve algo de `privado` o de lo
- * que se estaba escribiendo, y si el teclado sigue sobre un control de esa parte.
+ * Desde la señal —volver a la ventana o el aviso de otra pestaña— cuenta las veces que se ve algo de
+ * `privado` o de lo que se estaba escribiendo, y las que el teclado sigue sobre esa parte.
  *
- * Entre el aviso del navegador y el tapado pasan uno o dos fotogramas, lo que tarda la consulta de
- * la sesión en avisarle a la pantalla. Por eso se anota cuánto fue y se cuenta desde ahí.
+ * No espera a que la pantalla se tape: mira apenas termina de atenderse la señal, cuando sale el
+ * pedido de la sesión y después en cada fotograma.
  */
-async function volverYVigilar(pagina: Page, privado: string[]) {
-  await pagina.evaluate((textos) => {
-    const conteo: Conteo = { fotogramas: 0, tapadoA: null, conDatos: 0, conFoco: 0 };
-    Object.assign(window, { conteo });
-    const inicio = performance.now();
-    const mirar = () => {
-      const principal = document.querySelector('main');
-      // `innerText` deja fuera lo que no se pinta.
-      const seLee = textos.some((texto) => principal?.innerText.includes(texto));
-      const seEscribe = [...document.querySelectorAll<HTMLElement>('main textarea')].some((campo) =>
-        campo.checkVisibility({ visibilityProperty: true })
-      );
-      const seVe = seLee || seEscribe;
-      conteo.fotogramas += 1;
-      if (!seVe) conteo.tapadoA ??= performance.now() - inicio;
-      if (conteo.tapadoA !== null) {
-        if (seVe) conteo.conDatos += 1;
+async function vigilarDesde(pagina: Page, senal: 'volver' | 'otra pestaña', privado: string[]) {
+  await pagina.evaluate(
+    ([senal, textos]) => {
+      const conteo: Conteo = { muestras: 0, conDatos: 0, conFoco: 0 };
+      Object.assign(window, { conteo });
+      const mirar = () => {
+        const principal = document.querySelector('main');
+        // `innerText` deja fuera lo que no se pinta.
+        const seLee = textos.some((texto) => principal?.innerText.includes(texto));
+        const seEscribe = [...document.querySelectorAll<HTMLElement>('main textarea')].some(
+          (campo) => campo.checkVisibility({ visibilityProperty: true })
+        );
+        conteo.muestras += 1;
+        if (seLee || seEscribe) conteo.conDatos += 1;
         if (document.activeElement?.matches('main button, main textarea')) conteo.conFoco += 1;
+      };
+      const seguir = () => {
+        mirar();
+        requestAnimationFrame(seguir);
+      };
+      const pedir = window.fetch;
+      const empezar = () => {
+        window.fetch = (...pedido) => {
+          mirar();
+          return pedir(...pedido);
+        };
+      };
+      if (senal === 'volver') {
+        empezar();
+        window.dispatchEvent(new Event('focus'));
+        seguir();
+        return;
       }
-      requestAnimationFrame(mirar);
-    };
-    window.dispatchEvent(new Event('focus'));
-    requestAnimationFrame(mirar);
-  }, privado);
+      // El navegador lo entrega primero al canal de Moica, que se abrió antes que este.
+      new BroadcastChannel('moica-sesion').addEventListener('message', seguir, { once: true });
+    },
+    [senal, privado] as const
+  );
 }
 
 const conteo = (pagina: Page) =>
@@ -117,13 +128,12 @@ test.describe('al volver a una pantalla abierta, nada privado se ve hasta saber 
           await cambiar(page);
           const sesion = await retener(page, '**/api/auth/sesion', 'GET');
 
-          await volverYVigilar(page, privado);
+          await vigilarDesde(page, 'volver', privado);
           await sesion.llego;
           if (orden === 'llega antes el PDF') pdf.soltar();
           await page.waitForTimeout(INTERVALO);
           const durante = await conteo(page);
-          expect(durante.fotogramas).toBeGreaterThan(5);
-          expect(durante.tapadoA ?? Infinity).toBeLessThan(INTERVALO / 2);
+          expect(durante.muestras).toBeGreaterThan(5);
           expect(durante).toMatchObject({ conDatos: 0, conFoco: 0 });
           if (caso !== 'sigue la misma cuenta') {
             // Con el teclado tampoco se llega a lo que está tapado.
@@ -153,5 +163,33 @@ test.describe('al volver a una pantalla abierta, nada privado se ve hasta saber 
         });
       }
     }
+
+    test(`${pantalla}: se tapa con el aviso de otra pestaña, sin recuperar la ventana`, async ({
+      page,
+      context,
+    }) => {
+      await iniciarSesion(context.request, cliente);
+      const esElDetalle = pantalla === 'el detalle de la solicitud';
+      await page.goto(esElDetalle ? `/solicitudes/${idSolicitud}` : `/verificar/${codigo}`);
+      const principal = page.locator('main');
+      for (const dato of privado) await expect(principal).toContainText(dato);
+      await page.getByRole('button', { name: 'Descargar constancia' }).focus();
+
+      const otra = await context.newPage();
+      await otra.goto('/para-empresas');
+      await otra.getByRole('button', { name: /^Hola,/ }).click();
+      const sesion = await retener(page, '**/api/auth/sesion', 'GET');
+      await vigilarDesde(page, 'otra pestaña', privado);
+      await otra.getByRole('button', { name: 'Cerrar sesión' }).click();
+      await sesion.llego;
+      await page.waitForTimeout(INTERVALO);
+
+      const durante = await conteo(page);
+      expect(durante.muestras).toBeGreaterThan(5);
+      expect(durante).toMatchObject({ conDatos: 0, conFoco: 0 });
+      sesion.soltar();
+      await expect(principal).not.toContainText('C$900');
+      expect(await conteo(page)).toMatchObject({ conDatos: 0 });
+    });
   }
 });

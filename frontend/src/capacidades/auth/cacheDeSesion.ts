@@ -1,4 +1,4 @@
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import type { QueryClient, QueryKey, RefetchOptions } from '@tanstack/react-query';
 
 import { MOTIVO_SESION_VENCIDA } from './rutas';
 import type { SesionActual } from './tipos';
@@ -73,6 +73,26 @@ export function seguirLaSesion(cliente: QueryClient): () => boolean {
     (antes.quien === undefined || quien() === antes.quien);
 }
 
+/** Quién tiene algo privado a la vista y debe taparlo antes de que salga la pregunta. */
+const pantallasPorTapar = new WeakMap<QueryClient, Set<() => void>>();
+
+/**
+ * Llama a `tapar` justo antes de volver a preguntar quién está.
+ *
+ * React Query también cuenta que la consulta empezó, pero lo hace un instante después de pedirla: en
+ * ese rato lo privado seguiría a la vista y con el foco puesto.
+ */
+export function alPreguntarPorLaSesion(cliente: QueryClient, tapar: () => void): () => void {
+  const pantallas = pantallasPorTapar.get(cliente) ?? new Set();
+  pantallasPorTapar.set(cliente, pantallas.add(tapar));
+  return () => void pantallas.delete(tapar);
+}
+
+function preguntarQuienEsta(cliente: QueryClient, opciones?: RefetchOptions): Promise<void> {
+  pantallasPorTapar.get(cliente)?.forEach((tapar) => tapar());
+  return cliente.refetchQueries({ queryKey: CLAVE_DE_SESION, exact: true }, opciones);
+}
+
 /**
  * Espera a que el servidor diga quién está ahora, sin conformarse con lo último que se supo.
  *
@@ -81,10 +101,9 @@ export function seguirLaSesion(cliente: QueryClient): () => boolean {
  * vigilancia cancela esta consulta para empezar otra, se espera la nueva.
  */
 export async function confirmarSesion(cliente: QueryClient): Promise<void> {
-  const sesion = { queryKey: CLAVE_DE_SESION, exact: true };
   do {
-    await cliente.refetchQueries(sesion, { throwOnError: true });
-  } while (cliente.isFetching(sesion) > 0);
+    await preguntarQuienEsta(cliente, { throwOnError: true });
+  } while (cliente.isFetching({ queryKey: CLAVE_DE_SESION, exact: true }) > 0);
 }
 
 /**
@@ -107,7 +126,7 @@ export function avisarAOtrasPestanias(): void {
 /** Vuelve a preguntar quién está, descartando una consulta anterior: puede traer a la de antes. */
 export function revalidarSesion(cliente: QueryClient): void {
   void cliente.cancelQueries({ queryKey: CLAVE_DE_SESION, exact: true });
-  void cliente.refetchQueries({ queryKey: CLAVE_DE_SESION, exact: true });
+  void preguntarQuienEsta(cliente);
 }
 
 let canal: BroadcastChannel | null = null;
