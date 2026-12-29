@@ -32,6 +32,8 @@ La revisión anterior de esta ficha (`0e4c013`) decía PostgreSQL 18 embebido, p
 
 Los controles del servidor se corrieron sobre `3351727` y los de la web sobre `ea745e6`: entre las dos revisiones solo cambió la web.
 
+Después se incorporó `develop` con la búsqueda por relevancia (#118). Sobre esa fusión, `4f65317`, se repitió todo: el servidor da 1464 pruebas, 0 fallos y 1 omitida, otra vez sin `CargaLocalDeDemoIT`; la web, 963 pruebas, 0 fallos; y los recorridos, 96 de 96.
+
 ## Controles
 
 ### C1 · Cambios sobre un acuerdo por la API
