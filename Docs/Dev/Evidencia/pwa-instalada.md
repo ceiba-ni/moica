@@ -23,7 +23,7 @@ La «versión dos» es el mismo código construido con otro `VITE_MOICA_CORREO_D
 
 ## Qué cambia
 
-El service worker nuevo ya no se activa solo: queda en espera hasta que se acepta el aviso o se cierra Moica del todo. Se busca una versión al volver a Moica, por visibilidad o por foco, y cada hora. «Actualizar» recarga solo la pestaña donde se pulsó, y el aviso advierte que se pierde lo no enviado. «Ahora no» lo quita, devuelve el foco a donde estaba (o, si ya no se puede, a la parte de la página que se ve) y calla solo esa versión: si llega otra, se vuelve a ofrecer. La pospuesta entra en la siguiente apertura.
+El service worker nuevo ya no se activa solo: queda en espera hasta que se acepta el aviso o se cierra Moica del todo. Se busca una versión al volver a Moica, por visibilidad o por foco, y cada hora. «Actualizar» recarga solo la pestaña donde se pulsó, y el aviso advierte que se pierde lo no enviado. «Ahora no» lo quita, devuelve el foco a donde estaba (o, si ya no se puede, a la parte de la página que se ve; si solo estaba tapado mientras se comprueba la sesión, lo recupera al destaparse) y calla solo esa versión: si llega otra, se vuelve a ofrecer. La pospuesta entra en la siguiente apertura.
 
 El aviso reserva su altura al desplazar la página, así que no tapa el control que tiene el foco.
 
@@ -36,6 +36,9 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Dos ventanas a la vista, corregida aquí.** Volver a una con el foco no buscaba versiones, porque la visibilidad no cambia (C8). Se reproduce igual en `9bdf492`, sin `develop`: no viene de la privacidad de las reseñas (#174).
 - **Foco tapado, corregido aquí.** A 320×568 y 375×667 el aviso cubría el control enfocado con Tab (C9).
 - **Foco perdido al posponer, corregido aquí.** Si el control anterior ya no estaba, quedó deshabilitado u oculto, o nadie tenía el foco, «Ahora no» lo dejaba en `BODY` (C10).
+- **Escritura perdida al posponer mientras se comprueba la sesión, corregida aquí.** La introdujo el primer arreglo de C10: el foco pasaba a la zona principal, y el contenido, al destaparse, ya no lo reclamaba (C12).
+- **Título tapado por la barra de arriba, corregido aquí.** El foco podía ir a un título que estaba en la ventana pero detrás de la barra (C13).
+- **Campo alto casi tapado, corregido aquí.** A 320×300, de un campo que no cabe sobre el aviso quedaban a la vista 14 px (C14).
 - **Desplazamiento al recorrer el aviso, corregido aquí.** La altura reservada en C9 movía la página con cada Tab dentro del aviso (C11).
 - **Vitest en Windows.** `virtual:pwa-register/react` se evalúa como `file:///@vite-plugin-pwa/…`, que Node rechaza en Windows por no llevar unidad. Ya no se importa. Falta repetir la suite en Windows.
 - **Inicio sin conexión, pendiente.** «Categorías populares» desaparece sin aviso; Explorar sí lo explica.
@@ -100,9 +103,9 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/comun/versionNueva/AvisoDeVersionNueva.test.tsx` › `posponer una versión no silencia las siguientes, por muchas que lleguen`
 - **Origen:** ejecutada
-- **Revisión probada:** e871267ca2380c05a6c82443afc5a0dbd66e26e5
+- **Revisión probada:** 27a10062880d20c921c89392cf4f3ec7dde3ecf5
 - **Entorno:** Linux, Node 22, service worker simulado
-- **Resultado observado:** 24 de 24 en el archivo y 1074 de 1074 en la suite completa del frontend, con `develop` incorporado en local.
+- **Resultado observado:** 37 de 37 en el archivo y 1087 de 1087 en la suite completa del frontend.
 - **Evidencia:** También cubre que se recarga solo tras activarse la versión, que otra pestaña no fuerza la recarga, que la primera instalación no avisa, la búsqueda al volver y cada hora, y que fallar sin conexión no rompe nada.
 
 ### C6 · Posponer una versión y recibir otra, con un service worker real
@@ -110,9 +113,9 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/pwa.spec.ts` › `posponer una versión no silencia la siguiente`
 - **Origen:** ejecutada
-- **Revisión probada:** e871267ca2380c05a6c82443afc5a0dbd66e26e5
-- **Entorno:** Imagen de Nginx con la compilación de producción, backend y PostgreSQL 18; Chromium 156 sin interfaz. Un servidor intermedio cambia los bytes de `sw.js`.
-- **Resultado observado:** 7 de 7 en el archivo y 116 de 116 en todos los recorridos E2E, sin reintentos y con `develop` incorporado en local.
+- **Revisión probada:** 27a10062880d20c921c89392cf4f3ec7dde3ecf5
+- **Entorno:** Imagen de Nginx con la compilación de producción, backend y PostgreSQL 18; Chromium 153 sin interfaz. Un servidor intermedio cambia los bytes de `sw.js`.
+- **Resultado observado:** 10 de 10 en el archivo y 119 de 119 en todos los recorridos E2E, sin reintentos.
 - **Evidencia:** Contra el código anterior, el mismo recorrido falla al esperar el segundo aviso, 3 de 3 veces; con el arreglo pasa 12 de 12.
 
 ### C7 · Aviso en la app instalada y en tres tamaños
@@ -126,7 +129,7 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Origen:** ejecutada
 - **Revisión probada:** fede9b92d334b0b0ca72f6466cc6df4df746e7d4
 - **Entorno:** Los de C1 y C2, y Chromium 156 sin interfaz para los tamaños
-- **Resultado observado:** En Android el aviso aparece al volver, «Actualizar» carga la versión nueva en la misma pantalla y, tras «Ahora no», la primera reapertura ya la trae. En Linux «Actualizar» también la carga. Sin desborde ni hallazgos de axe en el aviso, que no tapa el final de la página. No se repitió en el teléfono tras los arreglos de C6, C8 y C9.
+- **Resultado observado:** En Android el aviso aparece al volver, «Actualizar» carga la versión nueva en la misma pantalla y, tras «Ahora no», la primera reapertura ya la trae. En Linux «Actualizar» también la carga. Sin desborde ni hallazgos de axe en el aviso, que no tapa el final de la página. No se repitió en el teléfono tras los arreglos de C6 y de C8 a C14.
 - **Evidencia:** Capturas del aviso en el teléfono y en los tres tamaños preparadas para adjuntar al PR, todavía sin publicar.
 
 ### C8 · Dos ventanas a la vista
@@ -134,7 +137,7 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/pwa.spec.ts` › `con dos ventanas a la vista basta el foco para enterarse, y cada una acepta por su cuenta`
 - **Origen:** ejecutada
-- **Revisión probada:** e871267ca2380c05a6c82443afc5a0dbd66e26e5
+- **Revisión probada:** 27a10062880d20c921c89392cf4f3ec7dde3ecf5
 - **Entorno:** El de C6. El cambio de foco se simula.
 - **Resultado observado:** Las dos ventanas ofrecen la versión. Aceptarla en una no recarga la otra, que conserva lo escrito.
 - **Evidencia:** Antes, en `9bdf492` y también con `develop` incorporado, el foco no producía ninguna petición de `sw.js` en 6 segundos.
@@ -144,27 +147,57 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/pwa.spec.ts` › `el aviso no tapa el control que tiene el foco`
 - **Origen:** ejecutada
-- **Revisión probada:** e871267ca2380c05a6c82443afc5a0dbd66e26e5
+- **Revisión probada:** 27a10062880d20c921c89392cf4f3ec7dde3ecf5
 - **Entorno:** El de C6, a 320×568, 375×667, 320×300 y 768×1024
 - **Resultado observado:** Con los errores del formulario a la vista, ningún control enfocado con Tab o Shift+Tab queda detrás del aviso, ni su contorno lo toca.
-- **Evidencia:** A 320×568, «Iniciar sesión» terminaba en 483 px con el aviso desde 412; ahora termina en 230. A 375×667, «Regístrate» terminaba en 642 con el aviso desde 535; ahora en 476. No se probó con el teclado de un teléfono.
+- **Evidencia:** A 320×568, «Iniciar sesión» terminaba en 483 px con el aviso desde 412; ahora termina en 226. A 375×667, «Regístrate» terminaba en 642 con el aviso desde 535; ahora en 476. No se probó con el teclado de un teléfono.
 
 ### C10 · Destino del foco al pulsar «Ahora no»
 
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/pwa.spec.ts` › `posponer tras volver con Atrás deja el foco en la página que se ve`
 - **Origen:** ejecutada
-- **Revisión probada:** e871267ca2380c05a6c82443afc5a0dbd66e26e5
+- **Revisión probada:** 27a10062880d20c921c89392cf4f3ec7dde3ecf5
 - **Entorno:** El de C6
-- **Resultado observado:** Al volver a Inicio con Atrás y posponer, el foco queda en el título. Con el contenido oculto e inerte, como durante la comprobación de la sesión, queda en la zona principal y nada se muestra.
-- **Evidencia:** El código anterior falla en ese recorrido. Las pruebas de C5 cubren además que nadie tuviera el foco y el control deshabilitado. A 320×300, 375×667 y 1280×800, en tres posiciones de la página, el destino siempre queda a la vista y la página no se mueve. No se escuchó con un lector de pantalla.
+- **Resultado observado:** Al volver a Inicio con Atrás y posponer, el foco queda en el título, a la vista.
+- **Evidencia:** El código anterior falla en ese recorrido. Las pruebas de C5 cubren además que nadie tuviera el foco y el control deshabilitado. Al final de la página, quitar el aviso sí la desplaza, porque desaparece la altura que reservaba; ya pasaba antes. Cuando el destino es la zona principal, no se ve un contorno. No se escuchó con un lector de pantalla.
 
 ### C11 · Recorrer el aviso con el teclado
 
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/pwa.spec.ts` › `recorrer el aviso con Tab no desplaza la página`
 - **Origen:** ejecutada
-- **Revisión probada:** e871267ca2380c05a6c82443afc5a0dbd66e26e5
+- **Revisión probada:** 27a10062880d20c921c89392cf4f3ec7dde3ecf5
 - **Entorno:** El de C6, a 375×667
 - **Resultado observado:** La página sigue en 100 px al pasar por los dos botones.
 - **Evidencia:** Antes pasaba de 100 a 469 px y luego a 838.
+
+### C12 · Posponer mientras se comprueba la sesión
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/pwa.spec.ts` › `posponer mientras se comprueba la sesión no hace perder lo que se estaba escribiendo`
+- **Origen:** ejecutada
+- **Revisión probada:** 27a10062880d20c921c89392cf4f3ec7dde3ecf5
+- **Entorno:** El de C6, en el chat de una solicitud contratada, con sesión real y su respuesta retenida
+- **Resultado observado:** Mientras está tapado, el mensaje no se ve ni recibe el foco, que espera en un lugar visible. Al confirmarse la sesión vuelve al mensaje y se sigue escribiendo donde se había quedado. Pasa igual con el ratón, con el teclado y si la sesión se confirma entre apretar y soltar el botón.
+- **Evidencia:** El código anterior falla porque el mensaje no recupera el foco. También se midió por CDP con la ventana minimizada, donde el navegador quita el foco sin avisar: vuelve en los cinco casos probados, y antes de `27a1006` fallaba en dos. No se midió en Chrome con interfaz ni en Android. Pendiente: si la sesión falla, se pospone con el teclado y se pulsa «Reintentar» con Enter, el foco termina en `BODY`.
+
+### C13 · Título detrás de la barra de arriba
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/pwa.spec.ts` › `posponer no lleva el foco a un título que tapa la barra de arriba`
+- **Origen:** ejecutada
+- **Revisión probada:** 27a10062880d20c921c89392cf4f3ec7dde3ecf5
+- **Entorno:** El de C6, en Explorar a 1280×600
+- **Resultado observado:** Con el título dentro de la ventana pero detrás de la barra, el foco va a la zona principal.
+- **Evidencia:** El código anterior enfocaba el título tapado. En `369eb9d` se recorrieron además 733 combinaciones de ruta, tamaño y posición: ningún título tapado recibió el foco y nunca quedó en `BODY`.
+
+### C14 · Campo alto en una pantalla baja
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/pwa.spec.ts` › `en una pantalla baja, el aviso no deja a la vista solo el borde de un campo alto`
+- **Origen:** ejecutada
+- **Revisión probada:** 27a10062880d20c921c89392cf4f3ec7dde3ecf5
+- **Entorno:** El de C6, en el formulario de solicitud a 320×300
+- **Resultado observado:** Al aparecer el aviso, el campo enfocado sube al borde superior de la ventana.
+- **Evidencia:** El código anterior lo dejaba en 130 px, con 14 px a la vista.
