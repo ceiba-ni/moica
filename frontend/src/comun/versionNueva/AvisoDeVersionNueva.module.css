@@ -31,3 +31,8 @@
   display: flex;
   gap: var(--gap-xs);
 }
+
+/* Ya se ven: enfocarlos no debe desplazar la página por la altura que reserva el aviso. */
+.acciones > * {
+  scroll-margin-bottom: calc(-1 * var(--reserva, 0px));
+}

@@ -9,6 +9,9 @@ const MARGEN_PX = 8;
  * Reserva su altura en el desplazamiento de la página, que es lo que el navegador mira al llevar un
  * foco a la vista. Eso no alcanza si el foco ya estaba ahí: al aparecer el aviso, o al crecer la
  * página por un error de validación, se vuelve a llevar a la vista.
+ *
+ * Los controles del propio aviso descuentan esa altura con `--reserva` en su hoja de estilos: están
+ * siempre a la vista, y sin eso enfocarlos desplazaría la página.
  */
 export function useSinTaparElFoco(aviso: RefObject<HTMLElement | null>, visible: boolean): void {
   useLayoutEffect(() => {
@@ -18,7 +21,9 @@ export function useSinTaparElFoco(aviso: RefObject<HTMLElement | null>, visible:
     }
     const pagina = document.documentElement;
     const acomodar = () => {
-      pagina.style.scrollPaddingBottom = `${elemento.offsetHeight + MARGEN_PX}px`;
+      const reserva = `${elemento.offsetHeight + MARGEN_PX}px`;
+      pagina.style.scrollPaddingBottom = reserva;
+      elemento.style.setProperty('--reserva', reserva);
       const activo = document.activeElement;
       if (!activo || activo === document.body || elemento.contains(activo)) {
         return;

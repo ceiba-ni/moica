@@ -240,6 +240,34 @@ test('el aviso no tapa el control que tiene el foco', async ({ page, baseURL }) 
   }
 });
 
+test('recorrer el aviso con Tab no desplaza la página', async ({ page, baseURL }) => {
+  const moica = await servirConVersiones(baseURL!);
+  try {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto(moica.origen);
+    await expect
+      .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+      .toBe(true);
+    moica.publicarOtraVersion();
+    await volverAPrimerPlano(page);
+    await expect(page.getByRole('button', { name: 'Actualizar' })).toBeVisible();
+
+    // El último control antes del aviso, sin moverse de donde se está leyendo.
+    await page.evaluate(() => {
+      scrollTo(0, 100);
+      const enlaces = document.querySelectorAll<HTMLElement>('footer a');
+      enlaces[enlaces.length - 1]?.focus({ preventScroll: true });
+    });
+    for (const boton of ['Actualizar', 'Ahora no']) {
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('button', { name: boton })).toBeFocused();
+      expect(await page.evaluate(() => scrollY)).toBe(100);
+    }
+  } finally {
+    await moica.cerrar();
+  }
+});
+
 /** Abre el acceso y espera a que el service worker controle la página. */
 async function abrirAcceso(page: Page, origen: string) {
   await page.goto(`${origen}/iniciar-sesion`);
