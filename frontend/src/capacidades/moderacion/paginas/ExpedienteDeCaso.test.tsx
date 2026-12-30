@@ -13,7 +13,12 @@ import {
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
 import App from '../../../App';
-import { aLaVista, renderizarConProveedores } from '../../../pruebas/utilidades';
+import {
+  aLaVista,
+  renderizarConProveedores,
+  seguirLaPregunta,
+  SIN_EXPONER_NADA,
+} from '../../../pruebas/utilidades';
 import ExpedienteDeCaso from './ExpedienteDeCaso';
 
 /**
@@ -666,6 +671,52 @@ describe('expediente de un caso de moderación', () => {
           await waitFor(() => expect(autoraALaVista()).toBe(true));
           expect(motivo).toHaveValue('Contiene insultos.');
           expect(motivo).toHaveFocus();
+        });
+      });
+
+      describe('si al retirar el servidor contesta que la cuenta abierta es otra', () => {
+        async function retirarYPreguntar(respuesta: Parameters<ApiFalsa['responder']>[1]) {
+          const motivo = await abrirConBorrador();
+          const { muestras } = seguirLaPregunta(screen.getByText(AUTORA));
+          api.responder(RUTA_RETIRO, {
+            estado: 409,
+            cuerpo: cuerpoDeError(409, 'CUENTA_CAMBIADA', 'La cuenta abierta cambió.'),
+          });
+          api.responder(RUTA_EXPEDIENTE, respuesta);
+          await userEvent.click(screen.getByRole('button', { name: 'Retirar el comentario' }));
+          await waitFor(() => expect(muestras).toHaveLength(3));
+          expect(muestras).toEqual(SIN_EXPONER_NADA);
+          return motivo;
+        }
+
+        it.each([
+          ['ya no puede', IMPLICADA, /Eres parte de este caso/],
+          [
+            'el caso ya no existe',
+            {
+              estado: 404,
+              cuerpo: cuerpoDeError(404, 'CASO_NO_ENCONTRADO', 'Ese caso no existe.'),
+            },
+            /Ese caso no existe/,
+          ],
+        ])('y resulta ser la misma, pero %s: se retira', async (_, respuesta, aviso) => {
+          const motivo = await retirarYPreguntar(respuesta);
+
+          expect(await screen.findByText(aviso)).toBeVisible();
+          expect(motivo).not.toBeInTheDocument();
+          expect(screen.queryByText(AUTORA)).not.toBeInTheDocument();
+        });
+
+        it('y no se puede releer: lo conserva tapado y se recupera sin repetir el retiro', async () => {
+          const motivo = await retirarYPreguntar(SIN_SERVICIO);
+          expect(await screen.findByText(/Moica no responde ahora/)).toBeVisible();
+          expect(motivo).not.toBeVisible();
+
+          api.responder(RUTA_EXPEDIENTE, PERMITIDO());
+          await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+          await waitFor(() => expect(motivo).toBeVisible());
+          expect(motivo).toHaveValue('Contiene insultos.');
+          expect(recibidas(RUTA_RETIRO)).toBe(1);
         });
       });
 

@@ -13,7 +13,11 @@ import {
   solicitudConHiloDeEjemplo,
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
-import { renderizarConProveedores } from '../../../pruebas/utilidades';
+import {
+  renderizarConProveedores,
+  seguirLaPregunta,
+  SIN_EXPONER_NADA,
+} from '../../../pruebas/utilidades';
 
 const RUTA_DETALLE = '/api/solicitudes/21';
 const RUTA_CALIFICACION = '/api/solicitudes/21/calificacion';
@@ -496,6 +500,40 @@ describe('Calificación de una solicitud', () => {
     await waitFor(() => expect(campo).toBeVisible());
     expect(campo).toHaveValue('Texto privado de Ana.');
     expect(campo).toHaveFocus();
+  });
+
+  it('si al calificar la cuenta abierta es otra, tapa el detalle entero antes de preguntar', async () => {
+    const persona = userEvent.setup();
+    conSolicitudCompletada();
+    api.responder(`GET ${RUTA_CALIFICACION}`, {
+      estado: 200,
+      cuerpo: estadoDeCalificacionDeEjemplo(),
+    });
+    abrirComo(ID_CLIENTE);
+    const campo = await screen.findByRole('textbox', { name: 'Comentario (opcional)' });
+    await persona.type(campo, 'Texto privado de Ana.');
+    await persona.click(screen.getByRole('radio', { name: '5 estrellas' }));
+    await persona.click(screen.getByRole('radio', { name: 'Privado' }));
+    const { muestras } = seguirLaPregunta(campo);
+    const soltar = api.demorar('GET /api/auth/sesion', {
+      estado: 200,
+      cuerpo: sesionDeEjemplo({ idUsuario: ID_CLIENTE }),
+    });
+    api.responder(`POST ${RUTA_CALIFICACION}`, {
+      estado: 409,
+      cuerpo: cuerpoDeError(409, 'CUENTA_CAMBIADA', 'La cuenta abierta cambió.'),
+    });
+
+    await persona.click(screen.getByRole('button', { name: 'Guardar calificación' }));
+
+    await waitFor(() => expect(muestras).toHaveLength(3));
+    expect(muestras).toEqual(SIN_EXPONER_NADA);
+    // Un solo aviso: el detalle ya tapa todo lo que tiene dentro.
+    expect(screen.getAllByText('Comprobando tu sesión…')).toHaveLength(1);
+
+    soltar();
+    await waitFor(() => expect(campo).toBeVisible());
+    expect(campo).toHaveValue('Texto privado de Ana.');
   });
 
   it('declara la cuenta al calificar y al cambiar la privacidad', async () => {

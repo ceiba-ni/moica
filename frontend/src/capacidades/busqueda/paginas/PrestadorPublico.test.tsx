@@ -17,7 +17,11 @@ import {
   sesionDeEjemplo,
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
-import { renderizarConProveedores } from '../../../pruebas/utilidades';
+import {
+  renderizarConProveedores,
+  seguirLaPregunta,
+  SIN_EXPONER_NADA,
+} from '../../../pruebas/utilidades';
 
 const RUTA_PERFIL = 'GET /api/prestadores/1';
 const RUTA_COMENTARIOS = 'GET /api/prestadores/1/comentarios?pagina=0';
@@ -1008,6 +1012,42 @@ describe('Perfil público del prestador', () => {
         otraPestania.close();
       }
     });
+
+    it.each([
+      ['enviar el reporte', 'Enviar reporte', RUTA_REPORTE],
+      ['guardar al prestador', 'Guardar prestador', 'PUT /api/guardados/prestadores/1'],
+    ])(
+      'si el servidor avisa al %s, tapa el borrador antes de preguntar',
+      async (_, boton, ruta) => {
+        const persona = userEvent.setup();
+        document.cookie = 'XSRF-TOKEN=token-de-prueba';
+        api.responder('GET /api/auth/sesion', conSesionDe(1));
+        api.responder('GET /api/guardados', {
+          estado: 200,
+          cuerpo: { servicios: [], prestadores: [] },
+        });
+        conComentarios();
+        await redactarUnReporte(persona);
+        const { muestras } = seguirLaPregunta(screen.getByDisplayValue('Hechos de Ana.'));
+        const soltar = api.demorar('GET /api/auth/sesion', conSesionDe(2));
+        api.responder(ruta, {
+          estado: 409,
+          cuerpo: cuerpoDeError(409, 'CUENTA_CAMBIADA', 'La cuenta abierta cambió.'),
+        });
+
+        await persona.click(await screen.findByRole('button', { name: boton }));
+
+        await waitFor(() => expect(muestras).toHaveLength(3));
+        expect(muestras).toEqual(SIN_EXPONER_NADA);
+        soltar();
+        await waitFor(() =>
+          expect(screen.queryByDisplayValue('Hechos de Ana.')).not.toBeInTheDocument()
+        );
+        expect(
+          api.peticiones.filter(({ metodo, ruta: pedida }) => `${metodo} ${pedida}` === ruta)
+        ).toHaveLength(1);
+      }
+    );
 
     it('si el servidor avisa primero del cambio, vuelve a preguntar quién está', async () => {
       const persona = userEvent.setup();

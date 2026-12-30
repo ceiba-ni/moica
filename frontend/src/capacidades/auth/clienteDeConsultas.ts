@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query';
 
 import { ErrorDeApi } from './api';
-import { CLAVE_DE_SESION, fijarSesion, seguirLaSesion } from './cacheDeSesion';
+import { CLAVE_DE_SESION, fijarSesion, revalidarSesion, seguirLaSesion } from './cacheDeSesion';
 
 const CODIGO_CREDENCIALES_INVALIDAS = 'CREDENCIALES_INVALIDAS';
 
@@ -91,9 +91,9 @@ function sesionCambiada(): ErrorDeApi {
  */
 export function crearClienteDeConsultas(): QueryClient {
   const revisarLaSesion = (fallo: unknown): void => {
-    // La cookie es de otra cuenta: hay que volver a preguntar quién está.
+    // La cookie es de otra cuenta: se tapa lo privado y se vuelve a preguntar quién está.
     if (fallo instanceof ErrorDeApi && fallo.codigo === 'CUENTA_CAMBIADA') {
-      void cliente.invalidateQueries({ queryKey: CLAVE_DE_SESION });
+      revalidarSesion(cliente);
       return;
     }
     if (

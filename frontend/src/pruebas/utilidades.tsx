@@ -2,6 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter, type InitialEntry } from 'react-router';
+import { vi } from 'vitest';
 
 import { crearClienteDeConsultas } from '../capacidades/auth';
 
@@ -38,3 +39,37 @@ export function renderizarConProveedores(ui: ReactElement, rutaInicial: InitialE
 export function aLaVista(elemento: Element | null): boolean {
   return elemento !== null && getComputedStyle(elemento).visibility !== 'hidden';
 }
+
+/**
+ * Anota si `privado` se puede ver, enfocar o alcanzar cada vez que se pregunta quién está: al salir
+ * la petición, al devolver el control y en el primer cuadro que se pinta después.
+ */
+export function seguirLaPregunta(privado: HTMLElement) {
+  const muestras: { cuando: string; expuesto: string[] }[] = [];
+  const anotar = (cuando: string) => {
+    const expuesto = privado.isConnected
+      ? [
+          aLaVista(privado) ? 'a la vista' : '',
+          document.activeElement === privado ? 'con foco' : '',
+          privado.closest('[inert]') === null ? 'alcanzable' : '',
+        ]
+      : [];
+    muestras.push({ cuando, expuesto: expuesto.filter(Boolean) });
+  };
+  const pedir = window.fetch;
+  vi.stubGlobal('fetch', (...peticion: Parameters<typeof fetch>) => {
+    if (peticion[0] !== '/api/auth/sesion') return pedir(...peticion);
+    anotar('al pedir');
+    const respuesta = pedir(...peticion);
+    anotar('al retornar');
+    requestAnimationFrame(() => anotar('primer cuadro'));
+    return respuesta;
+  });
+  return { muestras, anotar };
+}
+
+/** Lo que se espera de {@link seguirLaPregunta} si nada privado quedó expuesto ni un instante. */
+export const SIN_EXPONER_NADA = ['al pedir', 'al retornar', 'primer cuadro'].map((cuando) => ({
+  cuando,
+  expuesto: [],
+}));
