@@ -37,6 +37,16 @@ class RegistroFalso extends EventTarget {
   }
 }
 
+/** jsdom no lo tiene. Guarda a quien avisar para simular que la página creció. */
+let alCambiarDeTamanio: () => void;
+class ObservadorFalso {
+  constructor(avisar: () => void) {
+    alCambiarDeTamanio = avisar;
+  }
+  observe = vi.fn();
+  disconnect = vi.fn();
+}
+
 describe('aviso de versión nueva', () => {
   const recargar = vi.fn();
   const registrar = vi.fn();
@@ -48,6 +58,7 @@ describe('aviso de versión nueva', () => {
     registrar.mockResolvedValue(registro);
     vi.stubEnv('PROD', true);
     vi.stubGlobal('location', { reload: recargar });
+    vi.stubGlobal('ResizeObserver', ObservadorFalso);
     Object.defineProperty(navigator, 'serviceWorker', {
       configurable: true,
       value: { register: registrar },
@@ -207,5 +218,49 @@ describe('aviso de versión nueva', () => {
     unmount();
     vi.advanceTimersByTime(INTERVALO_DE_BUSQUEDA_MS);
     expect(registro.update).toHaveBeenCalledOnce();
+  });
+
+  describe('sin tapar el foco', () => {
+    const llevarALaVista = vi.fn();
+    let campo: HTMLElement;
+
+    /** Una pantalla de 600 px con el aviso en los últimos 100. */
+    async function conElCampoEn(top: number, bottom: number) {
+      vi.stubGlobal('innerHeight', 600);
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(100);
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement
+      ) {
+        return (this === campo ? { top, bottom } : { top: 500, bottom: 600 }) as DOMRect;
+      });
+      await montar();
+      campo = screen.getByRole('textbox');
+      campo.scrollIntoView = llevarALaVista;
+      campo.focus();
+      llegaUnaVersion();
+    }
+
+    it('reserva su altura mientras se muestra y la devuelve al quitarse', async () => {
+      await conElCampoEn(0, 40);
+      expect(document.documentElement.style.scrollPaddingBottom).toBe('100px');
+      expect(llevarALaVista).not.toHaveBeenCalled();
+
+      await posponer();
+      expect(document.documentElement.style.scrollPaddingBottom).toBe('');
+    });
+
+    it('lleva a la vista el control que tapa al aparecer, y otra vez si la página crece', async () => {
+      await conElCampoEn(480, 520);
+      expect(llevarALaVista).toHaveBeenCalledOnce();
+
+      alCambiarDeTamanio();
+      expect(llevarALaVista).toHaveBeenCalledTimes(2);
+    });
+
+    it('no devuelve a quien se desplazó lejos del control', async () => {
+      await conElCampoEn(700, 740);
+
+      expect(llevarALaVista).not.toHaveBeenCalled();
+    });
   });
 });

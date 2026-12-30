@@ -155,6 +155,44 @@ test('con dos ventanas a la vista basta el foco para enterarse, y cada una acept
   }
 });
 
+test('el aviso no tapa el control que tiene el foco', async ({ page, baseURL }) => {
+  const moica = await servirConVersiones(baseURL!);
+  try {
+    await abrirAcceso(page, moica.origen);
+    moica.publicarOtraVersion();
+    await volverAPrimerPlano(page);
+    await expect(page.getByRole('button', { name: 'Actualizar' })).toBeVisible();
+
+    for (const [width, height] of [
+      [320, 568],
+      [375, 667],
+      [320, 300],
+      [768, 1024],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const correo = page.getByLabel('Correo electrónico');
+      // Vacío y enviado: los errores empujan hacia abajo lo que viene después.
+      await correo.fill('');
+      await correo.press('Enter');
+      await expect(page.getByRole('alert').first()).toBeVisible();
+      await correo.focus();
+      for (const tecla of ['Tab', 'Shift+Tab']) {
+        for (let paso = 1; paso <= 12; paso += 1) {
+          await page.keyboard.press(tecla);
+          await expect
+            .poll(() => focoTapado(page), {
+              message: `${width}×${height}, ${tecla} ${paso}`,
+              timeout: 2_000,
+            })
+            .toBeNull();
+        }
+      }
+    }
+  } finally {
+    await moica.cerrar();
+  }
+});
+
 /** Abre el acceso y espera a que el service worker controle la página. */
 async function abrirAcceso(page: Page, origen: string) {
   await page.goto(`${origen}/iniciar-sesion`);
@@ -174,6 +212,23 @@ const terminarBusqueda = (page: Page) =>
 
 const hayVersionEnEspera = (page: Page) =>
   page.evaluate(async () => (await navigator.serviceWorker.ready).waiting !== null);
+
+/** El control con foco si el aviso le tapa algo, o `null` si se ve entero. */
+const focoTapado = (page: Page) =>
+  page.evaluate(() => {
+    const activo = document.activeElement;
+    const aviso = [...document.querySelectorAll('button')]
+      .find((boton) => boton.textContent === 'Actualizar')
+      ?.closest('[aria-live]');
+    if (!activo || !aviso || activo === document.body || aviso.contains(activo)) {
+      return null;
+    }
+    const control = activo.getBoundingClientRect();
+    const borde = aviso.getBoundingClientRect().top;
+    return control.bottom > borde + 1
+      ? `${activo.tagName} ${activo.textContent}: ${control.bottom} > ${borde}`
+      : null;
+  });
 
 /**
  * Sirve la misma aplicación desde otro puerto y permite cambiar su service worker.
