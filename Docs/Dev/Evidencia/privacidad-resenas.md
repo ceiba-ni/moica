@@ -347,3 +347,13 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Entorno:** el de C11
 - **Resultado observado:** Aprobadas las seis: al reportar y al guardar el prestador, con otra cuenta, sin nadie y con la misma cuenta de vuelta. El reporte a medias no se ve ni una vez desde que sale la pregunta; con otra cuenta o sin nadie desaparece, y con la misma vuelve intacto. Un solo envío en cada caso, aunque se siga pulsando el teclado.
 - **Evidencia:** Contra `549c459` fallaron las seis: lo escrito se veía al salir la petición y, en tres, también en el primer fotograma; cuántas llegan a pintarlo varía entre pasadas. Límite: se mide desde que la aplicación recibe el rechazo; antes no sabe que la cuenta cambió.
+
+### C34 · El rechazo de un comentario que ya no está se explica una sola vez
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/busqueda/paginas/PrestadorPublico.test.tsx` › `con más páginas dice que ya no está, y no manda a buscarlo`
+- **Origen:** ejecutada
+- **Revisión probada:** 9955d35
+- **Entorno:** el de C12
+- **Resultado observado:** Aprobada con el resto del grupo de C30: queda una sola alerta, que dice que el comentario ya no está publicado y que lo escrito se puede copiar, y es también la descripción del botón apagado. Otro fallo al enviar, como un 503, se sigue contando aparte y se puede reintentar. Con el reporte de solicitudes y C32, 84 de 84.
+- **Evidencia:** Contra `22545ea` fallaron seis: salían la explicación y la respuesta del servidor. C21 lo recorre con el 404 real, sin infracciones de axe de 320 a 1280 píxeles; contra `22545ea` también falló.
