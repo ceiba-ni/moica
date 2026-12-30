@@ -26,6 +26,7 @@ import {
   RUTA_EXPLORAR,
   RUTA_PRESTADOR_PUBLICO,
 } from './capacidades/busqueda';
+import { ComprobacionDeConstancia, RUTA_COMPROBACION } from './capacidades/constancia';
 import { Guardados, RUTA_GUARDADOS } from './capacidades/guardados';
 import {
   BandejaDeCasos,
@@ -108,6 +109,7 @@ export default function App() {
         <Route path={RUTA_EXPLORAR} element={<ExplorarServicios />} />
         <Route path={RUTA_DETALLE_SERVICIO} element={<DetalleDeServicio />} />
         <Route path={RUTA_PRESTADOR_PUBLICO} element={<PrestadorPublico />} />
+        <Route path={RUTA_COMPROBACION} element={<ComprobacionDeConstancia />} />
         <Route path={RUTA_REGISTRO} element={<Registro />} />
         <Route path={RUTA_INICIO_SESION} element={<InicioSesion />} />
         <Route

@@ -1,11 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect } from 'react';
 
+import { useAlVolver } from '../../../comun/useAlVolver';
+import { alCambiarEnOtraPestania } from '../../auth';
+import { useIdUsuario } from '../../auth/hooks/useSesionActual';
 import {
   aplicarMedida,
   asignarCaso,
   cambiarHabilitacionDeMedida,
   cerrarCaso,
   crearMedida,
+  decidirSobreComentario,
   editarMedida,
   iniciarRevisionDelCaso,
   listarAdministradores,
@@ -48,7 +53,26 @@ export function claveDeExpediente(idCaso: number) {
   return [...PREFIJO, idCaso] as const;
 }
 
+/**
+ * Vuelve a pedir lo que hay a la vista cuando la persona regresa u otra pestaña avisa.
+ *
+ * Reportar un comentario quita el permiso sobre sus casos sin cambiar de cuenta. Una lectura en
+ * curso se descarta: pudo contestarse antes de perderlo.
+ */
+function useRelecturaAlVolver(haceFalta: boolean): void {
+  const cliente = useQueryClient();
+  const releer = useCallback(() => {
+    if (haceFalta) {
+      void cliente.cancelQueries({ queryKey: PREFIJO });
+      void cliente.refetchQueries({ queryKey: PREFIJO, type: 'active' });
+    }
+  }, [cliente, haceFalta]);
+  useAlVolver(releer);
+  useEffect(() => alCambiarEnOtraPestania(releer), [releer]);
+}
+
 export function useBandejaDeCasos(filtro: FiltroDeBandeja) {
+  useRelecturaAlVolver(true);
   return useQuery({
     queryKey: claveDeBandeja(filtro),
     queryFn: () => listarCasos(filtro),
@@ -57,11 +81,15 @@ export function useBandejaDeCasos(filtro: FiltroDeBandeja) {
 }
 
 export function useExpedienteDeCaso(idCaso: number) {
-  return useQuery({
+  const expediente = useQuery({
     queryKey: claveDeExpediente(idCaso),
     queryFn: () => obtenerExpediente(idCaso),
     retry: false,
   });
+  // Solo el de un comentario depende de no haberlo reportado; los demás siguen como estaban.
+  const deComentario = expediente.data === undefined || Boolean(expediente.data.comentario);
+  useRelecturaAlVolver(deComentario);
+  return { ...expediente, isFetching: expediente.isFetching && deComentario };
 }
 
 /**
@@ -102,6 +130,19 @@ export function useCierreDeCaso(idCaso: number) {
     mutationFn: ({ resultado, resolucion }: { resultado: ResultadoDeCaso; resolucion: string }) =>
       cerrarCaso(idCaso, resultado, resolucion),
     onSettled: refrescar,
+  });
+}
+
+/** El perfil público también cambia: la caché de búsqueda deja de valer. */
+export function useDecisionSobreComentario(idCaso: number) {
+  const idUsuario = useIdUsuario();
+  const cliente = useQueryClient();
+  const refrescar = useRefrescoDelCaso();
+  return useMutation({
+    mutationFn: ({ accion, motivo }: { accion: 'retiro' | 'restauracion'; motivo: string }) =>
+      decidirSobreComentario(idUsuario, idCaso, accion, motivo),
+    onSettled: () =>
+      Promise.all([refrescar(), cliente.invalidateQueries({ queryKey: ['busqueda'] })]),
   });
 }
 

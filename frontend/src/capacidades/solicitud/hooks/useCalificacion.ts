@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useIdUsuario } from '../../auth/hooks/useSesionActual';
-import { enviarCalificacion, obtenerEstadoDeCalificacion } from '../api';
-import type { CalificacionAEmitir } from '../tipos';
+import { cambiarPrivacidad, enviarCalificacion, obtenerEstadoDeCalificacion } from '../api';
+import type { CalificacionAEmitir, VisibilidadComentario } from '../tipos';
 
 export function claveDeCalificacion(idSolicitud: number, idUsuario: number | undefined) {
   return ['solicitud', 'calificacion', idSolicitud, idUsuario] as const;
@@ -14,9 +14,8 @@ export function claveDeCalificacion(idSolicitud: number, idUsuario: number | und
  * `habilitado` es lo que decide si la consulta existe: antes de que la solicitud esté completada no
  * se pide nada, porque no hay nada que decidir todavía.
  *
- * No lleva `refetchInterval`: `COMPLETADA` es un estado definitivo y la calificación es inmutable,
- * así que nada cambia por su cuenta mientras la pantalla está abierta. Solo cambia si esta misma
- * persona califica, y eso ya invalida la clave.
+ * No lleva `refetchInterval`: `COMPLETADA` es un estado definitivo y lo calificado es inmutable. Lo
+ * que cambia es que esta persona califique o elija otra privacidad, y eso ya invalida la clave.
  */
 export function useCalificacion(idSolicitud: number, habilitado: boolean) {
   const idUsuario = useIdUsuario();
@@ -40,11 +39,32 @@ export function useEnvioDeCalificacion(idSolicitud: number) {
   const cliente = useQueryClient();
   return useMutation({
     mutationFn: (calificacion: CalificacionAEmitir) =>
-      enviarCalificacion(idSolicitud, calificacion),
+      enviarCalificacion(idUsuario, idSolicitud, calificacion),
     onSuccess: () => {
       void cliente.invalidateQueries({ queryKey: claveDeCalificacion(idSolicitud, idUsuario) });
       void cliente.invalidateQueries({ queryKey: ['solicitud', 'detalle'] });
       void cliente.invalidateQueries({ queryKey: ['busqueda'] });
     },
+  });
+}
+
+/**
+ * Cambia quién puede leer el comentario propio.
+ *
+ * Vuelve a preguntar también si falla: un 409 dice que otra pantalla ya lo cambió, y lo que hay que
+ * mostrar es la elección vigente. La búsqueda se invalida para que el perfil público no siga
+ * enseñando, desde la caché, algo que se acaba de hacer privado.
+ */
+export function useCambioDePrivacidad(idSolicitud: number) {
+  const idUsuario = useIdUsuario();
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (cambio: { visibilidad: VisibilidadComentario; revision: number }) =>
+      cambiarPrivacidad(idUsuario, idSolicitud, cambio),
+    onSettled: () =>
+      Promise.all([
+        cliente.invalidateQueries({ queryKey: claveDeCalificacion(idSolicitud, idUsuario) }),
+        cliente.invalidateQueries({ queryKey: ['busqueda'] }),
+      ]),
   });
 }

@@ -32,6 +32,7 @@ export function EstrellasCalificacion({
     return (
       <span
         className={unirClases(estilos.estrellas, estilos.sinNota, className)}
+        role="img"
         aria-label="Sin calificaciones todavía"
         {...rest}
       >
@@ -50,7 +51,12 @@ export function EstrellasCalificacion({
       : `Calificación ${nota} de 5, ${conteo(totalCalificaciones)}`;
 
   return (
-    <span className={unirClases(estilos.estrellas, className)} aria-label={etiqueta} {...rest}>
+    <span
+      className={unirClases(estilos.estrellas, className)}
+      role="img"
+      aria-label={etiqueta}
+      {...rest}
+    >
       <IconoEstrella className={estilos.icono} />
       <span className={estilos.puntuacion} aria-hidden="true">
         {nota}

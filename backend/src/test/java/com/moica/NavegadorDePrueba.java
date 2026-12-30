@@ -39,7 +39,7 @@ public final class NavegadorDePrueba {
   private final ObjectWriter escritor;
   private final CookieManager galletas = new CookieManager();
   private final HttpClient cliente;
-  private Long cuentaDeclarada;
+  private String cuentaDeclarada;
   private String tokenDeclarado;
 
   public NavegadorDePrueba(int puerto, ObjectMapper mapeador) {
@@ -50,6 +50,14 @@ public final class NavegadorDePrueba {
 
   public HttpResponse<String> get(String ruta) {
     return enviar(constructor(ruta).GET(), true);
+  }
+
+  /** Pide un archivo que se genera al momento, con sus bytes tal como llegan. */
+  public HttpResponse<byte[]> postYDescargar(String ruta) {
+    return enviar(
+        constructor(ruta).POST(HttpRequest.BodyPublishers.noBody()),
+        true,
+        HttpResponse.BodyHandlers.ofByteArray());
   }
 
   public HttpResponse<String> post(String ruta, Object cuerpo) {
@@ -233,8 +241,17 @@ public final class NavegadorDePrueba {
 
   /** Cabecera {@code X-Moica-Cuenta} que envía una pestaña que cree actuar para esa cuenta. */
   public NavegadorDePrueba declarandoCuenta(long idUsuario) {
-    this.cuentaDeclarada = idUsuario;
+    return declarandoCuenta(String.valueOf(idUsuario));
+  }
+
+  /** El valor tal cual, para enviar a propósito uno que no es una cuenta; nulo no la envía. */
+  public NavegadorDePrueba declarandoCuenta(String valor) {
+    this.cuentaDeclarada = valor;
     return this;
+  }
+
+  public boolean declaraCuenta() {
+    return cuentaDeclarada != null;
   }
 
   /**
@@ -250,7 +267,7 @@ public final class NavegadorDePrueba {
     HttpRequest.Builder constructor =
         HttpRequest.newBuilder(URI.create(base + ruta)).header("Content-Type", "application/json");
     if (cuentaDeclarada != null) {
-      constructor.header("X-Moica-Cuenta", cuentaDeclarada.toString());
+      constructor.header("X-Moica-Cuenta", cuentaDeclarada);
     }
     return constructor;
   }
@@ -264,6 +281,13 @@ public final class NavegadorDePrueba {
   }
 
   private HttpResponse<String> enviar(HttpRequest.Builder constructor, boolean conTokenCsrf) {
+    return enviar(constructor, conTokenCsrf, HttpResponse.BodyHandlers.ofString());
+  }
+
+  private <T> HttpResponse<T> enviar(
+      HttpRequest.Builder constructor,
+      boolean conTokenCsrf,
+      HttpResponse.BodyHandler<T> comoLeerla) {
     if (conTokenCsrf) {
       Optional.ofNullable(tokenDeclarado)
           .or(() -> cookie(COOKIE_CSRF))
@@ -271,7 +295,7 @@ public final class NavegadorDePrueba {
       tokenDeclarado = null;
     }
     try {
-      return cliente.send(constructor.build(), HttpResponse.BodyHandlers.ofString());
+      return cliente.send(constructor.build(), comoLeerla);
     } catch (IOException fallo) {
       throw new IllegalStateException("La petición de prueba no llegó al servidor", fallo);
     } catch (InterruptedException interrupcion) {

@@ -1,4 +1,4 @@
-import { importeVisible, precioVisible } from '../../comun/precio';
+import { importeVisible, precioVisible, textosDelCambio } from '../../comun/precio';
 import type { EstadoCuenta } from '../auth';
 import type {
   CondicionesDeServicio,
@@ -7,6 +7,7 @@ import type {
   EstadoSolicitud,
   ResumenDeSolicitudServicio,
   RolCalificado,
+  VisibilidadComentario,
 } from './tipos';
 
 /** Enviar, ofertar, contratar, rechazar y completar exigen cuenta activa. Cancelar no. */
@@ -80,6 +81,19 @@ export function horarioVisible(valor: string): string {
   }).format(new Date(valor));
 }
 
+/**
+ * Cuándo se aceptó un acuerdo, también en hora de Nicaragua: es la misma que imprime la constancia.
+ *
+ * Con la del dispositivo, quien compara una copia desde otro país vería dos horas distintas.
+ */
+export function momentoDelAcuerdo(valor: string): string {
+  return new Intl.DateTimeFormat('es-NI', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: ZONA,
+  }).format(new Date(valor));
+}
+
 /** El mismo instante como lo espera un `<input type="datetime-local">`. */
 export function horarioParaElCampo(valor: string): string {
   // Nicaragua no cambia de hora: siempre UTC-6.
@@ -98,6 +112,15 @@ export function precioDeCondiciones(condiciones: CondicionesDeServicio): string 
   });
 }
 
+/** Qué cambió en el anuncio desde que se envió el caso, o `null` si nada o no se sabe. */
+export function cambioDelPublicado({
+  precioCambio,
+  precioVisto,
+  precioVigente,
+}: DatosDeSolicitudServicio) {
+  return precioCambio && precioVisto !== null ? textosDelCambio(precioVisto, precioVigente) : null;
+}
+
 /** Si el siguiente paso es de esta persona: ofertar por primera vez o responder a la otra parte. */
 export function esperaTuRespuesta(
   solicitud: ResumenDeSolicitudServicio,
@@ -112,32 +135,35 @@ export function esperaTuRespuesta(
   );
 }
 
-/** Una línea para comparar propuestas en la bandeja, o `null` si no hay nada que decir. */
+/** Una línea con lo acordado o lo ofertado para la bandeja, o `null` si no hay nada que decir. */
 export function resumenDeOferta(
   solicitud: ResumenDeSolicitudServicio,
   idUsuario: number | undefined
 ): string | null {
-  const { oferta, estadoActual } = solicitud;
-  if (oferta === null) {
-    return estadoActual === 'PENDIENTE' ? 'Sin oferta todavía' : null;
-  }
-  const total =
-    oferta.total !== null && oferta.cantidad !== null
-      ? ` (total ${importeVisible(oferta.total)})`
-      : '';
-  const texto = `${precioDeCondiciones(oferta)}${total}, ${horarioVisible(oferta.fechaServicio)}`;
-  if (oferta.estado === 'ACEPTADA') {
-    return `Acordado: ${texto}`;
+  const { oferta, acuerdo, estadoActual } = solicitud;
+  if (acuerdo !== null) {
+    return `Acordado: ${enUnaLinea(acuerdo)}`;
   }
   if (estadoActual !== 'PENDIENTE') {
     return null;
   }
+  if (oferta === null) {
+    return 'Sin oferta todavía';
+  }
   if (oferta.estado === 'RECHAZADA') {
-    return `Oferta rechazada: ${texto}`;
+    return `Oferta rechazada: ${enUnaLinea(oferta)}`;
   }
   return oferta.idAutor === idUsuario
-    ? `Tu oferta, sin respuesta: ${texto}`
-    : `Oferta por responder: ${texto}`;
+    ? `Tu oferta, sin respuesta: ${enUnaLinea(oferta)}`
+    : `Oferta por responder: ${enUnaLinea(oferta)}`;
+}
+
+function enUnaLinea(condiciones: CondicionesDeServicio): string {
+  const total =
+    condiciones.total !== null && condiciones.cantidad !== null
+      ? ` (total ${importeVisible(condiciones.total)})`
+      : '';
+  return `${precioDeCondiciones(condiciones)}${total}, ${horarioVisible(condiciones.fechaServicio)}`;
 }
 
 /**
@@ -265,3 +291,10 @@ export function horaDeMensaje(valor: string): string {
   }
   return new Intl.DateTimeFormat('es-NI', { timeStyle: 'short' }).format(fecha);
 }
+
+/** Cómo se llama cada opción, igual al elegirla que al recordarla después. */
+export const NOMBRE_DE_PRIVACIDAD: Record<VisibilidadComentario, string> = {
+  PUBLICO_CON_NOMBRE: 'Público con mi nombre',
+  PUBLICO_ANONIMO: 'Público y anónimo',
+  PRIVADO: 'Privado',
+};

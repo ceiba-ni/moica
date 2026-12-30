@@ -110,6 +110,26 @@ test('audita accesibilidad crítica, PWA y overflow en los viewports finales', a
   await comprobarOverflow(page, 320, 800, 'reflow equivalente a 400% sobre 1280');
 });
 
+test('en el panel del prestador, la promoción se lee en todos los tamaños', async ({ page }) => {
+  await iniciarSesionEnPagina(page, await crearPrestadorApi('contraste'));
+  await page.goto('/panel');
+  const texto = page.getByText(/^Publica nuevos servicios y mantén activo tu portafolio/);
+
+  for (const ancho of [320, 375, 768, 1280]) {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await texto.scrollIntoViewIfNeeded();
+    await expect(texto).toBeInViewport();
+
+    const { violations, passes } = await new AxeBuilder({ page }).analyze();
+    expect(violations, `axe panel ${ancho}`).toEqual([]);
+    // Que no haya fallas no alcanza: axe también calla cuando no logra medir un color.
+    const medidos = passes.find(({ id }) => id === 'color-contrast')?.nodes ?? [];
+    expect(medidos.map(({ html }) => html).join(), `contraste medido a ${ancho}`).toContain(
+      'Publica nuevos servicios y mantén activo'
+    );
+  }
+});
+
 async function evidenciaResponsive(page: Page, nombre: string, info: TestInfo) {
   const medidas = [];
   for (const [width, height] of [

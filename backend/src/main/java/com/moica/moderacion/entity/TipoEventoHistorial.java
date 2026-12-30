@@ -5,7 +5,7 @@ package com.moica.moderacion.entity;
  *
  * <p>Los valores son los del dominio {@code TipoEventoHistorial} del diccionario de datos y la
  * restricción {@code ck_historial_caso_tipo_evento} los repite en PostgreSQL. El enumerado los
- * declara completos porque la columna admite los doce: una entidad que solo conociera algunos no
+ * declara completos porque la columna los admite todos: una entidad que solo conociera algunos no
  * podría leer una fila escrita por otro incremento.
  *
  * <p>Reportar escribe {@link #CASO_ABIERTO}. La revisión administrativa escribe {@link
@@ -13,7 +13,9 @@ package com.moica.moderacion.entity;
  * medidas y las apelaciones escriben {@link #MEDIDA_APLICADA}, {@link #MEDIDA_REVOCADA}, {@link
  * #APELACION_PRESENTADA}, {@link #APELACION_ACEPTADA}, {@link #APELACION_RECHAZADA} y {@link
  * #CASO_REABIERTO}. {@link #MEDIDA_EXPIRADA} es el único que no origina ninguna persona: lo escribe
- * el barrido que cumple el plazo de una medida temporal que sí decidió alguien.
+ * el barrido que cumple el plazo de una medida temporal que sí decidió alguien. {@link
+ * #COMENTARIO_RETIRADO} y {@link #COMENTARIO_RESTAURADO} solo aparecen en los casos que nacen de un
+ * comentario publicado.
  *
  * <p>{@link #ESTADO_CUENTA_CAMBIADO} no lo escribe nadie. El estado de la cuenta viaja como columna
  * en <em>todas</em> las versiones, así que cada evento de medida ya retrata en qué quedó el acceso.
@@ -45,5 +47,9 @@ public enum TipoEventoHistorial {
   /** La apelación fue evaluada y la decisión vigente se mantuvo. */
   APELACION_RECHAZADA,
   /** El caso cerrado volvió formalmente a revisión. */
-  CASO_REABIERTO
+  CASO_REABIERTO,
+  /** Se dejó de mostrar el comentario que originó el caso. */
+  COMENTARIO_RETIRADO,
+  /** Se levantó el retiro del comentario que este caso sostenía. */
+  COMENTARIO_RESTAURADO
 }

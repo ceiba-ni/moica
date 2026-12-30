@@ -149,8 +149,16 @@ test.describe('Recorrido principal del marketplace', () => {
     await clientePage.getByRole('radio', { name: '5 estrellas' }).press('Space');
     await expect(clientePage.getByRole('radio', { name: '5 estrellas' })).toBeChecked();
     await clientePage.getByRole('textbox', { name: 'Comentario' }).fill('Trabajo claro y puntual.');
+    await clientePage.getByRole('radio', { name: 'Público y anónimo' }).check();
     await clientePage.getByRole('button', { name: 'Guardar calificación' }).click();
     await expect(clientePage.getByText('Trabajo claro y puntual.')).toBeVisible();
+    // Un visitante lo lee en el perfil sin saber quién lo escribió.
+    const visitante = await browser.newContext();
+    const visitantePage = await visitante.newPage();
+    await visitantePage.goto(`/explorar/prestadores/${servicio.idUsuario}`);
+    await expect(visitantePage.getByText('Trabajo claro y puntual.')).toBeVisible();
+    await expect(visitantePage.getByText('Cliente anónimo')).toBeVisible();
+    await visitante.close();
     await clientePage.getByRole('button', { name: 'Reportar un problema' }).click();
     await clientePage
       .getByRole('textbox', { name: 'Motivo' })
@@ -232,7 +240,7 @@ test.describe('Recorrido principal del marketplace', () => {
       prestadorPage.getByRole('textbox', { name: 'Mensaje', exact: true })
     ).toBeVisible();
     const accesibilidad = await new AxeBuilder({ page: prestadorPage })
-      .include('section[aria-labelledby="titulo-oferta"]')
+      .include('section[aria-labelledby="titulo-acuerdo"]')
       .analyze();
     expect(accesibilidad.violations).toEqual([]);
 

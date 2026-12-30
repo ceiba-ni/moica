@@ -96,6 +96,9 @@
 \node[action] (S6) at (12.75, -37) {Registrar Estado:\\COMPLETADA};
 \node[action] (S7) at (12.75, -39.5) {Habilitar módulo\\de calificaciones};
 
+% Cambio opcional sobre lo acordado: la solicitud sigue ACEPTADA
+\node[action, text width=4cm] (S8) at (12.75, -31.4) {Cambiar el acuerdo\\(opcional): si la otra\\parte acepta, se\\registra el siguiente};
+
 % Negociación: la solicitud sigue PENDIENTE hasta que alguien acepta
 \node[action] (N1) at (12.75, -17.7) {Registrar oferta:\\nueva revisión vigente};
 \node[decision] (N2) at (12.75, -21) {¿La otra parte\\acepta la última\\revisión?};
@@ -156,6 +159,8 @@
 % Comunicación bidireccional
 \draw[dashed, <->, >=Stealth, thick, draw=blue!70!black] 
     (C3.east) -- node[above, font=\scriptsize\sffamily, text=black] {Coordinación en MOICA} (P2.west);
+
+\draw[dashed, <->, >=Stealth, thick, draw=blue!70!black] (12.75, -29) -- (S8.north);
 
 % Caminos de Cancelación
 \draw[line, dashed, draw=red!70!black] (C3.south) -- node[left, label_style] {Decide cancelar} (C5.north);

@@ -202,6 +202,8 @@ Dependencias con una justificación propia:
 | `software.amazon.awssdk:s3` | Almacenamiento de objetos en Cloudflare R2 por su compatibilidad con S3 | [Almacenamiento.md](Almacenamiento.md) |
 | `software.amazon.awssdk:apache5-client` | Cliente HTTP síncrono del SDK, declarado para fijar el tiempo máximo de conexión con R2 | [Almacenamiento.md](Almacenamiento.md) y comentario en `backend/pom.xml` |
 | `commons-codec:commons-codec` | Base32 del secreto TOTP, alfabeto que esperan las aplicaciones autenticadoras y que el JDK no trae | Comentario en `backend/pom.xml` |
+| `com.github.librepdf:openpdf` | Dibujar la constancia de acuerdo en PDF dentro del proceso, sin navegador ni servicio externo | Comentario en `backend/pom.xml` |
+| `io.nayuki:qrcodegen` | Calcular los módulos del QR de la constancia; no trae dependencias y el dibujo queda vectorial | Comentario en `backend/pom.xml` |
 | `qrcode.react` | Código QR de activación del segundo factor | Uso en `frontend/src/capacidades/auth/componentes/ActivacionDeSegundoFactor.tsx` |
 | `otpauth` (desarrollo) | Generar códigos TOTP en los recorridos E2E | Uso en `frontend/e2e/support.ts` |
 | `@axe-core/playwright` (desarrollo) | Auditoría automática de accesibilidad en los recorridos E2E | Uso en `frontend/e2e/calidad.spec.ts` |

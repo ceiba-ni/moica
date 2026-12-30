@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 
+import { useAlVolver } from '../../../comun/useAlVolver';
 import {
-  CLAVE_DE_SESION,
   fijarSesion,
   motivoDeLaSalida,
   olvidarDatosPrivados,
+  revalidarSesion,
 } from '../cacheDeSesion';
 import { rutaDeInicioSesion } from '../rutas';
 import { useSesionActual } from './useSesionActual';
@@ -38,32 +39,7 @@ export function useVigilanciaDeSesion(): void {
   const huboSesion = useRef(false);
 
   // La cookie pudo cambiar en otra pestaña, en otra ventana o mientras la página estaba en BFCache.
-  useEffect(() => {
-    const revalidar = () => {
-      // Una consulta anterior puede traer la cuenta que había antes: no sirve como respuesta.
-      void cliente.cancelQueries({ queryKey: CLAVE_DE_SESION, exact: true });
-      void cliente.refetchQueries({ queryKey: CLAVE_DE_SESION, exact: true });
-    };
-    const alCambiarVisibilidad = () => {
-      if (document.visibilityState === 'visible') {
-        revalidar();
-      }
-    };
-    const alMostrar = (evento: PageTransitionEvent) => {
-      if (evento.persisted) {
-        revalidar();
-      }
-    };
-
-    window.addEventListener('focus', revalidar);
-    window.addEventListener('visibilitychange', alCambiarVisibilidad);
-    window.addEventListener('pageshow', alMostrar);
-    return () => {
-      window.removeEventListener('focus', revalidar);
-      window.removeEventListener('visibilitychange', alCambiarVisibilidad);
-      window.removeEventListener('pageshow', alMostrar);
-    };
-  }, [cliente]);
+  useAlVolver(useCallback(() => revalidarSesion(cliente), [cliente]));
 
   useEffect(() => {
     if (!sesion) {

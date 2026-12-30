@@ -37,6 +37,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
       // base compartida de la suite. Las pruebas del cargador lo encienden con
       // su propio @TestPropertySource.
       "MOICA_SEED_DEMO_ENABLED=false",
+      // Lo que se imprime en una constancia. No existe: .example está reservado.
+      "MOICA_URL_PUBLICA=https://moica.example",
       // Las pruebas invocan el barrido de expiración a mano. Programado cada
       // minuto, podía colarse en una prueba y expirar antes una medida vencida.
       "moica.moderacion.periodo-de-expiracion=PT24H",

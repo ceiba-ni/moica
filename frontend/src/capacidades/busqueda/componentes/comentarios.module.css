@@ -1,0 +1,91 @@
+/* Comentarios publicados en el perfil de un prestador. */
+
+.marco {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-width: 0;
+}
+
+/* Recibe el foco cuando desaparece el botón de reintentar; no es un control. */
+.marco:focus {
+  outline: none;
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comentario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-xs);
+  min-width: 0;
+  padding-bottom: var(--gap-md);
+  border-bottom: var(--border-width-xs) solid var(--color-neutral-200);
+}
+
+.cabecera,
+.pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-xs);
+}
+
+.autor {
+  color: var(--color-neutral-900);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.texto {
+  margin: 0;
+  color: var(--color-neutral-800);
+  font-size: var(--font-size-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mes {
+  color: var(--color-neutral-600);
+  font-size: var(--font-size-xs);
+}
+
+.nota {
+  margin: 0;
+  color: var(--color-neutral-600);
+  font-size: var(--font-size-sm);
+}
+
+.enlace,
+.reportar {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary-700);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.reportar:focus-visible {
+  outline: var(--border-width-sm) solid var(--color-primary-700);
+  outline-offset: 2px;
+}
+
+/* Un reporte ya enviado cuyo comentario no se puede mostrar no tiene nada que decir. */
+.comentario:empty {
+  display: none;
+}

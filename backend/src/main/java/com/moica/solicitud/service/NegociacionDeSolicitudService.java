@@ -21,6 +21,7 @@ import com.moica.solicitud.repository.AcuerdoServicioRepository;
 import com.moica.solicitud.repository.OfertaSolicitudRepository;
 import com.moica.solicitud.repository.PeticionContactoRepository;
 import com.moica.usuario.service.UsuarioService;
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -86,10 +87,7 @@ public class NegociacionDeSolicitudService {
       UsuarioAutenticado sujeto, Long idSolicitudServicio, OfertaAProponer pedido) {
     exigirCuentaActiva(sujeto);
     ReglasDePrecio.exigirUnidad(pedido.unidadPrecio(), pedido.unidadPersonalizada());
-    if (pedido.cantidad() != null && pedido.unidadPrecio() == UnidadPrecio.TRABAJO) {
-      throw ErrorDeAplicacion.deCampo(
-          "cantidad", "Un importe por trabajo ya es el total: no lleva cantidad.");
-    }
+    exigirCantidadCoherente(pedido.unidadPrecio(), pedido.cantidad());
 
     SolicitudServicio solicitud = pendienteBloqueada(sujeto, idSolicitudServicio);
     Optional<OfertaSolicitud> anterior = ofertas.findById(idSolicitudServicio);
@@ -199,8 +197,7 @@ public class NegociacionDeSolicitudService {
     acuerdos.save(
         AcuerdoServicio.primero(
             oferta,
-            solicitud.getIdCliente(),
-            idPrestador,
+            solicitudes.partesDe(solicitud.getIdCliente(), idPrestador),
             sujeto.idUsuario(),
             nombreServicio,
             instante));
@@ -285,8 +282,15 @@ public class NegociacionDeSolicitudService {
     return solicitudes.detalleDe(solicitud, sujeto.idUsuario());
   }
 
+  static void exigirCantidadCoherente(UnidadPrecio unidad, BigDecimal cantidad) {
+    if (cantidad != null && unidad == UnidadPrecio.TRABAJO) {
+      throw ErrorDeAplicacion.deCampo(
+          "cantidad", "Un importe por trabajo ya es el total: no lleva cantidad.");
+    }
+  }
+
   /** Con la precisión que guarda PostgreSQL: la respuesta repetida es idéntica a la primera. */
-  private static OffsetDateTime ahora() {
+  static OffsetDateTime ahora() {
     return OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
   }
 
@@ -354,7 +358,7 @@ public class NegociacionDeSolicitudService {
         "La oferta cambió. Revisá las condiciones nuevas y decidí otra vez.");
   }
 
-  private static ErrorDeAplicacion conflicto(String codigo, String mensaje) {
+  static ErrorDeAplicacion conflicto(String codigo, String mensaje) {
     return new ErrorDeAplicacion(HttpStatus.CONFLICT, codigo, mensaje);
   }
 }

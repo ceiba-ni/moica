@@ -49,7 +49,7 @@ export const RECORRIDO_DE_CLIENTE: readonly PasoDeRecorrido[] = [
     titulo: 'Contratá',
     quien: 'Quien recibió la última oferta',
     texto:
-      'Se contrata al aceptar la última oferta. Moica guarda el acuerdo con precio, alcance y horario, deja abierto el chat y te muestra los medios de contacto del prestador. Moica no cobra ni procesa pagos.',
+      'Se contrata al aceptar la última oferta. Moica guarda el acuerdo con precio, alcance y horario, deja abierto el chat y te muestra los medios de contacto del prestador. Si después hay que cambiar algo, uno lo propone y el otro lo acepta. Los dos pueden descargar una constancia. Moica no cobra ni procesa pagos.',
     enlace: { etiqueta: 'Mis mensajes', destino: RUTA_MENSAJES },
   },
   {
@@ -62,7 +62,7 @@ export const RECORRIDO_DE_CLIENTE: readonly PasoDeRecorrido[] = [
     titulo: 'Califica',
     quien: 'Cliente y prestador, si quieren',
     texto:
-      'Con la solicitud completada, cada parte puede calificar a la otra una vez, de 1 a 5 estrellas y con un comentario opcional. No calificar no tiene penalización.',
+      'Con la solicitud completada, cada parte puede calificar a la otra una vez, de 1 a 5 estrellas y con un comentario opcional. Tú eliges si lo que escribes sobre el prestador es público con tu nombre, público y anónimo o privado. No calificar no tiene penalización.',
     enlace: { etiqueta: 'Mis solicitudes', destino: RUTA_SOLICITUDES },
   },
 ];
@@ -100,7 +100,7 @@ export const RECORRIDO_DE_PRESTADOR: readonly PasoDeRecorrido[] = [
     titulo: 'Cierra el trabajo',
     quien: 'Prestador, y luego ambas partes',
     texto:
-      'Marcas la solicitud como completada cuando termina el servicio. Si no puedes continuar, la cancelas con un motivo. Solo si la solicitud quedó completada, no cancelada, pueden calificarse, sin obligación.',
+      'Si cambian el precio, el horario o lo que incluye, proponelo en la solicitud para que quede acordado. Marcas la solicitud como completada cuando termina el servicio. Si no puedes continuar, la cancelas con un motivo. Solo si la solicitud quedó completada, no cancelada, pueden calificarse, sin obligación.',
     enlace: { etiqueta: 'Mis solicitudes', destino: RUTA_SOLICITUDES },
   },
 ];

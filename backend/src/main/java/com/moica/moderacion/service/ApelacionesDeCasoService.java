@@ -54,6 +54,7 @@ public class ApelacionesDeCasoService {
   private final CasoModeracionRepository casos;
   private final HistorialCasoRepository historial;
   private final RevisionDeCasosService expedientes;
+  private final ImparcialidadEnCasos imparcialidad;
   private final VersionadoDeCasos versionado;
   private final UsuarioService usuarios;
   private final Clock reloj;
@@ -62,12 +63,14 @@ public class ApelacionesDeCasoService {
       CasoModeracionRepository casos,
       HistorialCasoRepository historial,
       RevisionDeCasosService expedientes,
+      ImparcialidadEnCasos imparcialidad,
       VersionadoDeCasos versionado,
       UsuarioService usuarios,
       Clock reloj) {
     this.casos = casos;
     this.historial = historial;
     this.expedientes = expedientes;
+    this.imparcialidad = imparcialidad;
     this.versionado = versionado;
     this.usuarios = usuarios;
     this.reloj = reloj;
@@ -94,7 +97,7 @@ public class ApelacionesDeCasoService {
     GuardiasDeCaso.exigirPermisoAdministrativo(sujeto);
 
     CasoModeracion caso = bloquear(idCaso);
-    GuardiasDeCaso.exigirQueSeaElResponsable(caso, sujeto);
+    imparcialidad.exigirQuePuedaDecidir(caso, sujeto);
 
     if (caso.getEstadoActual() != EstadoCasoModeracion.CERRADO) {
       throw GuardiasDeCaso.transicionNoPermitida(
@@ -133,7 +136,7 @@ public class ApelacionesDeCasoService {
     GuardiasDeCaso.exigirPermisoAdministrativo(sujeto);
 
     CasoModeracion caso = bloquear(idCaso);
-    GuardiasDeCaso.exigirQueSeaElResponsable(caso, sujeto);
+    imparcialidad.exigirQuePuedaDecidir(caso, sujeto);
 
     if (apelacionDe(idCaso) != EstadoDeApelacion.PENDIENTE) {
       throw new ErrorDeAplicacion(
@@ -179,7 +182,7 @@ public class ApelacionesDeCasoService {
     GuardiasDeCaso.exigirPermisoAdministrativo(sujeto);
 
     CasoModeracion caso = bloquear(idCaso);
-    GuardiasDeCaso.exigirQueSeaElResponsable(caso, sujeto);
+    imparcialidad.exigirQuePuedaDecidir(caso, sujeto);
 
     if (caso.getEstadoActual() != EstadoCasoModeracion.CERRADO) {
       throw GuardiasDeCaso.transicionNoPermitida(caso, "Solo se reabre un caso cerrado.");

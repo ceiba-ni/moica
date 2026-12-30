@@ -71,6 +71,8 @@ Todos los endpoints de negocio viven bajo `/api`, que es lo que reenvia el proxy
 | `GET /api/servicios` | Lista publica completa, sin paginas ni relevancia. La interfaz ya no la usa | Cualquiera |
 | `GET /api/servicios/{id}` | Detalle publico de un servicio visible | Cualquiera |
 | `GET /api/prestadores/{id}` | Perfil publico, portafolio, servicios activos y, si el prestador lo eligio, sus contactos | Cualquiera |
+| `GET /api/prestadores/{id}/comentarios` | Comentarios que sus autores publicaron, de diez en diez (`pagina`) | Cualquiera |
+| `POST /api/comentarios/{referencia}/reporte` | Abre un caso de moderacion sobre un comentario publicado | Sesion plena, tambien con cuenta `RESTRINGIDA_TEMPORAL`; nunca su autor |
 | `POST /api/solicitudes` | Envia una solicitud a un servicio ajeno | Sesion plena con cuenta `ACTIVA` |
 | `GET /api/solicitudes/enviadas` | Bandeja de solicitudes enviadas como cliente | Sesion plena |
 | `GET /api/solicitudes/recibidas` | Bandeja de solicitudes recibidas en los servicios propios | Sesion plena |
@@ -83,11 +85,18 @@ Todos los endpoints de negocio viven bajo `/api`, que es lo que reenvia el proxy
 | `POST /api/solicitudes/{id}/rechazo` | El prestador destinatario rechaza la solicitud completa | Sesion plena con cuenta `ACTIVA` |
 | `POST /api/solicitudes/{id}/cancelacion` | Cancela segun actor y estado; motivo si esta `ACEPTADA` | Sesion plena |
 | `POST /api/solicitudes/{id}/completado` | El prestador destinatario marca una aceptada como completada | Sesion plena con cuenta `ACTIVA` |
+| `POST /api/solicitudes/{id}/ajuste` | Propone un cambio sobre el acuerdo vigente, o responde a uno con otro | Sesion plena con cuenta `ACTIVA`; los dos participantes, mientras este `ACEPTADA` |
+| `POST /api/solicitudes/{id}/ajuste/aceptacion` y `.../rechazo` | Responde el ultimo cambio; aceptarlo agrega un acuerdo | Sesion plena con cuenta `ACTIVA`; solo quien no lo propuso |
+| `POST /api/solicitudes/{id}/ajuste/retiro` | Retira el cambio propio sin responder | Sesion plena con cuenta `ACTIVA`; solo quien lo propuso |
+| `POST /api/solicitudes/{id}/constancias` | Emite una constancia y devuelve su PDF | Sesion plena, tambien `RESTRINGIDA_TEMPORAL`; solo los dos participantes |
+| `GET /api/constancias/{codigo}` | Si Moica emitio una constancia con ese codigo y cuando | Cualquiera |
+| `GET /api/constancias/{codigo}/acuerdo` | Lo que dice la constancia de ese codigo, para compararla con la copia | Sesion plena; solo los dos participantes |
 | `GET /api/solicitudes/{id}/mensajes` | Hilo de mensajes de la solicitud, en orden cronologico | Sesion plena; solo los dos participantes, si se contrato o se autorizo el contacto |
 | `POST /api/solicitudes/{id}/mensajes` | Agrega un mensaje al hilo | Sesion plena con cuenta `ACTIVA`; solo los dos participantes, mientras siga abierta y con el hilo habilitado |
 | `GET /api/solicitudes/{id}/contactos` | Contactos externos del prestador revelados al contratar | Sesion plena; **solo el cliente** participante, y solo si llego a estar `ACEPTADA` |
 | `GET /api/solicitudes/{id}/calificacion` | A quien califica la sesion, en que rol, si puede y que escribio | Sesion plena; solo los dos participantes |
 | `POST /api/solicitudes/{id}/calificacion` | Registra la calificacion de la sesion sobre la contraparte | Sesion plena con cuenta `ACTIVA`; solo los dos participantes y solo si esta `COMPLETADA` |
+| `PUT /api/solicitudes/{id}/calificacion/visibilidad` | Cambia quien puede leer el comentario propio | Sesion plena; solo quien lo escribio. Publicar exige cuenta `ACTIVA` |
 | `GET /api/solicitudes/{id}/reputacion-del-cliente` | Reputacion como cliente de quien contrato | Sesion plena; **solo el prestador** participante |
 | `GET /api/solicitudes/{id}/caso-moderacion` | A quien puede reportar la sesion y que caso abrio, si abrio uno | Sesion plena; solo los dos participantes |
 | `POST /api/solicitudes/{id}/caso-moderacion` | Abre el caso de moderacion sobre la contraparte | Sesion plena, tambien con cuenta `RESTRINGIDA_TEMPORAL`; solo los dos participantes, en cualquier estado de la solicitud, tambien antes de contratar |
@@ -100,6 +109,7 @@ Todos los endpoints de negocio viven bajo `/api`, que es lo que reenvia el proxy
 | `POST /api/admin/casos/{id}/cierre` | Cierra el caso con resultado y resolucion | Rol administrativo con segundo factor verificado; solo el responsable asignado |
 | `POST /api/admin/casos/{id}/medida` | Aplica una medida desde un caso `CERRADO` y `PROCEDENTE` | Rol administrativo con segundo factor verificado; solo el responsable asignado |
 | `POST /api/admin/casos/{id}/medida/revocacion` | Revoca la medida que sostiene el caso | Rol administrativo con segundo factor verificado; solo el responsable asignado |
+| `POST /api/admin/casos/{id}/comentario/retiro` y `.../restauracion` | Retira del perfil publico el comentario reportado, o vuelve a mostrarlo | Rol administrativo con segundo factor verificado; solo el responsable asignado |
 | `POST /api/admin/casos/{id}/apelacion` | Registra una apelacion recibida por el canal externo | Rol administrativo con segundo factor verificado; solo el responsable asignado |
 | `POST /api/admin/casos/{id}/apelacion/resolucion` | Acepta o rechaza la apelacion pendiente | Rol administrativo con segundo factor verificado; solo el responsable asignado |
 | `POST /api/admin/casos/{id}/reapertura` | Reabre un caso cerrado con la apelacion aceptada | Rol administrativo con segundo factor verificado; solo el responsable asignado |
@@ -673,7 +683,7 @@ real del prestador que publica —no del servicio concreto—: no existe una
 reputacion por servicio, asi que todas las tarjetas de una misma persona
 muestran la misma cifra. Es el mismo objeto que se describe en «Calificaciones y
 reputacion»: promedio, cantidad y desglose por estrellas, sin comentarios ni
-identidades de quienes calificaron. `promedio` es `null` mientras no haya
+identidades de quienes calificaron; los comentarios publicados tienen su propia ruta. `promedio` es `null` mientras no haya
 ninguna calificacion; **no se envia `0.0`**. El listado resuelve los agregados
 de todos sus prestadores con una sola consulta agrupada.
 
@@ -810,7 +820,7 @@ No se impide enviar varias solicitudes historicas al mismo servicio.
 | `PENDIENTE` | Cancelar | Cliente solicitante | `CANCELADA` | No |
 | `PENDIENTE` | Revocar la básica del prestador | Moica, dentro de la revocación | `CANCELADA` | Pérdida de la verificación básica |
 | `ACEPTADA` | Cancelar | Cualquiera de los dos | `CANCELADA` | Obligatorio |
-| `ACEPTADA` | Completar | Prestador destinatario con cuenta `ACTIVA` | `COMPLETADA` | No |
+| `ACEPTADA` | Completar | Prestador destinatario con cuenta `ACTIVA`, sobre el acuerdo que vio | `COMPLETADA` | No |
 
 `RECHAZADA`, `CANCELADA` y `COMPLETADA` son definitivos. No se reabren.
 
@@ -824,6 +834,19 @@ Cancelar una `ACEPTADA` sin motivo o con motivo en blanco responde 400
 estado incorrectos responden 409 `TRANSICION_NO_PERMITIDA`. Una cuenta
 restringida que intenta enviar, negociar, contratar, rechazar o completar responde 403
 `CUENTA_RESTRINGIDA` y no escribe historial.
+
+`POST /completado` recibe lo que el prestador tenia delante:
+
+```json
+{ "acuerdoVisto": 1, "cambioADescartar": 2 }
+```
+
+`acuerdoVisto` es el numero del acuerdo que cierra; se omite solo si la solicitud no
+tiene ninguno. `cambioADescartar` es la revision del cambio pendiente que confirmo
+descartar. Si el acuerdo ya es otro responde 409 `ACUERDO_DESACTUALIZADO`, y si hay
+un cambio pendiente que no confirmo, 409 `CAMBIO_PENDIENTE`. En los dos casos la
+solicitud sigue abierta. Completar o cancelar deja `DESCARTADO` el cambio que
+siguiera pendiente, en la misma transaccion.
 
 Crear, contratar y revocar bloquean primero el perfil. Si la contratación gana,
 la solicitud sigue contratada. Si la creación gana, la revocación incluye la
@@ -894,6 +917,100 @@ la respuesta, basta con volver a enviar. Dos aceptaciones simultaneas dejan un
 solo acuerdo; entre una oferta nueva y una aceptacion simultaneas gana la
 primera en bloquear la solicitud y la otra responde 409.
 
+### Cambios sobre un acuerdo
+
+Se llaman `ajuste` en la API y «cambio» en pantalla. Solo existen mientras la
+solicitud esta `ACEPTADA`, no cambian `estadoActual` y no exigen verificacion
+basica. Todas las acciones responden 200 con el detalle actualizado.
+
+`POST /api/solicitudes/{id}/ajuste` con el cuerpo `AjusteAProponer`. Solo viaja lo
+que cambia; lo que falta o llega `null` queda como esta acordado:
+
+| Campo | Obligatorio | Limite |
+|---|---|---|
+| `acuerdoVisto` | Si | El `numero` del acuerdo que la persona tenia delante |
+| `revisionVista` | Si | La ultima propuesta que tenia delante; `0` si no habia |
+| `precio` | No | `importe`, `unidadPrecio`, `unidadPersonalizada` y `cantidad`, con los limites de una oferta |
+| `fechaServicio` | No | Instante futuro con desfase. Si no viaja, se conserva el horario aunque ya haya pasado |
+| `alcance` | No | 3000 caracteres |
+| `motivo` | Si | 500 caracteres |
+
+La respuesta, el detalle y las bandejas llevan `ajuste`: las condiciones completas
+que quedarian, `revision`, `idAutor`, `estado` (`VIGENTE`, `ACEPTADO`, `RECHAZADO`,
+`RETIRADO`, `DESCARTADO`), `motivo`, `total`, `fechaPropuesta` y `fechaRespuesta`.
+Solo existe la ultima revision.
+
+`/ajuste/aceptacion`, `/ajuste/rechazo` y `/ajuste/retiro` reciben
+`{ "revision": n }`, la que la persona vio. Aceptar inserta el acuerdo siguiente con
+las condiciones y el motivo de esa revision; los anteriores no se tocan. `acuerdo` es
+siempre el ultimo aceptado, y el detalle agrega `acuerdosAnteriores`, del primero al
+penultimo. Cada acuerdo lleva `motivo` (`null` en el 1), `nombreCliente` y
+`nombrePrestador`: como se llamaban al aceptarlo, o `null` en los anteriores a `V47`.
+
+| Situacion | HTTP | Codigo |
+|---|---|---|
+| Solicitud inexistente o ajena | 404 | `RECURSO_NO_ENCONTRADO` |
+| Solicitud que no esta `ACEPTADA` | 409 | `TRANSICION_NO_PERMITIDA` |
+| Contratada antes de que se guardaran los acuerdos | 409 | `SIN_ACUERDO_REGISTRADO` |
+| `acuerdoVisto` ya no es el vigente | 409 | `ACUERDO_DESACTUALIZADO` |
+| La revision enviada no es la ultima | 409 | `CAMBIO_DESACTUALIZADO` |
+| No cambia nada, repite lo que rechazaron o lo que ya propuso la otra parte | 409 | `CAMBIO_SIN_DIFERENCIAS` |
+| Volver a proponer antes de la espera configurada, tambien tras retirar | 429 | `CAMBIOS_MUY_SEGUIDOS` |
+| Responder sin que haya un cambio | 409 | `SIN_CAMBIO` |
+| Aceptar o rechazar el cambio propio | 409 | `CAMBIO_PROPIO` |
+| Retirar el cambio de la otra parte | 409 | `CAMBIO_AJENO` |
+| El cambio ya se respondio, o su horario nuevo ya paso | 409 | `CAMBIO_NO_VIGENTE` |
+| Aceptar cuando la otra cuenta no esta `ACTIVA` | 409 | `CONTRAPARTE_NO_DISPONIBLE` |
+| Cuenta propia restringida | 403 | `CUENTA_RESTRINGIDA` |
+
+**Reintentos.** Repetir la misma propuesta o la misma respuesta devuelve el detalle
+sin crear nada. Proponer, responder, cancelar y completar bloquean la solicitud: la
+segunda accion decide sobre lo que dejo la primera.
+
+### Constancia
+
+`POST /api/solicitudes/{id}/constancias`, sin cuerpo y con token CSRF, responde 201
+`application/pdf` con `Content-Disposition: attachment` y el nombre
+`constancia-moica-solicitud-{id}-acuerdo-{numero}.pdf`. Se arma con el ultimo acuerdo
+y el estado de ese momento. El archivo no se guarda, pero si queda registrado que se
+emitio: su codigo, su fecha y el estado impreso. Por eso no es un `GET`.
+
+Cada llamada es otra emision, con otro codigo. El codigo se registra cuando el
+documento ya esta hecho: si dibujarlo falla, no existe.
+
+No lleva la direccion, los contactos, el motivo de una cancelacion ni las
+propuestas sin aceptar.
+
+| Situacion | HTTP | Codigo |
+|---|---|---|
+| Solicitud inexistente o ajena | 404 | `RECURSO_NO_ENCONTRADO` |
+| Sin contratar, o contratada antes de `V45` | 409 | `SIN_ACUERDO_REGISTRADO` |
+| Entorno sin `MOICA_URL_PUBLICA` | 503 | `CONSTANCIA_NO_DISPONIBLE` |
+
+El QR abre `{MOICA_URL_PUBLICA}/verificar/{codigo}`. Esa direccion queda impresa:
+la ruta y el dominio no se pueden cambiar sin invalidar lo ya emitido.
+
+`GET /api/constancias/{codigo}` no pide sesion y responde lo mismo a cualquiera:
+
+```json
+{
+  "codigo": "MOI-7K4Q-9XPD-2M3T",
+  "fechaEmision": "2027-01-18T21:05:00Z",
+  "fechaAcuerdo": "2027-01-16T16:52:00Z",
+  "hayUnoPosterior": false
+}
+```
+
+Acepta el codigo sin guiones, sin `MOI` y en minusculas. Tiene doce caracteres
+aleatorios de un alfabeto de 30, asi que no se deduce de otro. Un codigo que Moica
+nunca entrego recibe 404 `CODIGO_DESCONOCIDO`, aunque el acuerdo exista. Reconocerlo
+no acredita que la copia este intacta, ni el pago, ni que el servicio se hiciera.
+
+`GET /api/constancias/{codigo}/acuerdo` devuelve `idSolicitudServicio`,
+`estadoAlEmitir` y `acuerdo`: el estado y el acuerdo que quedaron impresos, aunque
+despues hayan cambiado. Quien no participa recibe 404
+`CODIGO_DESCONOCIDO`, igual que con un codigo inexistente.
+
 ### Conversar antes de contratar
 
 `POST /api/solicitudes/{id}/contacto`, sin cuerpo, deja una peticion en
@@ -928,12 +1045,12 @@ rechazo simultaneos se ordenan, y solo cuenta la oferta confirmada despues.
 
 `GET /api/solicitudes/enviadas` y `GET /api/solicitudes/recibidas` ordenan de
 la mas reciente a la mas antigua. Cada fila lleva `oferta` (o `null`), para comparar
-prestadores sin abrir cada solicitud, y `tieneChat`, que decide si aparece en
-Mensajes.
+prestadores sin abrir cada solicitud; `acuerdo` y `ajuste` (o `null`), para marcar
+un cambio por responder; y `tieneChat`, que decide si aparece en Mensajes.
 
 El detalle agrega `precioVisto` (`null` si no se registro, en las anteriores a
 `V44`), `precioVigente` y `precioCambio`, que solo es verdadero si ambos se
-conocen y difieren; `oferta`, `acuerdo`, `peticionContacto`,
+conocen y difieren; `oferta`, `acuerdo`, `acuerdosAnteriores`, `ajuste`, `peticionContacto`,
 `puedePedirContacto`, `tieneChat` y `admiteMensajes`. También incluye el historial
 cronologico. En los cambios manuales `porRevocacionBasica` es `false` y se
 conservan `idActor` y `nombreActor`. En la cancelación automática ambas partes
@@ -962,17 +1079,16 @@ de la seccion siguiente.
 
 ### Puntos de integracion
 
-- **Ajustes posteriores (#145).** El acuerdo 1 se lee de `acuerdo_servicio` por
-  `(id_solicitud_servicio, numero)` y no se modifica. Un ajuste aceptado agrega el
-  numero siguiente. Una contratada anterior a `V45` no tiene acuerdo: `acuerdo` es
-  `null` y no se reconstruye.
-- **Cierre y discrepancias (#146).** Los instantes disponibles son `fechaServicio`,
+- **Cierre y discrepancias (#146).** El cierre se confirma sobre el `numero` del
+  acuerdo que la persona vio, igual que `acuerdoVisto` en `/completado`. La constancia
+  tiene reservado el lugar para sus declaraciones y hoy no imprime nada ahi. Los instantes disponibles son `fechaServicio`,
   `fechaPropuesta` y `fechaAceptacion` del acuerdo, y el historial de la solicitud.
   Un reporte de conducta admite un caso por persona y solicitud, tambien antes de
   contratar. Una discrepancia sobre el trabajo debe registrarse aparte de ese cupo:
   quien ya reporto no puede quedarse sin esa via.
 - **Avisos (#122).** Los hechos que podrian avisarse son oferta nueva, oferta
-  rechazada, contacto pedido, autorizado o rechazado, y contratacion. Hoy no se
+  rechazada, contacto pedido, autorizado o rechazado, contratacion, y cambio de un
+  acuerdo propuesto, aceptado, rechazado, retirado o descartado. Hoy no se
   emite ninguno: cada parte los ve al consultar la solicitud.
 
 ## Chat y contactos de una solicitud
@@ -1073,8 +1189,8 @@ las bandejas y el detalle de la solicitud siguen sin llevarlos.
 Cuando el prestador marca la solicitud como `COMPLETADA`, cada participante
 puede calificar **una sola vez** a la contraparte. La calificacion cuelga de la
 solicitud, igual que el hilo de mensajes: no existe una ruta para calificar a
-una persona cualquiera. Solo hay consultar y crear; **no existe `PUT`, `PATCH`
-ni `DELETE`**: en el MVP una calificacion no se edita ni se borra.
+una persona cualquiera. La puntuacion y el texto **no se editan ni se borran**: no hay
+`PATCH` ni `DELETE`, y el unico `PUT` cambia quien puede leer el comentario.
 
 No hay recurso `reputacion` ni tabla que la almacene. El promedio, la cantidad y
 el desglose se calculan desde las calificaciones cada vez que se piden, y se
@@ -1117,6 +1233,7 @@ cuenta suspendida no llega: la cadena responde 403 `ACCESO_DENEGADO`.
 |---|---|---|
 | `puntuacion` | Si | Entero de 1 a 5 |
 | `comentario` | No | Texto, maximo 2000 caracteres de aplicacion |
+| `visibilidad` | No | `PRIVADO`, `PUBLICO_ANONIMO` o `PUBLICO_CON_NOMBRE`; ausente o `null` es `PRIVADO` |
 
 El diccionario modela `comentario` como `TEXT` sin maximo; los 2000 caracteres
 son un limite de la aplicacion, como en el resto de textos libres de Moica. El
@@ -1131,8 +1248,14 @@ misma no es una peticion formulable —una solicitud sobre un servicio propio ya
 se rechaza al crearse— y `ck_calificacion_usuario_participantes` lo respalda en
 la base.
 
+La cabecera `X-Moica-Cuenta` (ver «Guardados») es obligatoria para publicar, con nombre o
+anonimo. Solo se puede omitir si el comentario queda privado: un cliente anterior no
+envia ninguna de las dos cosas y sigue pudiendo calificar. Si llega, siempre se comprueba.
+
 La respuesta es 201 con la calificacion creada: identificador, solicitud, las
-dos personas por identificador, rol, puntuacion, comentario e instante.
+dos personas por identificador, rol, puntuacion, comentario, instante,
+`visibilidad`, `revisionVisibilidad` y `retiradoPorModeracion`. Solo la recibe quien
+la escribio.
 
 Rechazos al calificar:
 
@@ -1146,6 +1269,10 @@ Rechazos al calificar:
 | Esta persona ya califico esa solicitud | 409 | `CALIFICACION_DUPLICADA` |
 | Puntuacion ausente o fuera de 1 a 5 | 400 | `VALIDACION` |
 | Comentario que supera los 2000 caracteres | 400 | `VALIDACION` |
+| Publicar sin comentario o sobre un cliente | 400 | `VALIDACION`, campo `visibilidad` |
+| `visibilidad` desconocida o numerica | 400 | `SOLICITUD_INVALIDA` |
+| Publicar sin `X-Moica-Cuenta`, o una que no es un numero | 400 | `SOLICITUD_INVALIDA` |
+| `X-Moica-Cuenta` de otra cuenta | 409 | `CUENTA_CAMBIADA` |
 
 La unicidad vive tambien en PostgreSQL, en
 `uq_calificacion_usuario_solicitud_calificador`. La comprobacion previa cubre el
@@ -1171,6 +1298,64 @@ solicitud, para que la interfaz no tenga que deducir la regla:
 solicitud: `nombrePublico` del perfil para el prestador y `nombreCompleto` para
 el cliente. No se publican correos, contactos ni datos administrativos.
 
+### Quien puede leer el comentario
+
+`PUT /api/solicitudes/{id}/calificacion/visibilidad` con
+`{ "visibilidad": "PUBLICO_ANONIMO", "revision": 0 }` cambia la eleccion de quien
+escribio el comentario y devuelve su calificacion. `revision` es la
+`revisionVisibilidad` que la persona tenia a la vista; volver a `PRIVADO` no la
+exige. La cabecera `X-Moica-Cuenta` es obligatoria.
+
+| Situacion | HTTP | Codigo |
+|---|---|---|
+| Falta la cabecera `X-Moica-Cuenta` | 400 | `SOLICITUD_INVALIDA` |
+| La sesion es de otra cuenta | 409 | `CUENTA_CAMBIADA` |
+| Falta `visibilidad`, o `revision` al publicar | 400 | `VALIDACION` |
+| Publicar sin comentario o sobre un cliente | 400 | `VALIDACION`, campo `visibilidad` |
+| Publicar con la cuenta restringida | 403 | `CUENTA_RESTRINGIDA` |
+| Solicitud ajena, inexistente o sin calificacion propia | 404 | `RECURSO_NO_ENCONTRADO` |
+| Publicar cuando la eleccion ya cambio desde esa revision | 409 | `VISIBILIDAD_DESACTUALIZADA` |
+
+Repetir la eleccion vigente responde 200 sin subir la revision, asi que un reintento
+no falla ni duplica. Un «publicar» atrasado no deshace un «volver a privado»; al reves
+si, porque ante la duda gana lo privado. Volver a `PRIVADO` se permite tambien con la
+cuenta restringida.
+
+Las calificaciones anteriores a `V53` son `PRIVADO` con `revisionVisibilidad` 0. Un
+cliente antiguo, que no envia `visibilidad`, sigue funcionando y no publica nada.
+
+### Comentarios publicados
+
+`GET /api/prestadores/{id}/comentarios?pagina=0` responde
+`{ "comentarios": [...], "hayMas": false }`, con diez por pagina. Cada uno lleva:
+
+| Campo | Que dice |
+|---|---|
+| `referencia` | UUID aleatorio, lo unico que lo identifica fuera. Vale solo mientras dure esa publicacion |
+| `puntuacion`, `comentario` | Las estrellas y el texto |
+| `mes` | `AAAA-MM` en que se califico, en la hora de Managua; nunca el dia |
+| `nombreAutor` | El nombre de la cuenta si eligio `PUBLICO_CON_NOMBRE`; `null` si es anonimo. Suspender esa cuenta no lo cambia |
+
+No viajan identificadores del autor, de la calificacion ni de la solicitud, ni si un
+comentario se retiro. La respuesta es **la misma con cualquier sesion**: no marca cual
+es el propio, para que nadie se lo atribuya a otra persona mirando su pantalla. El
+orden es por mes, del mas reciente al mas antiguo, y dentro del mes por la referencia,
+que no dice cual llego antes. Un prestador que no es visible responde 404
+`RECURSO_NO_ENCONTRADO`, igual que su perfil. Un comentario privado o retirado
+simplemente no aparece.
+
+El permiso del perfil, la pagina y los nombres salen de una sola instantanea de la base:
+la respuesta nunca mezcla un perfil que era visible antes con un comentario que se hizo
+publico despues.
+
+**La `referencia` cambia cada vez que el autor elige otra opcion y cuando se levanta un
+retiro**, y la anterior deja de existir: reportar con ella responde 404. Asi, quien guardo
+la de un comentario firmado no reconoce por ella la version anonima. No borra lo que
+alguien ya leyo o copio: el texto, las estrellas y el mes pueden seguir emparejandolos.
+
+Los avisos de calificacion de #122 deben respetar este limite: ni el texto privado, ni
+la visibilidad elegida, ni el autor de un anonimo.
+
 ### Reputacion
 
 El agregado tiene la misma forma en todas las superficies:
@@ -1191,10 +1376,10 @@ La reputacion como **prestador** es publica y viaja en `reputacionPrestador` de
 `GET /api/servicios`, `GET /api/servicios/{id}` y `GET /api/prestadores/{id}`.
 La reputacion como **cliente** solo se obtiene en
 `GET /api/solicitudes/{id}/reputacion-del-cliente`, y solo la ve el prestador
-participante. Ninguna de las dos publica comentarios, identidades de quienes
-calificaron ni las solicitudes que las originaron: hacia fuera solo sale el
-agregado. Ver la propia calificacion emitida es la unica excepcion, y es de la
-sesion sobre su propia solicitud.
+participante. El agregado no lleva comentarios, identidades de quienes
+calificaron ni las solicitudes que lo originaron, y cuenta todas las
+calificaciones: privadas, publicadas y retiradas. Los comentarios publicados se
+piden aparte, en «Comentarios publicados».
 
 ## Reportes y casos de moderacion
 
@@ -1202,7 +1387,8 @@ Desde que existe la solicitud, cualquiera de los dos participantes puede reporta
 `CasoModeracion` —el expediente de la investigacion— y crea su primera version
 `HistorialCaso` en la misma transaccion. El caso cuelga de la solicitud, igual
 que el hilo de mensajes y la calificacion: no existe una ruta para reportar a
-una persona cualquiera. Solo hay consultar y crear; **no existe `PUT`, `PATCH`
+una persona cualquiera. Lo que cualquiera puede leer se reporta aparte, en «Reportar
+un comentario publicado». Solo hay consultar y crear; **no existe `PUT`, `PATCH`
 ni `DELETE`**: en el MVP un reporte no se edita ni se retira.
 
 **Reportar no sanciona.** No cambia el estado de la solicitud, no toca ninguna
@@ -1319,6 +1505,28 @@ reloj de la operacion, de modo que el historial no empiece antes ni despues de
 existir el expediente que describe. El historial no se publica al reportante:
 solo lo lee el area administrativa, dentro del expediente del caso.
 
+### Reportar un comentario publicado
+
+`POST /api/comentarios/{referencia}/reporte` con el mismo cuerpo `ReporteAPresentar`
+abre un caso en el que la persona reportada es quien escribio el comentario. Reporta
+cualquier sesion plena, participara o no en la solicitud. La respuesta es 201 con
+`idCasoModeracion` y `fechaApertura`, y nada mas: **no dice quien lo escribio**, tampoco
+si es anonimo. La cabecera `X-Moica-Cuenta` es obligatoria: lo que redacto una cuenta no se
+atribuye a otra que entro despues en el mismo navegador.
+
+| Situacion | HTTP | Codigo |
+|---|---|---|
+| Sin sesion | 401 | `NO_AUTENTICADO` |
+| Falta la cabecera `X-Moica-Cuenta` | 400 | `SOLICITUD_INVALIDA` |
+| La sesion es de otra cuenta | 409 | `CUENTA_CAMBIADA` |
+| No existe, es privado, esta retirado o su prestador no es visible | 404 | `COMENTARIO_NO_ENCONTRADO` |
+| El comentario es de quien reporta | 409 | `COMENTARIO_PROPIO` |
+| Esta cuenta ya lo reporto, aunque la referencia haya cambiado | 409 | `REPORTE_DUPLICADO` |
+
+Los cuatro motivos del 404 son indistinguibles a proposito. Reportar un comentario no
+gasta el reporte de la solicitud, ni al reves: `V53` separa las dos unicidades. El
+reporte no retira nada por si solo.
+
 ### Consultar el caso propio
 
 `GET /api/solicitudes/{id}/caso-moderacion` responde en cualquier estado de la
@@ -1356,10 +1564,10 @@ aparte y posterior, descrita en «Medidas administrativas», y segun la definici
 
 | Accion | Quien | Regla adicional |
 |---|---|---|
-| Consultar la bandeja y un expediente | Cualquier administrador con TOTP | Ninguna: revisar exige poder leer lo que aun no se tiene asignado |
+| Consultar la bandeja y un expediente | Cualquier administrador con TOTP | Revisar exige poder leer lo que aun no se tiene asignado. Los casos sobre un comentario no aparecen, y responden 403 `CASO_PROPIO`, para quien lo escribio, lo recibio o lo reporto, **aunque ese caso lo haya abierto otra persona** |
 | Consultar los mensajes del caso | Cualquier administrador con TOTP | Solo desde el caso; no existe ruta administrativa por solicitud |
-| Asignar y reasignar | Cualquier administrador con TOTP | Repartir trabajo es coordinacion; queda en el historial |
-| Iniciar la revision y cerrar | **Solo el responsable asignado** | 409 `CASO_SIN_RESPONSABLE` si no hay ninguno; 403 `CASO_DE_OTRO_ADMINISTRADOR` si lo lleva otra persona |
+| Asignar y reasignar | Cualquier administrador con TOTP | Repartir trabajo es coordinacion; queda en el historial. A nadie se le asigna el caso de un comentario del que es parte: 400 `ADMINISTRADOR_NO_VALIDO` |
+| Iniciar la revision, cerrar y toda decision posterior | **Solo el responsable asignado** | 403 `CASO_PROPIO` si despues de recibirlo reporto ese comentario; 409 `CASO_SIN_RESPONSABLE` si no hay ninguno; 403 `CASO_DE_OTRO_ADMINISTRADOR` si lo lleva otra persona |
 
 ### Transiciones
 
@@ -1375,7 +1583,10 @@ Cualquier otra responde **409 `TRANSICION_NO_PERMITIDA`** y el mensaje nombra el
 estado real, que es lo que quien revisa necesita para entender que paso mientras
 tenia la pantalla abierta. `CERRADO` a `REABIERTO` nace de aceptar una apelacion
 y vive en `POST /{id}/reapertura`. Un caso cerrado tampoco se reasigna: su
-resolucion dejaria de decir quien la firmo.
+resolucion dejaria de decir quien la firmo. La unica excepcion es que quien lo lleva haya
+reportado despues el comentario (`necesitaOtroResponsable`): ya no puede decidir y, sin
+traspaso, nadie podria restaurarlo, revocar la medida ni atender una apelacion. El
+historial conserva quien firmo la resolucion.
 
 Cada accion es un recurso propio en lugar de un campo de estado que se
 sobrescribe, igual que en la revision de verificaciones. **No existe `PUT`,
@@ -1391,7 +1602,7 @@ decision: `ABIERTO`, `EN_REVISION` y `REABIERTO`. Con `estado` se piden otros
 los del responsable que consulta.
 
 Cada fila lleva `idCasoModeracion`, `idSolicitudServicio`, quien reporto y a
-quien con el `nombreCompleto` de su cuenta, `motivo`, `estadoActual`, `resultadoActual`, el
+quien con el `nombreCompleto` de su cuenta, `sobreComentario`, `motivo`, `estadoActual`, `resultadoActual`, el
 responsable con su nombre y las fechas de apertura y de ultima actualizacion. La
 descripcion del reporte y el historial no viajan aqui: son del expediente.
 
@@ -1405,11 +1616,13 @@ vinculado al caso:
 | `caso` | La misma fila de la bandeja |
 | `descripcion` | Lo que escribio quien reporto |
 | `resolucionActual` | La decision vigente, o `null` |
-| `solicitud` | El detalle de la solicitud reportada, con su historial, la última oferta y el acuerdo si se contrato |
+| `solicitud` | El detalle de la solicitud reportada, con su historial, la última oferta y el acuerdo si se contrato; `null` en un caso sobre un comentario |
+| `comentario` | El comentario reportado: texto, estrellas, prestador, `visibilidad` e `idCasoRetiro`; `null` en los demas casos |
 | `imagenesDelServicio` | Las imagenes del servicio contratado |
 | `etiquetasDelServicio` | Las etiquetas que el servicio muestra ahora, solo para leer |
 | `historial` | Las versiones SCD2 del caso, de la mas antigua a la mas reciente |
 | `puedeResolver` | Si la sesion es la responsable |
+| `necesitaOtroResponsable` | Si quien lo lleva quedo implicado despues de recibirlo y hay que asignarselo a otra persona, tambien con el caso cerrado |
 | `estadoCuentaReportada` | El estado operativo que la cuenta reportada tiene ahora mismo |
 | `medidaVigente` | La unica medida que esa cuenta sostiene, o `null` |
 | `apelacion` | `SIN_APELACION`, `PENDIENTE`, `ACEPTADA` o `RECHAZADA` |
@@ -1440,6 +1653,9 @@ lectura acotada al contexto que exige la matriz de permisos de `DecisionesTecnic
 
 Solo se lee: no existe ninguna ruta para escribir en el hilo desde `/api/admin`.
 
+Un caso sobre un comentario publicado responde 409 `CASO_SIN_CONVERSACION`: para
+decidir sobre algo que ya lee cualquiera no hace falta abrir el trato privado.
+
 ### Asignar y reasignar
 
 `POST /api/admin/casos/{id}/asignacion` con `{ "idAdministrador": 9 }`. La misma
@@ -1464,6 +1680,23 @@ resolucion se recorta antes de validarla —igual que el reporte—, asi que un 
 de solo espacios se rechaza con 400 `VALIDACION`, y no puede pasar de 3000
 caracteres.
 
+### Retirar un comentario publicado
+
+`POST /api/admin/casos/{id}/comentario/retiro` y `.../comentario/restauracion`, con
+`{ "motivo": "..." }` de hasta 2000 caracteres, devuelven el expediente. Solo las
+ejecuta el responsable asignado, y exigen la cabecera `X-Moica-Cuenta` como los guardados.
+
+| Situacion | HTTP | Codigo |
+|---|---|---|
+| El caso no nacio de un comentario | 409 | `CASO_SIN_COMENTARIO` |
+| Retirar sin que el caso este `CERRADO` como `PROCEDENTE` | 409 | `RETIRO_NO_APLICABLE` |
+| Ya lo retiro este u otro caso | 409 | `COMENTARIO_YA_RETIRADO` |
+| Restaurar lo que este caso no retiro | 409 | `COMENTARIO_NO_RETIRADO` |
+
+El retiro es independiente de la eleccion del autor: si lo publica otra vez, sigue sin
+verse; si lo hizo privado, restaurarlo no lo publica. No cambia el promedio ni la cuenta
+de nadie: aplicar una medida es otra decision.
+
 ### Como versiona cada cambio
 
 Toda mutacion administrativa hace lo mismo, **en una sola transaccion**: bloquea
@@ -1476,6 +1709,7 @@ versiones diciendo ser la actual.
 | Asignar o reasignar | `RESPONSABLE_ASIGNADO` |
 | Iniciar la revision | `ESTADO_CASO_CAMBIADO` |
 | Cerrar | `RESOLUCION_REGISTRADA` |
+| Retirar un comentario o volver a mostrarlo | `COMENTARIO_RETIRADO` y `COMENTARIO_RESTAURADO` |
 
 La version nueva retrata el caso **ya mutado**: responsable, estado, resultado y
 resolucion salen de la fila vigente, `tipoActor` es `ADMINISTRADOR` e `idActor`
@@ -1621,6 +1855,12 @@ responde **409 `MEDIDA_VIGENTE_EXISTENTE`** y el mensaje dice que expediente la
 impuso, que es lo que la interfaz necesita para advertir antes de preguntar. El
 expediente ya publica lo mismo en `medidaVigente`, con `esDeEsteCaso` para
 distinguir la propia de la de otro caso.
+
+Si la medida la impuso **otro** caso y ese caso nacio del reporte de un comentario, su
+numero no se da: `idCasoModeracion` llega `null`, y el mensaje y el historial de la
+sustitucion dicen «otro caso». Quien reporto el comentario reconoceria el numero de su
+acuse y sabria quien lo escribio. La respuesta es identica para cualquier administradora,
+porque callarlo solo a esa persona se lo diria igual, y no explica el motivo.
 
 Solo un reenvio con `"confirmaReemplazo": true` sustituye, y entonces todo ocurre
 **dentro de la misma transaccion**: se revoca la anterior, se aplica la nueva, se
@@ -2009,4 +2249,4 @@ Todos los errores comparten cuerpo. El detalle por campo solo aparece en los fal
 }
 ```
 
-Codigos que devuelve hoy la API: `VALIDACION`, `SOLICITUD_INVALIDA`, `CORREO_YA_REGISTRADO`, `CREDENCIALES_INVALIDAS`, `CUENTA_SUSPENDIDA`, `CUENTA_RESTRINGIDA`, `NO_AUTENTICADO`, `ACCESO_DENEGADO`, `CODIGO_INVALIDO`, `SEGUNDO_FACTOR_NO_ACTIVO`, `SEGUNDO_FACTOR_YA_ACTIVO`, `SEGUNDO_FACTOR_SIN_ACTIVACION_PENDIENTE`, `SEGUNDO_FACTOR_OBLIGATORIO`, `PERFIL_YA_EXISTE`, `PERFIL_NO_ENCONTRADO`, `MUNICIPIO_NO_DISPONIBLE`, `SUBCATEGORIA_NO_DISPONIBLE`, `CATEGORIA_SECUNDARIA_NO_DISPONIBLE`, `CATEGORIA_SECUNDARIA_REPETIDA`, `ORDEN_INVALIDO`, `IMAGEN_NO_ADMITIDA`, `IMAGEN_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ADMITIDO`, `DOCUMENTO_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ENCONTRADO`, `EXPEDIENTE_INCOMPLETO`, `SOLICITUD_ABIERTA_DUPLICADA`, `SOLICITUD_NO_ENCONTRADA`, `SOLICITUD_YA_TOMADA`, `NIVEL_YA_VIGENTE`, `VERIFICACION_BASICA_REQUERIDA`, `TRANSICION_NO_PERMITIDA`, `REVISION_DE_OTRO_ADMINISTRADOR`, `SERVICIO_PROPIO`, `SERVICIO_INACTIVO`, `PRESTADOR_NO_DISPONIBLE`, `MOTIVO_OBLIGATORIO`, `CHAT_NO_HABILITADO`, `CHAT_SOLO_LECTURA`, `CONTACTOS_NO_REVELADOS`, `SOLICITUD_NO_COMPLETADA`, `CALIFICACION_DUPLICADA`, `PRECIO_CAMBIADO`, `SIN_OFERTA`, `OFERTA_DESACTUALIZADA`, `OFERTA_PROPIA`, `OFERTA_NO_VIGENTE`, `OFERTA_SIN_CAMBIOS`, `OFERTAS_MUY_SEGUIDAS`, `CONTRAPARTE_NO_DISPONIBLE`, `CONTACTO_RECHAZADO`, `PETICION_POR_RESPONDER`, `PETICION_PROPIA`, `PETICION_YA_RESPONDIDA`, `REPORTE_DUPLICADO`, `CASO_NO_ENCONTRADO`, `CASO_SIN_RESPONSABLE`, `CASO_DE_OTRO_ADMINISTRADOR`, `ADMINISTRADOR_NO_VALIDO`, `MEDIDA_NO_ENCONTRADA`, `MEDIDA_DUPLICADA`, `MEDIDA_INCOHERENTE`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE`, `SIN_MEDIDA_VIGENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA`, `FECHA_FIN_INVALIDA`, `APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE`, `APELACION_NO_ACEPTADA`, `ALMACENAMIENTO_NO_DISPONIBLE`, `RECURSO_NO_ENCONTRADO`, `METODO_NO_PERMITIDO`, `CONTENIDO_DEMASIADO_GRANDE`, `TIPO_DE_CONTENIDO_NO_ADMITIDO` y `ERROR_INTERNO`. `SUBCATEGORIA_NO_DISPONIBLE`, `CATEGORIA_SECUNDARIA_NO_DISPONIBLE` y `CATEGORIA_SECUNDARIA_REPETIDA` responden 400; `SOLICITUD_NO_COMPLETADA` y `CALIFICACION_DUPLICADA` responden 409, como ya fijan «Ciclo de un servicio propio» y «Registrar una calificacion». `CORREO_YA_REGISTRADO`, `SEGUNDO_FACTOR_NO_ACTIVO`, `SEGUNDO_FACTOR_YA_ACTIVO` y `SEGUNDO_FACTOR_SIN_ACTIVACION_PENDIENTE` responden 409; `SEGUNDO_FACTOR_OBLIGATORIO` 403; `PERFIL_NO_ENCONTRADO` y `SOLICITUD_NO_ENCONTRADA` 404; y `CREDENCIALES_INVALIDAS` 401 al iniciar sesion y 403 al cambiar la contrasena o desactivar el segundo factor. Los de la revision administrativa: `CASO_NO_ENCONTRADO` 404, `ADMINISTRADOR_NO_VALIDO` 400, `CASO_SIN_RESPONSABLE` 409 y `CASO_DE_OTRO_ADMINISTRADOR` 403. Los de las medidas: `MEDIDA_NO_ENCONTRADA` 404; `MEDIDA_INCOHERENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA` y `FECHA_FIN_INVALIDA` 400; y `MEDIDA_DUPLICADA`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE` y `SIN_MEDIDA_VIGENTE` 409. Los de las apelaciones —`APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE` y `APELACION_NO_ACEPTADA`— responden 409. Ninguna respuesta de error lleva trazas, SQL, secretos TOTP, hashes, claves de almacenamiento, URL prefirmadas ni valores internos.
+Codigos que devuelve hoy la API: `VALIDACION`, `SOLICITUD_INVALIDA`, `CORREO_YA_REGISTRADO`, `CREDENCIALES_INVALIDAS`, `CUENTA_SUSPENDIDA`, `CUENTA_RESTRINGIDA`, `NO_AUTENTICADO`, `ACCESO_DENEGADO`, `CODIGO_INVALIDO`, `SEGUNDO_FACTOR_NO_ACTIVO`, `SEGUNDO_FACTOR_YA_ACTIVO`, `SEGUNDO_FACTOR_SIN_ACTIVACION_PENDIENTE`, `SEGUNDO_FACTOR_OBLIGATORIO`, `PERFIL_YA_EXISTE`, `PERFIL_NO_ENCONTRADO`, `MUNICIPIO_NO_DISPONIBLE`, `SUBCATEGORIA_NO_DISPONIBLE`, `CATEGORIA_SECUNDARIA_NO_DISPONIBLE`, `CATEGORIA_SECUNDARIA_REPETIDA`, `ORDEN_INVALIDO`, `IMAGEN_NO_ADMITIDA`, `IMAGEN_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ADMITIDO`, `DOCUMENTO_DEMASIADO_GRANDE`, `DOCUMENTO_NO_ENCONTRADO`, `EXPEDIENTE_INCOMPLETO`, `SOLICITUD_ABIERTA_DUPLICADA`, `SOLICITUD_NO_ENCONTRADA`, `SOLICITUD_YA_TOMADA`, `NIVEL_YA_VIGENTE`, `VERIFICACION_BASICA_REQUERIDA`, `TRANSICION_NO_PERMITIDA`, `REVISION_DE_OTRO_ADMINISTRADOR`, `SERVICIO_PROPIO`, `SERVICIO_INACTIVO`, `PRESTADOR_NO_DISPONIBLE`, `MOTIVO_OBLIGATORIO`, `CHAT_NO_HABILITADO`, `CHAT_SOLO_LECTURA`, `CONTACTOS_NO_REVELADOS`, `SOLICITUD_NO_COMPLETADA`, `CALIFICACION_DUPLICADA`, `PRECIO_CAMBIADO`, `SIN_OFERTA`, `OFERTA_DESACTUALIZADA`, `OFERTA_PROPIA`, `OFERTA_NO_VIGENTE`, `OFERTA_SIN_CAMBIOS`, `OFERTAS_MUY_SEGUIDAS`, `CONTRAPARTE_NO_DISPONIBLE`, `CONTACTO_RECHAZADO`, `PETICION_POR_RESPONDER`, `PETICION_PROPIA`, `PETICION_YA_RESPONDIDA`, `REPORTE_DUPLICADO`, `VISIBILIDAD_DESACTUALIZADA`, `COMENTARIO_NO_ENCONTRADO`, `COMENTARIO_PROPIO`, `CASO_PROPIO`, `CASO_SIN_CONVERSACION`, `CASO_SIN_COMENTARIO`, `RETIRO_NO_APLICABLE`, `COMENTARIO_YA_RETIRADO`, `COMENTARIO_NO_RETIRADO`, `CASO_NO_ENCONTRADO`, `CASO_SIN_RESPONSABLE`, `CASO_DE_OTRO_ADMINISTRADOR`, `ADMINISTRADOR_NO_VALIDO`, `MEDIDA_NO_ENCONTRADA`, `MEDIDA_DUPLICADA`, `MEDIDA_INCOHERENTE`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE`, `SIN_MEDIDA_VIGENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA`, `FECHA_FIN_INVALIDA`, `APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE`, `APELACION_NO_ACEPTADA`, `ALMACENAMIENTO_NO_DISPONIBLE`, `RECURSO_NO_ENCONTRADO`, `METODO_NO_PERMITIDO`, `CONTENIDO_DEMASIADO_GRANDE`, `TIPO_DE_CONTENIDO_NO_ADMITIDO` y `ERROR_INTERNO`. `SUBCATEGORIA_NO_DISPONIBLE`, `CATEGORIA_SECUNDARIA_NO_DISPONIBLE` y `CATEGORIA_SECUNDARIA_REPETIDA` responden 400; `SOLICITUD_NO_COMPLETADA` y `CALIFICACION_DUPLICADA` responden 409, como ya fijan «Ciclo de un servicio propio» y «Registrar una calificacion». `CORREO_YA_REGISTRADO`, `SEGUNDO_FACTOR_NO_ACTIVO`, `SEGUNDO_FACTOR_YA_ACTIVO` y `SEGUNDO_FACTOR_SIN_ACTIVACION_PENDIENTE` responden 409; `SEGUNDO_FACTOR_OBLIGATORIO` 403; `PERFIL_NO_ENCONTRADO` y `SOLICITUD_NO_ENCONTRADA` 404; y `CREDENCIALES_INVALIDAS` 401 al iniciar sesion y 403 al cambiar la contrasena o desactivar el segundo factor. Los de la revision administrativa: `CASO_NO_ENCONTRADO` 404, `ADMINISTRADOR_NO_VALIDO` 400, `CASO_SIN_RESPONSABLE` 409 y `CASO_DE_OTRO_ADMINISTRADOR` 403. Los de las medidas: `MEDIDA_NO_ENCONTRADA` 404; `MEDIDA_INCOHERENTE`, `FECHA_FIN_REQUERIDA`, `FECHA_FIN_NO_ADMITIDA` y `FECHA_FIN_INVALIDA` 400; y `MEDIDA_DUPLICADA`, `MEDIDA_DESHABILITADA`, `MEDIDA_NO_APLICABLE`, `MEDIDA_VIGENTE_EXISTENTE` y `SIN_MEDIDA_VIGENTE` 409. Los de las apelaciones —`APELACION_PENDIENTE`, `SIN_APELACION_PENDIENTE` y `APELACION_NO_ACEPTADA`— responden 409. Ninguna respuesta de error lleva trazas, SQL, secretos TOTP, hashes, claves de almacenamiento, URL prefirmadas ni valores internos.

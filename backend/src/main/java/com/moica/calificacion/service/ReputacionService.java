@@ -27,7 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
  * cifra guardada podría quedar desfasada respecto de las filas que la originan, y aquí no puede.
  *
  * <p>Nunca entrega calificaciones individuales, comentarios ni identidades de quienes calificaron:
- * hacia fuera solo sale el agregado.
+ * hacia fuera solo sale el agregado. Lo que un autor decidió publicar lo entrega {@link
+ * ComentariosPublicosService}, y su privacidad no altera ninguna cifra de aquí.
  */
 @Service
 public class ReputacionService {

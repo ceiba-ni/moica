@@ -17,8 +17,12 @@ erDiagram
     %% PENDIENTE, ACEPTADA, RECHAZADA, CANCELADA, COMPLETADA.
     %% VisibilidadContactos:
     %% TRAS_CONTRATAR, SIEMPRE.
+    %% VisibilidadComentario:
+    %% PRIVADO, PUBLICO_ANONIMO, PUBLICO_CON_NOMBRE.
     %% EstadoOferta:
     %% VIGENTE, RECHAZADA, ACEPTADA.
+    %% EstadoAjuste:
+    %% VIGENTE, ACEPTADO, RECHAZADO, RETIRADO, DESCARTADO.
     %% EstadoPeticionContacto:
     %% PENDIENTE, AUTORIZADA, RECHAZADA.
     %% RolCalificado:
@@ -50,13 +54,14 @@ erDiagram
     %% Municipio(idDepartamento, nombre).
     %% SubcategoriaServicio(idCategoriaServicio, nombre).
     %% CalificacionUsuario(idSolicitudServicio, idCalificador) y (idSolicitudServicio, idCalificado).
-    %% CasoModeracion(idSolicitudServicio, idReportante).
     %% HistorialCaso(idCasoModeracion, numeroVersion).
     %% AcuerdoServicio(idSolicitudServicio, numero).
     %% Indices unicos parciales:
     %% SolicitudVerificacionPrestador: una sola solicitud abierta (PENDIENTE o EN_REVISION) por prestador y nivel.
     %% HistorialCaso: una sola version actual por caso.
     %% PeticionContacto: una sola peticion PENDIENTE o AUTORIZADA por solicitud.
+    %% CasoModeracion(idSolicitudServicio, idReportante) con idCalificacionUsuario nula.
+    %% CasoModeracion(idCalificacionUsuario, idReportante) con idCalificacionUsuario no nula.
     %% CasoModeracion(idReportado) con idMedidaAdministrativaActual no nula:
     %% una sola medida vigente por cuenta.
 
@@ -333,6 +338,35 @@ erDiagram
         timestamptz fechaServicio
         timestamptz fechaPropuesta
         timestamptz fechaAceptacion
+        varchar motivo "opcional solo en el numero 1"
+        varchar nombreCliente "nulo si no se registro"
+        varchar nombrePrestador "nulo si no se registro"
+    }
+
+    ConstanciaEmitida {
+        bigint idConstanciaEmitida PK
+        bigint idAcuerdoServicio FK
+        varchar codigo UK
+        EstadoSolicitud estadoAlEmitir "ACEPTADA, COMPLETADA o CANCELADA"
+        timestamptz fechaEmision
+    }
+
+    AjusteAcuerdo {
+        bigint idSolicitudServicio PK, FK
+        integer revision
+        integer numeroBase FK
+        bigint idAutor FK
+        EstadoAjuste estado
+        varchar motivo
+        numeric importe "numeric(12,2)"
+        Moneda moneda
+        UnidadPrecio unidadPrecio
+        varchar unidadPersonalizada "opcional"
+        numeric cantidad "opcional numeric(10,2)"
+        text alcance
+        timestamptz fechaServicio
+        timestamptz fechaPropuesta
+        timestamptz fechaRespuesta "opcional"
     }
 
     MensajeSolicitud {
@@ -352,6 +386,11 @@ erDiagram
         smallint puntuacion
         text comentario "opcional"
         timestamptz fechaCreacion
+        VisibilidadComentario visibilidad
+        integer revisionVisibilidad
+        timestamptz fechaVisibilidad "opcional"
+        uuid referenciaPublica UK
+        bigint idCasoRetiro FK "opcional"
     }
 
     MedidaAdministrativa {
@@ -368,6 +407,7 @@ erDiagram
     CasoModeracion {
         bigint idCasoModeracion PK
         bigint idSolicitudServicio FK
+        bigint idCalificacionUsuario FK "opcional"
         bigint idReportante FK
         bigint idReportado FK
         bigint idAdministradorResponsable FK "opcional"
@@ -448,6 +488,9 @@ erDiagram
     SolicitudServicio ||--o{ AcuerdoServicio : solicitudAcuerdos
     Usuario ||--o{ AcuerdoServicio : clienteAcuerdos
     Usuario ||--o{ AcuerdoServicio : prestadorAcuerdos
+    AcuerdoServicio ||--o{ ConstanciaEmitida : acuerdoConstancias
+    AcuerdoServicio ||--o| AjusteAcuerdo : acuerdoAjuste
+    Usuario ||--o{ AjusteAcuerdo : autorAjustes
     SolicitudServicio ||--o{ MensajeSolicitud : solicitudMensajes
     Usuario ||--o{ MensajeSolicitud : remitenteMensajes
 
@@ -456,6 +499,8 @@ erDiagram
     Usuario ||--o{ CalificacionUsuario : calificadoCalificaciones
 
     SolicitudServicio ||--o{ CasoModeracion : solicitudCasosModeracion
+    CalificacionUsuario o|--o{ CasoModeracion : comentarioCasosModeracion
+    CasoModeracion o|--o| CalificacionUsuario : casoRetiroComentario
     Usuario ||--o{ CasoModeracion : reportanteCasosModeracion
     Usuario ||--o{ CasoModeracion : reportadoCasosModeracion
     Administrador o|--o{ CasoModeracion : administradorCasosModeracion
@@ -478,5 +523,5 @@ erDiagram
     class Departamento,Municipio ubicacion
     class PerfilPrestador,MedioContactoPrestador,TrabajoPortafolio,ImagenTrabajoPortafolio,SolicitudVerificacionPrestador,DocumentoVerificacionPrestador prestador
     class CategoriaServicio,SubcategoriaServicio,ServicioPublicado,ImagenServicioPublicado,EtiquetaServicioPublicado,EtiquetaConocida,EquivalenciaEtiqueta,RelacionEtiqueta catalogo
-    class SolicitudServicio,CambioEstadoSolicitud,OfertaSolicitud,PeticionContacto,AcuerdoServicio,MensajeSolicitud contratacion
+    class SolicitudServicio,CambioEstadoSolicitud,OfertaSolicitud,PeticionContacto,AcuerdoServicio,ConstanciaEmitida,AjusteAcuerdo,MensajeSolicitud contratacion
     class CalificacionUsuario,CasoModeracion,MedidaAdministrativa,HistorialCaso moderacion

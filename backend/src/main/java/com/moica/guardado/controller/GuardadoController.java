@@ -1,7 +1,7 @@
 package com.moica.guardado.controller;
 
+import com.moica.auth.seguridad.CuentaEsperada;
 import com.moica.auth.seguridad.UsuarioAutenticado;
-import com.moica.comun.error.ErrorDeAplicacion;
 import com.moica.guardado.dto.ListaDeGuardados;
 import com.moica.guardado.service.GuardadoService;
 import org.springframework.http.HttpStatus;
@@ -21,15 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>Ninguna ruta lleva identificador de cuenta: leer o cambiar la lista de otra persona no es una
  * petición que se pueda formular. Repetir un {@code PUT} o un {@code DELETE} no cambia nada.
  *
- * <p>La cookie es de todo el navegador: en otra pestaña pudo entrar otra cuenta. Por eso cada
- * petición declara en {@code X-Moica-Cuenta} para quién cree actuar y, si no es la de la sesión, se
- * rechaza sin leer ni cambiar nada. La cabecera nunca elige la cuenta: solo puede impedir.
+ * <p>Cada petición declara para qué cuenta cree actuar: ver {@link CuentaEsperada}.
  */
 @RestController
 @RequestMapping("/api/guardados")
 public class GuardadoController {
-
-  private static final String CABECERA_CUENTA = "X-Moica-Cuenta";
 
   private final GuardadoService guardados;
 
@@ -40,53 +36,43 @@ public class GuardadoController {
   @GetMapping
   public ListaDeGuardados listar(
       @AuthenticationPrincipal UsuarioAutenticado sujeto,
-      @RequestHeader(CABECERA_CUENTA) Long esperada) {
-    return guardados.listar(cuenta(sujeto, esperada));
+      @RequestHeader(CuentaEsperada.CABECERA) Long esperada) {
+    return guardados.listar(CuentaEsperada.exigir(sujeto, esperada));
   }
 
   @PutMapping("/servicios/{idServicio}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void guardarServicio(
       @AuthenticationPrincipal UsuarioAutenticado sujeto,
-      @RequestHeader(CABECERA_CUENTA) Long esperada,
+      @RequestHeader(CuentaEsperada.CABECERA) Long esperada,
       @PathVariable Long idServicio) {
-    guardados.guardarServicio(cuenta(sujeto, esperada), idServicio);
+    guardados.guardarServicio(CuentaEsperada.exigir(sujeto, esperada), idServicio);
   }
 
   @DeleteMapping("/servicios/{idServicio}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void quitarServicio(
       @AuthenticationPrincipal UsuarioAutenticado sujeto,
-      @RequestHeader(CABECERA_CUENTA) Long esperada,
+      @RequestHeader(CuentaEsperada.CABECERA) Long esperada,
       @PathVariable Long idServicio) {
-    guardados.quitarServicio(cuenta(sujeto, esperada), idServicio);
+    guardados.quitarServicio(CuentaEsperada.exigir(sujeto, esperada), idServicio);
   }
 
   @PutMapping("/prestadores/{idPrestador}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void guardarPrestador(
       @AuthenticationPrincipal UsuarioAutenticado sujeto,
-      @RequestHeader(CABECERA_CUENTA) Long esperada,
+      @RequestHeader(CuentaEsperada.CABECERA) Long esperada,
       @PathVariable Long idPrestador) {
-    guardados.guardarPrestador(cuenta(sujeto, esperada), idPrestador);
+    guardados.guardarPrestador(CuentaEsperada.exigir(sujeto, esperada), idPrestador);
   }
 
   @DeleteMapping("/prestadores/{idPrestador}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void quitarPrestador(
       @AuthenticationPrincipal UsuarioAutenticado sujeto,
-      @RequestHeader(CABECERA_CUENTA) Long esperada,
+      @RequestHeader(CuentaEsperada.CABECERA) Long esperada,
       @PathVariable Long idPrestador) {
-    guardados.quitarPrestador(cuenta(sujeto, esperada), idPrestador);
-  }
-
-  private static Long cuenta(UsuarioAutenticado sujeto, Long esperada) {
-    if (!sujeto.idUsuario().equals(esperada)) {
-      throw new ErrorDeAplicacion(
-          HttpStatus.CONFLICT,
-          "CUENTA_CAMBIADA",
-          "La cuenta abierta en este navegador cambió. Revisá tu sesión e intentá otra vez.");
-    }
-    return sujeto.idUsuario();
+    guardados.quitarPrestador(CuentaEsperada.exigir(sujeto, esperada), idPrestador);
   }
 }

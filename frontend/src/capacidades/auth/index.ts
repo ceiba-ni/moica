@@ -7,8 +7,10 @@
  * la toma de ahí. Lo que esta capacidad publica son sus propias piezas de acceso.
  */
 
+export { alCambiarEnOtraPestania, avisarAOtrasPestanias, confirmarSesion } from './cacheDeSesion';
 export { crearClienteDeConsultas } from './clienteDeConsultas';
 export { default as AvisoDeEstadoDeCuenta } from './componentes/AvisoDeEstadoDeCuenta';
+export { default as ConSesionConfirmada } from './componentes/ConSesionConfirmada';
 export { default as RutaProtegida, RutaDeVerificacion } from './componentes/RutaProtegida';
 export { useSesionActual } from './hooks/useSesionActual';
 export {
@@ -33,6 +35,7 @@ export {
   RUTA_SEGURIDAD,
   RUTA_VERIFICACION_SEGUNDO_FACTOR,
   rutaDeInicioSesion,
+  volverDespuesDeEntrar,
 } from './rutas';
 export type {
   AvisoDeCuenta,

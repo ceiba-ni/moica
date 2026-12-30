@@ -261,7 +261,7 @@
 
 .pildoraAbierto {
   background-color: #fff8e1;
-  color: #b76e00;
+  color: var(--color-primary-700);
   border: var(--border-width-xs) solid #ffe082;
 }
 
@@ -279,7 +279,7 @@
 
 .pildoraCerrado {
   background-color: var(--color-neutral-100);
-  color: var(--color-neutral-700);
+  color: var(--color-neutral-800);
   border: var(--border-width-xs) solid var(--color-neutral-300);
 }
 
@@ -314,7 +314,7 @@
   border-radius: var(--radius-full);
   background-color: var(--color-neutral-100);
   border: var(--border-width-xs) dashed var(--color-neutral-300);
-  color: var(--color-neutral-600);
+  color: var(--color-neutral-800);
   font-size: var(--font-size-xs);
   font-style: normal;
 }

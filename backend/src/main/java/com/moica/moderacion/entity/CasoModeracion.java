@@ -11,7 +11,7 @@ import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 
 /**
- * Expediente que abre el reporte de un participante sobre el otro.
+ * Expediente que abre el reporte de un participante sobre el otro, o el de un comentario publicado.
  *
  * <p>Corresponde con la tabla {@code caso_moderacion} que crea la migración {@code V50}. Concentra
  * lo vigente del caso; cada cambio queda además fotografiado en una versión de {@link
@@ -42,6 +42,10 @@ public class CasoModeracion {
 
   @Column(name = "id_solicitud_servicio", nullable = false, updatable = false)
   private Long idSolicitudServicio;
+
+  /** El comentario que originó el caso; nulo si nació del reporte de una solicitud. */
+  @Column(name = "id_calificacion_usuario", updatable = false)
+  private Long idCalificacionUsuario;
 
   @Column(name = "id_reportante", nullable = false, updatable = false)
   private Long idReportante;
@@ -96,15 +100,19 @@ public class CasoModeracion {
    * <p>Nace {@link EstadoCasoModeracion#ABIERTO} y sin nada administrativo: reportar no asigna
    * responsable, no elige medida, no resuelve y no sanciona. El mismo instante sirve de apertura y
    * de última actualización, y es el que recibe también la primera versión histórica.
+   *
+   * @param idCalificacionUsuario el comentario reportado, o nulo si se reporta la solicitud
    */
   public CasoModeracion(
       Long idSolicitudServicio,
+      Long idCalificacionUsuario,
       Long idReportante,
       Long idReportado,
       String motivo,
       String descripcion,
       OffsetDateTime instante) {
     this.idSolicitudServicio = idSolicitudServicio;
+    this.idCalificacionUsuario = idCalificacionUsuario;
     this.idReportante = idReportante;
     this.idReportado = idReportado;
     this.motivo = motivo;
@@ -120,6 +128,21 @@ public class CasoModeracion {
 
   public Long getIdSolicitudServicio() {
     return idSolicitudServicio;
+  }
+
+  public Long getIdCalificacionUsuario() {
+    return idCalificacionUsuario;
+  }
+
+  /**
+   * Si este caso se puede citar por su número en el expediente de ese otro.
+   *
+   * <p>El nacido de un comentario, no. Quien lo reportó o lo recibió podría conocer el número, y
+   * verlo en un expediente que nombra a la persona sancionada le diría quién escribió el
+   * comentario. Se calla para cualquiera que mire: callarlo solo a esa persona diría lo mismo.
+   */
+  public boolean seCitaDesde(Long idCaso) {
+    return idCalificacionUsuario == null || idCaso.equals(idCasoModeracion);
   }
 
   public Long getIdReportante() {

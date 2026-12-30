@@ -253,7 +253,30 @@ classDiagram
         +CondicionesDeServicio condiciones
         +OffsetDateTime fechaPropuesta
         +OffsetDateTime fechaAceptacion
+        +String motivo
+        +String nombreCliente
+        +String nombrePrestador
         +primero(SolicitudServicio, OfertaSolicitud, Usuario aceptante)$ AcuerdoServicio
+        +siguiente(AjusteAcuerdo, Usuario aceptante) AcuerdoServicio
+    }
+
+    class ConstanciaEmitida {
+        +Long id
+        +String codigo
+        +EstadoSolicitud estadoAlEmitir
+        +OffsetDateTime fechaEmision
+        +de(AcuerdoServicio, EstadoSolicitud)$ ConstanciaEmitida
+    }
+
+    class AjusteAcuerdo {
+        +int revision
+        +EstadoAjuste estado
+        +String motivo
+        +CondicionesDeServicio condiciones
+        +OffsetDateTime fechaPropuesta
+        +OffsetDateTime fechaRespuesta
+        +proponer(AcuerdoServicio base, Usuario autor, CondicionesDeServicio, String motivo)
+        +responder(EstadoAjuste)
     }
 
     %% ==========================================
@@ -273,6 +296,9 @@ classDiagram
         +int puntuacion
         +String comentario
         +RolCalificado rolCalificado
+        +VisibilidadComentario visibilidad
+        +int revisionVisibilidad
+        +elegirVisibilidad(VisibilidadComentario)
     }
 
     %% ==========================================
@@ -441,6 +467,15 @@ classDiagram
         ACEPTADA
     }
 
+    class EstadoAjuste {
+        <<enumeration>>
+        VIGENTE
+        ACEPTADO
+        RECHAZADO
+        RETIRADO
+        DESCARTADO
+    }
+
     class EstadoPeticionContacto {
         <<enumeration>>
         PENDIENTE
@@ -452,6 +487,13 @@ classDiagram
         <<enumeration>>
         CLIENTE
         PRESTADOR
+    }
+
+    class VisibilidadComentario {
+        <<enumeration>>
+        PRIVADO
+        PUBLICO_ANONIMO
+        PUBLICO_CON_NOMBRE
     }
 
     class EstadoCasoModeracion {
@@ -489,6 +531,8 @@ classDiagram
         APELACION_ACEPTADA
         APELACION_RECHAZADA
         CASO_REABIERTO
+        COMENTARIO_RETIRADO
+        COMENTARIO_RESTAURADO
     }
     %% ==========================================
     %% Relaciones — Identidad y Acceso
@@ -548,6 +592,10 @@ classDiagram
     Usuario "1" --> "0..*" AcuerdoServicio : es prestador en
     OfertaSolicitud "1" *-- "1" CondicionesDeServicio : propone
     AcuerdoServicio "1" *-- "1" CondicionesDeServicio : fija
+    AcuerdoServicio "1" --> "0..*" ConstanciaEmitida : consta en
+    AcuerdoServicio "1" *-- "0..1" AjusteAcuerdo : se propone cambiar con
+    Usuario "1" --> "0..*" AjusteAcuerdo : propone
+    AjusteAcuerdo "1" *-- "1" CondicionesDeServicio : propone
 
     %% ==========================================
     %% Relaciones — Comunicación
@@ -565,7 +613,9 @@ classDiagram
     %% ==========================================
     %% Relaciones — Moderación
     %% ==========================================
-    SolicitudServicio "1" <-- "0..2" CasoModeracion : originado por
+    SolicitudServicio "1" <-- "0..*" CasoModeracion : originado por
+    CalificacionUsuario "0..1" <-- "0..*" CasoModeracion : reporta el comentario de
+    CasoModeracion "0..1" --> "0..1" CalificacionUsuario : retira el comentario de
     Usuario "1" --> "0..*" CasoModeracion : reporta
     Usuario "1" --> "0..*" CasoModeracion : es reportado en
     Administrador "0..1" --> "0..*" CasoModeracion : asignado a

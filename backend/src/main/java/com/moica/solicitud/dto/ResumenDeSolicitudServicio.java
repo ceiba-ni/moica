@@ -9,6 +9,7 @@ import java.time.OffsetDateTime;
  * Fila de una bandeja: lo suficiente para reconocer la solicitud sin su historial.
  *
  * <p>Lleva la última oferta, nula si no hay, para comparar prestadores sin abrir cada solicitud.
+ * Después de contratar rige {@code acuerdo}, y {@code ajuste} dice si hay un cambio por responder.
  */
 public record ResumenDeSolicitudServicio(
     Long idSolicitudServicio,
@@ -24,7 +25,9 @@ public record ResumenDeSolicitudServicio(
     LocalDate fechaPreferida,
     OffsetDateTime fechaCreacion,
     boolean tieneChat,
-    DatosDeOferta oferta) {
+    DatosDeOferta oferta,
+    DatosDeAcuerdo acuerdo,
+    DatosDeAjuste ajuste) {
 
   public static ResumenDeSolicitudServicio de(
       SolicitudServicio solicitud,
@@ -34,7 +37,9 @@ public record ResumenDeSolicitudServicio(
       String nombrePublicoPrestador,
       String nombreMunicipio,
       boolean tieneChat,
-      DatosDeOferta oferta) {
+      DatosDeOferta oferta,
+      DatosDeAcuerdo acuerdo,
+      DatosDeAjuste ajuste) {
     return new ResumenDeSolicitudServicio(
         solicitud.getIdSolicitudServicio(),
         solicitud.getIdServicioPublicado(),
@@ -49,6 +54,8 @@ public record ResumenDeSolicitudServicio(
         solicitud.getFechaPreferida(),
         solicitud.getFechaCreacion(),
         tieneChat,
-        oferta);
+        oferta,
+        acuerdo,
+        ajuste);
   }
 }

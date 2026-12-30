@@ -11,6 +11,7 @@ import {
 } from '../../../pruebas/apiFalsa';
 import { renderizarConProveedores } from '../../../pruebas/utilidades';
 import { definirTiempoDeEsperaMs, TIEMPO_DE_ESPERA_MS } from '../api';
+import { volverDespuesDeEntrar } from '../rutas';
 
 describe('verificación del segundo factor', () => {
   let api: ApiFalsa;
@@ -79,6 +80,32 @@ describe('verificación del segundo factor', () => {
     expect(api.ultima('POST /api/auth/sesion/segundo-factor')?.cuerpo).toEqual({
       codigo: '123456',
     });
+  });
+
+  it('recuerda durante los dos pasos a dónde había que volver', async () => {
+    const persona = userEvent.setup();
+    sinSesion();
+    api.responder('POST /api/auth/sesion', {
+      estado: 201,
+      cuerpo: sesionDeEjemplo({ segundoFactorRequerido: true }),
+    });
+    api.responder('POST /api/auth/sesion/segundo-factor', {
+      estado: 200,
+      cuerpo: sesionDeEjemplo({ segundoFactorRequerido: true, segundoFactorVerificado: true }),
+    });
+    renderizarConProveedores(<App />, {
+      pathname: '/iniciar-sesion',
+      state: volverDespuesDeEntrar('/seguridad-en-moica'),
+    });
+
+    await persona.type(screen.getByLabelText('Correo electrónico'), 'erving@moica.test');
+    await persona.type(screen.getByLabelText('Contraseña'), 'Moica2026$segura');
+    await persona.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+    await persona.type(await screen.findByLabelText('Código de verificación'), '123456');
+    await persona.click(screen.getByRole('button', { name: 'Verificar y entrar' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: /segur/i })).toBeVisible();
+    expect(screen.queryByLabelText('Código de verificación')).not.toBeInTheDocument();
   });
 
   it('explica que el código no es válido y deja reintentar', async () => {

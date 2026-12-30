@@ -1,15 +1,33 @@
 import { useId, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 
 import { useSesionActual } from '../../auth';
 import { ErrorDeApi } from '../../../comun/api';
 import { IconoEstrella } from '../../../comun/componentes/ui';
+import { RUTA_CENTRO_DE_AYUDA } from '../../../comun/rutas';
 import { claseDeEntrada } from '../../../comun/estilos/estilosDeFormulario';
 import estilos from '../../../comun/estilos/formulario.module.css';
 import secciones from '../../../comun/estilos/secciones.module.css';
-import { useCalificacion, useEnvioDeCalificacion } from '../hooks/useCalificacion';
-import { admiteCalificacion, cuentaEstaActiva, fechaVisible, nombreDelRol } from '../presentacion';
-import type { DatosDeCalificacion, DatosDeSolicitudServicio, RolCalificado } from '../tipos';
+import {
+  useCalificacion,
+  useCambioDePrivacidad,
+  useEnvioDeCalificacion,
+} from '../hooks/useCalificacion';
+import {
+  NOMBRE_DE_PRIVACIDAD,
+  admiteCalificacion,
+  cuentaEstaActiva,
+  fechaVisible,
+  nombreDelRol,
+} from '../presentacion';
+import type {
+  DatosDeCalificacion,
+  DatosDeSolicitudServicio,
+  RolCalificado,
+  VisibilidadComentario,
+} from '../tipos';
 import propios from './calificacion.module.css';
+import EleccionDePrivacidad from './EleccionDePrivacidad';
 
 /** Tope de la aplicación, el mismo que valida `CalificacionAEmitir` en el backend. */
 const MAXIMO_CARACTERES = 2000;
@@ -26,6 +44,8 @@ const PUNTUACIONES = [1, 2, 3, 4, 5] as const;
  *
  * Calificar es opcional y no hacerlo no penaliza; el texto lo dice sin rodeos para que nadie
  * suponga que dejarlo en blanco tiene consecuencias.
+ *
+ * Lo escrito se tapa mientras se comprueba la sesión porque el detalle entero lo hace.
  */
 export default function CalificacionDeSolicitud({
   solicitud,
@@ -68,7 +88,7 @@ export default function CalificacionDeSolicitud({
         </p>
       ) : null}
 
-      {estado.data !== undefined ? (
+      {estado.data !== undefined && !estado.isError ? (
         <Contenido
           idSolicitud={solicitud.idSolicitudServicio}
           nombreCalificado={estado.data.nombreCalificado}
@@ -98,7 +118,9 @@ function Contenido({
   emitida: DatosDeCalificacion | null;
 }) {
   if (emitida !== null) {
-    return <Resumen emitida={emitida} nombreCalificado={nombreCalificado} />;
+    return (
+      <Resumen emitida={emitida} nombreCalificado={nombreCalificado} cuentaActiva={cuentaActiva} />
+    );
   }
 
   if (!cuentaActiva) {
@@ -127,13 +149,15 @@ function Contenido({
   );
 }
 
-/** Lo que esta persona calificó. Es definitivo: en el MVP no se edita ni se borra. */
+/** Lo que esta persona calificó. No se edita ni se borra; solo cambia quién lee el comentario. */
 function Resumen({
   emitida,
   nombreCalificado,
+  cuentaActiva,
 }: {
   emitida: DatosDeCalificacion;
   nombreCalificado: string;
+  cuentaActiva: boolean;
 }) {
   return (
     <div className={propios.resumen}>
@@ -142,6 +166,7 @@ function Resumen({
       </p>
       <p
         className={propios.puntuacionEmitida}
+        role="img"
         aria-label={etiquetaDePuntuacion(emitida.puntuacion)}
       >
         {PUNTUACIONES.map((valor) => (
@@ -159,6 +184,93 @@ function Resumen({
       )}
       <p className={secciones.metadatoDelElemento}>{fechaVisible(emitida.fechaCreacion)}</p>
       <p className={secciones.explicacion}>Las calificaciones no se editan ni se borran.</p>
+      {emitida.comentario !== null && emitida.rolCalificado === 'PRESTADOR' ? (
+        <PrivacidadDelComentario
+          emitida={emitida}
+          nombrePrestador={nombreCalificado}
+          cuentaActiva={cuentaActiva}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** Quién lee hoy el comentario y cómo cambiarlo. */
+function PrivacidadDelComentario({
+  emitida,
+  nombrePrestador,
+  cuentaActiva,
+}: {
+  emitida: DatosDeCalificacion;
+  nombrePrestador: string;
+  cuentaActiva: boolean;
+}) {
+  const cambio = useCambioDePrivacidad(emitida.idSolicitudServicio);
+  // Sin elección nueva se muestra la vigente, también cuando la cambió otra pantalla.
+  const [elegida, setElegida] = useState<VisibilidadComentario | null>(null);
+  const actual = elegida ?? emitida.visibilidad;
+
+  function guardar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (actual === emitida.visibilidad || cambio.isPending) {
+      return;
+    }
+    cambio.mutate(
+      { visibilidad: actual, revision: emitida.revisionVisibilidad },
+      { onSuccess: () => setElegida(null) }
+    );
+  }
+
+  return (
+    <div className={propios.bloqueDePrivacidad}>
+      <p className={secciones.explicacion} role="status">
+        Privacidad del comentario: <strong>{NOMBRE_DE_PRIVACIDAD[emitida.visibilidad]}</strong>.
+      </p>
+      {emitida.retiradoPorModeracion ? (
+        <p className={estilos.aviso}>
+          Moica retiró este comentario del perfil público después de revisarlo, así que no se
+          muestra aunque lo publiques. Tus estrellas siguen contando. Si no estás de acuerdo,
+          escríbenos desde el <Link to={RUTA_CENTRO_DE_AYUDA}>Centro de ayuda</Link>.
+        </p>
+      ) : null}
+      {/* El desplegable nativo ya se abre con el teclado y conserva el foco. */}
+      <details>
+        <summary className={propios.cambiarPrivacidad}>Cambiar quién puede leerlo</summary>
+        <form className={propios.formulario} onSubmit={guardar}>
+          <EleccionDePrivacidad
+            nombrePrestador={nombrePrestador}
+            elegida={actual}
+            deshabilitada={cambio.isPending}
+            soloPrivado={!cuentaActiva}
+            alElegir={setElegida}
+          />
+          {emitida.visibilidad !== 'PRIVADO' ? (
+            <p className={secciones.explicacion}>
+              El cambio vale desde ahora: quien ya lo leyó o lo copió puede reconocerlo por el
+              texto, las estrellas o el mes, aunque pase a anónimo o a privado.
+            </p>
+          ) : null}
+          {!cuentaActiva ? (
+            <p className={secciones.explicacion}>
+              Tu cuenta está restringida: puedes hacerlo privado, pero no publicarlo.
+            </p>
+          ) : null}
+          {cambio.error !== null ? (
+            <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
+              {cambio.error instanceof ErrorDeApi
+                ? cambio.error.message
+                : 'No pudimos cambiar la privacidad. Vuelve a intentarlo.'}
+            </p>
+          ) : null}
+          <button
+            className={secciones.botonSecundario}
+            type="submit"
+            disabled={cambio.isPending || actual === emitida.visibilidad}
+          >
+            {cambio.isPending ? 'Guardando…' : 'Guardar privacidad'}
+          </button>
+        </form>
+      </details>
     </div>
   );
 }
@@ -175,20 +287,32 @@ function Formulario({
   const envio = useEnvioDeCalificacion(idSolicitud);
   const [puntuacion, setPuntuacion] = useState<number | null>(null);
   const [comentario, setComentario] = useState('');
+  const [privacidad, setPrivacidad] = useState<VisibilidadComentario | null>(null);
+  const [faltaPrivacidad, setFaltaPrivacidad] = useState(false);
   const grupoDeEstrellas = useId();
   const idDelComentario = useId();
 
   const falloAlEnviar = envio.error;
+  const texto = comentario.trim();
+  // Sin texto no hay nada que publicar, y lo que se escribe sobre un cliente nunca se publica.
+  const eligePrivacidad = texto !== '' && rolCalificado === 'PRESTADOR';
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     if (puntuacion === null || envio.isPending) {
       return;
     }
-    const texto = comentario.trim();
+    if (eligePrivacidad && privacidad === null) {
+      setFaltaPrivacidad(true);
+      return;
+    }
     // Nada se limpia hasta que el backend confirma: si falla la red, la
     // puntuación y el comentario siguen ahí para reintentar sin rehacerlos.
-    envio.mutate({ puntuacion, comentario: texto === '' ? null : texto });
+    envio.mutate({
+      puntuacion,
+      comentario: texto === '' ? null : texto,
+      ...(eligePrivacidad && privacidad !== null ? { visibilidad: privacidad } : {}),
+    });
   }
 
   return (
@@ -254,9 +378,28 @@ function Formulario({
         />
       </div>
 
+      {eligePrivacidad ? (
+        <EleccionDePrivacidad
+          nombrePrestador={nombreCalificado}
+          elegida={privacidad}
+          deshabilitada={envio.isPending}
+          error={
+            faltaPrivacidad && privacidad === null
+              ? 'Elige quién puede leer tu comentario antes de guardar.'
+              : undefined
+          }
+          alElegir={setPrivacidad}
+        />
+      ) : null}
+      {rolCalificado === 'CLIENTE' ? (
+        <p className={secciones.explicacion}>
+          Lo que escribas sobre un cliente siempre es privado: solo lo lees tú.
+        </p>
+      ) : null}
+
       <div className={propios.pie}>
         <span className={propios.contador}>
-          {comentario.trim().length} de {MAXIMO_CARACTERES} caracteres
+          {texto.length} de {MAXIMO_CARACTERES} caracteres
         </span>
         <button
           className={estilos.boton}

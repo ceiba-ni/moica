@@ -1,12 +1,14 @@
 import { Link, useParams } from 'react-router';
 
-import { ErrorDeApi } from '../../../comun/api';
 import { IconoChevronIzquierda } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
 import secciones from '../../../comun/estilos/secciones.module.css';
-import { CondicionesDeOferta } from '../../solicitud';
+import { ConSesionConfirmada } from '../../auth';
+import { CondicionesDeOferta, type DatosDeSolicitudServicio } from '../../solicitud';
+
 import AccionesDelCaso from '../componentes/AccionesDelCaso';
 import ApelacionDelCaso from '../componentes/ApelacionDelCaso';
+import ComentarioDelCaso from '../componentes/ComentarioDelCaso';
 import EvidenciasDelCaso from '../componentes/EvidenciasDelCaso';
 import HistorialDelCaso from '../componentes/HistorialDelCaso';
 import MedidaDelCaso from '../componentes/MedidaDelCaso';
@@ -52,6 +54,7 @@ export default function ExpedienteDeCaso() {
 function Expediente({ idCaso }: { idCaso: number }) {
   const expediente = useExpedienteDeCaso(idCaso);
 
+  // Todo el expediente nombra a personas: nada se pinta sin saber quién mira ni si aún puede.
   return (
     <main className={propios.pantalla}>
       <div className={propios.contenido}>
@@ -62,72 +65,66 @@ function Expediente({ idCaso }: { idCaso: number }) {
           </Link>
         </p>
 
-        {expediente.isPending && (
-          <p className={secciones.estado} role="status">
-            Cargando el expediente…
-          </p>
-        )}
+        <ConSesionConfirmada lectura={expediente} cargando="Cargando el expediente…">
+          {expediente.data !== undefined && (
+            <>
+              <header className={propios.encabezado}>
+                <h1 className={propios.titulo}>{expediente.data.caso.motivo}</h1>
+                <p className={secciones.explicacion}>
+                  {expediente.data.caso.nombreReportante} reportó a{' '}
+                  {expediente.data.caso.nombreReportado} · Abierto el{' '}
+                  {fechaLegible(expediente.data.caso.fechaApertura)}
+                </p>
+                <p
+                  className={`${propios.estadoDestacado} ${claseDeEstado(expediente.data.caso.estadoActual)}`}
+                >
+                  {nombreDelEstado(expediente.data.caso.estadoActual)}
+                  {expediente.data.caso.resultadoActual !== null &&
+                    ` · ${nombreDelResultado(expediente.data.caso.resultadoActual)}`}
+                </p>
+              </header>
 
-        {expediente.isError && (
-          <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
-            {expediente.error instanceof ErrorDeApi
-              ? expediente.error.message
-              : 'No pudimos cargar el expediente.'}{' '}
-            <button
-              className={estilos.enlaceDeTexto}
-              type="button"
-              onClick={() => void expediente.refetch()}
-            >
-              Reintentar
-            </button>
-          </p>
-        )}
-
-        {expediente.data !== undefined && (
-          <>
-            <header className={propios.encabezado}>
-              <h1 className={propios.titulo}>{expediente.data.caso.motivo}</h1>
-              <p className={secciones.explicacion}>
-                {expediente.data.caso.nombreReportante} reportó a{' '}
-                {expediente.data.caso.nombreReportado} · Abierto el{' '}
-                {fechaLegible(expediente.data.caso.fechaApertura)}
-              </p>
-              <p
-                className={`${propios.estadoDestacado} ${claseDeEstado(expediente.data.caso.estadoActual)}`}
-              >
-                {nombreDelEstado(expediente.data.caso.estadoActual)}
-                {expediente.data.caso.resultadoActual !== null &&
-                  ` · ${nombreDelResultado(expediente.data.caso.resultadoActual)}`}
-              </p>
-            </header>
-
-            <section className={secciones.seccion} aria-labelledby="reporte">
-              <h2 className={secciones.tituloDeSeccion} id="reporte">
-                Lo que se reportó
-              </h2>
-              <p className={propios.textoLargo}>{expediente.data.descripcion}</p>
-            </section>
-
-            <AccionesDelCaso expediente={expediente.data} />
-
-            {expediente.data.resolucionActual !== null && (
-              <section className={secciones.seccion} aria-labelledby="resolucion">
-                <h2 className={secciones.tituloDeSeccion} id="resolucion">
-                  Resolución vigente
+              <section className={secciones.seccion} aria-labelledby="reporte">
+                <h2 className={secciones.tituloDeSeccion} id="reporte">
+                  Lo que se reportó
                 </h2>
-                <p className={propios.textoLargo}>{expediente.data.resolucionActual}</p>
+                <p className={propios.textoLargo}>{expediente.data.descripcion}</p>
               </section>
-            )}
 
-            <MedidaDelCaso expediente={expediente.data} />
-            <ApelacionDelCaso expediente={expediente.data} />
+              <AccionesDelCaso expediente={expediente.data} />
 
-            <SolicitudDelCaso expediente={expediente.data} />
-            <EvidenciasDelCaso imagenes={expediente.data.imagenesDelServicio} />
-            <MensajesDelCaso idCaso={idCaso} />
-            <HistorialDelCaso versiones={expediente.data.historial} />
-          </>
-        )}
+              {expediente.data.resolucionActual !== null && (
+                <section className={secciones.seccion} aria-labelledby="resolucion">
+                  <h2 className={secciones.tituloDeSeccion} id="resolucion">
+                    Resolución vigente
+                  </h2>
+                  <p className={propios.textoLargo}>{expediente.data.resolucionActual}</p>
+                </section>
+              )}
+
+              <MedidaDelCaso expediente={expediente.data} />
+              <ApelacionDelCaso expediente={expediente.data} />
+
+              {expediente.data.comentario ? (
+                <ComentarioDelCaso
+                  expediente={expediente.data}
+                  comentario={expediente.data.comentario}
+                />
+              ) : null}
+              {expediente.data.solicitud !== null && (
+                <>
+                  <SolicitudDelCaso
+                    solicitud={expediente.data.solicitud}
+                    etiquetas={expediente.data.etiquetasDelServicio}
+                  />
+                  <EvidenciasDelCaso imagenes={expediente.data.imagenesDelServicio} />
+                  <MensajesDelCaso idCaso={idCaso} />
+                </>
+              )}
+              <HistorialDelCaso versiones={expediente.data.historial} />
+            </>
+          )}
+        </ConSesionConfirmada>
       </div>
     </main>
   );
@@ -135,11 +132,12 @@ function Expediente({ idCaso }: { idCaso: number }) {
 
 /** La solicitud reportada, con lo que la pantalla del participante también muestra. */
 function SolicitudDelCaso({
-  expediente,
+  solicitud,
+  etiquetas,
 }: {
-  expediente: NonNullable<ReturnType<typeof useExpedienteDeCaso>['data']>;
+  solicitud: DatosDeSolicitudServicio;
+  etiquetas: string[] | undefined;
 }) {
-  const { solicitud } = expediente;
   const condiciones = solicitud.acuerdo ?? solicitud.oferta;
 
   return (
@@ -154,9 +152,7 @@ function SolicitudDelCaso({
         </div>
         <div>
           <dt className={propios.etiqueta}>Etiquetas vigentes del servicio</dt>
-          <dd className={propios.valor}>
-            {expediente.etiquetasDelServicio?.join(', ') || 'Sin etiquetas'}
-          </dd>
+          <dd className={propios.valor}>{etiquetas?.join(', ') || 'Sin etiquetas'}</dd>
         </div>
         <div>
           <dt className={propios.etiqueta}>Cliente</dt>

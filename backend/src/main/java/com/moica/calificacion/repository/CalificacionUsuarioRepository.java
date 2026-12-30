@@ -3,10 +3,15 @@ package com.moica.calificacion.repository;
 import com.moica.calificacion.dto.AgregadoDeCalificaciones;
 import com.moica.calificacion.entity.CalificacionUsuario;
 import com.moica.calificacion.entity.RolCalificado;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -51,4 +56,60 @@ public interface CalificacionUsuarioRepository extends JpaRepository<Calificacio
   List<AgregadoDeCalificaciones> agregarPorCalificado(
       @Param("rolCalificado") RolCalificado rolCalificado,
       @Param("idsCalificado") Collection<Long> idsCalificado);
+
+  /**
+   * Los comentarios que cualquiera puede leer sobre un prestador, del mes más reciente al más
+   * antiguo.
+   *
+   * <p>Es la única consulta que alimenta la superficie pública, así que el filtro vive aquí y no en
+   * quien llama. Dentro del mes ordena la referencia aleatoria: ordenar por fecha diría cuál de dos
+   * anónimos se escribió antes, que es lo que el mes evita contar.
+   */
+  @Query(
+      value =
+          """
+          SELECT c.* FROM calificacion_usuario c
+          WHERE c.id_calificado = :idPrestador
+            AND c.rol_calificado = 'PRESTADOR'
+            AND c.visibilidad <> 'PRIVADO'
+            AND c.id_caso_retiro IS NULL
+          ORDER BY date_trunc('month', c.fecha_creacion AT TIME ZONE 'America/Managua') DESC,
+            c.referencia_publica
+          """,
+      nativeQuery = true)
+  Slice<CalificacionUsuario> publicadosSobre(
+      @Param("idPrestador") Long idPrestador, Pageable pagina);
+
+  /** Si esa cuenta escribió o recibió la calificación, sin cargarla. */
+  @Query(
+      """
+      SELECT COUNT(c) > 0 FROM CalificacionUsuario c
+      WHERE c.idCalificacionUsuario = :id
+        AND (c.idCalificador = :idUsuario OR c.idCalificado = :idUsuario)
+      """)
+  boolean involucraA(@Param("id") Long idCalificacionUsuario, @Param("idUsuario") Long idUsuario);
+
+  /*
+   * Las tres lecturas con bloqueo. Cambiar la visibilidad, reportar y retirar
+   * escriben o dependen de la misma fila, y quien espera debe decidir con lo que
+   * dejó quien llegó antes. Nadie debe cargar la entidad antes de pedir su
+   * bloqueo: Hibernate devolvería la copia vieja sin releerla.
+   */
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      """
+      SELECT c FROM CalificacionUsuario c
+      WHERE c.idSolicitudServicio = :idSolicitud AND c.idCalificador = :idCalificador
+      """)
+  Optional<CalificacionUsuario> bloquearLaEmitida(
+      @Param("idSolicitud") Long idSolicitudServicio, @Param("idCalificador") Long idCalificador);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT c FROM CalificacionUsuario c WHERE c.referenciaPublica = :referencia")
+  Optional<CalificacionUsuario> bloquearPorReferencia(@Param("referencia") UUID referencia);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT c FROM CalificacionUsuario c WHERE c.idCalificacionUsuario = :id")
+  Optional<CalificacionUsuario> bloquearPorId(@Param("id") Long idCalificacionUsuario);
 }

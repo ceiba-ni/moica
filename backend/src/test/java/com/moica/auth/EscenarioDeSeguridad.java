@@ -65,7 +65,9 @@ public abstract class EscenarioDeSeguridad extends PruebaDeIntegracionConPostgre
     jdbc.update("DELETE FROM calificacion_usuario");
     jdbc.update("DELETE FROM mensaje_solicitud");
     jdbc.update("DELETE FROM cambio_estado_solicitud");
-    jdbc.execute("TRUNCATE oferta_solicitud, peticion_contacto, acuerdo_servicio");
+    jdbc.execute(
+        "TRUNCATE constancia_emitida, ajuste_acuerdo, oferta_solicitud, peticion_contacto,"
+            + " acuerdo_servicio");
     jdbc.update("DELETE FROM solicitud_servicio");
     jdbc.update("DELETE FROM solicitud_verificacion_prestador");
     // Los servicios apuntan al perfil con ON DELETE RESTRICT: hay que

@@ -406,7 +406,8 @@
 }
 
 .textoPromocion {
-  color: var(--color-neutral-600);
+  /* El gris de los textos secundarios no llega a 4,5:1 sobre este fondo. */
+  color: var(--color-neutral-800);
   font-size: var(--font-size-sm);
 }
 

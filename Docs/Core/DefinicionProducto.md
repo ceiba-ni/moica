@@ -399,6 +399,38 @@ Contratar exige que las dos cuentas estén en estado `ACTIVA`, que el prestador 
 
 Moica no cobra ni procesa el pago de lo acordado.
 
+### 7.4 Cambios sobre un acuerdo
+
+Mientras el servicio sigue contratado, cualquiera de los dos puede proponer un cambio de precio, de horario o de lo que incluye, con un motivo obligatorio. Lo que no se cambia queda igual. Por ejemplo, de C$750 a C$900 porque hubo que cambiar un cable.
+
+- Rige siempre el último acuerdo aceptado. Una propuesta no cambia nada hasta que la otra persona la acepta.
+- Solo hay una propuesta pendiente a la vez. La otra persona la acepta, la rechaza o responde con otra; quien la hizo puede corregirla o retirarla. Los borradores no se conservan.
+- Aceptarla agrega el acuerdo siguiente y conserva los anteriores tal como se aceptaron.
+- Un horario nuevo tiene que ser futuro. Si el horario no cambia, el resto se puede ajustar aunque ya haya pasado.
+- Aceptar exige las dos cuentas en estado `ACTIVA`. No exige verificación básica: perderla no afecta lo ya contratado.
+- Completar con una propuesta sin responder pide confirmación, con el importe que se descarta y el que sigue vigente. Cancelar también lo avisa.
+- Cada acuerdo guarda cómo se llamaban el cliente y el prestador al aceptarlo. Editar el perfil después no lo cambia.
+- Las contrataciones anteriores a los acuerdos no tienen condiciones que cambiar.
+
+El detalle muestra el acuerdo vigente, la propuesta pendiente y el historial de lo aceptado. Mis solicitudes marca los cambios por responder, y el panel del prestador los suma a sus tareas.
+
+### 7.5 Constancia de acuerdo de servicio
+
+Las dos personas pueden descargar un PDF con lo acordado: total vigente, horario, qué incluye, nombres, municipio, estado del servicio y cada acuerdo aceptado con su motivo. No incluye la dirección, los contactos, el motivo de una cancelación ni las propuestas que nadie aceptó.
+
+No es factura, recibo ni comprobante de pago, y Moica no verifica el pago ni que el servicio se haya hecho.
+
+La primera página lleva el resumen y la tabla de cambios. Si lo que incluye es largo, remite al detalle del acuerdo, donde está completo. Con más acuerdos de los que caben, la tabla empieza en la primera página y sigue en la otra.
+
+Cada descarga es una emisión distinta, con su propio código impreso y en un QR. Así, una descargada antes de completar el servicio y otra descargada después no se confunden, y las dos se siguen reconociendo. Moica registra el código, la fecha y el estado impreso de cada una; no guarda el archivo ni quién lo pidió. Un código que nunca se entregó no se reconoce, y ninguno se deduce de otro. Quien la recibe puede comprobarlo sin cuenta:
+
+| Quién comprueba el código | Qué ve |
+|---|---|
+| Cualquier persona, con cuenta o sin ella | Si Moica emitió una constancia con ese código, cuándo la emitió, cuándo se registró el acuerdo y si después se aceptó otro |
+| El cliente o el prestador del acuerdo, con su sesión | Además, lo acordado y el estado que quedó impreso, para compararlos con la copia |
+
+Reconocer un código no prueba que la copia esté intacta: alguien pudo cambiar un número y dejar el mismo código. La página lo advierte. Tampoco dice si el servicio se hizo o se pagó.
+
 ## 8. Estados e historial de una solicitud
 
 ```mermaid
@@ -419,7 +451,7 @@ stateDiagram-v2
 | Estado | Significado |
 |---|---|
 | `PENDIENTE` | La solicitud está abierta y sin contratar: se puede ofertar, contraofertar o cerrar. |
-| `ACEPTADA` | Servicio contratado con el acuerdo 1; quedan abiertos el chat y los contactos. |
+| `ACEPTADA` | Servicio contratado. Rige el último acuerdo aceptado; quedan abiertos el chat y los contactos. |
 | `RECHAZADA` | El prestador cerró el caso completo. Es distinto de rechazar una oferta. |
 | `CANCELADA` | Una de las partes terminó el proceso antes de completarlo. |
 | `COMPLETADA` | El prestador indicó que el servicio fue realizado; se habilitan las calificaciones. |
@@ -433,14 +465,14 @@ stateDiagram-v2
 | `PENDIENTE` | Rechazar la solicitud | Prestador destinatario | `RECHAZADA` | No exige motivo. Es un estado definitivo. |
 | `PENDIENTE` | Cancelar | Cliente solicitante | `CANCELADA` | No exige motivo. Es un estado definitivo. |
 | `PENDIENTE` | Revocar la básica del destinatario | Moica, por revocación administrativa | `CANCELADA` | Automática, con motivo y sin reapertura. |
-| `ACEPTADA` | Cancelar | Cliente o prestador participante | `CANCELADA` | Exige motivo y deja el chat en modo de solo lectura. |
-| `ACEPTADA` | Marcar como completada | Prestador participante | `COMPLETADA` | Habilita las calificaciones y deja el chat en modo de solo lectura. |
+| `ACEPTADA` | Cancelar | Cliente o prestador participante | `CANCELADA` | Exige motivo, descarta el cambio pendiente si lo hay y deja el chat en modo de solo lectura. |
+| `ACEPTADA` | Marcar como completada | Prestador participante | `COMPLETADA` | Exige confirmar si hay un cambio pendiente, que se descarta. Habilita las calificaciones y deja el chat en modo de solo lectura. |
 
 `RECHAZADA`, `CANCELADA` y `COMPLETADA` serán estados definitivos. Si las partes desean iniciar otro intento de contratación, deberán crear una nueva solicitud.
 
-Enviar, ofertar, responder una oferta, pedir o autorizar contacto, rechazar y completar exigirán que la cuenta de quien actúa esté en estado `ACTIVA`. Cancelar seguirá permitido a una cuenta con restricción temporal, para que pueda cerrar los compromisos existentes.
+Enviar, ofertar, responder una oferta, proponer o responder un cambio, pedir o autorizar contacto, rechazar y completar exigirán que la cuenta de quien actúa esté en estado `ACTIVA`. Cancelar seguirá permitido a una cuenta con restricción temporal, para que pueda cerrar los compromisos existentes.
 
-Ofertar, rechazar una oferta, pedir contacto, conversar o reportar no cambian el estado de la solicitud.
+Ofertar, rechazar una oferta, pedir contacto, conversar, cambiar un acuerdo, descargar la constancia o reportar no cambian el estado de la solicitud.
 
 Las pendientes no caducan por el paso del tiempo.
 
@@ -505,16 +537,38 @@ Reglas principales:
 - El cliente calificará al otro participante como prestador y el prestador calificará al otro participante como cliente.
 - La reputación como cliente se calculará por separado de la reputación como prestador.
 - Calificar exigirá que la cuenta de quien califica esté en estado `ACTIVA`.
-- La reputación pública como prestador mostrará el promedio, la cantidad y el desglose por estrellas; los comentarios no se publicarán.
+- La reputación pública como prestador mostrará el promedio, la cantidad y el desglose por estrellas, y los comentarios que sus autores hayan decidido publicar (apartado 10.1).
 - La reputación como cliente no será pública: solo la consultará el prestador destinatario de una solicitud, en cualquier estado de esta, para decidir si le ofrece el servicio.
+
+### 10.1 Quién puede leer un comentario
+
+Quien escribe un comentario sobre un prestador elegirá de forma expresa quién puede leerlo. Moica no marcará ninguna opción por esa persona y explicará, junto a cada una, qué dato se verá:
+
+| Opción | Quién lee el comentario | Qué se ve de su autor |
+|---|---|---|
+| Público con mi nombre | Cualquiera, en el perfil del prestador | El nombre completo de su cuenta |
+| Público y anónimo | Cualquiera, en el perfil del prestador | Nada: «Cliente anónimo», sin nombre, foto, enlaces ni identificadores |
+| Privado | Su autor. Si lo reportaron cuando era público, también quien revisa ese caso | No se publica |
+
+- **Las estrellas cuentan igual con las tres opciones.** La privacidad decide quién lee el texto, no el aporte al promedio.
+- Junto a un comentario publicado se verán sus estrellas y el mes en que se calificó, sin el día ni la solicitud.
+- Al elegir la opción anónima, Moica advertirá que lo escrito puede revelar quién es su autor: el prestador sabe a quién atendió.
+- Los comentarios anteriores a esta regla son privados. Solo su autor podrá publicarlos; Moica no los publicará ni pedirá al prestador que lo autorice.
+- El autor podrá cambiar su elección después. Volver a privado será siempre posible, también con la cuenta restringida; publicar exigirá una cuenta `ACTIVA`. El texto y las estrellas seguirán sin poder editarse.
+- Suspender la cuenta de quien escribió, de forma temporal o permanente, no cambia sus comentarios publicados: siguen con el nombre o el anonimato que eligió, y sus estrellas siguen contando. Solo dejan de verse, o cambian, por una elección de su autor o por un retiro de moderación. Como con la cuenta suspendida no puede entrar, podrá volver a cambiarlos cuando la recupere.
+- Volverlo privado no lo saca de un caso ya abierto: moderación conserva lo que se reportó para poder resolverlo. Un comentario que nadie reportó mientras era público no llega a moderación.
+- El cambio vale desde ese momento. Moica dejará de mostrar la versión anterior y no la enlazará con la nueva, pero no puede borrar lo que alguien ya leyó o copió: el texto, las estrellas y el mes pueden permitir reconocerlo. Se advertirá antes de cambiarla.
+- Una calificación sin comentario no tiene nada que publicar. Lo que un prestador escribe sobre un cliente siempre es privado, porque la reputación como cliente no es pública.
+- Moica conservará siempre la autoría. De un comentario anónimo solo la verá la persona administradora que revise un reporte sobre él, y no podrá comunicarla a nadie.
+- Los avisos de calificaciones ([#122](https://github.com/ceiba-ni/moica/issues/122)) no deberán llevar el texto de un comentario privado, la opción elegida ni el nombre de un autor anónimo.
 
 No se requiere una entidad `Reputacion`: los promedios y cantidades podrán calcularse a partir de las calificaciones correspondientes a cada rol.
 
 ## 11. Reportes y moderación
 
-El cliente y el prestador podrán reportar a la contraparte desde que exista la solicitud y en cualquier estado posterior, sin necesidad de haber conversado, ofertado ni contratado. No se podrá reportar a alguien con quien no exista una solicitud.
+El cliente y el prestador podrán reportar a la contraparte desde que exista la solicitud y en cualquier estado posterior, sin necesidad de haber conversado, ofertado ni contratado. No se podrá reportar a alguien con quien no exista una solicitud, salvo por un comentario publicado (apartado 11.6).
 
-Cada reporte abrirá un caso de moderación, que funcionará como el expediente de la investigación. Cada participante podrá abrir como máximo un caso por solicitud. Cada caso incluirá:
+Cada reporte abrirá un caso de moderación, que funcionará como el expediente de la investigación. Cada participante podrá abrir como máximo un caso sobre su contraparte por solicitud. Cada caso incluirá:
 
 - Solicitud relacionada.
 - Usuario que reporta.
@@ -576,10 +630,10 @@ El caso conservará la medida vigente y la fecha en que termina, cuando sea temp
 **Efecto sobre la cuenta.** Una medida sin estado de cuenta resultante, como una advertencia, deja la cuenta `ACTIVA`. Las suspensiones (`SUSPENDIDA_TEMPORAL` y `SUSPENDIDA_PERMANENTE`) bloquean el acceso, impiden iniciar sesión y revocan todas las sesiones abiertas. Una cuenta `RESTRINGIDA_TEMPORAL` conserva sus sesiones, pero:
 
 - No podrá enviar, aceptar, rechazar ni completar solicitudes.
-- No podrá enviar mensajes ni calificar.
+- No podrá enviar mensajes, calificar ni publicar un comentario que tenía privado.
 - No podrá crear ni editar su perfil de prestador, sus servicios, su portafolio ni sus contactos, ni presentar solicitudes de verificación.
 - Su perfil público y sus servicios dejarán de aparecer en el descubrimiento y no recibirá solicitudes nuevas.
-- Conservará la consulta de su historial, la cancelación de solicitudes existentes y la posibilidad de reportar a una contraparte.
+- Conservará la consulta de su historial, la cancelación de solicitudes existentes y la posibilidad de reportar a una contraparte o un comentario publicado y de volver privados los suyos.
 
 **Decisión manual.** En el MVP, una persona administradora revisa cada caso y decide manualmente si aplica, sustituye o revoca una medida. Moica no recomendará ni elegirá sanciones a partir de la reincidencia, del nivel de severidad ni de la cantidad de casos acumulados. El nivel de severidad del catálogo es un dato descriptivo que orienta a quien decide; no activa ninguna regla automática.
 
@@ -607,6 +661,18 @@ Las apelaciones se presentarán mediante un canal externo indicado dentro de la 
 
 El administrador responsable registrará en el caso la apelación recibida por ese canal, solo sobre un caso `CERRADO` y sin otra apelación pendiente; la aceptará o la rechazará y, cuando proceda, reabrirá el mismo expediente, lo que exige que la apelación haya sido aceptada. Los eventos `APELACION_PRESENTADA`, `APELACION_ACEPTADA`, `APELACION_RECHAZADA` y `CASO_REABIERTO` quedarán registrados en el historial del caso aunque la comunicación con la persona haya ocurrido fuera de Moica.
 
+### 11.6 Comentarios publicados
+
+Cualquier persona con sesión iniciada podrá reportar un comentario publicado, haya participado o no en la solicitud, una vez por comentario y nunca el propio. Quien visita sin sesión podrá leerlo, pero no reportarlo. Un comentario privado o retirado no se podrá reportar.
+
+El reporte abrirá un caso con el mismo ciclo que los demás, en el que la persona reportada es quien escribió el comentario. El expediente mostrará el comentario, su autor y el prestador, pero no la solicitud ni los mensajes privados. No lo llevará ni lo verá una persona administradora que lo haya escrito, recibido o reportado, aunque el caso lo haya abierto otra persona. Si lo reporta cuando ya lo llevaba, dejará de verlo, también en las pestañas que tuviera abiertas, y otra persona administradora deberá continuarlo, incluso si ya estaba cerrado.
+
+- Reportar no retira el comentario ni sanciona a nadie.
+- Desde un caso `CERRADO` como `PROCEDENTE`, el administrador responsable podrá retirar el comentario del perfil público indicando el motivo, y más tarde volver a mostrarlo.
+- El retiro prevalece sobre la elección del autor: publicarlo de nuevo no lo deshace. El autor verá que se retiró y el canal para reclamar.
+- Las estrellas de un comentario retirado siguen contando en el promedio.
+- Retirar el comentario y aplicar una medida a la cuenta son decisiones separadas: suspender a su autor no lo retira ni le quita la firma, y levantar la suspensión no lo vuelve a mostrar si estaba retirado.
+
 ## 12. Estructura funcional del dominio
 
 El siguiente inventario resume, por área funcional, las entidades del modelo lógico normalizado:
@@ -622,9 +688,9 @@ El siguiente inventario resume, por área funcional, las entidades del modelo l�
 | Etiquetas | `EtiquetaServicioPublicado`, `EtiquetaConocida`, `EquivalenciaEtiqueta`, `RelacionEtiqueta` | Hasta cinco textos libres por servicio; el vocabulario conocido solo sugiere, agrupa y relaciona. |
 | Oferta | `ServicioPublicado`, `ImagenServicioPublicado` | Imágenes opcionales y múltiples; publicación activa o inactiva. |
 | Contratación | `SolicitudServicio`, `CambioEstadoSolicitud` | Se conserva el estado actual y cada transición. |
-| Negociación | `OfertaSolicitud`, `PeticionContacto`, `AcuerdoServicio` | Solo existe la última oferta; cada petición de contacto se conserva y un acuerdo no se modifica. |
+| Negociación | `OfertaSolicitud`, `PeticionContacto`, `AcuerdoServicio`, `AjusteAcuerdo`, `ConstanciaEmitida` | Solo existen la última oferta y el último cambio propuesto; cada petición de contacto se conserva, y un acuerdo o una constancia emitida no se modifican. |
 | Comunicación | `MensajeSolicitud` | Cada mensaje pertenece directamente a una solicitud contratada o con contacto autorizado. |
-| Reputación | `CalificacionUsuario` | Las reputaciones se calculan por rol; no se almacenan como entidad separada. |
+| Reputación | `CalificacionUsuario` | Las reputaciones se calculan por rol; no se almacenan como entidad separada. La privacidad del comentario vive en la calificación. |
 | Moderación | `CasoModeracion`, `MedidaAdministrativa`, `HistorialCaso` | El caso concentra lo vigente, las medidas forman un catálogo y el historial conserva cada versión. |
 
 No se crearán tablas independientes `Cliente`, `Portafolio`, `Conversacion` ni `Reputacion` mientras no posean información o multiplicidad propias que lo justifiquen.
@@ -639,7 +705,8 @@ No se crearán tablas independientes `Cliente`, `Portafolio`, `Conversacion` ni 
 | Verificación de prestadores | Solicitudes por nivel, expediente documental privado, revisión manual y nivel vigente del perfil. |
 | Servicios y categorías | Publicación, edición, consulta y clasificación jerárquica. |
 | Descubrimiento | Exploración pública por texto, categoría, municipio, etiqueta y precio, con orden y páginas. |
-| Solicitudes | Envío, ofertas, contratación con su acuerdo, rechazo, cancelación, finalización e historial. |
+| Solicitudes | Envío, ofertas, contratación con su acuerdo, cambios posteriores, rechazo, cancelación, finalización e historial. |
+| Constancia | PDF de lo acordado para sus dos participantes y comprobación pública de su código. |
 | Chat | Mensajes de texto persistentes, al contratar o antes con autorización de la contraparte. |
 | Calificaciones | Evaluación bilateral y opcional después de completar el servicio. |
 | Moderación | Apertura de casos, seguimiento de estados, resoluciones y medidas. |
@@ -657,7 +724,7 @@ El MVP deberá permitir demostrar el siguiente ciclo:
 6. Después de iniciar sesión, envía una solicitud.
 7. El prestador responde con una oferta y las partes contraofertan o piden conversar si lo necesitan.
 8. Al aceptar la última oferta se contrata, se registra el acuerdo y se habilitan el chat y los contactos externos.
-9. Las partes coordinan el trabajo y el prestador lo marca como completado.
+9. Las partes coordinan el trabajo, cambian el acuerdo si hace falta, descargan su constancia y el prestador lo marca como completado.
 10. Ambas partes pueden calificarse de forma opcional.
 11. En cualquier momento desde que existe la solicitud, cualquiera de los participantes puede abrir un caso de moderación.
 12. Un administrador revisa el caso, registra su resultado y su resolución y, si corresponde, aplica una medida administrativa.
@@ -730,7 +797,7 @@ Estas funciones podrán evaluarse para versiones futuras sin comprometer el alca
 33. Cada parte puede emitir como máximo una calificación por solicitud completada.
 34. Las calificaciones son opcionales y la reputación se calcula por separado como cliente y como prestador; la reputación como cliente solo la consulta el prestador destinatario de una solicitud.
 35. Se puede reportar a la contraparte desde que existe la solicitud, en cualquier estado.
-36. Cada participante puede abrir como máximo un caso de moderación por solicitud.
+36. Cada participante puede abrir como máximo un caso de moderación sobre su contraparte por solicitud, y cada cuenta, uno por comentario publicado.
 37. Los casos de moderación no generan sanciones automáticas ni alteran el estado de la solicitud.
 38. El caso conserva su resultado, su resolución y su medida vigentes, y cada cambio queda registrado como una nueva versión de su historial.
 39. Toda medida administrativa la elige manualmente una persona administradora; Moica no recomienda, selecciona ni escala sanciones por reincidencia, severidad o cantidad de casos.
@@ -743,6 +810,11 @@ Estas funciones podrán evaluarse para versiones futuras sin comprometer el alca
 46. Una sesión puede revocarse antes de expirar al cerrar sesión, al cambiar las credenciales o al aplicarse a la cuenta una medida de suspensión temporal o permanente.
 47. El segundo factor TOTP es obligatorio para las cuentas con rol administrativo y opcional para el resto; `/admin` solo admite sesiones que lo hayan verificado.
 48. La solicitud conserva el precio publicado que vio el cliente. Si cambia antes de enviarla, hay que revisar el nuevo; si cambia después, se muestran ambos.
+49. Después de contratar rige el último acuerdo aceptado. Cualquiera de los dos participantes puede proponer un cambio con su motivo y solo la otra persona lo acepta; aceptarlo agrega un acuerdo y no modifica los anteriores.
+50. Un servicio con un cambio sin responder solo se completa si el prestador confirma que se descarta y que rige el acuerdo vigente.
+51. Solo los dos participantes descargan la constancia. Cualquier persona puede comprobar su código, sin ver nombres, montos ni condiciones.
+52. Quien comenta sobre un prestador elige si el comentario es público con su nombre, público y anónimo o privado; sin elección expresa es privado. Las estrellas cuentan igual en los tres casos y los comentarios anteriores a esta regla siguen privados.
+53. Retirar un comentario publicado exige un caso cerrado como procedente, no cambia el promedio y no se deshace publicándolo otra vez.
 
 ## 17. Dirección técnica preliminar
 

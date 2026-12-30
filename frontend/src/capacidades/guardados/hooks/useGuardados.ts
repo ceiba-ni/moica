@@ -1,7 +1,6 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ErrorDeApi } from '../../../comun/api';
-import { CLAVE_DE_SESION } from '../../auth/cacheDeSesion';
 import { cambiarGuardado, listarGuardados } from '../api';
 import type { ListaDeGuardados, TipoDeGuardado } from '../tipos';
 
@@ -14,24 +13,10 @@ export function esCuentaCambiada(fallo: unknown): boolean {
   return fallo instanceof ErrorDeApi && fallo.codigo === 'CUENTA_CAMBIADA';
 }
 
-/** El servidor avisó que la cookie es de otra cuenta: hay que volver a preguntar quién está. */
-function revisarSesion(cliente: QueryClient, fallo: unknown): void {
-  if (esCuentaCambiada(fallo)) {
-    void cliente.invalidateQueries({ queryKey: CLAVE_DE_SESION });
-  }
-}
-
 export function useGuardados(idUsuario: number | undefined) {
   return useQuery({
     queryKey: claveDeGuardados(idUsuario),
-    queryFn: async ({ client }) => {
-      try {
-        return await listarGuardados(idUsuario!);
-      } catch (fallo) {
-        revisarSesion(client, fallo);
-        throw fallo;
-      }
-    },
+    queryFn: () => listarGuardados(idUsuario!),
     enabled: idUsuario !== undefined,
     retry: false,
   });
@@ -84,10 +69,7 @@ export function useCambioDeGuardado(
       );
       alConfirmar?.();
     },
-    onError: (fallo) => {
-      revisarSesion(cliente, fallo);
-      alFallar?.(fallo);
-    },
+    onError: (fallo) => alFallar?.(fallo),
     onSettled: () => cliente.invalidateQueries({ queryKey: clave }),
   });
 }

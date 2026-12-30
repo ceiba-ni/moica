@@ -37,29 +37,6 @@ final class GuardiasDeCaso {
   }
 
   /**
-   * Exige que quien decide sea quien tiene el caso asignado.
-   *
-   * <p>Asignar y reasignar las puede hacer cualquier administrador, porque repartir trabajo es
-   * coordinación. Decidir no: una resolución, una medida o una apelación las firma quien estudió el
-   * expediente, igual que aprobar una verificación exige haberla tomado.
-   */
-  static void exigirQueSeaElResponsable(CasoModeracion caso, UsuarioAutenticado sujeto) {
-    if (caso.getIdAdministradorResponsable() == null) {
-      throw new ErrorDeAplicacion(
-          HttpStatus.CONFLICT,
-          "CASO_SIN_RESPONSABLE",
-          "Asigna primero una persona responsable del caso.");
-    }
-    if (!sujeto.idUsuario().equals(caso.getIdAdministradorResponsable())) {
-      throw new ErrorDeAplicacion(
-          HttpStatus.FORBIDDEN,
-          "CASO_DE_OTRO_ADMINISTRADOR",
-          "Este caso lo lleva otra persona administradora. Solo quien lo tiene asignado decide"
-              + " sobre él.");
-    }
-  }
-
-  /**
    * El conflicto de una operación que el caso no admite en su estado actual.
    *
    * <p>El mensaje nombra el estado real porque es información administrativa que quien revisa

@@ -602,19 +602,46 @@ function ofertaBase() {
   };
 }
 
-export function acuerdoDeEjemplo() {
+/** Con lo que se contrató: lo propuso el prestador (cuenta 1) y lo aceptó el cliente (cuenta 2). */
+export function acuerdoDeEjemplo(cambios: Partial<ReturnType<typeof acuerdoBase>> = {}) {
+  return { ...acuerdoBase(), ...cambios };
+}
+
+function acuerdoBase() {
   return {
     ...condicionesDeEjemplo(),
     idAcuerdoServicio: 5,
     numero: 1,
     idCliente: 2,
+    nombreCliente: 'Ana Cliente' as string | null,
     idPrestador: 1,
+    nombrePrestador: 'Taller La Esperanza' as string | null,
     idAutor: 1,
     idAceptante: 2,
     revisionAceptada: 1,
     nombreServicio: 'Reparación de fugas',
+    motivo: null as string | null,
     fechaPropuesta: '2026-08-29T10:30:00-06:00',
     fechaAceptacion: '2026-08-29T11:00:00-06:00',
+  };
+}
+
+/** Un cambio que propuso el prestador (cuenta 1) sobre el acuerdo de ejemplo, sin responder. */
+export function ajusteDeEjemplo(cambios: Partial<ReturnType<typeof ajusteBase>> = {}) {
+  return { ...ajusteBase(), ...cambios };
+}
+
+function ajusteBase() {
+  return {
+    ...condicionesDeEjemplo(),
+    importe: 950,
+    total: '950.00' as string | null,
+    revision: 1,
+    idAutor: 1,
+    estado: 'VIGENTE' as 'VIGENTE' | 'ACEPTADO' | 'RECHAZADO' | 'RETIRADO' | 'DESCARTADO',
+    motivo: 'El tubo está roto.',
+    fechaPropuesta: '2026-08-30T10:30:00-06:00',
+    fechaRespuesta: null as string | null,
   };
 }
 
@@ -662,6 +689,8 @@ function solicitudDeServicioBase() {
     precioCambio: false,
     oferta: null as ReturnType<typeof ofertaDeEjemplo> | null,
     acuerdo: null as ReturnType<typeof acuerdoDeEjemplo> | null,
+    acuerdosAnteriores: [] as ReturnType<typeof acuerdoDeEjemplo>[],
+    ajuste: null as ReturnType<typeof ajusteDeEjemplo> | null,
     peticionContacto: null as ReturnType<typeof peticionDeContactoDeEjemplo> | null,
     puedePedirContacto: true,
     tieneChat: false,
@@ -706,6 +735,8 @@ function resumenDeSolicitudBase() {
     fechaCreacion: detalle.fechaCreacion,
     tieneChat: detalle.tieneChat,
     oferta: detalle.oferta,
+    acuerdo: detalle.acuerdo,
+    ajuste: detalle.ajuste,
   };
 }
 
@@ -865,6 +896,21 @@ function calificacionBase() {
     puntuacion: 4,
     comentario: 'Puntual y ordenado.' as string | null,
     fechaCreacion: '2026-08-30T09:15:00-06:00',
+    visibilidad: 'PRIVADO' as 'PRIVADO' | 'PUBLICO_ANONIMO' | 'PUBLICO_CON_NOMBRE',
+    revisionVisibilidad: 1,
+    retiradoPorModeracion: false,
+  };
+}
+
+/** Un comentario tal como lo lee cualquiera en el perfil de un prestador. */
+export function comentarioPublicoDeEjemplo(cambios: { [campo: string]: unknown } = {}) {
+  return {
+    referencia: '3f0c2f0e-8a52-4a52-9d6b-0d1f6d1c9a11',
+    puntuacion: 4,
+    comentario: 'Puntual y ordenado.',
+    mes: '2026-08',
+    nombreAutor: null as string | null,
+    ...cambios,
   };
 }
 
@@ -925,6 +971,7 @@ function casoAdministrativoBase() {
     nombreReportante: 'Ana Cliente',
     idReportado: 1,
     nombreReportado: 'Taller La Esperanza',
+    sobreComentario: false,
     motivo: 'Trato irrespetuoso',
     estadoActual: 'ABIERTO' as 'ABIERTO' | 'EN_REVISION' | 'CERRADO' | 'REABIERTO',
     resultadoActual: null as 'PROCEDENTE' | 'DESESTIMADO' | null,
@@ -981,11 +1028,13 @@ function expedienteDeCasoBase() {
     solicitud: solicitudDeServicioDeEjemplo({
       estadoActual: 'COMPLETADA',
       historial: historialConAceptacion(),
-    }),
+    }) as ReturnType<typeof solicitudDeServicioDeEjemplo> | null,
+    comentario: null as { [campo: string]: unknown } | null,
     imagenesDelServicio: [imagenDeServicioDeEjemplo()] as unknown[],
     etiquetasDelServicio: [] as string[],
     historial: [versionDeCasoDeEjemplo()] as unknown[],
     puedeResolver: false,
+    necesitaOtroResponsable: false,
     estadoCuentaReportada: 'ACTIVA' as
       'ACTIVA' | 'RESTRINGIDA_TEMPORAL' | 'SUSPENDIDA_TEMPORAL' | 'SUSPENDIDA_PERMANENTE',
     medidaVigente: null as ReturnType<typeof medidaVigenteDeEjemplo> | null,

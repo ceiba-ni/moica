@@ -9,8 +9,9 @@ verificación documental con `V30`. P5 abre servicios y catálogos de oficio con
 `V31`, que `V32` amplía con la modalidad del precio, y carga la taxonomía de demostración con `V90`. P6 abre el ciclo de
 solicitudes con `V40`, P7 suma sus mensajes con `V41` y P8 añade las calificaciones
 en `V42`. La cancelación por revocación básica se identifica desde `V43`. La
-negociación llega con `V24`, `V44`, `V45` y `V46`. P9 abre el de moderación con
-`V50` y `V51`, y P10B añade `V52`. Los guardados por cuenta abren su rango con
+negociación llega con `V24`, `V44`, `V45` y `V46`, y los cambios posteriores a contratar
+con `V47` y `V48`. P9 abre el de moderación con
+`V50` y `V51`, P10B añade `V52` y la privacidad de los comentarios llega con `V53` (#120). Los guardados por cuenta abren su rango con
 `V60`. El catálogo aprobado y la categoría secundaria llegan con `V33` y `V91` (#114), y las etiquetas con `V34` y `V92` (#115). La búsqueda por relevancia usa `V35` y `V93` (#118).
 
 ## Reglas
@@ -80,9 +81,12 @@ adelantado un rango que todavía no hace falta.
 | `V44__conservar_el_precio_visto_en_cada_solicitud.sql` | #144 | Agrega a `solicitud_servicio` el precio que vio el cliente (`precio_visto`, `moneda_vista`, `modalidad_vista`, `unidad_vista`, `unidad_personalizada_vista`, `negociable_visto`), con la misma coherencia que `V32`. Las solicitudes anteriores quedan con `moneda_vista` nula: precio no registrado |
 | `V45__crear_ofertas_peticiones_de_contacto_y_acuerdos.sql` | #144 | Tablas `oferta_solicitud` (una por solicitud, con revisión), `peticion_contacto` (índice único parcial `uq_peticion_contacto_abierta`) y `acuerdo_servicio` (único por solicitud y número, autor y aceptante distintos, inmutable por `tr_acuerdo_servicio_inmutable`). No crea filas para solicitudes anteriores |
 | `V46__recordar_la_ultima_oferta_de_cada_parte.sql` | #144 | Agrega a `oferta_solicitud` `revision_de_la_otra_parte`: la última revisión de quien no es el autor vigente. Tras rechazar una conversación, solo una oferta posterior de quien rechazó permite volver a pedirla, y un cambio propio no debe taparla. Las ofertas que ya existan quedan en 0, sin inventar permisos |
+| `V47__guardar_motivo_nombres_y_constancias_de_los_acuerdos.sql` | #145, #164 | Agrega a `acuerdo_servicio` `motivo`, `nombre_cliente` y `nombre_prestador`. Los acuerdos que ya existan quedan sin nombres: no se sabe cómo se llamaban al aceptar. Crea `constancia_emitida`, inmutable, con el código único y aleatorio de cada constancia entregada, su fecha y el estado impreso. No crea filas |
+| `V48__crear_ajustes_de_acuerdo.sql` | #145 | Tabla `ajuste_acuerdo`, una fila por solicitud con la última propuesta de cambio, su motivo y las condiciones completas que quedarían. Referencia al acuerdo que cambiaría. No crea filas |
 | `V50__crear_casos_medidas_e_historial_scd2.sql` | P9 | Tablas `medida_administrativa`, `caso_moderacion` e `historial_caso`, todas con FK `RESTRICT`. El catálogo de medidas se crea vacío porque las otras dos lo referencian; gestionarlo y aplicarlo es P10B. Incluye `uq_caso_moderacion_solicitud_reportante` —un caso por participante y solicitud, y la que arbitra dos reportes simultáneos—, `ck_caso_moderacion_participantes`, `ck_caso_moderacion_cierre` —resultado, resolución y fecha van juntos—, `ck_caso_moderacion_fecha_fin_medida`, los dominios `EstadoCasoModeracion`, `ResultadoCasoModeracion`, `TipoActorHistorial`, `TipoEventoHistorial` y `EstadoCuenta` como `CHECK`, `uq_historial_caso_version`, `ck_historial_caso_numero_version`, `ck_historial_caso_vigencia`, `ck_historial_caso_actor`, `ck_historial_caso_detalle_cambio` y el índice único parcial `uq_historial_caso_version_actual` |
 | `V51__proteger_vigencias_scd2_con_exclusion_temporal.sql` | P9 | Extensión `btree_gist` idempotente y la restricción `ex_historial_caso_vigencia`, un `EXCLUDE USING GIST` sobre `id_caso_moderacion` y el intervalo semiabierto `[fecha_inicio_vigencia, fecha_fin_vigencia)`: dos versiones del mismo caso no pueden superponerse, y dos consecutivas sí pueden compartir el instante de transición |
 | `V52__exigir_una_sola_medida_vigente_por_cuenta.sql` | P10B | Índice único parcial `uq_caso_moderacion_medida_vigente_por_cuenta` sobre `caso_moderacion (id_reportado)` donde `id_medida_administrativa_actual` no es nulo: una sola medida vigente por cuenta (D-MOD-03). Sin tablas ni columnas nuevas |
+| `V53__privacidad_y_reporte_de_comentarios.sql` | #120 | En `calificacion_usuario`: `visibilidad` —`PRIVADO` por omisión, también para todo lo anterior—, `revision_visibilidad`, `fecha_visibilidad`, `referencia_publica` aleatoria e `id_caso_retiro`; `ck_calificacion_usuario_publicacion` impide publicar sin elección registrada, sin texto o cuando la persona calificada es el cliente. En `caso_moderacion`: `id_calificacion_usuario`, y la unicidad por reportante pasa a dos índices parciales, uno por solicitud y otro por comentario. En `historial_caso`: los eventos `COMENTARIO_RETIRADO` y `COMENTARIO_RESTAURADO`. No toca ninguna puntuación ni comentario |
 | `V60__crear_guardados_por_cuenta.sql` | #119 | Tablas `servicio_guardado` y `prestador_guardado`, con clave primaria compuesta por cuenta y elemento —sin duplicados— y FK `CASCADE`: son preferencias sin valor de evidencia |
 | `V90__cargar_taxonomia_de_demostracion.sql` | P5 | Tres categorías de demostración —hogar, belleza y tecnología— con tres subcategorías cada una. No es una taxonomía exhaustiva |
 | `V91__ampliar_catalogo_de_servicios.sql` | #114 | Renombra y mueve lo que cargó `V90`, identificado por categoría original y nombre, sin cambiar identificadores; si el destino está ocupado, deja la fila como estaba. Completa 11 categorías con 61 subcategorías |
@@ -105,6 +109,59 @@ disponible:
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX IF NOT EXISTS ix_etiqueta_servicio_publicado_clave_trgm
     ON etiqueta_servicio_publicado USING GIN (clave gin_trgm_ops);
+```
+
+## Volver atrás de `V53`
+
+<a id="vuelta-atras-v53"></a>
+
+Como con `V32`, el código anterior no arranca mientras figure en el historial. Retirarla
+**borra lo que cada autor eligió y los casos nacidos de un comentario**, que solo se
+recuperan del respaldo; las calificaciones quedan iguales y todo vuelve a ser privado. Los
+casos se retiran porque el código anterior los mostraría como reportes de la solicitud, y
+con eso le diría a quien reportó un anónimo quién lo escribió.
+
+Si uno de esos casos sostenía una **medida vigente**, se va con él y la cuenta vuelve a
+`ACTIVA`: sin expediente nadie podría levantarla y el barrido que las vence tampoco la
+encontraría. Las medidas de otros casos no se tocan. Antes de ejecutarlo hay que apuntar
+esas cuentas y decidir a mano si se las vuelve a sancionar. Aplicar `V53` otra vez deja
+todo privado, sin recuperar elecciones ni casos.
+
+En producción no se ejecuta: se corrige con una migración nueva. Si lo urgente es dejar de
+mostrar comentarios, basta con que todos vuelvan a privado, sin tocar el esquema. En un
+entorno de prueba, con los mismos pasos previos que `V32`:
+
+```sql
+BEGIN;
+UPDATE usuario SET estado_cuenta = 'ACTIVA', fecha_fin_estado_cuenta = NULL
+WHERE id_usuario IN (
+    SELECT id_reportado FROM caso_moderacion
+    WHERE id_calificacion_usuario IS NOT NULL
+      AND id_medida_administrativa_actual IS NOT NULL);
+ALTER TABLE calificacion_usuario
+    DROP COLUMN visibilidad,
+    DROP COLUMN revision_visibilidad,
+    DROP COLUMN fecha_visibilidad,
+    DROP COLUMN referencia_publica,
+    DROP COLUMN id_caso_retiro;
+DELETE FROM historial_caso WHERE id_caso_moderacion IN (
+    SELECT id_caso_moderacion FROM caso_moderacion WHERE id_calificacion_usuario IS NOT NULL);
+DELETE FROM caso_moderacion WHERE id_calificacion_usuario IS NOT NULL;
+ALTER TABLE caso_moderacion
+    DROP COLUMN id_calificacion_usuario,
+    ADD CONSTRAINT uq_caso_moderacion_solicitud_reportante
+        UNIQUE (id_solicitud_servicio, id_reportante);
+ALTER TABLE historial_caso
+    DROP CONSTRAINT ck_historial_caso_tipo_evento,
+    ADD CONSTRAINT ck_historial_caso_tipo_evento CHECK (
+        tipo_evento IN (
+            'CASO_ABIERTO', 'RESPONSABLE_ASIGNADO', 'ESTADO_CASO_CAMBIADO',
+            'RESOLUCION_REGISTRADA', 'MEDIDA_APLICADA', 'MEDIDA_REVOCADA',
+            'MEDIDA_EXPIRADA', 'ESTADO_CUENTA_CAMBIADO', 'APELACION_PRESENTADA',
+            'APELACION_ACEPTADA', 'APELACION_RECHAZADA', 'CASO_REABIERTO')
+    );
+DELETE FROM flyway_schema_history WHERE version = '53';
+COMMIT;
 ```
 
 ## Cambiar las relaciones entre etiquetas
@@ -205,6 +262,28 @@ PostgreSQL retira las restricciones junto con las columnas. Para volver a esta v
 con todo, se restaura el respaldo en una base nueva con `pg_restore`; arrancar sin
 restaurar aplica `V32` de nuevo y deja los importes como referencia. En producción no se
 ejecuta: se corrige con una migración nueva.
+
+## Volver atrás de `V47` y `V48`
+
+Solo agregan. Como con `V32`, el código previo no arranca mientras figuren en el historial.
+
+Retirarlas borra los cambios sin responder, los motivos, los nombres guardados y el registro
+de emisiones: **las constancias ya entregadas dejarían de reconocerse**. Además, los acuerdos 2
+en adelante quedarían en la tabla, pero el código previo solo lee el 1 y mostraría un
+importe que ya no rige. En producción se corrige con una migración nueva. En un entorno de
+prueba sin ajustes aceptados, con los mismos pasos previos que `V32` y antes de retirar `V45`:
+
+```sql
+BEGIN;
+DROP TABLE ajuste_acuerdo, constancia_emitida;
+DROP FUNCTION impedir_cambios_en_constancia_emitida();
+ALTER TABLE acuerdo_servicio
+    DROP COLUMN motivo,
+    DROP COLUMN nombre_cliente,
+    DROP COLUMN nombre_prestador;
+DELETE FROM flyway_schema_history WHERE version IN ('47', '48');
+COMMIT;
+```
 
 ## Volver atrás de `V24`, `V44`, `V45` y `V46`
 

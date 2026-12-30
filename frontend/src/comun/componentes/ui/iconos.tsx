@@ -155,6 +155,17 @@ export function IconoSubida(props: PropiedadesDeIcono) {
   );
 }
 
+/** Flecha que baja a una bandeja: descargar un documento. */
+export function IconoDescarga(props: PropiedadesDeIcono) {
+  return (
+    <Trazo {...props}>
+      <path d="M12 3v12" />
+      <path d="m7 10 5 5 5-5" />
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    </Trazo>
+  );
+}
+
 /** Cámara: galería de fotos de un servicio. */
 export function IconoCamara(props: PropiedadesDeIcono) {
   return (

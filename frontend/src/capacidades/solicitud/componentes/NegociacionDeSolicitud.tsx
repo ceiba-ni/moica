@@ -2,25 +2,25 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Boton } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
-import { precioVisible, textosDelCambio } from '../../../comun/precio';
 import { useSesionActual } from '../../auth';
 import { aceptarOferta, enviarOferta, rechazarOferta } from '../api';
+import { useDecision } from '../hooks/useDecision';
 import { useNegociacion } from '../hooks/useSolicitudes';
 import propios from '../paginas/solicitudes.module.css';
 import {
+  cambioDelPublicado,
   cuentaEstaActiva,
-  fechaVisible,
   horarioVisible,
   nombreDeContraparte,
   precioDeCondiciones,
   seContrato,
 } from '../presentacion';
 import type { DatosDeSolicitudServicio, Oferta } from '../tipos';
+import AcuerdoDeSolicitud from './AcuerdoDeSolicitud';
 import CondicionesDeOferta from './CondicionesDeOferta';
 import Confirmacion from './Confirmacion';
 import FormularioDeOferta from './FormularioDeOferta';
-
-type Paso = { tipo: 'aceptar' | 'rechazar' | 'ofertar'; revision: number };
+import PreciosDelCaso from './PreciosDelCaso';
 
 /**
  * La oferta mientras se negocia y el acuerdo una vez contratado.
@@ -49,26 +49,7 @@ export default function NegociacionDeSolicitud({
     return null;
   }
   return contratada ? (
-    <section className={propios.tarjetaOferta} aria-labelledby="titulo-oferta">
-      <h2 className={propios.tituloDeSeccion} id="titulo-oferta" ref={titulo} tabIndex={-1}>
-        Acuerdo
-      </h2>
-      {solicitud.acuerdo === null ? (
-        <p className={propios.explicacion}>
-          Esta solicitud se contrató antes de que Moica guardara los acuerdos, así que no hay
-          condiciones registradas.
-        </p>
-      ) : (
-        <>
-          <CondicionesDeOferta condiciones={solicitud.acuerdo} />
-          <p className={propios.explicacion}>
-            Estas condiciones no cambian aunque cambie el anuncio. Acordado el{' '}
-            {fechaVisible(solicitud.acuerdo.fechaAceptacion)}
-          </p>
-        </>
-      )}
-      <PreciosDelCaso solicitud={solicitud} />
-    </section>
+    <AcuerdoDeSolicitud solicitud={solicitud} titulo={titulo} />
   ) : (
     <SinContratar
       // Lo que se estaba decidiendo en una solicitud no pasa a otra.
@@ -91,21 +72,13 @@ function SinContratar({
   const idUsuario = sesion.data?.usuario.idUsuario;
   const cuentaActiva = cuentaEstaActiva(sesion.data?.usuario.estadoCuenta);
   const negociacion = useNegociacion(id);
-  const [paso, setPaso] = useState<Paso | null>(null);
   const seccion = useRef<HTMLElement>(null);
-
-  const aviso = useRef<HTMLParagraphElement>(null);
-  const focoPorRecoger = useRef(false);
-  // El instante de entrada identifica la sesión: salir y volver a entrar lo cambia, aun con la misma
-  // cuenta. Comparado como número, el mismo instante escrito con otro desfase sigue siendo el mismo.
-  const inicioDeSesion = Date.parse(sesion.data?.sesion.fechaInicio ?? '');
-  const inicioDeLaDecision = useRef(inicioDeSesion);
 
   const abierta = solicitud.estadoActual === 'PENDIENTE';
   const revision = oferta?.revision ?? 0;
-  const cambioAlDecidir =
-    paso !== null && paso.tipo !== 'ofertar' && paso.revision !== revision && abierta;
-  const pasoVigente = !abierta || cambioAlDecidir ? null : paso;
+  const { paso, cambioAlDecidir, aviso, ...decision } = useDecision<
+    'aceptar' | 'rechazar' | 'ofertar'
+  >({ version: revision, abierta, deEscribir: 'ofertar' });
   const contraparte = nombreDeContraparte(solicitud, idUsuario);
   const esPropia = oferta !== null && oferta.idAutor === idUsuario;
   const puedeResponder = oferta !== null && oferta.estado === 'VIGENTE' && !esPropia;
@@ -113,28 +86,14 @@ function SinContratar({
 
   const cambioDePrecio = cambioDelPublicado(solicitud);
 
-  // La confirmación se descarta si llega otra oferta. Si se llevó el foco, lo recoge el aviso;
-  // si la persona ya estaba en otro control, o decidió antes de volver a entrar, no se le mueve.
-  useEffect(() => {
-    if (
-      cambioAlDecidir &&
-      focoPorRecoger.current &&
-      inicioDeLaDecision.current === inicioDeSesion
-    ) {
-      aviso.current?.focus();
-    }
-  }, [cambioAlDecidir, inicioDeSesion]);
-
-  function abrir(tipo: Paso['tipo']) {
+  function abrir(tipo: 'aceptar' | 'rechazar' | 'ofertar') {
     negociacion.reset();
-    focoPorRecoger.current = false;
-    inicioDeLaDecision.current = inicioDeSesion;
-    setPaso({ tipo, revision });
+    decision.abrir(tipo);
   }
 
   function cerrar() {
     negociacion.reset();
-    setPaso(null);
+    decision.cerrar();
     seccion.current?.focus();
   }
 
@@ -175,13 +134,13 @@ function SinContratar({
           La oferta cambió mientras la revisabas. Estas son las condiciones nuevas: decidí otra vez.
         </p>
       ) : null}
-      {negociacion.error !== null && !cambioAlDecidir && pasoVigente?.tipo !== 'ofertar' ? (
+      {negociacion.error !== null && !cambioAlDecidir && paso !== 'ofertar' ? (
         <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
           {negociacion.error.message}
         </p>
       ) : null}
 
-      {pasoVigente?.tipo === 'aceptar' && oferta !== null ? (
+      {paso === 'aceptar' && oferta !== null ? (
         <Confirmacion
           titulo="¿Contratar con estas condiciones?"
           advertencia={
@@ -198,32 +157,29 @@ function SinContratar({
           enCurso={negociacion.isPending}
           ocupada={negociacion.ocupada}
           alConfirmar={() => {
-            // Confirmar es decidir ahora, aunque la pregunta se abriera antes de volver a entrar.
-            inicioDeLaDecision.current = inicioDeSesion;
+            decision.confirmar();
             ejecutar(async () => {
-              const detalle = await aceptarOferta(id, pasoVigente.revision);
+              const detalle = await aceptarOferta(id, revision);
               alContratar();
               return detalle;
             });
           }}
           alCancelar={cerrar}
-          alDesaparecer={(conElFoco) => {
-            focoPorRecoger.current = conElFoco;
-          }}
+          alDesaparecer={decision.alDesaparecer}
         />
       ) : null}
-      {pasoVigente?.tipo === 'rechazar' ? (
+      {paso === 'rechazar' ? (
         <Confirmacion
           titulo="¿Rechazar esta oferta?"
           advertencia="La solicitud sigue abierta y cualquiera de los dos puede proponer otras condiciones."
           textoDeAccion="Sí, rechazar la oferta"
           enCurso={negociacion.isPending}
           ocupada={negociacion.ocupada}
-          alConfirmar={() => ejecutar(() => rechazarOferta(id, pasoVigente.revision))}
+          alConfirmar={() => ejecutar(() => rechazarOferta(id, revision))}
           alCancelar={cerrar}
         />
       ) : null}
-      {pasoVigente?.tipo === 'ofertar' ? (
+      {paso === 'ofertar' ? (
         <FormularioDeOferta
           solicitud={solicitud}
           enCurso={negociacion.isPending}
@@ -239,7 +195,7 @@ function SinContratar({
           Tu cuenta está restringida y por ahora no puede negociar ni contratar.
         </p>
       ) : null}
-      {abierta && cuentaActiva && pasoVigente === null ? (
+      {abierta && cuentaActiva && paso === null ? (
         <div className={propios.acciones}>
           {puedeResponder ? (
             <>
@@ -276,38 +232,6 @@ function SinContratar({
         </div>
       ) : null}
     </section>
-  );
-}
-
-/** Qué cambió en el anuncio desde que se envió el caso, o `null` si nada o no se sabe. */
-function cambioDelPublicado({
-  precioCambio,
-  precioVisto,
-  precioVigente,
-}: DatosDeSolicitudServicio) {
-  return precioCambio && precioVisto !== null ? textosDelCambio(precioVisto, precioVigente) : null;
-}
-
-/** El precio que tenía el cliente delante y, si cambió, el publicado ahora. */
-function PreciosDelCaso({ solicitud }: { solicitud: DatosDeSolicitudServicio }) {
-  const cambio = cambioDelPublicado(solicitud);
-  return (
-    <dl className={propios.preciosDelCaso}>
-      <div className={propios.datoDeInfo}>
-        <dt className={propios.etiquetaDeDato}>Precio al enviar la solicitud</dt>
-        <dd className={propios.valorDeDato}>
-          {solicitud.precioVisto === null
-            ? 'No quedó registrado'
-            : (cambio?.antes ?? precioVisible(solicitud.precioVisto))}
-        </dd>
-      </div>
-      {cambio !== null ? (
-        <div className={propios.datoDeInfo}>
-          <dt className={propios.etiquetaDeDato}>Precio publicado ahora</dt>
-          <dd className={propios.valorDeDato}>{cambio.ahora}</dd>
-        </div>
-      ) : null}
-    </dl>
   );
 }
 
