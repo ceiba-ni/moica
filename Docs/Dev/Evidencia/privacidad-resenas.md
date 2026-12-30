@@ -357,3 +357,13 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Entorno:** el de C12
 - **Resultado observado:** Aprobada con el resto del grupo de C30: queda una sola alerta, que dice que el comentario ya no está publicado y que lo escrito se puede copiar, y es también la descripción del botón apagado. Otro fallo al enviar, como un 503, se sigue contando aparte y se puede reintentar. Con el reporte de solicitudes y C32, 84 de 84.
 - **Evidencia:** Contra `22545ea` fallaron seis: salían la explicación y la respuesta del servidor. C21 lo recorre con el 404 real, sin infracciones de axe de 320 a 1280 píxeles; contra `22545ea` también falló.
+
+### C35 · Volver del servicio pide otra vez los comentarios, sin depender de la velocidad
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/privacidad-resenas.spec.ts` › `lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo navegador`
+- **Origen:** ejecutada
+- **Revisión probada:** 8e288d2
+- **Entorno:** Linux, Chromium sin interfaz, aplicación real con Java 21 y PostgreSQL 18
+- **Resultado observado:** Aprobada 27 de 27 (15 con cinco pruebas a la vez y 12 con dos). La prueba espera a ver la ficha del servicio antes de volver atrás.
+- **Evidencia:** En `6baf9f6` agotó el tiempo en los dos intentos de la CI. La dirección cambia antes que la pantalla: la prueba volvía a los pocos milisegundos, la lista no llegaba a irse y no se volvía a pedir, así que esperaba un pedido que no iba a salir. En local, con dos a la vez, esa versión falló 5 de 6; con cinco a la vez pasó 5 de 5, porque la carga oculta la carrera. En un recorrido reducido, en 28 de 40 vueltas la lista no se fue, y fueron las mismas 28 sin pedido; esperando la ficha, ninguna de 40. Lo que queda a la vista en ese caso es el aviso de que no se pudo cargar, sin ningún comentario. No es el fallo de «Reportar» que cuenta C21.

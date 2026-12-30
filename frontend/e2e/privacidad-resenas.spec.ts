@@ -476,6 +476,11 @@ test('lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo naveg
       .getByRole('link', { name: new RegExp(servicio.nombreServicio) })
       .click();
     await expect(visitante).toHaveURL(/\/explorar\/servicios\//);
+    // La dirección cambia antes que la pantalla: si se vuelve sin ver la ficha, la lista nunca se fue
+    // y no se vuelve a pedir.
+    await expect(
+      visitante.getByRole('heading', { level: 1, name: servicio.nombreServicio })
+    ).toBeVisible();
     await visitante.goBack();
     await relectura.enVuelo;
     await expect(grupo.getByText('Cargando los comentarios…')).toBeVisible();
