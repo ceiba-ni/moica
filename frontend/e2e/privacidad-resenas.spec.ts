@@ -465,12 +465,13 @@ test('lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo naveg
 
     // Entrar al servicio y volver no lo revive mientras la primera página está en camino.
     await visitante.unroute(comentarios);
+    // Desde antes de salir: si ya hubiera una lectura en camino, al volver se reutiliza y no sale otra.
+    const relectura = await retenerSesion(visitante, 'responder', comentarios);
     await visitante
       .getByRole('region', { name: 'Servicios' })
       .getByRole('link', { name: new RegExp(servicio.nombreServicio) })
       .click();
     await expect(visitante).toHaveURL(/\/explorar\/servicios\//);
-    const relectura = await retenerSesion(visitante, 'responder', comentarios);
     await visitante.goBack();
     await relectura.enVuelo;
     await expect(grupo.getByText('Cargando los comentarios…')).toBeVisible();
