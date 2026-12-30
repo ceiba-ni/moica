@@ -24,6 +24,8 @@ La ficha `foco-oferta-cambiada` (#157) no se edita. Dos de sus afirmaciones deja
 
 Lo segundo vale para aceptar, rechazar y ofertar. Cuenta la sesión en la que se envió, no la que abrió la pregunta. Si el éxito llega mientras se comprueba la sesión, se espera a que el detalle se destape: con la misma sesión el foco va al resultado, salvo que otro control ya lo haya recuperado. «Volver» sigue enfocando la sección «Oferta».
 
+El aviso de que algo cambió también espera a que el detalle se destape. Antes, si la versión nueva llegaba justo cuando se terminaba de comprobar la sesión, el foco podía quedar en `body`. Ya pasaba al contratar antes de esta entrega. El arreglo vale además para completar y para los cambios del acuerdo, que usan el mismo aviso.
+
 No cambian la API, la autenticación, los permisos ni los textos. La contratación no se oculta ni se deshace.
 
 ## Límites
@@ -37,7 +39,7 @@ No cambian la API, la autenticación, los permisos ni los textos. La contrataci�
 
 ## Con servidor real y con API simulada
 
-Con servidor real se vieron C2, C6, C7, C8 y C9: las cuentas, las cookies, el 409, los 2xx y el estado final son del servidor. El navegador solo demora respuestas ya dadas y, hasta soltarlas, repite al detalle la anterior. C1, C3, C4 y C5 usan API y sesión simuladas.
+Con servidor real se vieron C2, C6, C7, C8 y C9: las cuentas, las cookies, el 409, los 2xx y el estado final son del servidor. El navegador solo demora respuestas ya dadas y, hasta soltarlas, repite al detalle la anterior. C1, C3, C4, C5, C11 y C12 usan API y sesión simuladas. En C13 la cuenta, la cookie y la sesión son del servidor, pero el 409 y la oferta nueva se simulan en el navegador.
 
 ## Controles
 
@@ -140,7 +142,41 @@ Con servidor real se vieron C2, C6, C7, C8 y C9: las cuentas, las cookies, el 40
 - **Tipo:** comando
 - **Localizador:** `npm run test` en `frontend`
 - **Origen:** ejecutada
-- **Revisión probada:** 2555de31bdc161cfd691fe396990804986f9fc51
+- **Revisión probada:** e7e2304c5336aa18bd1ef09d5c1fed62f2e1c93c
 - **Entorno:** Linux, Node 26.15.1, jsdom, API y sesión simuladas
-- **Resultado observado:** 1092 de 1092 en 74 archivos.
+- **Resultado observado:** 1100 de 1100 en 74 archivos.
 - **Evidencia:** Formato, lint, tipos y build sin errores. En el Compose de C2 pasan 43 de 43 recorridos: `marketplace`, `acuerdos`, `sesion-en-otra-pestana` y `foco-tras-reingreso`.
+
+### C11 · El aviso de la oferta espera a que el detalle se destape
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/solicitud/componentes/NegociacionDeSolicitud.test.tsx` › `si la oferta cambió al %s y el detalle sigue tapado, el aviso toma el foco al destaparse`
+- **Resolución:** dinámica: título con `%s` de `it.each`
+- **Origen:** ejecutada
+- **Revisión probada:** e7e2304c5336aa18bd1ef09d5c1fed62f2e1c93c
+- **Entorno:** Linux, Node 26.15.1, jsdom, API y sesión simuladas
+- **Resultado observado:** Pasa al aceptar y al rechazar. Sin el arreglo del aviso fallan las dos: el foco se pide con el detalle todavía tapado.
+- **Evidencia:** Se demora solo el aviso de React Query a la pantalla que tapa, así que el hueco se da siempre. El foco pasa al aviso una sola vez. Con otra sesión no se mueve, y si otro control lo tomó antes del destape, se lo deja; esos dos casos ya pasaban sin el arreglo.
+
+### C12 · Lo mismo al completar y en los cambios del acuerdo
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/solicitud/componentes/AccionesDeContratada.test.tsx` › `si el cambio llega con la sesión ya leída y el detalle aún tapado, el aviso toma el foco al destaparse`
+- **Origen:** ejecutada
+- **Revisión probada:** e7e2304c5336aa18bd1ef09d5c1fed62f2e1c93c
+- **Entorno:** Linux, Node 26.15.1, jsdom, API y sesión simuladas
+- **Resultado observado:** Pasa, y también `si otra propuesta llega con la sesión ya leída y el detalle aún tapado, el aviso toma el foco al destaparse`, en `CambiosDelAcuerdo.test.tsx`. Sin el arreglo del aviso fallan las dos.
+- **Evidencia:** Los dos componentes reciben el arreglo por `useDecision`, sin editarse.
+
+### C13 · Repetición en Chromium de la versión nueva y la sesión casi juntas
+
+- **Tipo:** manual
+- **Pasos:**
+  1. Confirmar con teclado, contestar 409 y retener la consulta del detalle que le sigue.
+  2. Volver a la ventana y retener la consulta de la sesión.
+  3. Soltar las dos seguidas, primero el detalle, y mirar dónde queda el foco. Repetir 60 veces al aceptar y 60 al rechazar.
+- **Origen:** ejecutada
+- **Revisión probada:** e7e2304c5336aa18bd1ef09d5c1fed62f2e1c93c
+- **Entorno:** El Compose de C2, Chromium y un guion que no se guarda en el repositorio. El 409 y la oferta nueva son simulados.
+- **Resultado observado:** Ninguna de las 120 pierde el foco. Con el producto anterior al arreglo (`6d303b4`) quedaba en `body` 31 de 60 veces al aceptar y 35 de 60 al rechazar.
+- **Evidencia:** Los dos productos se midieron con el mismo guion y a la vez, con el equipo cargado por otras pruebas. La proporción depende de los tiempos de cada equipo: la revisión, con otro guion, vio 3 de 30 y 2 de 30 en `696fe01`, y 1 de 30 al aceptar en `bb79002`.
