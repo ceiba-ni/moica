@@ -347,6 +347,12 @@ describe('aviso de versión nueva', () => {
       expect(llevarALaVista).toHaveBeenCalledTimes(2);
     });
 
+    it('no mueve la página por algo que no cabe en ella, como la zona principal', async () => {
+      await conElCampoEn(64, 2000);
+
+      expect(llevarALaVista).not.toHaveBeenCalled();
+    });
+
     it('no devuelve a quien se desplazó lejos del control', async () => {
       await conElCampoEn(700, 740);
 
