@@ -555,6 +555,27 @@ describe('Negociar y contratar una solicitud', () => {
     await waitFor(() => expect(cliente.getQueryData(['auth', 'sesion'])).toEqual(respuesta.cuerpo));
   }
 
+  /**
+   * Al volver a la pestaña la sesión ya se leyó, pero la pantalla que tapa el detalle todavía no se
+   * enteró. Es un instante real: React Query avisa después de guardar. Devuelve cómo destaparla.
+   */
+  async function leerLaSesionSinDestapar(respuesta: ReturnType<typeof sesionDesde>) {
+    const soltar = api.demorar('GET /api/auth/sesion', respuesta);
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+      // Que salga antes el aviso de que se empezó a preguntar.
+      await new Promise((seguir) => setTimeout(seguir));
+    });
+    const avisos: (() => void)[] = [];
+    notifyManager.setScheduler((avisar) => void avisos.push(avisar));
+    soltar();
+    await waitFor(() =>
+      expect(cliente.isFetching({ queryKey: ['auth', 'sesion'], exact: true })).toBe(0)
+    );
+    notifyManager.setScheduler(defaultScheduler);
+    return () => act(async () => avisos.forEach((avisar) => avisar()));
+  }
+
   const otraEntrada = () => sesionDesde({ idUsuario: ID_CLIENTE }, '2026-08-24T11:05:00-06:00');
 
   it.each([
@@ -884,26 +905,13 @@ describe('Negociar y contratar una solicitud', () => {
     'si la sesión y el éxito al %s llegan casi juntos, espera a que el detalle se destape de verdad',
     async (accion) => {
       const { responder } = await enviarYRetener(accion);
-      const soltarSesion = api.demorar('GET /api/auth/sesion', mismaEntrada());
-      await act(async () => {
-        window.dispatchEvent(new Event('focus'));
-        // Que salga antes el aviso de que se empezó a preguntar.
-        await new Promise((seguir) => setTimeout(seguir));
-      });
-      // La sesión ya se leyó, pero todavía no se le avisó a la pantalla que tapa el detalle.
-      const avisos: (() => void)[] = [];
-      notifyManager.setScheduler((avisar) => void avisos.push(avisar));
-      soltarSesion();
-      await waitFor(() =>
-        expect(cliente.isFetching({ queryKey: ['auth', 'sesion'], exact: true })).toBe(0)
-      );
-      notifyManager.setScheduler(defaultScheduler);
+      const destapar = await leerLaSesionSinDestapar(mismaEntrada());
       await responder();
       expect(await screen.findByText(LOGROS[accion].resultado)).toBeInTheDocument();
       expect(screen.getByText(LOGROS[accion].resultado).closest('[inert]')).not.toBeNull();
       expect(document.body).toHaveFocus();
 
-      await act(async () => avisos.forEach((avisar) => avisar()));
+      await destapar();
       expect(screen.getByText(LOGROS[accion].resultado)).toBeVisible();
       expect(LOGROS[accion].destino()).toHaveFocus();
     }
