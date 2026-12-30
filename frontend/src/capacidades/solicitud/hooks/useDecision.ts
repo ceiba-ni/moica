@@ -85,19 +85,14 @@ export function useFocoDelResultado(
   const { inicioDeSesion, tapado } = useSesionALaVista();
   const atendido = useRef<Envio | null>(null);
   const llegoTapado = useRef<Envio | null>(null);
-  const [destapes, contarDestape] = useReducer((veces: number) => veces + 1, 0);
+  const [destapes, contarDestape] = useReducer(sumarUno, 0);
 
   useEffect(() => {
     if (logrado === null || atendido.current === logrado) return;
-    // La sesión puede constar como leída un instante antes de que la pantalla se destape, y ahí el
-    // navegador descarta el foco. Se mira la pantalla y se vuelve a pasar por acá cuando cambie.
-    const cubierta = destino.current?.closest('[inert]') ?? null;
-    if (tapado || cubierta !== null) {
+    const dejarDeEsperar = esperarDestape(destino, contarDestape);
+    if (tapado || dejarDeEsperar) {
       llegoTapado.current = logrado;
-      if (cubierta === null) return;
-      const vigia = new MutationObserver(contarDestape);
-      vigia.observe(cubierta, { attributeFilter: ['inert'] });
-      return () => vigia.disconnect();
+      return dejarDeEsperar;
     }
     atendido.current = logrado;
     // Al destaparse, `ConSesionConfirmada` ya le devolvió el foco a quien lo tenía.
@@ -105,6 +100,26 @@ export function useFocoDelResultado(
       llegoTapado.current === logrado && document.activeElement !== document.body;
     if (logrado.inicioDeSesion === inicioDeSesion && !yaTieneDestino) destino.current?.focus();
   }, [destapes, destino, inicioDeSesion, logrado, tapado]);
+}
+
+/** Contar los destapes vuelve a correr el efecto que esperaba uno. */
+const sumarUno = (veces: number) => veces + 1;
+
+/**
+ * Si `destino` sigue tapado, llama a `alDestapar` cuando cambie y devuelve cómo dejar de esperar.
+ *
+ * La sesión puede constar como leída un instante antes de que la pantalla se destape, y ahí el
+ * navegador descarta el foco: no alcanza con saber de la sesión, hay que mirar la pantalla.
+ */
+function esperarDestape(
+  destino: RefObject<HTMLElement | null>,
+  alDestapar: () => void
+): (() => void) | undefined {
+  const cubierta = destino.current?.closest('[inert]');
+  if (!cubierta) return undefined;
+  const vigia = new MutationObserver(alDestapar);
+  vigia.observe(cubierta, { attributeFilter: ['inert'] });
+  return () => vigia.disconnect();
 }
 
 function useSesionALaVista() {
