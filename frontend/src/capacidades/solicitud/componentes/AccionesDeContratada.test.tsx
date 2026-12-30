@@ -1,4 +1,3 @@
-import { defaultScheduler, notifyManager } from '@tanstack/react-query';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +14,7 @@ import {
   solicitudConHiloDeEjemplo,
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
-import { renderizarConProveedores } from '../../../pruebas/utilidades';
+import { leerLaSesionSinDestapar, renderizarConProveedores } from '../../../pruebas/utilidades';
 
 const DETALLE = 'GET /api/solicitudes/21';
 const COMPLETADO = 'POST /api/solicitudes/21/completado';
@@ -46,7 +45,6 @@ describe('Completar o cancelar lo contratado', () => {
   });
 
   afterEach(() => {
-    notifyManager.setScheduler(defaultScheduler);
     vi.unstubAllGlobals();
   });
 
@@ -237,33 +235,11 @@ describe('Completar o cancelar lo contratado', () => {
     });
   });
 
-  /**
-   * Al volver a la ventana la sesión ya se leyó, pero la pantalla que tapa el detalle todavía no se
-   * enteró. Es un instante real: React Query avisa después de guardar. Devuelve cómo destaparla.
-   */
-  async function leerLaSesionSinDestapar() {
-    const cuerpo = cliente.getQueryData(['auth', 'sesion']);
-    const soltar = api.demorar('GET /api/auth/sesion', { estado: 200, cuerpo });
-    await act(async () => {
-      window.dispatchEvent(new Event('focus'));
-      // Que salga antes el aviso de que se empezó a preguntar.
-      await new Promise((seguir) => setTimeout(seguir));
-    });
-    const avisos: (() => void)[] = [];
-    notifyManager.setScheduler((avisar) => void avisos.push(avisar));
-    soltar();
-    await waitFor(() =>
-      expect(cliente.isFetching({ queryKey: ['auth', 'sesion'], exact: true })).toBe(0)
-    );
-    notifyManager.setScheduler(defaultScheduler);
-    return () => act(async () => avisos.forEach((avisar) => avisar()));
-  }
-
   it('si el cambio llega con la sesión ya leída y el detalle aún tapado, el aviso toma el foco al destaparse', async () => {
     const persona = userEvent.setup();
     await abrirComo(ID_PRESTADOR);
     await persona.click(boton('Marcar como completada'));
-    const destapar = await leerLaSesionSinDestapar();
+    const destapar = await leerLaSesionSinDestapar(api, cliente);
     api.responder(DETALLE, detalle({ ajuste: ajusteDeEjemplo({ idAutor: ID_CLIENTE }) }));
     await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
     const aviso = await screen.findByText(/Algo cambió mientras confirmabas/);

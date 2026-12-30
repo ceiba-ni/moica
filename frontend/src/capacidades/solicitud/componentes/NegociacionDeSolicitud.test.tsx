@@ -1,4 +1,3 @@
-import { defaultScheduler, notifyManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useNavigate, type NavigateFunction } from 'react-router';
@@ -19,7 +18,7 @@ import {
   solicitudDeServicioDeEjemplo,
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
-import { renderizarConProveedores } from '../../../pruebas/utilidades';
+import { leerLaSesionSinDestapar, renderizarConProveedores } from '../../../pruebas/utilidades';
 
 const DETALLE = 'GET /api/solicitudes/21';
 const OFERTA = 'POST /api/solicitudes/21/oferta';
@@ -78,7 +77,6 @@ describe('Negociar y contratar una solicitud', () => {
   });
 
   afterEach(() => {
-    notifyManager.setScheduler(defaultScheduler);
     vi.unstubAllGlobals();
   });
 
@@ -555,27 +553,6 @@ describe('Negociar y contratar una solicitud', () => {
     await waitFor(() => expect(cliente.getQueryData(['auth', 'sesion'])).toEqual(respuesta.cuerpo));
   }
 
-  /**
-   * Al volver a la pestaña la sesión ya se leyó, pero la pantalla que tapa el detalle todavía no se
-   * enteró. Es un instante real: React Query avisa después de guardar. Devuelve cómo destaparla.
-   */
-  async function leerLaSesionSinDestapar(respuesta: ReturnType<typeof sesionDesde>) {
-    const soltar = api.demorar('GET /api/auth/sesion', respuesta);
-    await act(async () => {
-      window.dispatchEvent(new Event('focus'));
-      // Que salga antes el aviso de que se empezó a preguntar.
-      await new Promise((seguir) => setTimeout(seguir));
-    });
-    const avisos: (() => void)[] = [];
-    notifyManager.setScheduler((avisar) => void avisos.push(avisar));
-    soltar();
-    await waitFor(() =>
-      expect(cliente.isFetching({ queryKey: ['auth', 'sesion'], exact: true })).toBe(0)
-    );
-    notifyManager.setScheduler(defaultScheduler);
-    return () => act(async () => avisos.forEach((avisar) => avisar()));
-  }
-
   const otraEntrada = () => sesionDesde({ idUsuario: ID_CLIENTE }, '2026-08-24T11:05:00-06:00');
 
   it.each([
@@ -722,7 +699,11 @@ describe('Negociar y contratar una solicitud', () => {
       abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
       const responder = rechazarPorRevisionVieja(accion);
       await confirmarConTeclado(persona, accion);
-      const destapar = await leerLaSesionSinDestapar(sesionDesde({ idUsuario: ID_CLIENTE }));
+      const destapar = await leerLaSesionSinDestapar(
+        api,
+        cliente,
+        sesionDesde({ idUsuario: ID_CLIENTE })
+      );
       await act(async () => responder());
       const aviso = await avisoDeCambio();
       expect(aviso.closest('[inert]')).not.toBeNull();
@@ -747,7 +728,7 @@ describe('Negociar y contratar una solicitud', () => {
       abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
       const responder = rechazarPorRevisionVieja(accion);
       await confirmarConTeclado(persona, accion);
-      const destapar = await leerLaSesionSinDestapar(otraEntrada());
+      const destapar = await leerLaSesionSinDestapar(api, cliente, otraEntrada());
       await act(async () => responder());
       const aviso = await avisoDeCambio();
       expect(aviso.closest('[inert]')).not.toBeNull();
@@ -765,7 +746,11 @@ describe('Negociar y contratar una solicitud', () => {
       abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
       const responder = rechazarPorRevisionVieja(accion);
       await confirmarConTeclado(persona, accion);
-      const destapar = await leerLaSesionSinDestapar(sesionDesde({ idUsuario: ID_CLIENTE }));
+      const destapar = await leerLaSesionSinDestapar(
+        api,
+        cliente,
+        sesionDesde({ idUsuario: ID_CLIENTE })
+      );
       await act(async () => responder());
       const aviso = await avisoDeCambio();
       expect(aviso.closest('[inert]')).not.toBeNull();
@@ -970,7 +955,7 @@ describe('Negociar y contratar una solicitud', () => {
     'si la sesión y el éxito al %s llegan casi juntos, espera a que el detalle se destape de verdad',
     async (accion) => {
       const { responder } = await enviarYRetener(accion);
-      const destapar = await leerLaSesionSinDestapar(mismaEntrada());
+      const destapar = await leerLaSesionSinDestapar(api, cliente, mismaEntrada());
       await responder();
       expect(await screen.findByText(LOGROS[accion].resultado)).toBeInTheDocument();
       expect(screen.getByText(LOGROS[accion].resultado).closest('[inert]')).not.toBeNull();
