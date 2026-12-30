@@ -3,7 +3,16 @@ import type { AddressInfo } from 'node:net';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { crearCuentaApi, iniciarSesionEnPagina } from './support';
+import {
+  contratarApi,
+  crearCuentaApi,
+  crearPrestadorApi,
+  crearSolicitudPendienteApi,
+  identificadorUnico,
+  iniciarSesionEnPagina,
+  recuperarFoco,
+  retenerSesion,
+} from './support';
 
 test('PWA instalable, rutas SPA offline y caché sin API ni datos privados', async ({
   page,
@@ -161,11 +170,6 @@ test('posponer tras volver con Atrás deja el foco en la página que se ve', asy
 }) => {
   const moica = await servirConVersiones(baseURL!);
   const posponer = page.getByRole('button', { name: 'Ahora no' });
-  const avisar = async () => {
-    moica.publicarOtraVersion();
-    await volverAPrimerPlano(page);
-    await expect(posponer).toBeVisible();
-  };
   try {
     await page.goto(moica.origen);
     await expect
@@ -173,7 +177,9 @@ test('posponer tras volver con Atrás deja el foco en la página que se ve', asy
       .toBe(true);
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
     await page.getByLabel('Correo electrónico').focus();
-    await avisar();
+    moica.publicarOtraVersion();
+    await volverAPrimerPlano(page);
+    await expect(posponer).toBeVisible();
     await posponer.focus();
 
     await page.goBack();
@@ -184,19 +190,67 @@ test('posponer tras volver con Atrás deja el foco en la página que se ve', asy
     await expect(posponer).toBeHidden();
     await expect(titulo).toBeFocused();
     await expect(titulo).toBeInViewport();
+  } finally {
+    await moica.cerrar();
+  }
+});
 
-    // Así queda el contenido mientras se comprueba la sesión: no se ve y no admite el foco.
-    await terminarBusqueda(page);
-    await avisar();
-    await page.locator('main > *').evaluateAll((contenido) => {
-      for (const parte of contenido as HTMLElement[]) {
-        parte.style.visibility = 'hidden';
-        parte.inert = true;
-      }
-    });
-    await posponer.press('Enter');
-    await expect(page.getByRole('main')).toBeFocused();
-    await expect(titulo).toBeHidden();
+test('posponer mientras se comprueba la sesión no hace perder lo que se estaba escribiendo', async ({
+  page,
+  baseURL,
+}) => {
+  const servicio = await crearPrestadorApi(identificadorUnico('pwa'));
+  const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
+  await contratarApi(servicio, cliente, idSolicitud, 450);
+  await iniciarSesionEnPagina(page, cliente);
+  const moica = await servirConVersiones(baseURL!);
+  const posponer = page.getByRole('button', { name: 'Ahora no' });
+  const mensaje = page.getByRole('textbox', { name: 'Mensaje', exact: true });
+  const comprobando = page.getByText('Comprobando tu sesión…');
+  try {
+    await page.goto(`${moica.origen}/solicitudes/${idSolicitud}`);
+    await expect
+      .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+      .toBe(true);
+
+    const casos = ['al destaparse', 'entre apretar y soltar', 'con el teclado'] as const;
+    for (const caso of casos) {
+      await test.step(caso, async () => {
+        await terminarBusqueda(page);
+        moica.publicarOtraVersion();
+        await volverAPrimerPlano(page);
+        await expect(posponer).toBeVisible();
+        await expect(comprobando).toBeHidden();
+        await mensaje.fill('borrador');
+        if (caso === 'con el teclado') await posponer.focus();
+
+        // Vuelve a la ventana y la sesión tarda en contestar.
+        const consulta = await retenerSesion(page, 'responder');
+        await recuperarFoco(page);
+        await consulta.enVuelo;
+        await expect(comprobando).toBeVisible();
+        await expect(mensaje).toBeHidden();
+
+        if (caso === 'entre apretar y soltar') {
+          await posponer.hover();
+          await page.mouse.down();
+          await consulta.soltar();
+          await expect(mensaje).toBeVisible();
+          await page.mouse.up();
+        } else {
+          await (caso === 'con el teclado' ? posponer.press('Enter') : posponer.click());
+          await expect(posponer).toBeHidden();
+          // Lo tapado sigue sin verse, y mientras tanto el foco espera en algo que sí se ve.
+          await expect(mensaje).toBeHidden();
+          await expect(page.locator('main:focus, h1:focus')).toBeInViewport();
+          await consulta.soltar();
+        }
+
+        await expect(mensaje).toBeFocused();
+        await page.keyboard.type(' y sigo');
+        await expect(mensaje).toHaveValue('borrador y sigo');
+      });
+    }
   } finally {
     await moica.cerrar();
   }
@@ -319,7 +373,9 @@ async function servirConVersiones(destino: string) {
   const servidor = createServer((peticion, respuesta) => {
     busquedas += Number(peticion.url === '/sw.js');
     void (async () => {
-      const original = await fetch(new URL(peticion.url ?? '/', destino));
+      const original = await fetch(new URL(peticion.url ?? '/', destino), {
+        headers: { Cookie: peticion.headers.cookie ?? '' },
+      });
       const cuerpo = Buffer.from(await original.arrayBuffer());
       respuesta.writeHead(original.status, {
         'Content-Type': original.headers.get('Content-Type') ?? 'application/octet-stream',

@@ -266,6 +266,88 @@ describe('aviso de versión nueva', () => {
     });
   });
 
+  describe('si el control anterior quedó tapado, como al comprobar la sesión', () => {
+    const principal = () => screen.getByRole('main');
+    const ahoraNo = () => screen.getByRole('button', { name: 'Ahora no' });
+    let campo: HTMLElement;
+
+    /** Lo que hace `ConSesionConfirmada`: tapa el contenido y le quita el foco a quien lo tenía. */
+    const tapar = () => {
+      campo.parentElement!.setAttribute('inert', '');
+      campo.blur();
+    };
+    const destapar = () => act(async () => campo.parentElement!.removeAttribute('inert'));
+
+    async function escribiendo() {
+      render(
+        <>
+          <main>
+            <div>
+              <input aria-label="Mensaje" />
+            </div>
+            <a href="#otra">Otra parte</a>
+          </main>
+          <AvisoDeVersionNueva />
+        </>
+      );
+      await act(async () => {});
+      llegaUnaVersion();
+      campo = screen.getByRole('textbox');
+      // jsdom enfoca también lo inerte; el navegador no hace nada.
+      const enfocar = campo.focus.bind(campo);
+      vi.spyOn(campo, 'focus').mockImplementation((opciones) => {
+        if (!campo.closest('[inert]')) enfocar(opciones);
+      });
+      campo.focus();
+    }
+
+    it.each<[string, () => void]>([
+      ['se tapó antes de pasar al aviso', () => (tapar(), ahoraNo().focus())],
+      ['se tapó con el foco ya en el aviso', () => (ahoraNo().focus(), tapar())],
+    ])('lo recupera al destaparse si %s', async (_caso, preparar) => {
+      await escribiendo();
+      preparar();
+
+      await posponer();
+      expect(principal()).toHaveFocus();
+
+      await destapar();
+      expect(campo).toHaveFocus();
+    });
+
+    it('lo recupera en el momento si se destapa entre apretar y soltar el botón', async () => {
+      await escribiendo();
+      tapar();
+      ahoraNo().focus();
+      await destapar();
+
+      fireEvent.click(ahoraNo());
+
+      expect(campo).toHaveFocus();
+    });
+
+    it('no se lo quita a quien ya siguió por otra parte', async () => {
+      await escribiendo();
+      tapar();
+      await posponer();
+      const enlace = screen.getByRole('link');
+      enlace.focus();
+
+      await destapar();
+
+      expect(enlace).toHaveFocus();
+    });
+
+    it('no vuelve a un campo que la persona ya había dejado', async () => {
+      await escribiendo();
+      campo.blur();
+
+      await posponer();
+
+      expect(principal()).toHaveFocus();
+    });
+  });
+
   it('posponer una versión no silencia las siguientes, por muchas que lleguen', async () => {
     await montar();
     for (let vuelta = 0; vuelta < 3; vuelta += 1) {

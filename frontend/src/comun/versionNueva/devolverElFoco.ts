@@ -1,7 +1,7 @@
 /**
  * Devuelve el foco al control que lo tenía antes de un aviso que está por desaparecer.
  *
- * Ese control puede haberse ido con su pantalla, estar deshabilitado u oculto mientras se comprueba
+ * Ese control puede haberse ido con su pantalla, estar deshabilitado o tapado mientras se comprueba
  * la sesión, o no haber existido. El navegador lo ignora sin avisar, así que se mira si el foco se
  * movió. Si no, va al título de la página cuando se ve entero, o a la zona que más se ve.
  */
@@ -9,6 +9,32 @@ export function devolverElFoco(anterior: HTMLElement | null): void {
   if (anterior && enfocar(anterior)) {
     return;
   }
+  enfocarLoQueSeVe();
+  if (anterior) {
+    devolverloAlDestaparse(anterior);
+  }
+}
+
+/** Si el control solo está tapado, lo recupera al destaparse, salvo que el foco ya siguiera su camino. */
+function devolverloAlDestaparse(anterior: HTMLElement): void {
+  const tapado = anterior.closest('[inert]');
+  if (!tapado) {
+    return;
+  }
+  const mientrasTanto = document.activeElement;
+  const vigia = new MutationObserver(() => {
+    if (tapado.hasAttribute('inert')) {
+      return;
+    }
+    vigia.disconnect();
+    if (document.activeElement === mientrasTanto) {
+      enfocar(anterior);
+    }
+  });
+  vigia.observe(tapado, { attributeFilter: ['inert'] });
+}
+
+function enfocarLoQueSeVe(): void {
   const principal = document.querySelector('main');
   const titulo = principal?.querySelector('h1');
   if (titulo && seVeEntero(titulo) && enfocarTexto(titulo)) {

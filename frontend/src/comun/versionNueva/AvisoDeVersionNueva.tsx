@@ -1,8 +1,9 @@
-import { useRef, type FocusEvent } from 'react';
+import { useRef } from 'react';
 
 import { Boton } from '../componentes/ui';
 import estilos from './AvisoDeVersionNueva.module.css';
 import { devolverElFoco } from './devolverElFoco';
+import { useFocoAnterior } from './useFocoAnterior';
 import { useSinTaparElFoco } from './useSinTaparElFoco';
 import { useVersionNueva } from './useVersionNueva';
 
@@ -16,17 +17,11 @@ import { useVersionNueva } from './useVersionNueva';
 export default function AvisoDeVersionNueva() {
   const { hayVersionNueva, actualizar, posponer } = useVersionNueva();
   const region = useRef<HTMLDivElement>(null);
-  const focoAnterior = useRef<HTMLElement | null>(null);
+  const focoAnterior = useFocoAnterior(region);
   useSinTaparElFoco(region, hayVersionNueva);
 
-  const recordarFoco = ({ currentTarget, relatedTarget }: FocusEvent) => {
-    if (!currentTarget.contains(relatedTarget)) {
-      focoAnterior.current = relatedTarget instanceof HTMLElement ? relatedTarget : null;
-    }
-  };
-
   return (
-    <div ref={region} className={estilos.region} aria-live="polite" onFocus={recordarFoco}>
+    <div ref={region} className={estilos.region} aria-live="polite">
       {hayVersionNueva && (
         <div className={estilos.aviso}>
           <p className={estilos.texto}>
