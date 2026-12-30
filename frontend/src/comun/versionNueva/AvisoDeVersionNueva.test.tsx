@@ -59,6 +59,8 @@ describe('aviso de versión nueva', () => {
     vi.stubEnv('PROD', true);
     vi.stubGlobal('location', { reload: recargar });
     vi.stubGlobal('ResizeObserver', ObservadorFalso);
+    // jsdom tampoco lo tiene, y ahí todo mide cero: el margen lo da por tapado.
+    HTMLElement.prototype.scrollIntoView = vi.fn();
     Object.defineProperty(navigator, 'serviceWorker', {
       configurable: true,
       value: { register: registrar },
@@ -332,7 +334,7 @@ describe('aviso de versión nueva', () => {
 
     it('reserva su altura mientras se muestra y la devuelve al quitarse', async () => {
       await conElCampoEn(0, 40);
-      expect(document.documentElement.style.scrollPaddingBottom).toBe('100px');
+      expect(document.documentElement.style.scrollPaddingBottom).toBe('108px');
       expect(llevarALaVista).not.toHaveBeenCalled();
 
       await posponer();
@@ -345,6 +347,12 @@ describe('aviso de versión nueva', () => {
 
       alCambiarDeTamanio();
       expect(llevarALaVista).toHaveBeenCalledTimes(2);
+    });
+
+    it('separa del aviso el control que quedaría pegado a él', async () => {
+      await conElCampoEn(456, 496);
+
+      expect(llevarALaVista).toHaveBeenCalledOnce();
     });
 
     it('no mueve la página por algo que no cabe en ella, como la zona principal', async () => {

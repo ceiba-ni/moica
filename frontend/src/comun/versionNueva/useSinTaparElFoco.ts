@@ -1,5 +1,8 @@
 import { useLayoutEffect, type RefObject } from 'react';
 
+/** Lo que se deja libre sobre el aviso, para que tampoco toque el contorno del foco. */
+const MARGEN_PX = 8;
+
 /**
  * Evita que algo pegado al borde inferior tape el control que tiene el foco.
  *
@@ -15,13 +18,13 @@ export function useSinTaparElFoco(aviso: RefObject<HTMLElement | null>, visible:
     }
     const pagina = document.documentElement;
     const acomodar = () => {
-      pagina.style.scrollPaddingBottom = `${elemento.offsetHeight}px`;
+      pagina.style.scrollPaddingBottom = `${elemento.offsetHeight + MARGEN_PX}px`;
       const activo = document.activeElement;
       if (!activo || activo === document.body || elemento.contains(activo)) {
         return;
       }
       const { top, bottom } = activo.getBoundingClientRect();
-      const limite = elemento.getBoundingClientRect().top;
+      const limite = elemento.getBoundingClientRect().top - MARGEN_PX;
       // Fuera de la pantalla no lo tapa el aviso: la persona se desplazó, y no hay que traerla.
       const tapado = top < window.innerHeight && bottom > limite;
       // La zona principal no cabe entera y ya se ve en parte: moverla solo perdería la lectura.

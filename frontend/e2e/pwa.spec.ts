@@ -260,7 +260,7 @@ const terminarBusqueda = (page: Page) =>
 const hayVersionEnEspera = (page: Page) =>
   page.evaluate(async () => (await navigator.serviceWorker.ready).waiting !== null);
 
-/** El control con foco si el aviso le tapa algo, o `null` si se ve entero. */
+/** El control con foco si el aviso le tapa algo, contorno incluido, o `null` si se ve entero. */
 const focoTapado = (page: Page) =>
   page.evaluate(() => {
     const activo = document.activeElement;
@@ -272,7 +272,9 @@ const focoTapado = (page: Page) =>
     }
     const control = activo.getBoundingClientRect();
     const borde = aviso.getBoundingClientRect().top;
-    return control.bottom > borde + 1
+    const { outlineWidth, outlineOffset } = getComputedStyle(activo);
+    const contorno = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+    return control.bottom + contorno >= borde
       ? `${activo.tagName} ${activo.textContent}: ${control.bottom} > ${borde}`
       : null;
   });
