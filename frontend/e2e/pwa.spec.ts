@@ -68,32 +68,82 @@ test('una versión nueva se ofrece al volver a Moica y solo se carga al aceptarl
 }) => {
   const moica = await servirConVersiones(baseURL!);
   try {
-    await page.goto(`${moica.origen}/iniciar-sesion`);
-    await expect
-      .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
-      .toBe(true);
+    await abrirAcceso(page, moica.origen);
     const correo = page.getByLabel('Correo electrónico');
     const actualizar = page.getByRole('button', { name: 'Actualizar' });
     await correo.fill('borrador@example.org');
 
     moica.publicarOtraVersion();
-    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await volverAPrimerPlano(page);
     await expect(actualizar).toBeVisible();
     await expect(correo).toHaveValue('borrador@example.org');
 
     await Promise.all([page.waitForEvent('load'), actualizar.click()]);
     await expect(correo).toHaveValue('');
     await expect(actualizar).toBeHidden();
-    expect(
-      await page.evaluate(async () => {
-        const registro = await navigator.serviceWorker.ready;
-        return registro.waiting === null;
-      })
-    ).toBe(true);
+    expect(await hayVersionEnEspera(page)).toBe(false);
   } finally {
     await moica.cerrar();
   }
 });
+
+test('posponer una versión no silencia la siguiente', async ({ page, baseURL }) => {
+  const moica = await servirConVersiones(baseURL!);
+  try {
+    await abrirAcceso(page, moica.origen);
+    const correo = page.getByLabel('Correo electrónico');
+    const actualizar = page.getByRole('button', { name: 'Actualizar' });
+    await correo.fill('borrador@example.org');
+    // Con Moica abierta hace rato: Workbox distingue así las versiones que no trajo esta carga.
+    await page.evaluate(() => {
+      const ahora = performance.now.bind(performance);
+      performance.now = () => ahora() + 60 * 60 * 1000;
+    });
+
+    moica.publicarOtraVersion();
+    await volverAPrimerPlano(page);
+    await page.getByRole('button', { name: 'Ahora no' }).click();
+    await expect(actualizar).toBeHidden();
+
+    // Volver sin que haya nada nuevo no insiste con la que ya se pospuso.
+    const antes = moica.busquedas();
+    await volverAPrimerPlano(page);
+    await expect.poll(moica.busquedas).toBeGreaterThan(antes);
+    await terminarBusqueda(page);
+    await expect(actualizar).toBeHidden();
+
+    moica.publicarOtraVersion();
+    await volverAPrimerPlano(page);
+    await expect(actualizar).toBeVisible();
+    await expect(correo).toHaveValue('borrador@example.org');
+
+    await Promise.all([page.waitForEvent('load'), actualizar.click()]);
+    await expect(actualizar).toBeHidden();
+    expect(await hayVersionEnEspera(page)).toBe(false);
+  } finally {
+    await moica.cerrar();
+  }
+});
+
+/** Abre el acceso y espera a que el service worker controle la página. */
+async function abrirAcceso(page: Page, origen: string) {
+  await page.goto(`${origen}/iniciar-sesion`);
+  await expect
+    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+    .toBe(true);
+}
+
+const volverAPrimerPlano = (page: Page) =>
+  page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+
+/** El navegador junta una búsqueda con la que ya está en curso, y se perdería lo que se publique. */
+const terminarBusqueda = (page: Page) =>
+  page.evaluate(async () => {
+    await (await navigator.serviceWorker.ready).update();
+  });
+
+const hayVersionEnEspera = (page: Page) =>
+  page.evaluate(async () => (await navigator.serviceWorker.ready).waiting !== null);
 
 /**
  * Sirve la misma aplicación desde otro puerto y permite cambiar su service worker.
@@ -102,8 +152,10 @@ test('una versión nueva se ofrece al volver a Moica y solo se carga al aceptarl
  * Basta con que `sw.js` tenga otros bytes para que sea una versión nueva.
  */
 async function servirConVersiones(destino: string) {
-  let sufijo = '';
+  let version = 1;
+  let busquedas = 0;
   const servidor = createServer((peticion, respuesta) => {
+    busquedas += Number(peticion.url === '/sw.js');
     void (async () => {
       const original = await fetch(new URL(peticion.url ?? '/', destino));
       const cuerpo = Buffer.from(await original.arrayBuffer());
@@ -111,14 +163,16 @@ async function servirConVersiones(destino: string) {
         'Content-Type': original.headers.get('Content-Type') ?? 'application/octet-stream',
         'Cache-Control': 'no-cache',
       });
-      respuesta.end(peticion.url === '/sw.js' ? cuerpo + sufijo : cuerpo);
+      respuesta.end(peticion.url === '/sw.js' ? `${cuerpo}\n// versión ${version}` : cuerpo);
     })().catch(() => respuesta.destroy());
   });
   await new Promise<void>((listo) => servidor.listen(0, '127.0.0.1', listo));
   return {
     origen: `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`,
+    /** Cuántas veces se pidió `sw.js`: Playwright no ve esas peticiones. */
+    busquedas: () => busquedas,
     publicarOtraVersion: () => {
-      sufijo = '\n// otra versión';
+      version += 1;
     },
     cerrar: () => {
       servidor.closeAllConnections();

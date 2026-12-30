@@ -20,6 +20,8 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         // La versión nueva espera a que la persona la acepte en `AvisoDeVersionNueva`.
         registerType: 'prompt',
+        // Lo registra `useVersionNueva`, que además sigue cada versión que llegue.
+        injectRegister: false,
         includeAssets: ['icono-192.png', 'icono-512.png'],
         // Solo recursos estáticos. Ninguna API ni documento autenticado se cachea.
         workbox: {

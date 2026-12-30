@@ -1,84 +1,123 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import AvisoDeVersionNueva from './AvisoDeVersionNueva';
 import { INTERVALO_DE_BUSQUEDA_MS } from './useVersionNueva';
 
-type Opciones = {
-  onRegisteredSW: (ruta: string, registro: ServiceWorkerRegistration) => void;
-  onNeedReload: () => void;
-};
-
-const plugin = vi.hoisted(() => ({
-  opciones: undefined as unknown,
-  avisar: undefined as unknown as (hay: boolean) => void,
-  activar: vi.fn(),
-}));
-
-// El módulo virtual solo registra un service worker real, que jsdom no tiene.
-vi.mock('virtual:pwa-register/react', () => ({
-  useRegisterSW: (opciones: unknown) => {
-    const estado = useState(false);
-    plugin.opciones = opciones;
-    plugin.avisar = estado[1];
-    return { needRefresh: estado, updateServiceWorker: plugin.activar };
-  },
-}));
-
-class WorkerEnEspera extends EventTarget {
-  state = 'installed';
-  activarse() {
-    this.state = 'activated';
+class WorkerFalso extends EventTarget {
+  postMessage = vi.fn();
+  state: ServiceWorkerState;
+  constructor(estado: ServiceWorkerState = 'installing') {
+    super();
+    this.state = estado;
+  }
+  pasarA(estado: ServiceWorkerState) {
+    this.state = estado;
     this.dispatchEvent(new Event('statechange'));
+  }
+}
+
+class RegistroFalso extends EventTarget {
+  active: WorkerFalso | null = new WorkerFalso('activated');
+  waiting: WorkerFalso | null = null;
+  installing: WorkerFalso | null = null;
+  update = vi.fn(() => Promise.resolve());
+
+  /** Lo que hace el navegador al encontrar otro `sw.js`: lo instala y reemplaza al que esperaba. */
+  llegaUnaVersion() {
+    const nueva = new WorkerFalso();
+    this.installing = nueva;
+    this.dispatchEvent(new Event('updatefound'));
+    this.waiting?.pasarA('redundant');
+    this.installing = null;
+    this.waiting = nueva;
+    nueva.pasarA('installed');
+    return nueva;
   }
 }
 
 describe('aviso de versión nueva', () => {
   const recargar = vi.fn();
-  const buscar = vi.fn();
-  let enEspera: WorkerEnEspera | null;
+  const registrar = vi.fn();
+  let registro: RegistroFalso;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    buscar.mockResolvedValue(undefined);
-    enEspera = new WorkerEnEspera();
+    registro = new RegistroFalso();
+    registrar.mockResolvedValue(registro);
+    vi.stubEnv('PROD', true);
     vi.stubGlobal('location', { reload: recargar });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { register: registrar },
+    });
   });
 
   afterEach(() => {
+    Reflect.deleteProperty(navigator, 'serviceWorker');
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
-  function montar() {
-    const vista = render(<AvisoDeVersionNueva />);
-    const registro = {
-      update: buscar,
-      get waiting() {
-        return enEspera;
-      },
-    } as unknown as ServiceWorkerRegistration;
-    act(() => (plugin.opciones as Opciones).onRegisteredSW('/sw.js', registro));
+  async function montar() {
+    const vista = render(
+      <>
+        <input aria-label="Correo" />
+        <AvisoDeVersionNueva />
+      </>
+    );
+    await act(async () => {});
     return vista;
   }
 
-  const llegaUnaVersion = () => act(() => plugin.avisar(true));
+  function llegaUnaVersion() {
+    let version!: WorkerFalso;
+    act(() => {
+      version = registro.llegaUnaVersion();
+    });
+    return version;
+  }
+  const actualizar = () => screen.queryByRole('button', { name: 'Actualizar' });
+  const posponer = () => userEvent.click(screen.getByRole('button', { name: 'Ahora no' }));
   const cambiarVisibilidad = (estado: DocumentVisibilityState) => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(estado);
-    document.dispatchEvent(new Event('visibilitychange'));
+    fireEvent(document, new Event('visibilitychange', { bubbles: true }));
   };
 
-  it('no muestra nada mientras no haya una versión nueva', () => {
-    montar();
+  it('en desarrollo no registra nada: ahí no existe el service worker', async () => {
+    vi.stubEnv('PROD', false);
+    await montar();
 
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(registrar).not.toHaveBeenCalled();
   });
 
-  it('avisa sin tomar el foco ni recargar', () => {
-    montar();
+  it('si no se puede registrar, Moica sigue sin aviso', async () => {
+    registrar.mockRejectedValue(new TypeError('sin conexión'));
+    await montar();
+
+    expect(actualizar()).not.toBeInTheDocument();
+  });
+
+  it('la primera instalación no es una versión nueva', async () => {
+    registro.active = null;
+    await montar();
+    llegaUnaVersion();
+
+    expect(actualizar()).not.toBeInTheDocument();
+  });
+
+  it('ofrece la que ya estaba en espera al abrir', async () => {
+    registro.waiting = new WorkerFalso('installed');
+    await montar();
+
+    expect(actualizar()).toBeInTheDocument();
+  });
+
+  it('avisa sin tomar el foco ni recargar', async () => {
+    await montar();
     llegaUnaVersion();
 
     expect(screen.getByText(/Hay una versión nueva de Moica/)).toBeInTheDocument();
@@ -87,22 +126,24 @@ describe('aviso de versión nueva', () => {
   });
 
   it('al actualizar, recarga una vez activada la versión nueva y no antes', async () => {
-    montar();
-    llegaUnaVersion();
+    await montar();
+    const version = llegaUnaVersion();
 
     await userEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
-    expect(plugin.activar).toHaveBeenCalledOnce();
+    expect(version.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'SKIP_WAITING' });
     expect(recargar).not.toHaveBeenCalled();
 
-    enEspera?.activarse();
+    version.pasarA('activating');
+    expect(recargar).not.toHaveBeenCalled();
+    version.pasarA('activated');
     expect(recargar).toHaveBeenCalledOnce();
   });
 
   it('si otra pestaña la activó, no recarga esta hasta que se acepte aquí', async () => {
-    montar();
-    llegaUnaVersion();
-    enEspera = null;
-    (plugin.opciones as Opciones).onNeedReload();
+    await montar();
+    const version = llegaUnaVersion();
+    registro.waiting = null;
+    act(() => version.pasarA('activated'));
     expect(recargar).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
@@ -110,37 +151,51 @@ describe('aviso de versión nueva', () => {
   });
 
   it('«Ahora no» quita el aviso sin recargar', async () => {
-    montar();
-    llegaUnaVersion();
+    await montar();
+    const version = llegaUnaVersion();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Ahora no' }));
+    await posponer();
 
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(plugin.activar).not.toHaveBeenCalled();
+    expect(actualizar()).not.toBeInTheDocument();
+    expect(version.postMessage).not.toHaveBeenCalled();
     expect(recargar).not.toHaveBeenCalled();
   });
 
-  it('busca versiones al volver a primer plano, no al salir', () => {
-    montar();
+  it('posponer una versión no silencia las siguientes, por muchas que lleguen', async () => {
+    await montar();
+    for (let vuelta = 0; vuelta < 3; vuelta += 1) {
+      llegaUnaVersion();
+      expect(actualizar()).toBeInTheDocument();
+      await posponer();
+      expect(actualizar()).not.toBeInTheDocument();
+    }
 
-    cambiarVisibilidad('hidden');
-    expect(buscar).not.toHaveBeenCalled();
-
-    cambiarVisibilidad('visible');
-    expect(buscar).toHaveBeenCalledOnce();
+    const ultima = llegaUnaVersion();
+    await userEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+    expect(ultima.postMessage).toHaveBeenCalledOnce();
   });
 
-  it('busca versiones cada hora y deja de hacerlo al desmontarse', () => {
+  it('busca versiones al volver a primer plano, no al salir', async () => {
+    await montar();
+
+    cambiarVisibilidad('hidden');
+    expect(registro.update).not.toHaveBeenCalled();
+
+    cambiarVisibilidad('visible');
+    expect(registro.update).toHaveBeenCalledOnce();
+  });
+
+  it('busca versiones cada hora y deja de hacerlo al desmontarse', async () => {
     vi.useFakeTimers();
     // Sin conexión la búsqueda falla y no debe romper nada.
-    buscar.mockRejectedValue(new TypeError('sin conexión'));
-    const { unmount } = montar();
+    registro.update.mockRejectedValue(new TypeError('sin conexión'));
+    const { unmount } = await montar();
 
     vi.advanceTimersByTime(INTERVALO_DE_BUSQUEDA_MS);
-    expect(buscar).toHaveBeenCalledOnce();
+    expect(registro.update).toHaveBeenCalledOnce();
 
     unmount();
     vi.advanceTimersByTime(INTERVALO_DE_BUSQUEDA_MS);
-    expect(buscar).toHaveBeenCalledOnce();
+    expect(registro.update).toHaveBeenCalledOnce();
   });
 });
