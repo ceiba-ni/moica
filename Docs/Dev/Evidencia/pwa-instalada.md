@@ -12,7 +12,7 @@ Moica se instala en un teléfono Android y en un escritorio Linux con su icono y
 - **PR:** #176
 - **Rama inicial:** feature/pwa-instalada
 - **Decisión:** no aplica: corrige cuándo se carga una versión nueva, sin cambiar reglas, permisos ni contrato
-- **Base verificada:** 6baf9f63c97b3c4e676bead97845c33063f5af7d
+- **Base verificada:** bb79002fd7424987a3f6ef47adfd7cde3d62158d
 - **Sustituye:** ninguna
 
 ## Entorno común
@@ -23,7 +23,7 @@ La «versión dos» es el mismo código construido con otro `VITE_MOICA_CORREO_D
 
 ## Qué cambia
 
-El service worker nuevo ya no se activa solo: queda en espera hasta que se acepta el aviso o se cierra Moica del todo. Se busca una versión al volver a Moica, por visibilidad o por foco, y cada hora. «Actualizar» recarga solo la pestaña donde se pulsó, y el aviso advierte que se pierde lo no enviado. «Ahora no» lo quita, devuelve el foco a donde estaba y calla solo esa versión: si llega otra, se vuelve a ofrecer. La pospuesta entra en la siguiente apertura.
+El service worker nuevo ya no se activa solo: queda en espera hasta que se acepta el aviso o se cierra Moica del todo. Se busca una versión al volver a Moica, por visibilidad o por foco, y cada hora. «Actualizar» recarga solo la pestaña donde se pulsó, y el aviso advierte que se pierde lo no enviado. «Ahora no» lo quita, devuelve el foco a donde estaba (o, si ya no se puede, a la parte de la página que se ve) y calla solo esa versión: si llega otra, se vuelve a ofrecer. La pospuesta entra en la siguiente apertura.
 
 El aviso reserva su altura al desplazar la página, así que no tapa el control que tiene el foco.
 
@@ -35,6 +35,8 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Versión siguiente sin aviso, corregida aquí.** Tras posponer una, la que llegaba después quedaba en espera en silencio (C6). Workbox deja de escuchar tras la primera que encuentra con la app abierta, y «Ahora no» no recordaba cuál se había pospuesto. El registro ya no pasa por el módulo del plugin.
 - **Dos ventanas a la vista, corregida aquí.** Volver a una con el foco no buscaba versiones, porque la visibilidad no cambia (C8). Se reproduce igual en `9bdf492`, sin `develop`: no viene de la privacidad de las reseñas (#174).
 - **Foco tapado, corregido aquí.** A 320×568 y 375×667 el aviso cubría el control enfocado con Tab (C9).
+- **Foco perdido al posponer, corregido aquí.** Si el control anterior ya no estaba, quedó deshabilitado u oculto, o nadie tenía el foco, «Ahora no» lo dejaba en `BODY` (C10).
+- **Desplazamiento al recorrer el aviso, corregido aquí.** La altura reservada en C9 movía la página con cada Tab dentro del aviso (C11).
 - **Vitest en Windows.** `virtual:pwa-register/react` se evalúa como `file:///@vite-plugin-pwa/…`, que Node rechaza en Windows por no llevar unidad. Ya no se importa. Falta repetir la suite en Windows.
 - **Inicio sin conexión, pendiente.** «Categorías populares» desaparece sin aviso; Explorar sí lo explica.
 - **Buscador del inicio en el teléfono, pendiente.** A 1080 px físicos (densidad 420) se cortan los textos: «¿Qué ser» y «Todo e».
@@ -98,9 +100,9 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/comun/versionNueva/AvisoDeVersionNueva.test.tsx` › `posponer una versión no silencia las siguientes, por muchas que lleguen`
 - **Origen:** ejecutada
-- **Revisión probada:** 815cdfae994476b72d8d6fadaf2153b1ad157289
+- **Revisión probada:** e871267ca2380c05a6c82443afc5a0dbd66e26e5
 - **Entorno:** Linux, Node 22, service worker simulado
-- **Resultado observado:** 15 de 15 en el archivo y 1065 de 1065 en la suite completa del frontend.
+- **Resultado observado:** 24 de 24 en el archivo y 1074 de 1074 en la suite completa del frontend, con `develop` incorporado en local.
 - **Evidencia:** También cubre que se recarga solo tras activarse la versión, que otra pestaña no fuerza la recarga, que la primera instalación no avisa, la búsqueda al volver y cada hora, y que fallar sin conexión no rompe nada.
 
 ### C6 · Posponer una versión y recibir otra, con un service worker real
@@ -108,9 +110,9 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/pwa.spec.ts` › `posponer una versión no silencia la siguiente`
 - **Origen:** ejecutada
-- **Revisión probada:** 815cdfae994476b72d8d6fadaf2153b1ad157289
+- **Revisión probada:** e871267ca2380c05a6c82443afc5a0dbd66e26e5
 - **Entorno:** Imagen de Nginx con la compilación de producción, backend y PostgreSQL 18; Chromium 156 sin interfaz. Un servidor intermedio cambia los bytes de `sw.js`.
-- **Resultado observado:** 5 de 5 en el archivo y 113 de 114 en todos los recorridos E2E, sin reintentos. El que falló, `lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo navegador`, es intermitente: también falla con `develop` en `6baf9f6` sin este cambio (4 de 5 veces) y en esta rama pasó al repetirlo.
+- **Resultado observado:** 7 de 7 en el archivo y 116 de 116 en todos los recorridos E2E, sin reintentos y con `develop` incorporado en local.
 - **Evidencia:** Contra el código anterior, el mismo recorrido falla al esperar el segundo aviso, 3 de 3 veces; con el arreglo pasa 12 de 12.
 
 ### C7 · Aviso en la app instalada y en tres tamaños
@@ -132,7 +134,7 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/pwa.spec.ts` › `con dos ventanas a la vista basta el foco para enterarse, y cada una acepta por su cuenta`
 - **Origen:** ejecutada
-- **Revisión probada:** 815cdfae994476b72d8d6fadaf2153b1ad157289
+- **Revisión probada:** e871267ca2380c05a6c82443afc5a0dbd66e26e5
 - **Entorno:** El de C6. El cambio de foco se simula.
 - **Resultado observado:** Las dos ventanas ofrecen la versión. Aceptarla en una no recarga la otra, que conserva lo escrito.
 - **Evidencia:** Antes, en `9bdf492` y también con `develop` incorporado, el foco no producía ninguna petición de `sw.js` en 6 segundos.
@@ -142,7 +144,27 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/pwa.spec.ts` › `el aviso no tapa el control que tiene el foco`
 - **Origen:** ejecutada
-- **Revisión probada:** 815cdfae994476b72d8d6fadaf2153b1ad157289
+- **Revisión probada:** e871267ca2380c05a6c82443afc5a0dbd66e26e5
 - **Entorno:** El de C6, a 320×568, 375×667, 320×300 y 768×1024
-- **Resultado observado:** Con los errores del formulario a la vista, ningún control enfocado con Tab o Shift+Tab queda detrás del aviso.
+- **Resultado observado:** Con los errores del formulario a la vista, ningún control enfocado con Tab o Shift+Tab queda detrás del aviso, ni su contorno lo toca.
 - **Evidencia:** A 320×568, «Iniciar sesión» terminaba en 483 px con el aviso desde 412; ahora termina en 230. A 375×667, «Regístrate» terminaba en 642 con el aviso desde 535; ahora en 476. No se probó con el teclado de un teléfono.
+
+### C10 · Destino del foco al pulsar «Ahora no»
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/pwa.spec.ts` › `posponer tras volver con Atrás deja el foco en la página que se ve`
+- **Origen:** ejecutada
+- **Revisión probada:** e871267ca2380c05a6c82443afc5a0dbd66e26e5
+- **Entorno:** El de C6
+- **Resultado observado:** Al volver a Inicio con Atrás y posponer, el foco queda en el título. Con el contenido oculto e inerte, como durante la comprobación de la sesión, queda en la zona principal y nada se muestra.
+- **Evidencia:** El código anterior falla en ese recorrido. Las pruebas de C5 cubren además que nadie tuviera el foco y el control deshabilitado. A 320×300, 375×667 y 1280×800, en tres posiciones de la página, el destino siempre queda a la vista y la página no se mueve. No se escuchó con un lector de pantalla.
+
+### C11 · Recorrer el aviso con el teclado
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/pwa.spec.ts` › `recorrer el aviso con Tab no desplaza la página`
+- **Origen:** ejecutada
+- **Revisión probada:** e871267ca2380c05a6c82443afc5a0dbd66e26e5
+- **Entorno:** El de C6, a 375×667
+- **Resultado observado:** La página sigue en 100 px al pasar por los dos botones.
+- **Evidencia:** Antes pasaba de 100 a 469 px y luego a 838.
