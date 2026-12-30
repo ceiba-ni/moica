@@ -164,6 +164,7 @@ erDiagram
 	Usuario||--o{CalificacionUsuario:"calificacionEmitida"
 	Usuario||--o{CalificacionUsuario:"calificacionRecibida"
 	SolicitudServicio||--o{CasoModeracion:"solicitudCasoModeracion"
+	CalificacionUsuario|o--o{CasoModeracion:"comentarioReportado"
 	Usuario||--o{CasoModeracion:"casoPresentado"
 	Usuario||--o{CasoModeracion:"casoRecibido"
 	Administrador|o--o{CasoModeracion:"casoAsignado"

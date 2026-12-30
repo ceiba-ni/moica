@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query';
 
 import { ErrorDeApi } from './api';
-import { CLAVE_DE_SESION, fijarSesion, seguirLaSesion } from './cacheDeSesion';
+import { CLAVE_DE_SESION, fijarSesion, revalidarSesion, seguirLaSesion } from './cacheDeSesion';
 
 const CODIGO_CREDENCIALES_INVALIDAS = 'CREDENCIALES_INVALIDAS';
 
@@ -90,7 +90,12 @@ function sesionCambiada(): ErrorDeApi {
  * suya y ninguna herede la caché de otra.
  */
 export function crearClienteDeConsultas(): QueryClient {
-  const olvidarLaSesionQueElServidorYaNoReconoce = (fallo: unknown): void => {
+  const revisarLaSesion = (fallo: unknown): void => {
+    // La cookie es de otra cuenta: se tapa lo privado y se vuelve a preguntar quién está.
+    if (fallo instanceof ErrorDeApi && fallo.codigo === 'CUENTA_CAMBIADA') {
+      revalidarSesion(cliente);
+      return;
+    }
     if (
       !(fallo instanceof ErrorDeApi) ||
       fallo.estado !== 401 ||
@@ -105,8 +110,8 @@ export function crearClienteDeConsultas(): QueryClient {
   };
 
   const cliente = new QueryClient({
-    queryCache: new QueryCache({ onError: olvidarLaSesionQueElServidorYaNoReconoce }),
-    mutationCache: new MutacionesDeLaSesion({ onError: olvidarLaSesionQueElServidorYaNoReconoce }),
+    queryCache: new QueryCache({ onError: revisarLaSesion }),
+    mutationCache: new MutacionesDeLaSesion({ onError: revisarLaSesion }),
     defaultOptions: {
       queries: {
         // La capa HTTP explica el fallo offline; no dejamos la pantalla pausada.

@@ -896,6 +896,21 @@ function calificacionBase() {
     puntuacion: 4,
     comentario: 'Puntual y ordenado.' as string | null,
     fechaCreacion: '2026-08-30T09:15:00-06:00',
+    visibilidad: 'PRIVADO' as 'PRIVADO' | 'PUBLICO_ANONIMO' | 'PUBLICO_CON_NOMBRE',
+    revisionVisibilidad: 1,
+    retiradoPorModeracion: false,
+  };
+}
+
+/** Un comentario tal como lo lee cualquiera en el perfil de un prestador. */
+export function comentarioPublicoDeEjemplo(cambios: { [campo: string]: unknown } = {}) {
+  return {
+    referencia: '3f0c2f0e-8a52-4a52-9d6b-0d1f6d1c9a11',
+    puntuacion: 4,
+    comentario: 'Puntual y ordenado.',
+    mes: '2026-08',
+    nombreAutor: null as string | null,
+    ...cambios,
   };
 }
 
@@ -956,6 +971,7 @@ function casoAdministrativoBase() {
     nombreReportante: 'Ana Cliente',
     idReportado: 1,
     nombreReportado: 'Taller La Esperanza',
+    sobreComentario: false,
     motivo: 'Trato irrespetuoso',
     estadoActual: 'ABIERTO' as 'ABIERTO' | 'EN_REVISION' | 'CERRADO' | 'REABIERTO',
     resultadoActual: null as 'PROCEDENTE' | 'DESESTIMADO' | null,
@@ -1012,11 +1028,13 @@ function expedienteDeCasoBase() {
     solicitud: solicitudDeServicioDeEjemplo({
       estadoActual: 'COMPLETADA',
       historial: historialConAceptacion(),
-    }),
+    }) as ReturnType<typeof solicitudDeServicioDeEjemplo> | null,
+    comentario: null as { [campo: string]: unknown } | null,
     imagenesDelServicio: [imagenDeServicioDeEjemplo()] as unknown[],
     etiquetasDelServicio: [] as string[],
     historial: [versionDeCasoDeEjemplo()] as unknown[],
     puedeResolver: false,
+    necesitaOtroResponsable: false,
     estadoCuentaReportada: 'ACTIVA' as
       'ACTIVA' | 'RESTRINGIDA_TEMPORAL' | 'SUSPENDIDA_TEMPORAL' | 'SUSPENDIDA_PERMANENTE',
     medidaVigente: null as ReturnType<typeof medidaVigenteDeEjemplo> | null,

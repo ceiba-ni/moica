@@ -13,6 +13,7 @@ import java.time.OffsetDateTime;
  * mensajes y el historial no viajan aquí: son del expediente, y una bandeja no necesita el relato
  * completo de cada caso para ordenarlos.
  *
+ * @param sobreComentario si nació del reporte de un comentario publicado
  * @param nombreAdministradorResponsable nulo mientras nadie lo tenga asignado
  * @param resultadoActual solo lo lleva un caso cerrado; su resolución se lee en el expediente
  */
@@ -23,6 +24,7 @@ public record ResumenDeCasoAdministrativo(
     String nombreReportante,
     Long idReportado,
     String nombreReportado,
+    boolean sobreComentario,
     String motivo,
     EstadoCasoModeracion estadoActual,
     ResultadoCasoModeracion resultadoActual,
@@ -44,6 +46,7 @@ public record ResumenDeCasoAdministrativo(
         nombreReportante,
         caso.getIdReportado(),
         nombreReportado,
+        caso.getIdCalificacionUsuario() != null,
         caso.getMotivo(),
         caso.getEstadoActual(),
         caso.getResultadoActual(),

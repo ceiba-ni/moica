@@ -1,5 +1,6 @@
 package com.moica.calificacion.dto;
 
+import com.moica.calificacion.entity.VisibilidadComentario;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -8,9 +9,10 @@ import jakarta.validation.constraints.Size;
 /**
  * Lo que un participante envía para calificar a la contraparte.
  *
- * <p>Solo lleva la puntuación y el comentario. Ni el calificado ni el rol viajan en el cuerpo: el
- * servicio los deriva de la solicitud y de la sesión, de modo que calificar a otra persona, o
- * calificarla en un rol que no desempeñó, no es una petición que se pueda formular.
+ * <p>Solo lleva la puntuación, el comentario y quién podrá leerlo. Ni el calificado ni el rol
+ * viajan en el cuerpo: el servicio los deriva de la solicitud y de la sesión, de modo que calificar
+ * a otra persona, o calificarla en un rol que no desempeñó, no es una petición que se pueda
+ * formular.
  *
  * <p>El comentario es opcional. Se recorta y, si queda vacío, se guarda como {@code null}: un
  * comentario de espacios no es un comentario. El diccionario modela {@code comentario} como {@code
@@ -19,10 +21,13 @@ import jakarta.validation.constraints.Size;
  *
  * @param puntuacion estrellas otorgadas, de 1 a 5; la restricción {@code
  *     ck_calificacion_usuario_puntuacion} repite el rango en PostgreSQL
+ * @param visibilidad quién leerá el comentario. Omitirla equivale a {@code PRIVADO}: es lo que se
+ *     le prometía a quien califica con una versión anterior de la aplicación
  */
 public record CalificacionAEmitir(
     @NotNull @Min(1) @Max(5) Short puntuacion,
-    @Size(max = CalificacionAEmitir.MAXIMO_CARACTERES) String comentario) {
+    @Size(max = CalificacionAEmitir.MAXIMO_CARACTERES) String comentario,
+    VisibilidadComentario visibilidad) {
 
   public static final int MAXIMO_CARACTERES = 2000;
 

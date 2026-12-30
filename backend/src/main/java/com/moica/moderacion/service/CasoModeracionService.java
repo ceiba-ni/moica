@@ -1,7 +1,10 @@
 package com.moica.moderacion.service;
 
 import com.moica.auth.seguridad.UsuarioAutenticado;
+import com.moica.calificacion.dto.ComentarioEnModeracion;
+import com.moica.calificacion.service.ComentariosPublicosService;
 import com.moica.comun.error.ErrorDeAplicacion;
+import com.moica.moderacion.dto.AcuseDeReporteDeComentario;
 import com.moica.moderacion.dto.DatosDeCasoModeracion;
 import com.moica.moderacion.dto.EstadoDeReporte;
 import com.moica.moderacion.dto.ReporteAPresentar;
@@ -16,6 +19,8 @@ import com.moica.usuario.entity.EstadoCuenta;
 import com.moica.usuario.service.UsuarioService;
 import java.time.OffsetDateTime;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Supplier;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -67,9 +72,13 @@ public class CasoModeracionService {
   private static final String DETALLE_DE_APERTURA =
       "El participante reportó a la contraparte desde la solicitud y se abrió el caso.";
 
+  private static final String DETALLE_DE_APERTURA_POR_COMENTARIO =
+      "Se reportó un comentario publicado en el perfil de un prestador y se abrió el caso.";
+
   private final SolicitudServicioService solicitudes;
   private final CasoModeracionRepository casos;
   private final HistorialCasoRepository historial;
+  private final ComentariosPublicosService comentarios;
   private final PerfilPrestadorService perfiles;
   private final UsuarioService usuarios;
 
@@ -77,11 +86,13 @@ public class CasoModeracionService {
       SolicitudServicioService solicitudes,
       CasoModeracionRepository casos,
       HistorialCasoRepository historial,
+      ComentariosPublicosService comentarios,
       PerfilPrestadorService perfiles,
       UsuarioService usuarios) {
     this.solicitudes = solicitudes;
     this.casos = casos;
     this.historial = historial;
+    this.comentarios = comentarios;
     this.perfiles = perfiles;
     this.usuarios = usuarios;
   }
@@ -104,7 +115,8 @@ public class CasoModeracionService {
     String nombreReportado = nombreDe(idReportado, reportaElCliente);
 
     Optional<CasoModeracion> propio =
-        casos.findByIdSolicitudServicioAndIdReportante(idSolicitudServicio, sujeto.idUsuario());
+        casos.findByIdSolicitudServicioAndIdReportanteAndIdCalificacionUsuarioIsNull(
+            idSolicitudServicio, sujeto.idUsuario());
 
     return new EstadoDeReporte(
         idSolicitudServicio,
@@ -136,12 +148,76 @@ public class CasoModeracionService {
     ParticipacionEnSolicitud participacion =
         solicitudes.participacionDe(sujeto, idSolicitudServicio);
 
-    if (casos.existsByIdSolicitudServicioAndIdReportante(idSolicitudServicio, sujeto.idUsuario())) {
+    if (casos.existsByIdSolicitudServicioAndIdReportanteAndIdCalificacionUsuarioIsNull(
+        idSolicitudServicio, sujeto.idUsuario())) {
       throw yaReportada();
     }
 
     boolean reportaElCliente = participacion.esCliente(sujeto.idUsuario());
     Long idReportado = idReportado(participacion, reportaElCliente);
+    CasoModeracion abierto =
+        abrir(
+            idSolicitudServicio,
+            null,
+            sujeto.idUsuario(),
+            idReportado,
+            pedido,
+            DETALLE_DE_APERTURA,
+            CasoModeracionService::yaReportada);
+
+    return DatosDeCasoModeracion.de(abierto, nombreDe(idReportado, reportaElCliente));
+  }
+
+  /**
+   * Abre un caso sobre un comentario que cualquiera puede leer.
+   *
+   * <p>Reporta cualquier cuenta con sesión plena, participara o no en la solicitud: el comentario
+   * lo lee todo el mundo. Cada una abre como máximo un caso por comentario, y nunca sobre el
+   * propio.
+   *
+   * @throws ErrorDeAplicacion 404 si no está publicado; 409 {@code COMENTARIO_PROPIO} o {@code
+   *     REPORTE_DUPLICADO}
+   */
+  @Transactional
+  public AcuseDeReporteDeComentario reportarComentario(
+      UsuarioAutenticado sujeto, UUID referencia, ReporteAPresentar pedido) {
+
+    ComentarioEnModeracion comentario = comentarios.bloquearPublicado(referencia);
+    if (comentario.idAutor().equals(sujeto.idUsuario())) {
+      throw new ErrorDeAplicacion(
+          HttpStatus.CONFLICT,
+          "COMENTARIO_PROPIO",
+          "Este comentario es tuyo. Puedes hacerlo privado desde la solicitud que calificaste.");
+    }
+    if (casos.existsByIdCalificacionUsuarioAndIdReportante(
+        comentario.idCalificacionUsuario(), sujeto.idUsuario())) {
+      throw comentarioYaReportado();
+    }
+
+    CasoModeracion abierto =
+        abrir(
+            comentario.idSolicitudServicio(),
+            comentario.idCalificacionUsuario(),
+            sujeto.idUsuario(),
+            comentario.idAutor(),
+            pedido,
+            DETALLE_DE_APERTURA_POR_COMENTARIO,
+            CasoModeracionService::comentarioYaReportado);
+
+    return new AcuseDeReporteDeComentario(
+        abierto.getIdCasoModeracion(), abierto.getFechaApertura());
+  }
+
+  /** Crea el caso y su primera versión en la transacción de quien llama. */
+  private CasoModeracion abrir(
+      Long idSolicitudServicio,
+      Long idCalificacionUsuario,
+      Long idReportante,
+      Long idReportado,
+      ReporteAPresentar pedido,
+      String detalle,
+      Supplier<ErrorDeAplicacion> duplicado) {
+
     // El mismo reloj para la apertura del caso y para la vigencia de su primera
     // versión: si cada uno leyera el suyo, el historial podría empezar antes o
     // después de existir el expediente que describe.
@@ -150,7 +226,8 @@ public class CasoModeracionService {
     CasoModeracion caso =
         new CasoModeracion(
             idSolicitudServicio,
-            sujeto.idUsuario(),
+            idCalificacionUsuario,
+            idReportante,
             idReportado,
             pedido.motivo(),
             pedido.descripcion(),
@@ -163,16 +240,15 @@ public class CasoModeracionService {
       // La comprobación previa no basta: dos envíos simultáneos pueden leer los
       // dos que todavía no hay caso. La unicidad de PostgreSQL decide cuál se
       // queda, y el otro sale por aquí como conflicto y no como fallo.
-      throw yaReportada();
+      throw duplicado.get();
     }
 
     // El estado de la cuenta reportada se lee, no se cambia: la versión
     // fotografía lo que había en el instante de la apertura.
     EstadoCuenta estadoCuentaReportada = usuarios.obtener(idReportado).estadoCuenta();
-    historial.save(
-        HistorialCaso.deAperturaDe(abierto, estadoCuentaReportada, DETALLE_DE_APERTURA, instante));
+    historial.save(HistorialCaso.deAperturaDe(abierto, estadoCuentaReportada, detalle, instante));
 
-    return DatosDeCasoModeracion.de(abierto, nombreDe(idReportado, reportaElCliente));
+    return abierto;
   }
 
   private static Long idReportado(
@@ -195,6 +271,13 @@ public class CasoModeracionService {
           .nombrePublico();
     }
     return usuarios.obtener(idReportado).nombreCompleto();
+  }
+
+  private static ErrorDeAplicacion comentarioYaReportado() {
+    return new ErrorDeAplicacion(
+        HttpStatus.CONFLICT,
+        "REPORTE_DUPLICADO",
+        "Ya reportaste este comentario. El equipo de Moica lo va a revisar.");
   }
 
   private static ErrorDeAplicacion yaReportada() {

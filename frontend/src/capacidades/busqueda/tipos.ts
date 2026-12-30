@@ -175,3 +175,22 @@ export interface CategoriaPublica {
   descripcion: string | null;
   subcategorias: SubcategoriaPublica[];
 }
+
+/**
+ * Un comentario que su autor decidió publicar.
+ *
+ * `nombreAutor` es `null` en uno anónimo. No hay nada más con que reconocer a quien lo escribió.
+ */
+export interface ComentarioPublico {
+  referencia: string;
+  puntuacion: number;
+  comentario: string;
+  /** Año y mes, `2026-12`. El día no se publica. */
+  mes: string;
+  nombreAutor: string | null;
+}
+
+export interface PaginaDeComentarios {
+  comentarios: ComentarioPublico[];
+  hayMas: boolean;
+}

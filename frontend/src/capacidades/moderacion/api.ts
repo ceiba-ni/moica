@@ -1,4 +1,4 @@
-import { enviarJson, obtenerJson } from '../../comun/api';
+import { cuentaEsperada, enviarJson, obtenerJson } from '../../comun/api';
 import type {
   Administrador,
   ExpedienteDeCaso,
@@ -117,6 +117,21 @@ export function aplicarMedida(idCaso: number, medida: MedidaAAplicar): Promise<E
 
 export function revocarMedida(idCaso: number, motivo: string): Promise<ExpedienteDeCaso> {
   return enviarJson('POST', `${RUTA_CASOS}/${idCaso}/medida/revocacion`, { motivo });
+}
+
+/** Retira el comentario reportado del perfil público, o levanta el retiro de este mismo caso. */
+export function decidirSobreComentario(
+  idUsuario: number | undefined,
+  idCaso: number,
+  accion: 'retiro' | 'restauracion',
+  motivo: string
+): Promise<ExpedienteDeCaso> {
+  return enviarJson(
+    'POST',
+    `${RUTA_CASOS}/${idCaso}/comentario/${accion}`,
+    { motivo },
+    cuentaEsperada(idUsuario)
+  );
 }
 
 /** Registra en el expediente una apelación recibida por el canal externo de soporte. */

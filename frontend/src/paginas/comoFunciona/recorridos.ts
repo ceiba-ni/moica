@@ -62,7 +62,7 @@ export const RECORRIDO_DE_CLIENTE: readonly PasoDeRecorrido[] = [
     titulo: 'Califica',
     quien: 'Cliente y prestador, si quieren',
     texto:
-      'Con la solicitud completada, cada parte puede calificar a la otra una vez, de 1 a 5 estrellas y con un comentario opcional. No calificar no tiene penalización.',
+      'Con la solicitud completada, cada parte puede calificar a la otra una vez, de 1 a 5 estrellas y con un comentario opcional. Tú eliges si lo que escribes sobre el prestador es público con tu nombre, público y anónimo o privado. No calificar no tiene penalización.',
     enlace: { etiqueta: 'Mis solicitudes', destino: RUTA_SOLICITUDES },
   },
 ];

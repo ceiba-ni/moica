@@ -92,6 +92,7 @@ export const GRUPOS_DE_PREGUNTAS: readonly GrupoDePreguntas[] = [
         respuesta: [
           'Después de que el prestador marque la solicitud como completada. Solo el prestador puede hacerlo; si el trabajo ya terminó y sigue «Aceptada», pídeselo por el chat.',
           'Calificar es opcional para las dos partes, se hace una vez por solicitud (de 1 a 5 estrellas, con comentario opcional) y exige tener la cuenta activa. No calificar no penaliza. El cliente califica al prestador y el prestador califica al cliente.',
+          'Si escribes un comentario sobre un prestador, eliges quién puede leerlo: público con tu nombre, público y anónimo o privado. Las estrellas cuentan igual en los tres casos y puedes cambiar tu elección después. Si lo haces privado cuando ya lo reportaron, deja de verse en el perfil, pero el equipo que revisa ese reporte lo sigue leyendo. Lo que un prestador escribe sobre un cliente siempre es privado.',
         ],
         siguiente: {
           texto: 'Abre la solicitud completada: el formulario aparece al final, en «Calificación».',

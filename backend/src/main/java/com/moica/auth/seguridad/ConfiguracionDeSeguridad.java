@@ -113,6 +113,8 @@ public class ConfiguracionDeSeguridad {
                     .permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/prestadores/*")
                     .permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/prestadores/*/comentarios")
+                    .permitAll()
                     // Quien recibe una constancia comprueba su código sin cuenta. Lo
                     // acordado, en la ruta de al lado, sigue pidiendo sesión.
                     .requestMatchers(HttpMethod.GET, "/api/constancias/*")

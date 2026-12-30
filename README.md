@@ -201,7 +201,7 @@ moica/
 │       │   ├── solicitud/         # Negociación, contratación, acuerdos con sus cambios e historial
 │       │   ├── usuario/           # Cuentas, roles y estados disciplinarios
 │       │   └── verificacion/      # Expedientes documentales y validación de insignias
-│       └── main/resources/db/     # 30 migraciones Flyway versionadas (V10 a V93)
+│       └── main/resources/db/     # 31 migraciones Flyway versionadas (V10 a V93)
 ├── frontend/                      # Cliente PWA con React 19 y TypeScript
 │   ├── Dockerfile                 # Multi-stage build con Nginx Alpine de producción
 │   ├── package.json               # Dependencias npm y scripts de compilación

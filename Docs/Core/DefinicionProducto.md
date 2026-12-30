@@ -537,16 +537,38 @@ Reglas principales:
 - El cliente calificará al otro participante como prestador y el prestador calificará al otro participante como cliente.
 - La reputación como cliente se calculará por separado de la reputación como prestador.
 - Calificar exigirá que la cuenta de quien califica esté en estado `ACTIVA`.
-- La reputación pública como prestador mostrará el promedio, la cantidad y el desglose por estrellas; los comentarios no se publicarán.
+- La reputación pública como prestador mostrará el promedio, la cantidad y el desglose por estrellas, y los comentarios que sus autores hayan decidido publicar (apartado 10.1).
 - La reputación como cliente no será pública: solo la consultará el prestador destinatario de una solicitud, en cualquier estado de esta, para decidir si le ofrece el servicio.
+
+### 10.1 Quién puede leer un comentario
+
+Quien escribe un comentario sobre un prestador elegirá de forma expresa quién puede leerlo. Moica no marcará ninguna opción por esa persona y explicará, junto a cada una, qué dato se verá:
+
+| Opción | Quién lee el comentario | Qué se ve de su autor |
+|---|---|---|
+| Público con mi nombre | Cualquiera, en el perfil del prestador | El nombre completo de su cuenta |
+| Público y anónimo | Cualquiera, en el perfil del prestador | Nada: «Cliente anónimo», sin nombre, foto, enlaces ni identificadores |
+| Privado | Su autor. Si lo reportaron cuando era público, también quien revisa ese caso | No se publica |
+
+- **Las estrellas cuentan igual con las tres opciones.** La privacidad decide quién lee el texto, no el aporte al promedio.
+- Junto a un comentario publicado se verán sus estrellas y el mes en que se calificó, sin el día ni la solicitud.
+- Al elegir la opción anónima, Moica advertirá que lo escrito puede revelar quién es su autor: el prestador sabe a quién atendió.
+- Los comentarios anteriores a esta regla son privados. Solo su autor podrá publicarlos; Moica no los publicará ni pedirá al prestador que lo autorice.
+- El autor podrá cambiar su elección después. Volver a privado será siempre posible, también con la cuenta restringida; publicar exigirá una cuenta `ACTIVA`. El texto y las estrellas seguirán sin poder editarse.
+- Suspender la cuenta de quien escribió, de forma temporal o permanente, no cambia sus comentarios publicados: siguen con el nombre o el anonimato que eligió, y sus estrellas siguen contando. Solo dejan de verse, o cambian, por una elección de su autor o por un retiro de moderación. Como con la cuenta suspendida no puede entrar, podrá volver a cambiarlos cuando la recupere.
+- Volverlo privado no lo saca de un caso ya abierto: moderación conserva lo que se reportó para poder resolverlo. Un comentario que nadie reportó mientras era público no llega a moderación.
+- El cambio vale desde ese momento. Moica dejará de mostrar la versión anterior y no la enlazará con la nueva, pero no puede borrar lo que alguien ya leyó o copió: el texto, las estrellas y el mes pueden permitir reconocerlo. Se advertirá antes de cambiarla.
+- Una calificación sin comentario no tiene nada que publicar. Lo que un prestador escribe sobre un cliente siempre es privado, porque la reputación como cliente no es pública.
+- Moica conservará siempre la autoría. De un comentario anónimo solo la verá la persona administradora que revise un reporte sobre él, y no podrá comunicarla a nadie.
+- Los avisos de calificaciones ([#122](https://github.com/ceiba-ni/moica/issues/122)) no deberán llevar el texto de un comentario privado, la opción elegida ni el nombre de un autor anónimo.
 
 No se requiere una entidad `Reputacion`: los promedios y cantidades podrán calcularse a partir de las calificaciones correspondientes a cada rol.
 
 ## 11. Reportes y moderación
 
-El cliente y el prestador podrán reportar a la contraparte desde que exista la solicitud y en cualquier estado posterior, sin necesidad de haber conversado, ofertado ni contratado. No se podrá reportar a alguien con quien no exista una solicitud.
+El cliente y el prestador podrán reportar a la contraparte desde que exista la solicitud y en cualquier estado posterior, sin necesidad de haber conversado, ofertado ni contratado. No se podrá reportar a alguien con quien no exista una solicitud, salvo por un comentario publicado (apartado 11.6).
 
-Cada reporte abrirá un caso de moderación, que funcionará como el expediente de la investigación. Cada participante podrá abrir como máximo un caso por solicitud. Cada caso incluirá:
+Cada reporte abrirá un caso de moderación, que funcionará como el expediente de la investigación. Cada participante podrá abrir como máximo un caso sobre su contraparte por solicitud. Cada caso incluirá:
 
 - Solicitud relacionada.
 - Usuario que reporta.
@@ -608,10 +630,10 @@ El caso conservará la medida vigente y la fecha en que termina, cuando sea temp
 **Efecto sobre la cuenta.** Una medida sin estado de cuenta resultante, como una advertencia, deja la cuenta `ACTIVA`. Las suspensiones (`SUSPENDIDA_TEMPORAL` y `SUSPENDIDA_PERMANENTE`) bloquean el acceso, impiden iniciar sesión y revocan todas las sesiones abiertas. Una cuenta `RESTRINGIDA_TEMPORAL` conserva sus sesiones, pero:
 
 - No podrá enviar, aceptar, rechazar ni completar solicitudes.
-- No podrá enviar mensajes ni calificar.
+- No podrá enviar mensajes, calificar ni publicar un comentario que tenía privado.
 - No podrá crear ni editar su perfil de prestador, sus servicios, su portafolio ni sus contactos, ni presentar solicitudes de verificación.
 - Su perfil público y sus servicios dejarán de aparecer en el descubrimiento y no recibirá solicitudes nuevas.
-- Conservará la consulta de su historial, la cancelación de solicitudes existentes y la posibilidad de reportar a una contraparte.
+- Conservará la consulta de su historial, la cancelación de solicitudes existentes y la posibilidad de reportar a una contraparte o un comentario publicado y de volver privados los suyos.
 
 **Decisión manual.** En el MVP, una persona administradora revisa cada caso y decide manualmente si aplica, sustituye o revoca una medida. Moica no recomendará ni elegirá sanciones a partir de la reincidencia, del nivel de severidad ni de la cantidad de casos acumulados. El nivel de severidad del catálogo es un dato descriptivo que orienta a quien decide; no activa ninguna regla automática.
 
@@ -639,6 +661,18 @@ Las apelaciones se presentarán mediante un canal externo indicado dentro de la 
 
 El administrador responsable registrará en el caso la apelación recibida por ese canal, solo sobre un caso `CERRADO` y sin otra apelación pendiente; la aceptará o la rechazará y, cuando proceda, reabrirá el mismo expediente, lo que exige que la apelación haya sido aceptada. Los eventos `APELACION_PRESENTADA`, `APELACION_ACEPTADA`, `APELACION_RECHAZADA` y `CASO_REABIERTO` quedarán registrados en el historial del caso aunque la comunicación con la persona haya ocurrido fuera de Moica.
 
+### 11.6 Comentarios publicados
+
+Cualquier persona con sesión iniciada podrá reportar un comentario publicado, haya participado o no en la solicitud, una vez por comentario y nunca el propio. Quien visita sin sesión podrá leerlo, pero no reportarlo. Un comentario privado o retirado no se podrá reportar.
+
+El reporte abrirá un caso con el mismo ciclo que los demás, en el que la persona reportada es quien escribió el comentario. El expediente mostrará el comentario, su autor y el prestador, pero no la solicitud ni los mensajes privados. No lo llevará ni lo verá una persona administradora que lo haya escrito, recibido o reportado, aunque el caso lo haya abierto otra persona. Si lo reporta cuando ya lo llevaba, dejará de verlo, también en las pestañas que tuviera abiertas, y otra persona administradora deberá continuarlo, incluso si ya estaba cerrado.
+
+- Reportar no retira el comentario ni sanciona a nadie.
+- Desde un caso `CERRADO` como `PROCEDENTE`, el administrador responsable podrá retirar el comentario del perfil público indicando el motivo, y más tarde volver a mostrarlo.
+- El retiro prevalece sobre la elección del autor: publicarlo de nuevo no lo deshace. El autor verá que se retiró y el canal para reclamar.
+- Las estrellas de un comentario retirado siguen contando en el promedio.
+- Retirar el comentario y aplicar una medida a la cuenta son decisiones separadas: suspender a su autor no lo retira ni le quita la firma, y levantar la suspensión no lo vuelve a mostrar si estaba retirado.
+
 ## 12. Estructura funcional del dominio
 
 El siguiente inventario resume, por área funcional, las entidades del modelo lógico normalizado:
@@ -656,7 +690,7 @@ El siguiente inventario resume, por área funcional, las entidades del modelo l�
 | Contratación | `SolicitudServicio`, `CambioEstadoSolicitud` | Se conserva el estado actual y cada transición. |
 | Negociación | `OfertaSolicitud`, `PeticionContacto`, `AcuerdoServicio`, `AjusteAcuerdo`, `ConstanciaEmitida` | Solo existen la última oferta y el último cambio propuesto; cada petición de contacto se conserva, y un acuerdo o una constancia emitida no se modifican. |
 | Comunicación | `MensajeSolicitud` | Cada mensaje pertenece directamente a una solicitud contratada o con contacto autorizado. |
-| Reputación | `CalificacionUsuario` | Las reputaciones se calculan por rol; no se almacenan como entidad separada. |
+| Reputación | `CalificacionUsuario` | Las reputaciones se calculan por rol; no se almacenan como entidad separada. La privacidad del comentario vive en la calificación. |
 | Moderación | `CasoModeracion`, `MedidaAdministrativa`, `HistorialCaso` | El caso concentra lo vigente, las medidas forman un catálogo y el historial conserva cada versión. |
 
 No se crearán tablas independientes `Cliente`, `Portafolio`, `Conversacion` ni `Reputacion` mientras no posean información o multiplicidad propias que lo justifiquen.
@@ -763,7 +797,7 @@ Estas funciones podrán evaluarse para versiones futuras sin comprometer el alca
 33. Cada parte puede emitir como máximo una calificación por solicitud completada.
 34. Las calificaciones son opcionales y la reputación se calcula por separado como cliente y como prestador; la reputación como cliente solo la consulta el prestador destinatario de una solicitud.
 35. Se puede reportar a la contraparte desde que existe la solicitud, en cualquier estado.
-36. Cada participante puede abrir como máximo un caso de moderación por solicitud.
+36. Cada participante puede abrir como máximo un caso de moderación sobre su contraparte por solicitud, y cada cuenta, uno por comentario publicado.
 37. Los casos de moderación no generan sanciones automáticas ni alteran el estado de la solicitud.
 38. El caso conserva su resultado, su resolución y su medida vigentes, y cada cambio queda registrado como una nueva versión de su historial.
 39. Toda medida administrativa la elige manualmente una persona administradora; Moica no recomienda, selecciona ni escala sanciones por reincidencia, severidad o cantidad de casos.
@@ -779,6 +813,8 @@ Estas funciones podrán evaluarse para versiones futuras sin comprometer el alca
 49. Después de contratar rige el último acuerdo aceptado. Cualquiera de los dos participantes puede proponer un cambio con su motivo y solo la otra persona lo acepta; aceptarlo agrega un acuerdo y no modifica los anteriores.
 50. Un servicio con un cambio sin responder solo se completa si el prestador confirma que se descarta y que rige el acuerdo vigente.
 51. Solo los dos participantes descargan la constancia. Cualquier persona puede comprobar su código, sin ver nombres, montos ni condiciones.
+52. Quien comenta sobre un prestador elige si el comentario es público con su nombre, público y anónimo o privado; sin elección expresa es privado. Las estrellas cuentan igual en los tres casos y los comentarios anteriores a esta regla siguen privados.
+53. Retirar un comentario publicado exige un caso cerrado como procedente, no cambia el promedio y no se deshace publicándolo otra vez.
 
 ## 17. Dirección técnica preliminar
 

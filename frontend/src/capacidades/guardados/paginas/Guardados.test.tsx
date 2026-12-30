@@ -170,6 +170,10 @@ describe('Guardados', () => {
           contactos: null,
         },
       });
+      api.responder('GET /api/prestadores/1/comentarios?pagina=0', {
+        estado: 200,
+        cuerpo: { comentarios: [], hayMas: false },
+      });
       sinContenido(`PUT ${ruta}`);
       sinContenido(`DELETE ${ruta}`);
       renderizarConProveedores(<App />, pantalla);

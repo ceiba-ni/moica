@@ -39,7 +39,7 @@ public final class NavegadorDePrueba {
   private final ObjectWriter escritor;
   private final CookieManager galletas = new CookieManager();
   private final HttpClient cliente;
-  private Long cuentaDeclarada;
+  private String cuentaDeclarada;
   private String tokenDeclarado;
 
   public NavegadorDePrueba(int puerto, ObjectMapper mapeador) {
@@ -241,8 +241,17 @@ public final class NavegadorDePrueba {
 
   /** Cabecera {@code X-Moica-Cuenta} que envía una pestaña que cree actuar para esa cuenta. */
   public NavegadorDePrueba declarandoCuenta(long idUsuario) {
-    this.cuentaDeclarada = idUsuario;
+    return declarandoCuenta(String.valueOf(idUsuario));
+  }
+
+  /** El valor tal cual, para enviar a propósito uno que no es una cuenta; nulo no la envía. */
+  public NavegadorDePrueba declarandoCuenta(String valor) {
+    this.cuentaDeclarada = valor;
     return this;
+  }
+
+  public boolean declaraCuenta() {
+    return cuentaDeclarada != null;
   }
 
   /**
@@ -258,7 +267,7 @@ public final class NavegadorDePrueba {
     HttpRequest.Builder constructor =
         HttpRequest.newBuilder(URI.create(base + ruta)).header("Content-Type", "application/json");
     if (cuentaDeclarada != null) {
-      constructor.header("X-Moica-Cuenta", cuentaDeclarada.toString());
+      constructor.header("X-Moica-Cuenta", cuentaDeclarada);
     }
     return constructor;
   }

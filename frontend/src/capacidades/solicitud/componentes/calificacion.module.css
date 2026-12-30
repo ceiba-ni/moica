@@ -103,6 +103,64 @@
   color: var(--color-neutral-800);
 }
 
+.privacidad {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-xs);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.opcionDePrivacidad {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--gap-sm);
+  padding: var(--gap-sm);
+  border: var(--border-width-xs) solid var(--color-neutral-200);
+  border-radius: var(--radius-md);
+  background-color: var(--color-neutral-0);
+  color: var(--color-neutral-900);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.opcionDePrivacidad:has(input:checked) {
+  border-color: var(--color-primary-500);
+  background-color: var(--color-primary-50);
+}
+
+.opcionDePrivacidad:has(input:focus-visible) {
+  outline: var(--border-width-sm) solid var(--color-primary-700);
+  outline-offset: 2px;
+}
+
+.opcionDePrivacidad:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.quienLoVe {
+  display: block;
+  font-size: var(--font-size-sm);
+  color: var(--color-neutral-800);
+}
+
+.bloqueDePrivacidad {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+}
+
+.cambiarPrivacidad {
+  padding: var(--gap-sm) 0;
+  color: var(--color-primary-700);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
 .area {
   min-height: 5rem;
   resize: vertical;
@@ -139,6 +197,8 @@
   border-radius: var(--radius-md);
   background-color: var(--color-neutral-50);
   color: var(--color-neutral-900);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 48rem) {

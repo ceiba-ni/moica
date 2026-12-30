@@ -74,6 +74,7 @@ public class MedidasDeCasoService {
   private final CasoModeracionRepository casos;
   private final CatalogoDeMedidasService catalogo;
   private final RevisionDeCasosService expedientes;
+  private final ImparcialidadEnCasos imparcialidad;
   private final VersionadoDeCasos versionado;
   private final UsuarioService usuarios;
   private final SesionService sesiones;
@@ -83,6 +84,7 @@ public class MedidasDeCasoService {
       CasoModeracionRepository casos,
       CatalogoDeMedidasService catalogo,
       RevisionDeCasosService expedientes,
+      ImparcialidadEnCasos imparcialidad,
       VersionadoDeCasos versionado,
       UsuarioService usuarios,
       SesionService sesiones,
@@ -90,6 +92,7 @@ public class MedidasDeCasoService {
     this.casos = casos;
     this.catalogo = catalogo;
     this.expedientes = expedientes;
+    this.imparcialidad = imparcialidad;
     this.versionado = versionado;
     this.usuarios = usuarios;
     this.sesiones = sesiones;
@@ -126,7 +129,7 @@ public class MedidasDeCasoService {
     MedidaAdministrativa medida = catalogo.exigirAplicable(pedido.idMedidaAdministrativa());
 
     CasoModeracion caso = bloquearTrasLaCuenta(idCaso);
-    GuardiasDeCaso.exigirQueSeaElResponsable(caso, sujeto);
+    imparcialidad.exigirQuePuedaDecidir(caso, sujeto);
 
     if (caso.getEstadoActual() != EstadoCasoModeracion.CERRADO
         || caso.getResultadoActual() != ResultadoCasoModeracion.PROCEDENTE) {
@@ -191,7 +194,8 @@ public class MedidasDeCasoService {
         sujeto.idUsuario(),
         TipoEventoHistorial.MEDIDA_APLICADA,
         estadoResultante,
-        detalleDeAplicacion(medida, idAnterior.orElse(null), idCaso, pedido.justificacion()),
+        detalleDeAplicacion(
+            caso, medida, idAnterior.orElse(null), anterior, pedido.justificacion()),
         instante);
 
     revocarSesionesSiElAccesoSeCierra(caso.getIdReportado(), estadoResultante);
@@ -221,7 +225,7 @@ public class MedidasDeCasoService {
     GuardiasDeCaso.exigirPermisoAdministrativo(sujeto);
 
     CasoModeracion caso = bloquearTrasLaCuenta(idCaso);
-    GuardiasDeCaso.exigirQueSeaElResponsable(caso, sujeto);
+    imparcialidad.exigirQuePuedaDecidir(caso, sujeto);
 
     if (caso.getIdMedidaAdministrativaActual() == null) {
       throw new ErrorDeAplicacion(
@@ -371,13 +375,23 @@ public class MedidasDeCasoService {
     return casos.bloquearPorId(idCaso).orElseThrow(GuardiasDeCaso::casoNoEncontrado);
   }
 
+  /**
+   * Lo que queda escrito en el historial.
+   *
+   * @param caso el expediente que aplica la medida, donde queda escrito
+   * @param anterior el otro expediente que pierde la medida; nulo si la sostenía este mismo
+   */
   private static String detalleDeAplicacion(
-      MedidaAdministrativa medida, Long idAnterior, Long idCaso, String justificacion) {
+      CasoModeracion caso,
+      MedidaAdministrativa medida,
+      Long idAnterior,
+      CasoModeracion anterior,
+      String justificacion) {
 
     if (idAnterior == null) {
       return "Se aplicó la medida «" + medida.getNombre() + "». " + justificacion;
     }
-    if (idAnterior.equals(idCaso)) {
+    if (anterior == null) {
       return "Se sustituyó la medida vigente de este caso por «"
           + medida.getNombre()
           + "». "
@@ -385,8 +399,8 @@ public class MedidasDeCasoService {
     }
     return "Se aplicó la medida «"
         + medida.getNombre()
-        + "» en sustitución de la que sostenía el caso "
-        + idAnterior
+        + "» en sustitución de la que sostenía "
+        + citar(anterior, caso.getIdCasoModeracion())
         + ". "
         + justificacion;
   }
@@ -395,17 +409,24 @@ public class MedidasDeCasoService {
    * El conflicto que obliga a confirmar la sustitución.
    *
    * <p>Nombra el expediente y la situación vigentes porque quien decide necesita saber qué va a
-   * sustituir antes de confirmarlo. Es información administrativa y no sale de {@code /api/admin}.
+   * sustituir antes de confirmarlo.
    */
-  private static ErrorDeAplicacion medidaVigenteExistente(Long idAnterior, Long idCaso) {
-
-    String donde = idAnterior.equals(idCaso) ? "por este mismo caso" : "por el caso " + idAnterior;
+  private ErrorDeAplicacion medidaVigenteExistente(Long idAnterior, Long idCaso) {
+    String donde =
+        idAnterior.equals(idCaso)
+            ? "este mismo caso"
+            : citar(casos.findById(idAnterior).orElseThrow(), idCaso);
 
     return new ErrorDeAplicacion(
         HttpStatus.CONFLICT,
         "MEDIDA_VIGENTE_EXISTENTE",
-        "Esta cuenta ya tiene una medida vigente impuesta "
+        "Esta cuenta ya tiene una medida vigente impuesta por "
             + donde
             + ". Confirma la sustitución para revocarla y aplicar la nueva.");
+  }
+
+  /** Cómo se nombra otro expediente en el que se está decidiendo. */
+  private static String citar(CasoModeracion otro, Long desde) {
+    return otro.seCitaDesde(desde) ? "el caso " + otro.getIdCasoModeracion() : "otro caso";
   }
 }

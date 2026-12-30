@@ -14,7 +14,7 @@ import base from '../sobreMoica/SobreMoica.module.css';
  * Página pública «Seguridad en Moica». No es `/seguridad`, que son los ajustes de la cuenta.
  *
  * Cada afirmación describe comportamiento integrado (`DefinicionProducto.md` §4.5, §5.6, §9 y §11;
- * `DecisionesTecnicas.md` §3; D-SEC-01/02, D-VER-01 a 03 y D-CON-01). Las reglas están siempre a la
+ * `DecisionesTecnicas.md` §3; D-SEC-01/02, D-VER-01 a 03, D-CON-01 y D-RES-01 a 04). Las reglas están siempre a la
  * vista, sin desplegables, y distinguen lo que Moica aplica de lo que solo se recomienda.
  */
 export default function SeguridadEnMoica() {
@@ -52,6 +52,9 @@ export default function SeguridadEnMoica() {
             </a>
             <a className={estilos.opcion} href="#al-contratar">
               Antes y después de contratar
+            </a>
+            <a className={estilos.opcion} href="#tus-comentarios">
+              Quién lee tus comentarios
             </a>
             <a className={estilos.opcion} href="#si-algo-sale-mal">
               Si algo sale mal
@@ -110,6 +113,32 @@ export default function SeguridadEnMoica() {
           </p>
         </Apartado>
 
+        <Apartado id="tus-comentarios" antetitulo="Reseñas" titulo="Quién lee tus comentarios">
+          <div className={estilos.reglas}>
+            <Regla titulo="Público con tu nombre">
+              Cualquiera lo lee en el perfil del prestador, junto al nombre completo de tu cuenta.
+            </Regla>
+            <Regla titulo="Público y anónimo">
+              Cualquiera lo lee como «Cliente anónimo», sin tu nombre, tu foto ni enlaces a tu
+              cuenta. Si alguien lo reporta, la persona del equipo que lo revisa sí ve quién lo
+              escribió.
+            </Regla>
+            <Regla titulo="Privado">
+              No se publica y el prestador no lo ve. Si alguien lo reportó cuando era público, el
+              equipo que revisa ese reporte lo sigue leyendo; el resto de tus comentarios privados
+              no llega a moderación. Así quedan también los que escribiste antes de que existiera
+              esta opción, hasta que vos decidas otra cosa.
+            </Regla>
+          </div>
+          <p className={estilos.aviso}>
+            <strong>Anónimo no quiere decir imposible de reconocer.</strong> El prestador sabe a
+            quién atendió, y junto al comentario se ven tus estrellas y el mes. No escribás fechas,
+            direcciones ni detalles que solo conozcás vos. Podés cambiar tu elección cuando querás,
+            pero quien ya lo leyó o lo copió lo conserva. Tus estrellas cuentan en el promedio con
+            cualquiera de las tres opciones.
+          </p>
+        </Apartado>
+
         <Apartado id="si-algo-sale-mal" antetitulo="Reportes" titulo="Si algo sale mal">
           <div className={estilos.reglas}>
             <Regla titulo="Quién puede reportar">
@@ -127,6 +156,11 @@ export default function SeguridadEnMoica() {
               Una persona del equipo revisa tu reporte junto con la solicitud y los mensajes de su
               chat. Reportar no sanciona automáticamente a nadie ni cambia el estado de la
               solicitud, y el reporte no se edita ni se retira.
+            </Regla>
+            <Regla titulo="Comentarios publicados">
+              Con tu sesión iniciada, usá «Reportar» junto al comentario en el perfil del prestador.
+              Sigue publicado mientras una persona del equipo lo revisa; si corresponde, lo retira.
+              Sus estrellas siguen contando.
             </Regla>
           </div>
         </Apartado>

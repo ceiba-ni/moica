@@ -1,5 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Locator, type TestInfo } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import {
   activarSegundoFactorApi,
@@ -9,32 +8,8 @@ import {
   ejecutarSql,
   identificadorUnico,
   iniciarSesionEnPagina,
+  revisarEnCadaAncho,
 } from './support';
-
-/** Sin desborde horizontal en cada ancho y sin violaciones de accesibilidad en esa zona. */
-async function revisarEnCadaAncho(zona: Locator, nombre: string, testInfo: TestInfo) {
-  const page = zona.page();
-  for (const [ancho, alto] of [
-    [320, 700],
-    [375, 812],
-    [768, 1024],
-    [1280, 900],
-  ] as const) {
-    await page.setViewportSize({ width: ancho, height: alto });
-    const desborde = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
-    );
-    expect(desborde, `${nombre} se desborda a ${ancho}`).toBeLessThanOrEqual(0);
-    await zona.evaluate((nodo) => nodo.scrollIntoView({ block: 'center' }));
-    await page.screenshot({
-      path: testInfo.outputPath(`${nombre}-${ancho}.png`),
-      animations: 'disabled',
-    });
-  }
-  await zona.evaluate((nodo) => nodo.setAttribute('data-revisada', nodo.tagName));
-  const resultado = await new AxeBuilder({ page }).include('[data-revisada]').analyze();
-  expect(resultado.violations, `violaciones axe en ${nombre}`).toEqual([]);
-}
 
 test('una etiqueta se agrega con el teclado y se encuentra al pulsarla y al buscarla', async ({
   page,

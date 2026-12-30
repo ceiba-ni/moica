@@ -36,40 +36,40 @@ class CalificacionAEmitirTest {
   @Test
   void aceptaLasCincoPuntuacionesDelDominio() {
     for (short puntuacion = 1; puntuacion <= 5; puntuacion++) {
-      assertThat(errores(new CalificacionAEmitir(puntuacion, null))).isEmpty();
+      assertThat(errores(new CalificacionAEmitir(puntuacion, null, null))).isEmpty();
     }
   }
 
   @Test
   void rechazaUnaPuntuacionFueraDelRangoOAusente() {
-    assertThat(errores(new CalificacionAEmitir((short) 0, null))).isNotEmpty();
-    assertThat(errores(new CalificacionAEmitir((short) 6, null))).isNotEmpty();
-    assertThat(errores(new CalificacionAEmitir((short) -1, null))).isNotEmpty();
-    assertThat(errores(new CalificacionAEmitir(null, "Con comentario pero sin estrellas")))
+    assertThat(errores(new CalificacionAEmitir((short) 0, null, null))).isNotEmpty();
+    assertThat(errores(new CalificacionAEmitir((short) 6, null, null))).isNotEmpty();
+    assertThat(errores(new CalificacionAEmitir((short) -1, null, null))).isNotEmpty();
+    assertThat(errores(new CalificacionAEmitir(null, "Con comentario pero sin estrellas", null)))
         .isNotEmpty();
   }
 
   @Test
   void elComentarioEsOpcional() {
-    assertThat(new CalificacionAEmitir((short) 5, null).comentario()).isNull();
-    assertThat(errores(new CalificacionAEmitir((short) 5, null))).isEmpty();
+    assertThat(new CalificacionAEmitir((short) 5, null, null).comentario()).isNull();
+    assertThat(errores(new CalificacionAEmitir((short) 5, null, null))).isEmpty();
   }
 
   @Test
   void recortaElComentarioYDejaEnNuloElQueSoloTraeEspacios() {
-    assertThat(new CalificacionAEmitir((short) 5, "  Muy puntual.  ").comentario())
+    assertThat(new CalificacionAEmitir((short) 5, "  Muy puntual.  ", null).comentario())
         .isEqualTo("Muy puntual.");
-    assertThat(new CalificacionAEmitir((short) 5, "").comentario()).isNull();
-    assertThat(new CalificacionAEmitir((short) 5, "     ").comentario()).isNull();
-    assertThat(new CalificacionAEmitir((short) 5, "\n\t ").comentario()).isNull();
+    assertThat(new CalificacionAEmitir((short) 5, "", null).comentario()).isNull();
+    assertThat(new CalificacionAEmitir((short) 5, "     ", null).comentario()).isNull();
+    assertThat(new CalificacionAEmitir((short) 5, "\n\t ", null).comentario()).isNull();
   }
 
   @Test
   void rechazaUnComentarioQueSuperaElTopeDeLaAplicacion() {
     String enElTope = "a".repeat(CalificacionAEmitir.MAXIMO_CARACTERES);
 
-    assertThat(errores(new CalificacionAEmitir((short) 5, enElTope))).isEmpty();
-    assertThat(errores(new CalificacionAEmitir((short) 5, enElTope + "a"))).isNotEmpty();
+    assertThat(errores(new CalificacionAEmitir((short) 5, enElTope, null))).isEmpty();
+    assertThat(errores(new CalificacionAEmitir((short) 5, enElTope + "a", null))).isNotEmpty();
   }
 
   @Test
@@ -78,7 +78,7 @@ class CalificacionAEmitirTest {
     // alrededor sigue siendo válido.
     String conEspacios = "  " + "a".repeat(CalificacionAEmitir.MAXIMO_CARACTERES) + " ";
 
-    assertThat(errores(new CalificacionAEmitir((short) 5, conEspacios))).isEmpty();
+    assertThat(errores(new CalificacionAEmitir((short) 5, conEspacios, null))).isEmpty();
   }
 
   private static Set<ConstraintViolation<CalificacionAEmitir>> errores(

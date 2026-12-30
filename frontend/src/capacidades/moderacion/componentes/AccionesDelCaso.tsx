@@ -27,7 +27,7 @@ import { errorMasReciente } from './errorMasReciente';
  * qué la acción no salió. Quien recibe un 409 se quedaría mirando una pantalla que cambió sola.
  */
 export default function AccionesDelCaso({ expediente }: { expediente: ExpedienteDeCaso }) {
-  const { caso, puedeResolver } = expediente;
+  const { caso, puedeResolver, necesitaOtroResponsable } = expediente;
   const idCaso = caso.idCasoModeracion;
 
   const administradores = useAdministradores();
@@ -57,7 +57,14 @@ export default function AccionesDelCaso({ expediente }: { expediente: Expediente
           'Solo quien lo tiene asignado puede iniciar la revisión y cerrarlo.'}
       </p>
 
-      {!cerrado && (
+      {necesitaOtroResponsable && (
+        <p className={estilos.aviso} role="status">
+          Quien lo lleva es ahora parte del caso y ya no puede decidir sobre él. Asígnaselo a otra
+          persona para que pueda continuar.
+        </p>
+      )}
+
+      {(!cerrado || necesitaOtroResponsable) && (
         <form
           className={propios.formularioDeAsignacion}
           onSubmit={(evento) => {

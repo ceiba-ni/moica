@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,10 +13,16 @@ import {
   solicitudConHiloDeEjemplo,
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
-import { renderizarConProveedores } from '../../../pruebas/utilidades';
+import {
+  renderizarConProveedores,
+  seguirLaPregunta,
+  SIN_EXPONER_NADA,
+} from '../../../pruebas/utilidades';
 
 const RUTA_DETALLE = '/api/solicitudes/21';
 const RUTA_CALIFICACION = '/api/solicitudes/21/calificacion';
+const RUTA_PRIVACIDAD = `${RUTA_CALIFICACION}/visibilidad`;
+const PREGUNTA = '¿Quién puede leer tu comentario?';
 
 /** El cliente de la solicitud de ejemplo tiene el identificador 2; el prestador, el 1. */
 const ID_CLIENTE = 2;
@@ -55,6 +61,16 @@ describe('Calificación de una solicitud', () => {
     api.responder(`GET ${RUTA_DETALLE}`, {
       estado: 200,
       cuerpo: solicitudConHiloDeEjemplo('COMPLETADA'),
+    });
+  }
+
+  function conCalificacionEmitida(cambios: Parameters<typeof calificacionDeEjemplo>[0]) {
+    api.responder(`GET ${RUTA_CALIFICACION}`, {
+      estado: 200,
+      cuerpo: estadoDeCalificacionDeEjemplo({
+        puedeCalificar: false,
+        calificacionEmitida: calificacionDeEjemplo(cambios),
+      }),
     });
   }
 
@@ -142,6 +158,7 @@ describe('Calificación de una solicitud', () => {
 
     await persona.click(await screen.findByRole('radio', { name: '5 estrellas' }));
     await persona.type(screen.getByLabelText('Comentario (opcional)'), 'Trabajo impecable.');
+    await persona.click(screen.getByRole('radio', { name: 'Público y anónimo' }));
 
     api.responder(`GET ${RUTA_CALIFICACION}`, {
       estado: 200,
@@ -159,8 +176,66 @@ describe('Calificación de una solicitud', () => {
       expect(api.ultima(`POST ${RUTA_CALIFICACION}`)?.cuerpo).toEqual({
         puntuacion: 5,
         comentario: 'Trabajo impecable.',
+        visibilidad: 'PUBLICO_ANONIMO',
       });
     });
+  });
+
+  it('no guarda un comentario hasta que su autor elige quién lo lee', async () => {
+    const persona = userEvent.setup();
+    conSolicitudCompletada();
+    api.responder(`GET ${RUTA_CALIFICACION}`, {
+      estado: 200,
+      cuerpo: estadoDeCalificacionDeEjemplo(),
+    });
+
+    abrirComo(ID_CLIENTE);
+
+    await persona.click(await screen.findByRole('radio', { name: '5 estrellas' }));
+    expect(screen.queryByRole('group', { name: PREGUNTA })).not.toBeInTheDocument();
+    await persona.type(screen.getByLabelText('Comentario (opcional)'), 'Bien.');
+
+    const opciones = within(screen.getByRole('group', { name: PREGUNTA })).getAllByRole('radio');
+    expect(opciones).toHaveLength(3);
+    opciones.forEach((opcion) => expect(opcion).not.toBeChecked());
+
+    await persona.click(screen.getByRole('button', { name: 'Guardar calificación' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Elige quién puede leer tu comentario antes de guardar.'
+    );
+    expect(api.ultima(`POST ${RUTA_CALIFICACION}`)).toBeUndefined();
+  });
+
+  it('explica qué se verá con cada opción y avisa de lo que puede revelar el texto', async () => {
+    const persona = userEvent.setup();
+    conSolicitudCompletada();
+    api.responder(`GET ${RUTA_CALIFICACION}`, {
+      estado: 200,
+      cuerpo: estadoDeCalificacionDeEjemplo(),
+    });
+
+    abrirComo(ID_CLIENTE);
+    await persona.type(await screen.findByLabelText('Comentario (opcional)'), 'Bien.');
+
+    expect(
+      screen.getByRole('radio', { name: 'Público con mi nombre' })
+    ).toHaveAccessibleDescription(/Cualquiera lo lee .* junto a tu nombre/);
+    const anonimo = screen.getByRole('radio', { name: 'Público y anónimo' });
+    expect(anonimo).toHaveAccessibleDescription(/sin tu nombre, tu foto ni enlaces/);
+    const privado = screen.getByRole('radio', { name: 'Privado' });
+    expect(privado).toHaveAccessibleDescription(
+      'No se publica y Taller La Esperanza no lo ve. Si alguien lo reportó cuando era público, el equipo de Moica que revisa ese reporte lo sigue leyendo.'
+    );
+    expect(screen.queryByText(/puede revelar quién eres/)).not.toBeInTheDocument();
+
+    // Con el teclado: la flecha recorre las tres.
+    anonimo.focus();
+    await persona.keyboard(' ');
+    expect(anonimo).toBeChecked();
+    expect(screen.getByText(/puede revelar quién eres/)).toBeVisible();
+    await persona.keyboard('{ArrowDown}');
+    expect(privado).toBeChecked();
   });
 
   it('un comentario en blanco viaja como nulo', async () => {
@@ -225,10 +300,12 @@ describe('Calificación de una solicitud', () => {
 
     await persona.click(await screen.findByRole('radio', { name: '3 estrellas' }));
     await persona.type(screen.getByLabelText('Comentario (opcional)'), 'Este texto no se pierde.');
+    await persona.click(screen.getByRole('radio', { name: 'Privado' }));
     await persona.click(screen.getByRole('button', { name: 'Guardar calificación' }));
 
     expect(await screen.findByRole('alert')).toBeVisible();
     expect(screen.getByRole('radio', { name: '3 estrellas' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Privado' })).toBeChecked();
     expect(screen.getByLabelText('Comentario (opcional)')).toHaveValue('Este texto no se pierde.');
   });
 
@@ -271,11 +348,56 @@ describe('Calificación de una solicitud', () => {
     abrirComo(ID_CLIENTE);
 
     expect(await screen.findByLabelText('4 estrellas')).toBeVisible();
+    expect(screen.getByText(/Privacidad del comentario/)).toHaveTextContent('Privado');
     expect(screen.getByText('Puntual y ordenado.')).toBeVisible();
     expect(screen.getByText(/Calificaste a Taller La Esperanza como prestador\./)).toBeVisible();
     expect(screen.getByText('Las calificaciones no se editan ni se borran.')).toBeVisible();
-    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Puntuación' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Guardar calificación' })).not.toBeInTheDocument();
+  });
+
+  it('cambia la privacidad con la revisión que leyó y explica el conflicto', async () => {
+    const persona = userEvent.setup();
+    conSolicitudCompletada();
+    conCalificacionEmitida({ revisionVisibilidad: 3 });
+    api.responder(`PUT ${RUTA_PRIVACIDAD}`, {
+      estado: 409,
+      cuerpo: cuerpoDeError(409, 'VISIBILIDAD_DESACTUALIZADA', 'La privacidad ya había cambiado.'),
+    });
+
+    abrirComo(ID_CLIENTE);
+
+    await persona.click(await screen.findByText('Cambiar quién puede leerlo'));
+    expect(screen.getByRole('button', { name: 'Guardar privacidad' })).toBeDisabled();
+    await persona.click(screen.getByRole('radio', { name: 'Público con mi nombre' }));
+    await persona.click(screen.getByRole('button', { name: 'Guardar privacidad' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('La privacidad ya había cambiado.');
+    expect(api.ultima(`PUT ${RUTA_PRIVACIDAD}`)?.cuerpo).toEqual({
+      visibilidad: 'PUBLICO_CON_NOMBRE',
+      revision: 3,
+    });
+  });
+
+  it('una cuenta restringida puede volver privado su comentario, pero no publicarlo', async () => {
+    const persona = userEvent.setup();
+    conSolicitudCompletada();
+    conCalificacionEmitida({ visibilidad: 'PUBLICO_CON_NOMBRE' });
+
+    abrirComo(ID_CLIENTE, 'RESTRINGIDA_TEMPORAL');
+
+    await persona.click(await screen.findByText('Cambiar quién puede leerlo'));
+    expect(screen.getByRole('radio', { name: 'Público y anónimo' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Privado' })).toBeEnabled();
+  });
+
+  it('avisa a su autor cuando moderación retiró el comentario', async () => {
+    conSolicitudCompletada();
+    conCalificacionEmitida({ visibilidad: 'PUBLICO_ANONIMO', retiradoPorModeracion: true });
+
+    abrirComo(ID_CLIENTE);
+
+    expect(await screen.findByText(/Moica retiró este comentario/)).toBeVisible();
   });
 
   it('el prestador califica al cliente en el rol que le corresponde', async () => {
@@ -293,6 +415,21 @@ describe('Calificación de una solicitud', () => {
 
     expect(await screen.findByText(/Calificas a Ana Cliente como cliente\./)).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Calificación' })).toBeVisible();
+
+    // Sobre un cliente no hay nada que publicar: ni se pregunta ni viaja.
+    api.responder(`POST ${RUTA_CALIFICACION}`, { estado: 201, cuerpo: calificacionDeEjemplo() });
+    const persona = userEvent.setup();
+    await persona.click(screen.getByRole('radio', { name: '4 estrellas' }));
+    await persona.type(screen.getByLabelText('Comentario (opcional)'), 'Bien.');
+    expect(screen.getByText(/Lo que escribas sobre un cliente siempre es privado/)).toBeVisible();
+    expect(screen.queryByRole('group', { name: PREGUNTA })).not.toBeInTheDocument();
+    await persona.click(screen.getByRole('button', { name: 'Guardar calificación' }));
+    await waitFor(() => {
+      expect(api.ultima(`POST ${RUTA_CALIFICACION}`)?.cuerpo).toEqual({
+        puntuacion: 4,
+        comentario: 'Bien.',
+      });
+    });
   });
 
   it('una cuenta restringida no ve el formulario y recibe una explicación', async () => {
@@ -330,5 +467,101 @@ describe('Calificación de una solicitud', () => {
     await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
 
     expect(await screen.findByRole('radio', { name: '5 estrellas' })).toBeVisible();
+  });
+
+  it('mientras se confirma la cuenta no muestra lo que escribió, y luego lo recupera', async () => {
+    const persona = userEvent.setup();
+    conSolicitudCompletada();
+    api.responder(`GET ${RUTA_CALIFICACION}`, {
+      estado: 200,
+      cuerpo: estadoDeCalificacionDeEjemplo(),
+    });
+    abrirComo(ID_CLIENTE);
+    const campo = await screen.findByRole('textbox', { name: 'Comentario (opcional)' });
+    await persona.type(campo, 'Texto privado de Ana.');
+
+    api.responder('GET /api/auth/sesion', {
+      estado: 503,
+      cuerpo: cuerpoDeError(503, 'SERVICIO_NO_DISPONIBLE', 'Moica no responde ahora.'),
+    });
+    window.dispatchEvent(new Event('focus'));
+
+    // Un fallo no confirma a nadie: sigue sin verse y se puede reintentar.
+    expect(await screen.findByText(/No pudimos comprobar tu sesión/)).toBeVisible();
+    expect(campo).not.toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Guardar calificación' })).not.toBeInTheDocument();
+
+    api.responder('GET /api/auth/sesion', {
+      estado: 200,
+      cuerpo: sesionDeEjemplo({ idUsuario: ID_CLIENTE }),
+    });
+    await persona.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    await waitFor(() => expect(campo).toBeVisible());
+    expect(campo).toHaveValue('Texto privado de Ana.');
+    expect(campo).toHaveFocus();
+  });
+
+  it('si al calificar la cuenta abierta es otra, tapa el detalle entero antes de preguntar', async () => {
+    const persona = userEvent.setup();
+    conSolicitudCompletada();
+    api.responder(`GET ${RUTA_CALIFICACION}`, {
+      estado: 200,
+      cuerpo: estadoDeCalificacionDeEjemplo(),
+    });
+    abrirComo(ID_CLIENTE);
+    const campo = await screen.findByRole('textbox', { name: 'Comentario (opcional)' });
+    await persona.type(campo, 'Texto privado de Ana.');
+    await persona.click(screen.getByRole('radio', { name: '5 estrellas' }));
+    await persona.click(screen.getByRole('radio', { name: 'Privado' }));
+    const { muestras } = seguirLaPregunta(campo);
+    const soltar = api.demorar('GET /api/auth/sesion', {
+      estado: 200,
+      cuerpo: sesionDeEjemplo({ idUsuario: ID_CLIENTE }),
+    });
+    api.responder(`POST ${RUTA_CALIFICACION}`, {
+      estado: 409,
+      cuerpo: cuerpoDeError(409, 'CUENTA_CAMBIADA', 'La cuenta abierta cambió.'),
+    });
+
+    await persona.click(screen.getByRole('button', { name: 'Guardar calificación' }));
+
+    await waitFor(() => expect(muestras).toHaveLength(3));
+    expect(muestras).toEqual(SIN_EXPONER_NADA);
+    // Un solo aviso: el detalle ya tapa todo lo que tiene dentro.
+    expect(screen.getAllByText('Comprobando tu sesión…')).toHaveLength(1);
+
+    soltar();
+    await waitFor(() => expect(campo).toBeVisible());
+    expect(campo).toHaveValue('Texto privado de Ana.');
+  });
+
+  it('declara la cuenta al calificar y al cambiar la privacidad', async () => {
+    const persona = userEvent.setup();
+    conSolicitudCompletada();
+    conCalificacionEmitida({ visibilidad: 'PUBLICO_CON_NOMBRE', revisionVisibilidad: 1 });
+    api.responder(`PUT ${RUTA_PRIVACIDAD}`, { estado: 200, cuerpo: calificacionDeEjemplo() });
+    abrirComo(ID_CLIENTE);
+
+    await persona.click(await screen.findByText('Cambiar quién puede leerlo'));
+    await persona.click(screen.getByRole('radio', { name: 'Privado' }));
+    await persona.click(screen.getByRole('button', { name: 'Guardar privacidad' }));
+
+    await waitFor(() =>
+      expect(api.ultima(`PUT ${RUTA_PRIVACIDAD}`)?.cabeceras).toMatchObject({
+        'X-Moica-Cuenta': String(ID_CLIENTE),
+      })
+    );
+  });
+
+  it('avisa de que quien ya lo vio puede reconocerlo aunque pase a anónimo', async () => {
+    const persona = userEvent.setup();
+    conSolicitudCompletada();
+    conCalificacionEmitida({ visibilidad: 'PUBLICO_CON_NOMBRE', revisionVisibilidad: 1 });
+    abrirComo(ID_CLIENTE);
+
+    await persona.click(await screen.findByText('Cambiar quién puede leerlo'));
+
+    expect(screen.getByText(/quien ya lo leyó o lo copió/)).toBeVisible();
   });
 });

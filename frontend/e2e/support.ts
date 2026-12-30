@@ -4,7 +4,15 @@ import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { request, type APIRequestContext, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import {
+  expect,
+  request,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
 
 const execFileAsync = promisify(execFile);
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -340,6 +348,84 @@ export async function iniciarSesionEnPagina(
   }
 }
 
+/** Sin desborde horizontal en cada ancho y sin violaciones de accesibilidad en esa zona. */
+export async function revisarEnCadaAncho(zona: Locator, nombre: string, testInfo: TestInfo) {
+  const page = zona.page();
+  for (const [ancho, alto] of [
+    [320, 700],
+    [375, 812],
+    [768, 1024],
+    [1280, 900],
+  ] as const) {
+    await page.setViewportSize({ width: ancho, height: alto });
+    const desborde = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(desborde, `${nombre} se desborda a ${ancho}`).toBeLessThanOrEqual(0);
+    await zona.evaluate((nodo) => nodo.scrollIntoView({ block: 'center' }));
+    await page.screenshot({
+      path: testInfo.outputPath(`${nombre}-${ancho}.png`),
+      animations: 'disabled',
+    });
+    await zona.evaluate((nodo) => nodo.setAttribute('data-revisada', nodo.tagName));
+    const resultado = await new AxeBuilder({ page }).include('[data-revisada]').analyze();
+    expect(resultado.violations, `violaciones axe en ${nombre} a ${ancho}`).toEqual([]);
+  }
+}
+
+/** El contraste entre el texto y el fondo opaco de un elemento, calculado como lo define WCAG. */
+export function contraste(elemento: Locator): Promise<number> {
+  return elemento.evaluate((nodo) => {
+    const { color, backgroundColor } = getComputedStyle(nodo);
+    const luminancia = (rgb: string) => {
+      const [r = 0, g = 0, b = 0] = (rgb.match(/[\d.]+/g) ?? []).map((canal) => {
+        const valor = Number(canal) / 255;
+        return valor <= 0.04045 ? valor / 12.92 : ((valor + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const [claro = 0, oscuro = 0] = [luminancia(color), luminancia(backgroundColor)].sort(
+      (a, b) => b - a
+    );
+    return (claro + 0.05) / (oscuro + 0.05);
+  });
+}
+
+const SESION = '**/api/auth/sesion';
+
+/** Retiene la próxima consulta de una pestaña, por omisión la de sesión, hasta que se decida qué pasa con ella. */
+export async function retenerSesion(
+  page: Page,
+  final: 'fallar' | 'responder',
+  consulta: string | RegExp = SESION
+) {
+  let soltar = () => {};
+  const puerta = new Promise<void>((resolver) => (soltar = resolver));
+  let pedida = () => {};
+  const enVuelo = new Promise<void>((resolver) => (pedida = resolver));
+  let terminar = () => {};
+  const terminada = new Promise<void>((resolver) => (terminar = resolver));
+  await page.route(
+    consulta,
+    async (ruta) => {
+      // La respuesta se obtiene ya, con la cookie de este instante, y se entrega tarde.
+      const respuesta = final === 'responder' ? await ruta.fetch() : null;
+      pedida();
+      await puerta;
+      await (respuesta ? ruta.fulfill({ response: respuesta }) : ruta.abort()).catch(
+        () => undefined
+      );
+      terminar();
+    },
+    { times: 1 }
+  );
+  return { enVuelo, soltar: () => (soltar(), terminada) };
+}
+
+/** La persona vuelve a la ventana. */
+export const recuperarFoco = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event('focus')));
+
 /** Retiene la respuesta que ya dio el servidor. `llego` avisa que está lista y `soltar` la entrega. */
 export async function retener(pagina: Page, url: string, metodo: string) {
   let soltar = () => {};
@@ -393,16 +479,22 @@ async function consultar(api: APIRequestContext, ruta: string): Promise<unknown>
   return respuesta.json();
 }
 
+/** @param idUsuario la cuenta que declara la pantalla, donde el contrato la exige */
 export async function mutar(
   api: APIRequestContext,
   metodo: 'POST' | 'PUT' | 'DELETE',
   ruta: string,
-  datos: unknown
+  datos: unknown,
+  idUsuario?: number
 ): Promise<unknown> {
   const token = await tokenCsrf(api);
   const respuesta = await api.fetch(ruta, {
     method: metodo,
-    headers: { 'content-type': 'application/json', 'x-xsrf-token': token },
+    headers: {
+      'content-type': 'application/json',
+      'x-xsrf-token': token,
+      ...(idUsuario === undefined ? {} : { 'x-moica-cuenta': String(idUsuario) }),
+    },
     data: datos,
   });
   if (!respuesta.ok()) {
