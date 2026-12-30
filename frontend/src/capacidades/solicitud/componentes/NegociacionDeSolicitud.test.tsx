@@ -23,7 +23,25 @@ import { renderizarConProveedores } from '../../../pruebas/utilidades';
 const DETALLE = 'GET /api/solicitudes/21';
 const OFERTA = 'POST /api/solicitudes/21/oferta';
 const ACEPTACION = 'POST /api/solicitudes/21/aceptacion';
+const RECHAZO = 'POST /api/solicitudes/21/oferta/rechazo';
 const CONTACTO = 'POST /api/solicitudes/21/contacto';
+
+const ACCIONES = {
+  aceptar: {
+    endpoint: ACEPTACION,
+    sufijo: '/aceptacion',
+    boton: 'Aceptar oferta',
+    confirmar: 'Sí, contratar',
+  },
+  rechazar: {
+    endpoint: RECHAZO,
+    sufijo: '/oferta/rechazo',
+    boton: 'Rechazar oferta',
+    confirmar: 'Sí, rechazar la oferta',
+  },
+} as const;
+
+type Accion = keyof typeof ACCIONES;
 const ID_PRESTADOR = 1;
 const ID_CLIENTE = 2;
 
@@ -331,9 +349,10 @@ describe('Negociar y contratar una solicitud', () => {
       ...cambios,
     });
 
-  /** La aceptación llega tarde y la rechaza el servidor: la oferta que se miraba ya no vale. */
-  function rechazarPorRevisionVieja(cambios: Cambios = {}): () => void {
-    api.responder(ACEPTACION, {
+  /** La decisión llega tarde y la rechaza el servidor: la oferta que se miraba ya no vale. */
+  function rechazarPorRevisionVieja(accion: Accion = 'aceptar', cambios: Cambios = {}): () => void {
+    const { endpoint, sufijo } = ACCIONES[accion];
+    api.responder(endpoint, {
       estado: 409,
       cuerpo: cuerpoDeError(409, 'OFERTA_DESACTUALIZADA', 'La oferta cambió.'),
     });
@@ -342,7 +361,7 @@ describe('Negociar y contratar una solicitud', () => {
     const servidor = globalThis.fetch;
     vi.stubGlobal('fetch', async (ruta: RequestInfo, opciones?: RequestInit) => {
       const respuesta = await servidor(ruta, opciones);
-      if (String(ruta).endsWith('/aceptacion')) {
+      if (String(ruta).endsWith(sufijo)) {
         await compuerta;
         api.responder(DETALLE, { estado: 200, cuerpo: cambiada(cambios) });
       }
@@ -353,8 +372,11 @@ describe('Negociar y contratar una solicitud', () => {
 
   const avisoDeCambio = () => screen.findByText(/La oferta cambió mientras la revisabas/);
 
-  async function confirmarConTeclado(persona: ReturnType<typeof userEvent.setup>) {
-    (await screen.findByRole('button', { name: 'Aceptar oferta' })).focus();
+  async function confirmarConTeclado(
+    persona: ReturnType<typeof userEvent.setup>,
+    accion: Accion = 'aceptar'
+  ) {
+    (await screen.findByRole('button', { name: ACCIONES[accion].boton })).focus();
     await persona.keyboard('{Enter}');
     await persona.tab();
     await persona.keyboard('{Enter}');
@@ -503,7 +525,7 @@ describe('Negociar y contratar una solicitud', () => {
       peticionContacto: peticionDeContactoDeEjemplo(ID_PRESTADOR, 'AUTORIZADA'),
       ...conChat,
     });
-    const responder = rechazarPorRevisionVieja({
+    const responder = rechazarPorRevisionVieja('aceptar', {
       peticionContacto: peticionDeContactoDeEjemplo(ID_PRESTADOR, 'AUTORIZADA'),
       ...conChat,
     });
@@ -587,7 +609,7 @@ describe('Negociar y contratar una solicitud', () => {
     });
 
     await persona.click(await screen.findByRole('button', { name: 'Rechazar oferta' }));
-    api.responder('POST /api/solicitudes/21/oferta/rechazo', { estado: 200, cuerpo: rechazada });
+    api.responder(RECHAZO, { estado: 200, cuerpo: rechazada });
     api.responder(DETALLE, { estado: 200, cuerpo: rechazada });
     await persona.click(screen.getByRole('button', { name: 'Sí, rechazar la oferta' }));
 

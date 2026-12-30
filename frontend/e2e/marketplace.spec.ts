@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import {
   crearPrestadorApi,
@@ -17,6 +17,60 @@ async function proponer(pagina: Page, boton: string, importe: string) {
   await pagina.getByLabel('Fecha y hora del servicio').fill('2099-01-20T09:00');
   await pagina.getByLabel('Qué incluye').fill('Cambiar el sifón y sellar la fuga.');
   await pagina.getByRole('button', { name: 'Enviar oferta' }).click();
+}
+
+async function cambiarOfertaMientrasConfirma(
+  browser: Browser,
+  servicio: ServicioE2E,
+  accion: { boton: string; confirmar: string; sufijo: string }
+) {
+  const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
+  const prestadorPage = await (await browser.newContext()).newPage();
+  const clientePage = await (await browser.newContext()).newPage();
+  await iniciarSesionEnPagina(prestadorPage, servicio);
+  await iniciarSesionEnPagina(clientePage, cliente);
+  await prestadorPage.goto(`/solicitudes/${idSolicitud}`);
+  await proponer(prestadorPage, 'Enviar una oferta', '800');
+  await expect(prestadorPage.getByText(/Tu oferta espera la respuesta/)).toBeVisible();
+
+  await clientePage.goto(`/solicitudes/${idSolicitud}`);
+  await clientePage.getByRole('button', { name: accion.boton }).press('Enter');
+  const botonConfirmar = clientePage.getByRole('button', { name: accion.confirmar });
+  await clientePage.keyboard.press('Tab');
+  await expect(botonConfirmar).toBeFocused();
+
+  // El cliente no se entera solo del cambio: hasta que responda la acción, sus consultas del
+  // detalle reciben lo que ya tenía. El rechazo sí es del servidor.
+  const detalle = `/api/solicitudes/${idSolicitud}`;
+  const anterior = await (await clientePage.request.get(detalle)).text();
+  let respondida = false;
+  await clientePage.route(`**${detalle}`, (ruta) =>
+    respondida ? ruta.continue() : ruta.fulfill({ contentType: 'application/json', body: anterior })
+  );
+
+  // El servidor hace esperar antes de sustituir la oferta propia: se reintenta hasta que pasa.
+  await proponer(prestadorPage, 'Proponer otras condiciones', '900');
+  const enviar = prestadorPage.getByRole('button', { name: 'Enviar oferta' });
+  await expect(async () => {
+    if (await enviar.isVisible()) await enviar.click({ timeout: 1_000 });
+    await expect(prestadorPage.getByText('C$900 por trabajo')).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 45_000, intervals: [5_000] });
+
+  const respuesta = clientePage.waitForResponse((r) => {
+    const esLaAccion = r.url().endsWith(accion.sufijo);
+    respondida ||= esLaAccion;
+    return esLaAccion;
+  });
+  await clientePage.keyboard.press('Enter');
+  const resultado = await respuesta;
+  return {
+    clientePage,
+    prestadorPage,
+    idSolicitud,
+    botonConfirmar,
+    resultado,
+    aviso: clientePage.getByText(/La oferta cambió mientras la revisabas/),
+  };
 }
 
 test.describe('Recorrido principal del marketplace', () => {
@@ -254,51 +308,19 @@ test.describe('Recorrido principal del marketplace', () => {
   test('si la oferta cambia mientras se confirma, el foco queda en el aviso y no se contrata', async ({
     browser,
   }) => {
-    const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
-    const prestadorPage = await (await browser.newContext()).newPage();
-    const clientePage = await (await browser.newContext()).newPage();
-    await iniciarSesionEnPagina(prestadorPage, servicio);
-    await iniciarSesionEnPagina(clientePage, cliente);
-    await prestadorPage.goto(`/solicitudes/${idSolicitud}`);
-    await proponer(prestadorPage, 'Enviar una oferta', '800');
-    await expect(prestadorPage.getByText(/Tu oferta espera la respuesta/)).toBeVisible();
-
-    await clientePage.goto(`/solicitudes/${idSolicitud}`);
-    await clientePage.getByRole('button', { name: 'Aceptar oferta' }).press('Enter');
-    const contratar = clientePage.getByRole('button', { name: 'Sí, contratar' });
-    await clientePage.keyboard.press('Tab');
-    await expect(contratar).toBeFocused();
-
-    // El cliente no se entera solo del cambio: hasta que responda la aceptación, sus consultas del
-    // detalle reciben lo que ya tenía. El rechazo sí es del servidor.
-    const detalle = `/api/solicitudes/${idSolicitud}`;
-    const anterior = await (await clientePage.request.get(detalle)).text();
-    let respondida = false;
-    await clientePage.route(`**${detalle}`, (ruta) =>
-      respondida
-        ? ruta.continue()
-        : ruta.fulfill({ contentType: 'application/json', body: anterior })
-    );
-
-    // El servidor hace esperar antes de sustituir la oferta propia: se reintenta hasta que pasa.
-    await proponer(prestadorPage, 'Proponer otras condiciones', '900');
-    const enviar = prestadorPage.getByRole('button', { name: 'Enviar oferta' });
-    await expect(async () => {
-      if (await enviar.isVisible()) await enviar.click({ timeout: 1_000 });
-      await expect(prestadorPage.getByText('C$900 por trabajo')).toBeVisible({ timeout: 1_000 });
-    }).toPass({ timeout: 45_000, intervals: [5_000] });
-
-    const respuesta = clientePage.waitForResponse((r) => {
-      const esLaAceptacion = r.url().endsWith('/aceptacion');
-      respondida ||= esLaAceptacion;
-      return esLaAceptacion;
+    const {
+      clientePage,
+      prestadorPage,
+      botonConfirmar: contratar,
+      resultado: aceptacion,
+      aviso,
+    } = await cambiarOfertaMientrasConfirma(browser, servicio, {
+      boton: 'Aceptar oferta',
+      confirmar: 'Sí, contratar',
+      sufijo: '/aceptacion',
     });
-    await clientePage.keyboard.press('Enter');
-    const aceptacion = await respuesta;
     expect(aceptacion.status()).toBe(409);
     expect(((await aceptacion.json()) as { codigo: string }).codigo).toBe('OFERTA_DESACTUALIZADA');
-
-    const aviso = clientePage.getByText(/La oferta cambió mientras la revisabas/);
     await expect(aviso).toBeVisible();
     await expect(clientePage.getByText('C$900 por trabajo')).toBeVisible();
     await expect(contratar).toHaveCount(0);
