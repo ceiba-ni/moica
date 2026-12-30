@@ -61,6 +61,7 @@ describe('aviso de versión nueva', () => {
     vi.stubGlobal('ResizeObserver', ObservadorFalso);
     // jsdom tampoco lo tiene, y ahí todo mide cero: el margen lo da por tapado.
     HTMLElement.prototype.scrollIntoView = vi.fn();
+    document.elementFromPoint = () => null;
     Object.defineProperty(navigator, 'serviceWorker', {
       configurable: true,
       value: { register: registrar },
@@ -69,6 +70,7 @@ describe('aviso de versión nueva', () => {
 
   afterEach(() => {
     Reflect.deleteProperty(navigator, 'serviceWorker');
+    Reflect.deleteProperty(document, 'elementFromPoint');
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -183,8 +185,14 @@ describe('aviso de versión nueva', () => {
   describe('al posponer sin un control al que volver', () => {
     const titulo = () => screen.getByRole('heading', { level: 1 });
     const principal = () => screen.getByRole('main');
-    const tituloEn = (top: number, bottom: number) =>
+    /** jsdom no pinta: se le dice dónde está el título y hasta dónde lo tapa la barra de arriba. */
+    const tituloEn = (top: number, bottom: number, barra = 0) => {
       vi.spyOn(titulo(), 'getBoundingClientRect').mockReturnValue({ top, bottom } as DOMRect);
+      document.elementFromPoint = (_x, y) => {
+        if (y < 0) return null;
+        return y >= barra && y >= top && y < bottom ? titulo() : document.body;
+      };
+    };
 
     it.each<[string, () => void]>([
       ['nadie tenía el foco', () => undefined],
@@ -217,9 +225,13 @@ describe('aviso de versión nueva', () => {
       expect(titulo()).toHaveFocus();
     });
 
-    it('si el título no se ve entero, va a la zona principal en vez de desplazar la página', async () => {
+    it.each<[string, Parameters<typeof tituloEn>]>([
+      ['se salió por arriba', [-35, 5]],
+      ['lo tapa entero la barra fija', [10, 50, 65]],
+      ['lo tapa en parte la barra fija', [40, 80, 65]],
+    ])('va a la zona principal si el título no se ve entero: %s', async (_caso, lugar) => {
       await montar();
-      tituloEn(-35, 5);
+      tituloEn(...lugar);
       llegaUnaVersion();
 
       await posponer();

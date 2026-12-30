@@ -58,9 +58,12 @@ function enfocar(elemento: HTMLElement): boolean {
   return document.activeElement === elemento;
 }
 
+/** Se pregunta qué hay pintado en sus bordes: una barra fija puede taparlo dentro de la ventana. */
 function seVeEntero(elemento: HTMLElement): boolean {
-  const { top, bottom } = elemento.getBoundingClientRect();
-  return top >= 0 && bottom > top && bottom <= window.innerHeight;
+  const { left, top, bottom } = elemento.getBoundingClientRect();
+  return [top + 1, bottom - 1].every((y) =>
+    elemento.contains(document.elementFromPoint(left + 1, y))
+  );
 }
 
 function altoALaVista(elemento: HTMLElement): number {

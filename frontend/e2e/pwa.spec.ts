@@ -256,6 +256,35 @@ test('posponer mientras se comprueba la sesión no hace perder lo que se estaba 
   }
 });
 
+test('posponer no lleva el foco a un título que tapa la barra de arriba', async ({
+  page,
+  baseURL,
+}) => {
+  const moica = await servirConVersiones(baseURL!);
+  const posponer = page.getByRole('button', { name: 'Ahora no' });
+  try {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto(`${moica.origen}/explorar`);
+    await expect
+      .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+      .toBe(true);
+    const titulo = page.getByRole('heading', { level: 1 });
+    await expect(titulo).toBeVisible();
+    moica.publicarOtraVersion();
+    await volverAPrimerPlano(page);
+    await expect(posponer).toBeVisible();
+
+    // El título sigue dentro de la ventana, pero detrás de la barra.
+    await titulo.evaluate((h1) => scrollBy(0, h1.getBoundingClientRect().top - 5));
+    expect(await titulo.evaluate((h1) => h1.getBoundingClientRect().top)).toBeCloseTo(5, 0);
+    await posponer.click();
+
+    await expect(page.getByRole('main')).toBeFocused();
+  } finally {
+    await moica.cerrar();
+  }
+});
+
 test('el aviso no tapa el control que tiene el foco', async ({ page, baseURL }) => {
   const moica = await servirConVersiones(baseURL!);
   try {
