@@ -18,12 +18,14 @@ const MAXIMO_DESCRIPCION = 3000;
 /**
  * Motivo y descripción de un reporte. Lo comparten la solicitud y los comentarios publicados.
  *
- * Con `bloqueo` no se puede enviar y se dice por qué, pero lo escrito sigue ahí.
+ * Con `bloqueo` no se puede enviar y se dice por qué, pero lo escrito sigue ahí. Si lo que bloquea es
+ * justo la respuesta al envío, `bloqueoPorElFallo` lo cuenta una sola vez, como el error que es.
  */
 export default function FormularioDeReporte({
   envio,
   explicacion,
   bloqueo,
+  bloqueoPorElFallo = false,
   textoDeCancelar = 'Volver',
   alCancelar,
 }: {
@@ -33,6 +35,7 @@ export default function FormularioDeReporte({
   >;
   explicacion: string;
   bloqueo?: string | undefined;
+  bloqueoPorElFallo?: boolean;
   textoDeCancelar?: string;
   alCancelar: () => void;
 }) {
@@ -60,6 +63,7 @@ export default function FormularioDeReporte({
   // pantalla con los campos rehabilitados. Rehabilitarlo ahi invita a un
   // segundo envio que solo puede acabar en conflicto.
   const enCurso = envio.isPending || envio.isSuccess;
+  const unSoloAviso = bloqueo !== undefined && bloqueoPorElFallo;
 
   return (
     <form
@@ -78,17 +82,23 @@ export default function FormularioDeReporte({
     >
       {bloqueo === undefined ? (
         <p className={secciones.explicacion}>{explicacion}</p>
-      ) : (
+      ) : unSoloAviso ? null : (
         <p className={estilos.aviso} id={idDelBloqueo} role="status">
           {bloqueo}
         </p>
       )}
 
       {falloAlEnviar !== null ? (
-        <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
-          {falloAlEnviar instanceof ErrorDeApi
-            ? falloAlEnviar.message
-            : 'No pudimos abrir el caso. Lo que escribiste sigue aquí.'}
+        <p
+          className={`${estilos.aviso} ${estilos.avisoDeError}`}
+          id={unSoloAviso ? idDelBloqueo : undefined}
+          role="alert"
+        >
+          {unSoloAviso
+            ? bloqueo
+            : falloAlEnviar instanceof ErrorDeApi
+              ? falloAlEnviar.message
+              : 'No pudimos abrir el caso. Lo que escribiste sigue aquí.'}
         </p>
       ) : null}
 

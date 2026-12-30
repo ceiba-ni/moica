@@ -773,7 +773,13 @@ describe('Perfil público del prestador', () => {
           expect(alMotivo()).toHaveValue('Borrador de Ana');
           expect(descripcion()).toHaveValue('Hechos de Ana.');
           expect(enviar()).toBeDisabled();
-          expect(enviar()).toHaveAccessibleDescription(/ya no está publicado/);
+          // Se dice una sola vez, como alerta, y la misma frase explica por qué no se puede enviar.
+          const formulario = within(descripcion().closest('form') as HTMLElement);
+          const aviso = formulario.getByRole('alert');
+          expect(aviso).toHaveTextContent(/ya no está publicado.*sigue aquí.*copiar/);
+          expect(formulario.queryByRole('status')).not.toBeInTheDocument();
+          expect(screen.getAllByText(/ya no está/i)).toEqual([aviso]);
+          expect(enviar()).toHaveAccessibleDescription(aviso.textContent);
           await persona.type(alMotivo(), '{Enter}');
           await persona.click(enviar());
           expect(envios()).toBe(1);
@@ -794,7 +800,7 @@ describe('Perfil público del prestador', () => {
           const soltar = api.demorar(RUTA_COMENTARIOS, lista(VECINO));
           await (conEnter ? persona.type(alMotivo(), '{Enter}') : persona.click(enviar()));
 
-          expect(await screen.findByText('Ya no está.')).toBeVisible();
+          expect(await grupo().findByRole('alert')).toBeVisible();
           await comprobarQueSoloQuedaLoEscrito(persona, autor);
           // El de al lado sigue siendo válido: no se esconde por este.
           expect(screen.getByText('Vecino.')).toBeVisible();
@@ -825,7 +831,7 @@ describe('Perfil público del prestador', () => {
           const soltarNueva = api.demorar(RUTA_COMENTARIOS, lista(otra));
           api.responder(RUTA_REPORTE, YA_NO);
           await persona.click(enviar());
-          expect(await screen.findByText('Ya no está.')).toBeVisible();
+          expect(await grupo().findByRole('alert')).toBeVisible();
 
           const [primera, segunda] = viejaPrimero
             ? [soltarVieja, soltarNueva]
@@ -879,7 +885,7 @@ describe('Perfil público del prestador', () => {
           pagina([VECINO], true);
           await persona.click(enviar());
 
-          expect(await screen.findByText('Ya no está.')).toBeVisible();
+          expect(await grupo().findByRole('alert')).toBeVisible();
           await comprobarQueSoloQuedaLoEscrito(persona, 'no hay firma');
           expect(screen.getByRole('button', { name: 'Ver más comentarios' })).toBeVisible();
         });
@@ -899,6 +905,29 @@ describe('Perfil público del prestador', () => {
           expect(descripcion()).toHaveValue('Hechos de Ana.');
           expect(enviar()).toBeEnabled();
         });
+      });
+
+      it('otro fallo al enviar se sigue contando aparte y se puede reintentar', async () => {
+        const persona = await abrirYRedactar();
+        fallar(RUTA_REPORTE);
+        await persona.click(enviar());
+        const aviso = await grupo().findByRole('alert');
+        expect(screen.getByText(/Se abrirá un caso/)).toBeVisible();
+        expect(screen.getByText(TEXTO)).toBeVisible();
+        expect(enviar()).toBeEnabled();
+
+        // Son dos cosas distintas: que no se envió y que no se sabe si sigue publicado.
+        fallar(RUTA_COMENTARIOS);
+        volver();
+        expect(await screen.findByText(/No sabemos si este comentario/)).toBeVisible();
+        expect(aviso).toBeVisible();
+
+        pagina([comentarioPublicoDeEjemplo()]);
+        api.responder(RUTA_REPORTE, { estado: 201, cuerpo: { idCasoModeracion: 7 } });
+        await persona.click(grupo().getByRole('button', { name: 'Reintentar' }));
+        await waitFor(() => expect(enviar()).toBeEnabled());
+        await persona.click(enviar());
+        expect(await screen.findByText(/Recibimos tu reporte/)).toBeVisible();
       });
 
       it.each([

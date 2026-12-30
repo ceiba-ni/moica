@@ -211,7 +211,8 @@ function Reporte({
 }: EstadoDelReporte & { referencia: string; autor: string | null }) {
   const envio = useReporteDeComentario(referencia);
   // Si lo contestó el servidor no hace falta esperar a la lista, ni mandar a buscarlo en ella.
-  const motivo = yaNoEstaPublicado(envio.error) ? YA_NO_ESTA : porQueNo;
+  const rechazado = yaNoEstaPublicado(envio.error);
+  const motivo = rechazado ? YA_NO_ESTA : porQueNo;
 
   if (envio.isSuccess) {
     return autor === null ? null : (
@@ -244,6 +245,7 @@ function Reporte({
             envio={envio}
             explicacion="Se abrirá un caso para que una persona del equipo revise este comentario. Quien lo escribió no sabrá quién lo reportó. Reportar no lo quita automáticamente y no se puede deshacer."
             bloqueo={autor === null ? motivo : undefined}
+            bloqueoPorElFallo={rechazado}
             textoDeCancelar={autor === null ? 'Descartar' : 'Volver'}
             alCancelar={() => alAbrir(false)}
           />

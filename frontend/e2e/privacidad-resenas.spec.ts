@@ -404,7 +404,11 @@ test('lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo naveg
     const antes = envios;
     const relectura = await retenerSesion(pagina, 'responder', comentarios);
     await enviar.press('Enter');
-    await expect(publicados.getByRole('alert')).toContainText('ya no está publicado');
+    // Un solo aviso: lo anuncia como alerta, dice que se puede copiar y explica el botón apagado.
+    const aviso = publicados.getByRole('alert');
+    await expect(aviso).toHaveText(/ya no está publicado.*sigue aquí.*copiar/);
+    await expect(publicados.getByText(/ya no está publicado/)).toHaveCount(1);
+    await expect(enviar).toHaveAccessibleDescription((await aviso.textContent()) ?? '');
     await relectura.enVuelo;
     await expect(pagina.getByText(texto)).toHaveCount(0);
     await expect(publicados.getByText(cliente.nombre)).toHaveCount(0);
