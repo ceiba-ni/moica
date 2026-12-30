@@ -12,7 +12,7 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **PR:** #174
 - **Rama inicial:** feat/privacidad-resenas-o
 - **Decisión:** D-RES-01, D-RES-02, D-RES-03, D-RES-04 y D-RES-05
-- **Base verificada:** 38d46d1
+- **Base verificada:** f854a83
 - **Sustituye:** ninguna
 
 ## Controles
@@ -326,3 +326,24 @@ Quien califica a un prestador elige si su comentario se publica con su nombre, s
 - **Entorno:** el de C11
 - **Resultado observado:** Aprobada con un caso real recién abierto, sin simular la bandeja: el contraste calculado de la insignia llega a 4,5:1 y axe no marca nada a 320, 375, 768 y 1280 píxeles.
 - **Evidencia:** Contra `47e995e` la misma prueba midió 4,39:1 y falló. Ahora son 13,34:1.
+
+### C32 · Si el servidor contesta que la cuenta es otra, se tapa antes de preguntar quién está
+
+- **Tipo:** vitest
+- **Localizador:** `frontend/src/capacidades/cuentaCambiada.test.tsx` › `tapa y suelta el foco antes de preguntar, y sigue así mientras espera`
+- **Origen:** ejecutada
+- **Revisión probada:** 7666956
+- **Entorno:** el de C12
+- **Resultado observado:** Aprobadas las 18: con una lectura y con una escritura reales, y en el reporte, el botón de guardar del perfil, el expediente y la calificación. Nada queda a la vista, con foco ni alcanzable al salir la petición, al devolver el control ni en el primer cuadro. Con otra cuenta o sin sesión se descarta; con la misma vuelven el texto y el foco. Una respuesta anterior que llega tarde no destapa. Si a la misma persona le quitaron el permiso (403 o 404) el caso se retira; si solo falla la lectura, se conserva tapado. No se repite ningún envío.
+- **Evidencia:** Contra la integración con `develop` sin esta corrección (`549c459`) fallaron 13; las otras cinco son controles que ya se cumplían.
+
+### C33 · El mismo rechazo, en el navegador y con el servidor real
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/sesion-en-otra-pestana.spec.ts` › `si el servidor contesta que la cuenta abierta es otra, el reporte a medias se tapa` › `${accion}: ${caso}`
+- **Resolución:** dinámica: el nombre combina la acción y quién está al preguntar
+- **Origen:** ejecutada
+- **Revisión probada:** 7666956
+- **Entorno:** el de C11
+- **Resultado observado:** Aprobadas las seis: al reportar y al guardar el prestador, con otra cuenta, sin nadie y con la misma cuenta de vuelta. El reporte a medias no se ve ni una vez desde que sale la pregunta; con otra cuenta o sin nadie desaparece, y con la misma vuelve intacto. Un solo envío en cada caso, aunque se siga pulsando el teclado.
+- **Evidencia:** Contra `549c459` fallaron las seis: lo escrito se veía al salir la petición y, en tres, también en el primer fotograma; cuántas llegan a pintarlo varía entre pasadas. Límite: se mide desde que la aplicación recibe el rechazo; antes no sabe que la cuenta cambió.
