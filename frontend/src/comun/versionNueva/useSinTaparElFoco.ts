@@ -25,15 +25,21 @@ export function useSinTaparElFoco(aviso: RefObject<HTMLElement | null>, visible:
       pagina.style.scrollPaddingBottom = reserva;
       elemento.style.setProperty('--reserva', reserva);
       const activo = document.activeElement;
-      if (!activo || activo === document.body || elemento.contains(activo)) {
+      if (
+        !(activo instanceof HTMLElement) ||
+        activo === document.body ||
+        elemento.contains(activo)
+      ) {
         return;
       }
       const { top, bottom } = activo.getBoundingClientRect();
       const limite = elemento.getBoundingClientRect().top - MARGEN_PX;
       // Fuera de la pantalla no lo tapa el aviso: la persona se desplazó, y no hay que traerla.
       const tapado = top < window.innerHeight && bottom > limite;
-      // La zona principal no cabe entera y ya se ve en parte: moverla solo perdería la lectura.
-      const yaSeVe = top < limite && bottom - top > limite;
+      // La zona principal no cabe entera y ya se ve en parte: moverla solo perdería la lectura. Un
+      // control que no cabe sí se acomoda, o de un campo alto quedaría a la vista solo el borde.
+      const seLee = activo.tabIndex < 0;
+      const yaSeVe = seLee && top < limite && bottom - top > limite;
       if (tapado && !yaSeVe) {
         activo.scrollIntoView({ block: 'nearest' });
       }

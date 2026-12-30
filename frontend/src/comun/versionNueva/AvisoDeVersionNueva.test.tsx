@@ -411,7 +411,11 @@ describe('aviso de versión nueva', () => {
     let campo: HTMLElement;
 
     /** Una pantalla de 600 px con el aviso en los últimos 100. */
-    async function conElCampoEn(top: number, bottom: number) {
+    async function conElCampoEn(
+      top: number,
+      bottom: number,
+      conElFoco = () => screen.getByRole('textbox')
+    ) {
       vi.stubGlobal('innerHeight', 600);
       vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(100);
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
@@ -420,7 +424,7 @@ describe('aviso de versión nueva', () => {
         return (this === campo ? { top, bottom } : { top: 500, bottom: 600 }) as DOMRect;
       });
       await montar();
-      campo = screen.getByRole('textbox');
+      campo = conElFoco();
       campo.scrollIntoView = llevarALaVista;
       campo.focus();
       llegaUnaVersion();
@@ -449,10 +453,21 @@ describe('aviso de versión nueva', () => {
       expect(llevarALaVista).toHaveBeenCalledOnce();
     });
 
-    it('no mueve la página por algo que no cabe en ella, como la zona principal', async () => {
-      await conElCampoEn(64, 2000);
+    it('no mueve la página por la zona principal, que no cabe en ella', async () => {
+      await conElCampoEn(64, 2000, () => {
+        const principal = screen.getByRole('main');
+        principal.tabIndex = -1;
+        return principal;
+      });
 
+      expect(document.activeElement).toBe(campo);
       expect(llevarALaVista).not.toHaveBeenCalled();
+    });
+
+    it('acomoda un campo más alto que el espacio libre', async () => {
+      await conElCampoEn(470, 1000);
+
+      expect(llevarALaVista).toHaveBeenCalledOnce();
     });
 
     it('no devuelve a quien se desplazó lejos del control', async () => {

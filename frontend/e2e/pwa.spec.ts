@@ -323,6 +323,44 @@ test('el aviso no tapa el control que tiene el foco', async ({ page, baseURL }) 
   }
 });
 
+test('en una pantalla baja, el aviso no deja a la vista solo el borde de un campo alto', async ({
+  page,
+  baseURL,
+}) => {
+  const servicio = await crearPrestadorApi(identificadorUnico('pwa-alto'));
+  await iniciarSesionEnPagina(page, await crearCuentaApi('pwa-alto', 'Cliente PWA'));
+  const moica = await servirConVersiones(baseURL!);
+  try {
+    await page.setViewportSize({ width: 320, height: 300 });
+    await page.goto(`${moica.origen}/explorar/servicios/${servicio.idServicio}/solicitar`);
+    await expect
+      .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+      .toBe(true);
+    const campo = page.locator('main textarea').first();
+    const arriba = () => campo.evaluate((nodo) => nodo.getBoundingClientRect().top);
+    await campo.evaluate((nodo) => {
+      nodo.focus({ preventScroll: true });
+      scrollBy(0, nodo.getBoundingClientRect().top - 130);
+    });
+    expect(await arriba()).toBeCloseTo(130, 0);
+
+    moica.publicarOtraVersion();
+    await volverAPrimerPlano(page);
+    const aviso = page.locator('[aria-live]', {
+      has: page.getByRole('button', { name: 'Actualizar' }),
+    });
+    await expect(aviso).toBeVisible();
+    const alto = await campo.evaluate((nodo) => nodo.getBoundingClientRect().height);
+    const borde = await aviso.evaluate((nodo) => nodo.getBoundingClientRect().top);
+    expect(alto).toBeGreaterThan(borde - 8);
+
+    await expect.poll(arriba).toBeLessThan(10);
+    await expect(campo).toBeFocused();
+  } finally {
+    await moica.cerrar();
+  }
+});
+
 test('recorrer el aviso con Tab no desplaza la página', async ({ page, baseURL }) => {
   const moica = await servirConVersiones(baseURL!);
   try {
