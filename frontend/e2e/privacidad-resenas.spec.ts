@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import {
   activarSegundoFactorApi,
+  completarApi,
   contraste,
   crearAdministradorApi,
   crearCasoModeracionApi,
@@ -35,8 +36,8 @@ test('el autor elige quién lee su comentario y nadie más averigua quién escri
     identificadorUnico('res')
   );
   const perfil = `/explorar/prestadores/${servicio.idUsuario}`;
+  await completarApi(servicio, idSolicitud);
   const prestador = await paginaDe(browser, servicio);
-  await mutar(prestador.request, 'POST', `/api/solicitudes/${idSolicitud}/completado`, {});
   const autor = await paginaDe(browser, cliente);
   const visitante = await paginaDe(browser);
 
@@ -112,7 +113,7 @@ test('el autor elige quién lee su comentario y nadie más averigua quién escri
       fechaServicio: '2099-01-20T09:00:00-06:00',
     });
     await mutar(paginaDeOtra.request, 'POST', `${ruta}/aceptacion`, { revision: 1 });
-    await mutar(prestador.request, 'POST', `${ruta}/completado`, {});
+    await completarApi(servicio, idOtra);
     await mutar(
       paginaDeOtra.request,
       'POST',
@@ -301,8 +302,7 @@ test('lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo naveg
   const { servicio, cliente, idSolicitud } = await crearCasoModeracionApi(
     identificadorUnico('cta')
   );
-  const prestador = await paginaDe(browser, servicio);
-  await mutar(prestador.request, 'POST', `/api/solicitudes/${idSolicitud}/completado`, {});
+  await completarApi(servicio, idSolicitud);
   const autor = await paginaDe(browser, cliente);
   const texto = 'Dejó la llave goteando.';
 
@@ -315,10 +315,10 @@ test('lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo naveg
     await consulta.enVuelo;
     await expect(comentario).toBeHidden();
     await consulta.soltar();
-    const seccion = autor.getByRole('region', { name: 'Calificación' });
-    await expect(seccion.getByRole('alert')).toContainText('No pudimos comprobar tu sesión');
-    await revisarEnCadaAncho(seccion, 'evidencia-calificacion-sin-confirmar', testInfo);
-    await seccion.getByRole('button', { name: 'Reintentar' }).press('Enter');
+    const detalle = autor.getByRole('main');
+    await expect(detalle.getByRole('alert')).toContainText('No pudimos comprobar tu sesión');
+    await revisarEnCadaAncho(detalle, 'evidencia-calificacion-sin-confirmar', testInfo);
+    await detalle.getByRole('button', { name: 'Reintentar' }).press('Enter');
     await expect(comentario).toHaveValue(texto);
     await expect(comentario).toBeFocused();
   });

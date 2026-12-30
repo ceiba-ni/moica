@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import {
+  completarApi,
   contratarApi,
   crearCuentaApi,
   crearPrestadorApi,
@@ -26,9 +27,14 @@ type Conteo = {
  * `privado` o de lo que se estaba escribiendo, y las que el teclado sigue sobre esa parte.
  *
  * No espera a que la pantalla se tape: mira apenas termina de atenderse la señal, cuando sale el
- * pedido de la sesión y después en cada fotograma.
+ * pedido de la sesión y después en cada fotograma. Si la señal es un 409 del servidor, el primer
+ * momento observable es ese pedido.
  */
-async function vigilarDesde(pagina: Page, senal: 'volver' | 'otra pestaña', privado: string[]) {
+async function vigilarDesde(
+  pagina: Page,
+  senal: 'volver' | 'otra pestaña' | 'cuenta cambiada',
+  privado: string[]
+) {
   await pagina.evaluate(
     ([senal, textos]) => {
       const conteo: Conteo = { muestras: 0, conDatos: 0, conFoco: 0 };
@@ -59,6 +65,17 @@ async function vigilarDesde(pagina: Page, senal: 'volver' | 'otra pestaña', pri
         empezar();
         window.dispatchEvent(new Event('focus'));
         seguir();
+        return;
+      }
+      if (senal === 'cuenta cambiada') {
+        window.fetch = (...pedido) => {
+          if (pedido[0] !== '/api/auth/sesion') return pedir(...pedido);
+          mirar();
+          const respuesta = pedir(...pedido);
+          window.fetch = pedir;
+          seguir();
+          return respuesta;
+        };
         return;
       }
       // El navegador lo entrega primero al canal de Moica, que se abrió antes que este.
@@ -191,5 +208,102 @@ test.describe('al volver a una pantalla abierta, nada privado se ve hasta saber 
       await expect(principal).not.toContainText('C$900');
       expect(await conteo(page)).toMatchObject({ conDatos: 0 });
     });
+  }
+});
+
+test.describe('si el servidor contesta que la cuenta abierta es otra, el reporte a medias se tapa', () => {
+  let ana: CuentaE2E;
+  let bruno: CuentaE2E;
+  let perfil: string;
+
+  test.beforeAll(async ({ playwright, baseURL }) => {
+    const servicio = await crearPrestadorApi('cambiada');
+    const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
+    await contratarApi(servicio, cliente, idSolicitud, 900);
+    await completarApi(servicio, idSolicitud);
+    const autor = await playwright.request.newContext({ baseURL });
+    await iniciarSesion(autor, cliente);
+    await mutar(
+      autor,
+      'POST',
+      `/api/solicitudes/${idSolicitud}/calificacion`,
+      { puntuacion: 4, comentario: 'Llegó puntual.', visibilidad: 'PUBLICO_ANONIMO' },
+      cliente.idUsuario
+    );
+    await autor.dispose();
+    ana = await crearCuentaApi('ana');
+    bruno = await crearCuentaApi('bruno');
+    perfil = `/explorar/prestadores/${servicio.idUsuario}`;
+  });
+
+  /** Quién está cuando sale la pregunta, después de que el servidor rechazó lo que pidió Ana. */
+  const alPreguntar = {
+    'está la otra cuenta': () => Promise.resolve(),
+    'ya no hay nadie': (pagina: Page) =>
+      mutar(pagina.context().request, 'DELETE', '/api/auth/sesion', {}),
+    'volvió la misma cuenta': (pagina: Page) => iniciarSesion(pagina.context().request, ana),
+  };
+
+  for (const accion of ['Enviar reporte', 'Guardar prestador'] as const) {
+    for (const [caso, cambiar] of Object.entries(alPreguntar)) {
+      test(`${accion}: ${caso}`, async ({ page }) => {
+        await iniciarSesion(page.context().request, ana);
+        await page.goto(perfil);
+        await page.getByRole('button', { name: /^Reportar el comentario/ }).click();
+        const descripcion = page.getByRole('textbox', { name: 'Descripción' });
+        await page.getByRole('textbox', { name: 'Motivo' }).fill('Motivo de Ana');
+        await descripcion.fill('Hechos de Ana.');
+        await expect(descripcion).toBeFocused();
+
+        // Sin pasar por la interfaz: ningún aviso ni retorno llega a esta pestaña.
+        await iniciarSesion(page.context().request, bruno);
+        const rechazos: number[] = [];
+        page.on('response', (respuesta) => {
+          if (/reporte$|guardados.prestadores/.test(respuesta.url())) {
+            rechazos.push(respuesta.status());
+          }
+        });
+        let llegar = () => {};
+        const llego = new Promise<void>((listo) => (llegar = listo));
+        let soltar = () => {};
+        const permiso = new Promise<void>((listo) => (soltar = listo));
+        await page.route(
+          '**/api/auth/sesion',
+          async (ruta) => {
+            await cambiar(page);
+            const respuesta = await ruta.fetch();
+            llegar();
+            await permiso;
+            await ruta.fulfill({ response: respuesta });
+          },
+          { times: 1 }
+        );
+        await vigilarDesde(page, 'cuenta cambiada', ['Hechos de Ana.']);
+        // El foco sigue en lo que se escribía, como cuando la respuesta tarda.
+        await page
+          .getByRole('button', { name: accion })
+          .evaluate((boton) => (boton as HTMLButtonElement).click());
+
+        await llego;
+        await page.waitForTimeout(INTERVALO);
+        for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+        await page.keyboard.press('Enter');
+        const durante = await conteo(page);
+        expect(durante.muestras).toBeGreaterThan(5);
+        expect(durante.conDatos).toBe(0);
+        await expect(descripcion).toBeHidden();
+
+        soltar();
+        if (caso === 'volvió la misma cuenta') {
+          await expect(descripcion).toHaveValue('Hechos de Ana.');
+          await expect(descripcion).toBeVisible();
+        } else {
+          await expect(descripcion).toHaveCount(0);
+          await page.waitForTimeout(INTERVALO);
+          expect((await conteo(page)).conDatos).toBe(0);
+        }
+        expect(rechazos).toEqual([409]);
+      });
+    }
   }
 });
