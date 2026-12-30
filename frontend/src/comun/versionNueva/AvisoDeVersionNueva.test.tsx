@@ -185,12 +185,12 @@ describe('aviso de versión nueva', () => {
   describe('al posponer sin un control al que volver', () => {
     const titulo = () => screen.getByRole('heading', { level: 1 });
     const principal = () => screen.getByRole('main');
-    /** jsdom no pinta: se le dice dónde está el título y hasta dónde lo tapa la barra de arriba. */
-    const tituloEn = (top: number, bottom: number, barra = 0) => {
+    /** jsdom no pinta: se le dice dónde está el título y qué franja de la ventana dejan libre las barras. */
+    const tituloEn = (top: number, bottom: number, desde = 0, hasta = 600) => {
       vi.spyOn(titulo(), 'getBoundingClientRect').mockReturnValue({ top, bottom } as DOMRect);
       document.elementFromPoint = (_x, y) => {
         if (y < 0) return null;
-        return y >= barra && y >= top && y < bottom ? titulo() : document.body;
+        return y >= Math.max(desde, top) && y < Math.min(hasta, bottom) ? titulo() : document.body;
       };
     };
 
@@ -229,6 +229,7 @@ describe('aviso de versión nueva', () => {
       ['se salió por arriba', [-35, 5]],
       ['lo tapa entero la barra fija', [10, 50, 65]],
       ['lo tapa en parte la barra fija', [40, 80, 65]],
+      ['lo tapa en parte el aviso', [480, 520, 65, 500]],
     ])('va a la zona principal si el título no se ve entero: %s', async (_caso, lugar) => {
       await montar();
       tituloEn(...lugar);
@@ -288,6 +289,14 @@ describe('aviso de versión nueva', () => {
       campo.parentElement!.setAttribute('inert', '');
       campo.blur();
     };
+    /** Con la ventana sin foco, el navegador se lo quita al control sin emitir ningún evento. */
+    const taparSinAvisar = () => {
+      window.addEventListener('focusout', (evento) => evento.stopImmediatePropagation(), {
+        capture: true,
+        once: true,
+      });
+      tapar();
+    };
     const destapar = () => act(async () => campo.parentElement!.removeAttribute('inert'));
 
     async function escribiendo() {
@@ -315,6 +324,7 @@ describe('aviso de versión nueva', () => {
 
     it.each<[string, () => void]>([
       ['se tapó antes de pasar al aviso', () => (tapar(), ahoraNo().focus())],
+      ['se tapó con la ventana sin foco', () => (taparSinAvisar(), ahoraNo().focus())],
       ['se tapó con el foco ya en el aviso', () => (ahoraNo().focus(), tapar())],
     ])('lo recupera al destaparse si %s', async (_caso, preparar) => {
       await escribiendo();
@@ -336,6 +346,39 @@ describe('aviso de versión nueva', () => {
       fireEvent.click(ahoraNo());
 
       expect(campo).toHaveFocus();
+    });
+
+    it('sigue esperando si el contenido se vuelve a tapar antes de verse', async () => {
+      await escribiendo();
+      tapar();
+      await posponer();
+
+      await act(async () => campo.parentElement!.setAttribute('inert', ''));
+      expect(principal()).toHaveFocus();
+
+      await destapar();
+      expect(campo).toHaveFocus();
+    });
+
+    it('lo recuerda aunque se cambie de ventana con el foco en el aviso', async () => {
+      await escribiendo();
+      ahoraNo().focus();
+      // El navegador emite el evento, pero el botón sigue siendo el elemento activo.
+      fireEvent.focusOut(ahoraNo());
+
+      fireEvent.click(ahoraNo());
+
+      expect(campo).toHaveFocus();
+    });
+
+    it('lo olvida si la persona sale del aviso sin ir a otro control', async () => {
+      await escribiendo();
+      ahoraNo().focus();
+      ahoraNo().blur();
+
+      fireEvent.click(ahoraNo());
+
+      expect(principal()).toHaveFocus();
     });
 
     it('no se lo quita a quien ya siguió por otra parte', async () => {

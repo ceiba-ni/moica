@@ -5,27 +5,39 @@ import { useEffect, useRef, type RefObject } from 'react';
  *
  * Mientras se comprueba la sesión, el contenido se tapa y suelta el foco. Quien vuelve a la ventana
  * pulsando el aviso no viene entonces de ningún control, pero estaba en uno: ese también cuenta.
+ *
+ * Se anota al recibir el foco y no solo al soltarlo: si el contenido se tapa cuando la ventana
+ * todavía no tiene el foco, el navegador se lo quita al control sin avisar.
  */
 export function useFocoAnterior(aviso: RefObject<HTMLElement | null>) {
   const anterior = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    const recordar = (control: EventTarget | null) => {
+      if (control instanceof HTMLElement && !aviso.current?.contains(control)) {
+        anterior.current = control;
+      }
+    };
+    const alRecibirlo = ({ target }: FocusEvent) => recordar(target);
     const alSoltarlo = ({ target, relatedTarget }: FocusEvent) => {
       // Al cambiar de ventana también llega este evento, pero el foco sigue siendo suyo.
-      if (!(target instanceof HTMLElement) || target === document.activeElement) {
+      if (target === document.activeElement) {
         return;
       }
-      const alAviso = aviso.current?.contains(relatedTarget as Node | null) ?? false;
-      if (aviso.current?.contains(target)) {
-        if (!alAviso) {
-          anterior.current = null;
-        }
-        return;
+      const tapado = target instanceof HTMLElement && target.closest('[inert]') !== null;
+      if (relatedTarget === null && !tapado) {
+        // La persona lo dejó sin ir a otro control.
+        anterior.current = null;
+      } else {
+        recordar(target);
       }
-      anterior.current = alAviso || target.closest('[inert]') ? target : null;
     };
+    document.addEventListener('focusin', alRecibirlo);
     document.addEventListener('focusout', alSoltarlo);
-    return () => document.removeEventListener('focusout', alSoltarlo);
+    return () => {
+      document.removeEventListener('focusin', alRecibirlo);
+      document.removeEventListener('focusout', alSoltarlo);
+    };
   }, [aviso]);
 
   return anterior;
