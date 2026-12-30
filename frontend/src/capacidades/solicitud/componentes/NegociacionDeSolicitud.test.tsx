@@ -1,3 +1,4 @@
+import { defaultScheduler, notifyManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useNavigate, type NavigateFunction } from 'react-router';
@@ -77,6 +78,7 @@ describe('Negociar y contratar una solicitud', () => {
   });
 
   afterEach(() => {
+    notifyManager.setScheduler(defaultScheduler);
     vi.unstubAllGlobals();
   });
 
@@ -689,6 +691,352 @@ describe('Negociar y contratar una solicitud', () => {
     await act(async () => responder());
 
     expect(screen.queryByText(/La oferta cambió mientras/)).not.toBeInTheDocument();
+  });
+
+  // --- Foco cuando el 2xx es de una sesión anterior (#161) ------------------
+
+  const conChat = {
+    peticionContacto: peticionDeContactoDeEjemplo(ID_PRESTADOR, 'AUTORIZADA'),
+    puedePedirContacto: false,
+    tieneChat: true,
+    admiteMensajes: true,
+  };
+
+  const LOGROS = {
+    aceptar: {
+      endpoint: ACEPTACION,
+      boton: 'Aceptar oferta',
+      enviar: 'Sí, contratar',
+      enCurso: 'Guardando…',
+      detalle: solicitudConHiloDeEjemplo(),
+      resultado: /Acuerdo 1, vigente/,
+      destino: () => screen.getByRole('heading', { name: 'Acuerdo' }),
+    },
+    rechazar: {
+      endpoint: RECHAZO,
+      boton: 'Rechazar oferta',
+      enviar: 'Sí, rechazar la oferta',
+      enCurso: 'Guardando…',
+      detalle: solicitudDeServicioDeEjemplo({
+        ...conChat,
+        oferta: ofertaDeEjemplo({ estado: 'RECHAZADA' }),
+      }),
+      resultado: /Rechazaste la oferta de Taller La Esperanza/,
+      destino: () => screen.getByRole('region', { name: 'Oferta' }),
+    },
+    ofertar: {
+      endpoint: OFERTA,
+      boton: 'Contraofertar',
+      enviar: 'Enviar oferta',
+      enCurso: 'Enviando…',
+      detalle: solicitudDeServicioDeEjemplo({
+        ...conChat,
+        oferta: ofertaDeEjemplo({ revision: 2, idAutor: ID_CLIENTE }),
+      }),
+      resultado: /Tu oferta espera la respuesta de Taller La Esperanza/,
+      destino: () => screen.getByRole('region', { name: 'Oferta' }),
+    },
+  } as const;
+
+  type Preparada = Parameters<ApiFalsa['responder']>[1];
+  type Logro = keyof typeof LOGROS;
+  const TODAS = Object.keys(LOGROS) as Logro[];
+
+  /** Con el chat ya autorizado, envía la acción solo con teclado y retiene su éxito. */
+  async function enviarYRetener(accion: Logro) {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo(), ...conChat });
+    (await screen.findByRole('button', { name: LOGROS[accion].boton })).focus();
+    await persona.keyboard('{Enter}');
+    return { persona, responder: await enviarLoAbierto(persona, accion) };
+  }
+
+  async function enviarLoAbierto(persona: ReturnType<typeof userEvent.setup>, accion: Logro) {
+    const { endpoint, detalle, enviar, enCurso } = LOGROS[accion];
+    const soltar = api.demorar(endpoint, { estado: 200, cuerpo: detalle });
+    if (accion === 'ofertar') await persona.type(screen.getByLabelText('Qué incluye'), ' Hoy.');
+    screen.getByRole('button', { name: enviar }).focus();
+    await persona.keyboard('{Enter}');
+    await screen.findByRole('button', { name: enCurso });
+    return async (siguiente: Preparada = { estado: 200, cuerpo: detalle }) => {
+      api.responder(DETALLE, siguiente);
+      await act(async () => soltar());
+    };
+  }
+
+  async function escribirEnElChat(persona: ReturnType<typeof userEvent.setup>) {
+    const mensaje = screen.getByLabelText('Mensaje');
+    await persona.click(mensaje);
+    await persona.type(mensaje, 'Llevo la llave');
+    return mensaje;
+  }
+
+  /** Se vuelve a la pestaña y el servidor todavía no contestó quién está: el detalle está tapado. */
+  async function taparElDetalle(respuesta: ReturnType<typeof sesionDesde>) {
+    const soltar = api.demorar('GET /api/auth/sesion', respuesta);
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(screen.getByText('Comprobando tu sesión…')).toBeVisible();
+    return async () => {
+      await act(async () => soltar());
+      await waitFor(() =>
+        expect(screen.queryByText('Comprobando tu sesión…')).not.toBeInTheDocument()
+      );
+    };
+  }
+
+  const mismaEntrada = () => sesionDesde({ idUsuario: ID_CLIENTE });
+
+  it.each(TODAS)(
+    'en la misma sesión, el éxito al %s lleva el foco al resultado',
+    async (accion) => {
+      const { persona, responder } = await enviarYRetener(accion);
+      await escribirEnElChat(persona);
+      // Releída, con el mismo instante escrito en otro desfase.
+      await volverALaPestana(sesionDesde({ idUsuario: ID_CLIENTE }, '2026-08-24T17:02:10Z'));
+      await responder();
+
+      expect(await screen.findByText(LOGROS[accion].resultado)).toBeVisible();
+      expect(LOGROS[accion].destino()).toHaveFocus();
+    }
+  );
+
+  it.each(TODAS)(
+    'si ya se entró de nuevo y se escribe en el chat, el éxito anterior al %s deja el foco ahí',
+    async (accion) => {
+      const { persona, responder } = await enviarYRetener(accion);
+      await volverALaPestana(otraEntrada());
+      const mensaje = await escribirEnElChat(persona);
+      const perdidas = vi.fn();
+      mensaje.addEventListener('blur', perdidas);
+      await responder();
+
+      expect(await screen.findByText(LOGROS[accion].resultado)).toBeVisible();
+      expect(mensaje).toHaveFocus();
+      expect(mensaje).toHaveValue('Llevo la llave');
+      // Ni siquiera un instante: quien usa lector de pantalla oiría el salto.
+      expect(perdidas).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(TODAS)(
+    'si ya se entró de nuevo y el foco seguía en el paso, el éxito anterior al %s no lo mueve',
+    async (accion) => {
+      const { responder } = await enviarYRetener(accion);
+      await volverALaPestana(otraEntrada());
+      await responder();
+
+      expect(await screen.findByText(LOGROS[accion].resultado)).toBeVisible();
+      expect(
+        screen.queryByRole('button', { name: LOGROS[accion].enCurso })
+      ).not.toBeInTheDocument();
+      expect(document.body).toHaveFocus();
+    }
+  );
+
+  it.each(TODAS)(
+    'si el éxito al %s llega mientras se comprueba la sesión y es la misma, enfoca al destaparse',
+    async (accion) => {
+      const { responder } = await enviarYRetener(accion);
+      const destapar = await taparElDetalle(mismaEntrada());
+      await responder();
+      expect(await screen.findByText(LOGROS[accion].resultado)).toBeInTheDocument();
+      expect(document.body).toHaveFocus();
+      await destapar();
+
+      expect(LOGROS[accion].destino()).toHaveFocus();
+    }
+  );
+
+  it.each(TODAS)(
+    'si el éxito al %s llega mientras se comprueba la sesión, no le quita el foco a quien lo recupera',
+    async (accion) => {
+      const { persona, responder } = await enviarYRetener(accion);
+      const mensaje = await escribirEnElChat(persona);
+      const destapar = await taparElDetalle(mismaEntrada());
+      await responder();
+      expect(await screen.findByText(LOGROS[accion].resultado)).toBeInTheDocument();
+      expect(document.body).toHaveFocus();
+      await destapar();
+
+      expect(mensaje).toHaveFocus();
+      expect(mensaje).toHaveValue('Llevo la llave');
+    }
+  );
+
+  it.each(TODAS)(
+    'si el éxito al %s llega mientras se comprueba la sesión y es otra, no enfoca al destaparse',
+    async (accion) => {
+      const { responder } = await enviarYRetener(accion);
+      const destapar = await taparElDetalle(otraEntrada());
+      await responder();
+      expect(await screen.findByText(LOGROS[accion].resultado)).toBeInTheDocument();
+      expect(document.body).toHaveFocus();
+      await destapar();
+
+      expect(screen.getByText(LOGROS[accion].resultado)).toBeVisible();
+      expect(document.body).toHaveFocus();
+    }
+  );
+
+  it.each(TODAS)(
+    'si la sesión y el éxito al %s llegan casi juntos, espera a que el detalle se destape de verdad',
+    async (accion) => {
+      const { responder } = await enviarYRetener(accion);
+      const soltarSesion = api.demorar('GET /api/auth/sesion', mismaEntrada());
+      await act(async () => {
+        window.dispatchEvent(new Event('focus'));
+        // Que salga antes el aviso de que se empezó a preguntar.
+        await new Promise((seguir) => setTimeout(seguir));
+      });
+      // La sesión ya se leyó, pero todavía no se le avisó a la pantalla que tapa el detalle.
+      const avisos: (() => void)[] = [];
+      notifyManager.setScheduler((avisar) => void avisos.push(avisar));
+      soltarSesion();
+      await waitFor(() =>
+        expect(cliente.isFetching({ queryKey: ['auth', 'sesion'], exact: true })).toBe(0)
+      );
+      notifyManager.setScheduler(defaultScheduler);
+      await responder();
+      expect(await screen.findByText(LOGROS[accion].resultado)).toBeInTheDocument();
+      expect(screen.getByText(LOGROS[accion].resultado).closest('[inert]')).not.toBeNull();
+      expect(document.body).toHaveFocus();
+
+      await act(async () => avisos.forEach((avisar) => avisar()));
+      expect(screen.getByText(LOGROS[accion].resultado)).toBeVisible();
+      expect(LOGROS[accion].destino()).toHaveFocus();
+    }
+  );
+
+  it.each(TODAS)('abrir en una sesión y enviar ya en otra, al %s, sí enfoca', async (accion) => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo(), ...conChat });
+    await persona.click(await screen.findByRole('button', { name: LOGROS[accion].boton }));
+    await volverALaPestana(otraEntrada());
+    const responder = await enviarLoAbierto(persona, accion);
+    await responder();
+
+    expect(await screen.findByText(LOGROS[accion].resultado)).toBeVisible();
+    expect(LOGROS[accion].destino()).toHaveFocus();
+  });
+
+  it('una entrada posterior al éxito no vuelve a llevar el foco al acuerdo', async () => {
+    const { persona, responder } = await enviarYRetener('aceptar');
+    await responder();
+    expect(await screen.findByRole('heading', { name: 'Acuerdo' })).toHaveFocus();
+    const mensaje = await escribirEnElChat(persona);
+    await volverALaPestana(otraEntrada());
+    await volverALaPestana(mismaEntrada());
+
+    expect(mensaje).toHaveFocus();
+  });
+
+  it('límite: una entrada nueva que la pestaña no leyó cuenta como la misma sesión', async () => {
+    const { persona, responder } = await enviarYRetener('aceptar');
+    await escribirEnElChat(persona);
+    // El servidor ya tiene otra, pero nadie volvió a preguntar.
+    api.responder('GET /api/auth/sesion', otraEntrada());
+    await responder();
+
+    expect(await screen.findByRole('heading', { name: 'Acuerdo' })).toHaveFocus();
+  });
+
+  it('límite: dos entradas en el mismo segundo cuentan como la misma sesión', async () => {
+    const { persona, responder } = await enviarYRetener('aceptar');
+    await escribirEnElChat(persona);
+    // `fechaInicio` llega con precisión de segundos: solo cambia lo demás de la sesión.
+    await volverALaPestana(sesionDesde({ idUsuario: ID_CLIENTE, diasParaExpirar: 5 }));
+    await responder();
+
+    expect(await screen.findByRole('heading', { name: 'Acuerdo' })).toHaveFocus();
+  });
+
+  it('al pasar a otra solicitud contratada, el éxito tardío de la primera no mueve el foco', async () => {
+    const persona = userEvent.setup();
+    api.responder('GET /api/auth/sesion', mismaEntrada());
+    api.responder(DETALLE, {
+      estado: 200,
+      cuerpo: solicitudDeServicioDeEjemplo({ oferta: ofertaDeEjemplo(), ...conChat }),
+    });
+    api.responder('GET /api/solicitudes/22', {
+      estado: 200,
+      cuerpo: { ...solicitudConHiloDeEjemplo(), idSolicitudServicio: 22 },
+    });
+    const ir = abrirConNavegador('/solicitudes/22');
+    expect(await screen.findByRole('heading', { name: 'Acuerdo' })).toBeVisible();
+    await act(async () => ir('/solicitudes/21'));
+    await persona.click(await screen.findByRole('button', { name: 'Aceptar oferta' }));
+    const responder = await enviarLoAbierto(persona, 'aceptar');
+    await act(async () => ir('/solicitudes/22'));
+    const volver = screen.getByRole('link', { name: 'Volver a mis solicitudes' });
+    volver.focus();
+    await responder();
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+
+    expect(screen.getByRole('heading', { name: 'Acuerdo' })).toBeVisible();
+    expect(volver).toHaveFocus();
+  });
+
+  it.each([
+    { caso: 'con otra cuenta', respuesta: sesionDesde({ idUsuario: 3 }) },
+    {
+      caso: 'con la sesión cerrada',
+      respuesta: { estado: 401, cuerpo: cuerpoDeError(401, 'NO_AUTENTICADO', 'Entrá.') },
+    },
+  ])('$caso, el éxito tardío no muestra nada de la anterior', async ({ respuesta }) => {
+    const { responder } = await enviarYRetener('aceptar');
+    // A quien no participa, el servidor le dice que no existe.
+    const ajena = {
+      estado: 404,
+      cuerpo: cuerpoDeError(404, 'SOLICITUD_NO_ENCONTRADA', 'Esa solicitud no existe.'),
+    };
+    api.responder(DETALLE, ajena);
+    api.responder('GET /api/auth/sesion', respuesta);
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Guardando…' })).not.toBeInTheDocument()
+    );
+    await responder(ajena);
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+
+    expect(screen.queryByRole('heading', { name: 'Acuerdo' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/C\$750/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Taller La Esperanza/)).not.toBeInTheDocument();
+  });
+
+  it('un error tardío de la sesión anterior no mueve el foco y se puede reintentar', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo(), ...conChat });
+    const fallar = api.demorar(ACEPTACION, {
+      estado: 500,
+      cuerpo: cuerpoDeError(500, 'ERROR_INTERNO', 'Algo falló en Moica.'),
+    });
+    await confirmarConTeclado(persona);
+    await volverALaPestana(otraEntrada());
+    const mensaje = await escribirEnElChat(persona);
+    await act(async () => fallar());
+
+    expect(await screen.findByText('Algo falló en Moica.')).toBeVisible();
+    expect(mensaje).toHaveFocus();
+    expect(screen.queryByRole('heading', { name: 'Acuerdo' })).not.toBeInTheDocument();
+
+    // El reintento ya es de la sesión nueva: contrata y enfoca.
+    const responder = await enviarLoAbierto(persona, 'aceptar');
+    await responder();
+    expect(await screen.findByRole('heading', { name: 'Acuerdo' })).toHaveFocus();
+  });
+
+  it('«Volver» enfoca la sección aunque la pregunta sea de una sesión anterior', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    await persona.click(await screen.findByRole('button', { name: 'Aceptar oferta' }));
+    await volverALaPestana(otraEntrada());
+    await persona.click(screen.getByRole('button', { name: 'Volver' }));
+
+    expect(screen.getByRole('region', { name: 'Oferta' })).toHaveFocus();
   });
 
   it('rechazar la oferta no cierra el caso y deja el foco en la sección «Oferta»', async () => {
