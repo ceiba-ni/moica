@@ -1,0 +1,259 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+
+import {
+  crearPrestadorApi,
+  crearSolicitudPendienteApi,
+  iniciarSesion,
+  mutar,
+  recuperarFoco,
+  retener,
+  type CuentaE2E,
+  type ServicioE2E,
+} from './support';
+
+/** Pasado este plazo el cliente abandona la petición y el 2xx retenido ya no le sirve. */
+const PLAZO_DEL_CLIENTE_MS = 10_000;
+
+const ACCIONES = {
+  aceptar: {
+    boton: 'Aceptar oferta',
+    confirmar: 'Sí, contratar',
+    sufijo: 'aceptacion',
+    seccion: 'titulo-acuerdo',
+    resultado: /Acuerdo 1, vigente/,
+    estado: { estadoActual: 'ACEPTADA', oferta: 'ACEPTADA' },
+  },
+  rechazar: {
+    boton: 'Rechazar oferta',
+    confirmar: 'Sí, rechazar la oferta',
+    sufijo: 'oferta/rechazo',
+    seccion: 'titulo-oferta',
+    resultado: /Rechazaste la oferta de/,
+    estado: { estadoActual: 'PENDIENTE', oferta: 'RECHAZADA' },
+  },
+} as const;
+
+type Accion = keyof typeof ACCIONES;
+type SesionLeida = { sesion: { fechaInicio: string } };
+
+test.describe('El éxito de una sesión anterior no mueve el foco (#161)', () => {
+  let servicio: ServicioE2E;
+
+  test.beforeAll(async () => {
+    servicio = await crearPrestadorApi('reingreso');
+  });
+
+  /** Una oferta por responder, con el chat ya autorizado: se puede escribir antes de contratar. */
+  async function ofertaConChat(contexto: BrowserContext) {
+    const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
+    const ruta = `/api/solicitudes/${idSolicitud}`;
+    const api = contexto.request;
+    await iniciarSesion(api, servicio);
+    const pedida = (await mutar(api, 'POST', `${ruta}/contacto`, {})) as {
+      peticionContacto: { idPeticionContacto: number };
+    };
+    await mutar(api, 'POST', `${ruta}/oferta`, {
+      revisionVista: 0,
+      importe: 800,
+      unidadPrecio: 'TRABAJO',
+      alcance: 'Cambiar el sifón y sellar la fuga.',
+      fechaServicio: '2099-01-20T09:00:00-06:00',
+    });
+    await iniciarSesion(api, cliente);
+    const { idPeticionContacto } = pedida.peticionContacto;
+    await mutar(api, 'POST', `${ruta}/contacto/${idPeticionContacto}/autorizacion`, {});
+    return { cliente, idSolicitud };
+  }
+
+  const inicioDeSesion = async (pagina: Page) => {
+    const respuesta = await pagina.context().request.get('/api/auth/sesion');
+    return Date.parse(((await respuesta.json()) as SesionLeida).sesion.fechaInicio);
+  };
+
+  /** Confirma solo con teclado. El servidor ya hizo lo pedido, pero su 2xx queda retenido. */
+  async function confirmarYRetener(pagina: Page, idSolicitud: number, accion: Accion) {
+    const { boton, confirmar, sufijo } = ACCIONES[accion];
+    await pagina.goto(`/solicitudes/${idSolicitud}`);
+    await pagina.getByRole('button', { name: boton }).press('Enter');
+    await pagina.keyboard.press('Tab');
+    await expect(pagina.getByRole('button', { name: confirmar })).toBeFocused();
+    // `fechaInicio` va en segundos: la entrada siguiente tiene que caer en otro.
+    const inicio = await inicioDeSesion(pagina);
+    await expect.poll(() => Date.now()).toBeGreaterThan(inicio + 1_000);
+
+    // El resultado solo puede llegar con el 2xx retenido, no con la consulta periódica.
+    const detalle = `/api/solicitudes/${idSolicitud}`;
+    const anterior = await (await pagina.request.get(detalle)).text();
+    let suelta = false;
+    await pagina.route(`**${detalle}`, (ruta) =>
+      suelta ? ruta.continue() : ruta.fulfill({ contentType: 'application/json', body: anterior })
+    );
+    const respuesta = await retener(pagina, `**${detalle}/${sufijo}`, 'POST');
+    const enviada = Date.now();
+    await pagina.keyboard.press('Enter');
+    await respuesta.llego;
+    return {
+      inicio,
+      soltar: () => {
+        suelta = true;
+        respuesta.soltar();
+        expect(Date.now() - enviada, 'el 2xx se soltó tarde').toBeLessThan(PLAZO_DEL_CLIENTE_MS);
+      },
+    };
+  }
+
+  async function volverAEntrar(pagina: Page, cliente: CuentaE2E) {
+    const api = pagina.context().request;
+    await mutar(api, 'DELETE', '/api/auth/sesion', {});
+    await iniciarSesion(api, cliente);
+  }
+
+  /** Vuelve a la pestaña y espera a que lea quién está y se destape. */
+  async function leerLaSesion(pagina: Page): Promise<number> {
+    const leida = pagina.waitForResponse(
+      (r) => r.url().endsWith('/api/auth/sesion') && r.request().method() === 'GET'
+    );
+    await recuperarFoco(pagina);
+    const { sesion } = (await (await leida).json()) as SesionLeida;
+    await expect(pagina.getByText('Comprobando tu sesión…')).toHaveCount(0);
+    return Date.parse(sesion.fechaInicio);
+  }
+
+  const estadoEnElServidor = async (pagina: Page, idSolicitud: number) => {
+    const respuesta = await pagina.request.get(`/api/solicitudes/${idSolicitud}`);
+    const { estadoActual, oferta } = (await respuesta.json()) as {
+      estadoActual: string;
+      oferta: { estado: string };
+    };
+    return { estadoActual, oferta: oferta.estado };
+  };
+
+  for (const accion of ['aceptar', 'rechazar'] as const) {
+    test(`al ${accion}, si ya se volvió a entrar, el foco y lo escrito siguen en el chat`, async ({
+      page,
+      context,
+    }) => {
+      const { resultado, seccion, estado } = ACCIONES[accion];
+      const { cliente, idSolicitud } = await ofertaConChat(context);
+      const { inicio, soltar } = await confirmarYRetener(page, idSolicitud, accion);
+      await volverAEntrar(page, cliente);
+      expect(await leerLaSesion(page)).not.toBe(inicio);
+
+      const mensaje = page.getByRole('textbox', { name: 'Mensaje', exact: true });
+      await mensaje.click();
+      await page.keyboard.type('Llevo la llave');
+      await expect(page.getByText(resultado)).toHaveCount(0);
+      soltar();
+
+      await expect(page.getByText(resultado)).toBeVisible();
+      await expect(page.getByText(/Tardamos demasiado/)).toHaveCount(0);
+      await expect(mensaje).toBeFocused();
+      // Lo que se siga escribiendo cae donde se estaba escribiendo.
+      await page.keyboard.type(' de la bodega');
+      await expect(mensaje).toHaveValue('Llevo la llave de la bodega');
+      expect(await estadoEnElServidor(page, idSolicitud)).toEqual(estado);
+      const accesibilidad = await new AxeBuilder({ page })
+        .include(`section[aria-labelledby="${seccion}"]`)
+        .analyze();
+      expect(accesibilidad.violations).toEqual([]);
+    });
+  }
+
+  test('si el éxito llega con el detalle tapado y la sesión es la misma, al destaparse enfoca el acuerdo', async ({
+    page,
+    context,
+  }) => {
+    const { idSolicitud } = await ofertaConChat(context);
+    const { soltar } = await confirmarYRetener(page, idSolicitud, 'aceptar');
+    const sesion = await retener(page, '**/api/auth/sesion', 'GET');
+    await recuperarFoco(page);
+    await sesion.llego;
+    await expect(page.getByText('Comprobando tu sesión…')).toBeVisible();
+    soltar();
+    const acuerdo = page.locator('#titulo-acuerdo');
+    await expect(acuerdo).toBeAttached();
+    await expect(acuerdo).toBeHidden();
+    await expect(page.locator('body')).toBeFocused();
+
+    sesion.soltar();
+    await expect(acuerdo).toBeFocused();
+    await expect(page.getByText(/Tardamos demasiado/)).toHaveCount(0);
+  });
+
+  /** Otra pestaña del mismo navegador, lista para cerrar sesión y volver a entrar por su interfaz. */
+  async function otraPestana(contexto: BrowserContext, cliente: CuentaE2E) {
+    const otra = await contexto.newPage();
+    await otra.goto('/para-empresas');
+    const cuenta = otra.getByRole('button', { name: /^Hola,/ });
+    await expect(cuenta).toBeVisible();
+    return {
+      async salir() {
+        await cuenta.click();
+        await otra.getByRole('button', { name: 'Cerrar sesión' }).click();
+        await otra.waitForURL('**/iniciar-sesion*');
+      },
+      async entrar() {
+        await otra.getByLabel('Correo electrónico').fill(cliente.correo);
+        await otra.getByLabel('Contraseña', { exact: true }).fill(cliente.clave);
+        await otra.getByRole('button', { name: 'Iniciar sesión' }).click();
+        await otra.waitForURL((url) => url.pathname !== '/iniciar-sesion');
+      },
+    };
+  }
+
+  test('con dos pestañas, salir en una lleva la otra a iniciar sesión y el éxito tardío no trae nada', async ({
+    page,
+    context,
+  }) => {
+    const { cliente, idSolicitud } = await ofertaConChat(context);
+    const otra = await otraPestana(context, cliente);
+    const { soltar } = await confirmarYRetener(page, idSolicitud, 'aceptar');
+    await otra.salir();
+    // Se entera por el canal, sin recuperar la ventana y antes de que se vuelva a entrar.
+    await page.waitForURL('**/iniciar-sesion*');
+    await otra.entrar();
+
+    const tardia = page.waitForResponse((r) => r.url().endsWith('/aceptacion'));
+    soltar();
+    expect((await tardia).status()).toBe(200);
+    // Da tiempo a que se pinte algo que no debía.
+    await page.waitForTimeout(400);
+    await expect(page).toHaveURL(/\/iniciar-sesion/);
+    await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Acuerdo' })).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText('C$800');
+    await expect(page.locator('body')).toBeFocused();
+    expect(await estadoEnElServidor(page, idSolicitud)).toEqual(ACCIONES.aceptar.estado);
+  });
+
+  test('con dos pestañas, si la primera recién lee la sesión tras el reingreso, el foco sigue en el chat', async ({
+    page,
+    context,
+  }) => {
+    const { cliente, idSolicitud } = await ofertaConChat(context);
+    const otra = await otraPestana(context, cliente);
+    const { inicio, soltar } = await confirmarYRetener(page, idSolicitud, 'aceptar');
+    const mensaje = page.getByRole('textbox', { name: 'Mensaje', exact: true });
+    await mensaje.click();
+    await page.keyboard.type('Llevo la llave');
+
+    // Red lenta: lo que esta pestaña pregunta al enterarse de la salida se contesta al final.
+    const sesion = await retener(page, '**/api/auth/sesion', 'GET');
+    await otra.salir();
+    await sesion.llego;
+    await otra.entrar();
+    expect(await inicioDeSesion(page)).not.toBe(inicio);
+    await expect(page.getByText('Comprobando tu sesión…')).toBeVisible();
+    sesion.soltar();
+    await expect(page.getByText('Comprobando tu sesión…')).toHaveCount(0);
+    await expect(mensaje).toBeFocused();
+    soltar();
+
+    await expect(page.getByText(ACCIONES.aceptar.resultado)).toBeVisible();
+    await expect(page.getByText(/Tardamos demasiado/)).toHaveCount(0);
+    await expect(mensaje).toBeFocused();
+    await expect(mensaje).toHaveValue('Llevo la llave');
+    expect(await estadoEnElServidor(page, idSolicitud)).toEqual(ACCIONES.aceptar.estado);
+  });
+});
