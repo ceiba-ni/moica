@@ -7,11 +7,13 @@ import com.moica.catalogo.entity.CategoriaServicio;
 import com.moica.catalogo.repository.CategoriaServicioRepository;
 import com.moica.catalogo.repository.SubcategoriaServicioRepository;
 import com.moica.comun.error.ErrorDeAplicacion;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -59,6 +61,18 @@ public class CatalogoDeServiciosService {
                     // La clave foránea garantiza que la categoría existe.
                     : clasificacion.conSecundaria(
                         categorias.findById(idCategoriaSecundaria).orElseThrow()));
+  }
+
+  /**
+   * Lee de una vez lo que {@link #describir} va a necesitar para varios servicios.
+   *
+   * <p>Solo sirve dentro de la transacción de quien llama: lo leído queda en ella y describir cada
+   * uno ya no consulta la base.
+   */
+  @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
+  public void precargar(Collection<Integer> idsSubcategoria) {
+    subcategorias.findAllById(idsSubcategoria);
+    categorias.findAll();
   }
 
   /**

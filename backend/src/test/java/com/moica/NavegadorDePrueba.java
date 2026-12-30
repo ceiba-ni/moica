@@ -52,6 +52,14 @@ public final class NavegadorDePrueba {
     return enviar(constructor(ruta).GET(), true);
   }
 
+  /** Pide un archivo que se genera al momento, con sus bytes tal como llegan. */
+  public HttpResponse<byte[]> postYDescargar(String ruta) {
+    return enviar(
+        constructor(ruta).POST(HttpRequest.BodyPublishers.noBody()),
+        true,
+        HttpResponse.BodyHandlers.ofByteArray());
+  }
+
   public HttpResponse<String> post(String ruta, Object cuerpo) {
     return enviar(constructor(ruta).POST(comoJson(cuerpo)), true);
   }
@@ -273,6 +281,13 @@ public final class NavegadorDePrueba {
   }
 
   private HttpResponse<String> enviar(HttpRequest.Builder constructor, boolean conTokenCsrf) {
+    return enviar(constructor, conTokenCsrf, HttpResponse.BodyHandlers.ofString());
+  }
+
+  private <T> HttpResponse<T> enviar(
+      HttpRequest.Builder constructor,
+      boolean conTokenCsrf,
+      HttpResponse.BodyHandler<T> comoLeerla) {
     if (conTokenCsrf) {
       Optional.ofNullable(tokenDeclarado)
           .or(() -> cookie(COOKIE_CSRF))
@@ -280,7 +295,7 @@ public final class NavegadorDePrueba {
       tokenDeclarado = null;
     }
     try {
-      return cliente.send(constructor.build(), HttpResponse.BodyHandlers.ofString());
+      return cliente.send(constructor.build(), comoLeerla);
     } catch (IOException fallo) {
       throw new IllegalStateException("La petición de prueba no llegó al servidor", fallo);
     } catch (InterruptedException interrupcion) {

@@ -94,6 +94,7 @@ No copiar las claves publicas de desarrollo a este entorno.
 | `MOICA_BACKEND_PORT` | Opcional; tiene prioridad sobre `PORT`, omitir en Railway para evitar divergencias |
 | `MOICA_SESION_DURACION` | Opcional, `P7D` con Recordarme. Sin marcar rige el menor plazo entre este valor y doce horas. No hay refresh token |
 | `MOICA_NEGOCIACION_ESPERA_ENTRE_OFERTAS` | Opcional, `PT30S`. Espera entre dos ofertas seguidas de la misma persona sin respuesta |
+| `MOICA_URL_PUBLICA` | Publica: origen `https://` desde el que se abre Moica, sin ruta. Queda impreso en cada constancia y en su QR, asi que debe ser el dominio definitivo **antes de emitir la primera**: cambiarlo despues no corrige las ya descargadas. Sin ella el backend arranca y la descarga devuelve 503; `prod` rechaza una que no use `https://` |
 | `MOICA_EXPIRACION_MEDIDAS_PERIODO` | Opcional: `PT1M` |
 | `MOICA_ADMIN_CORREO` | Opcional, dato personal; cuenta previamente registrada para bootstrap |
 
@@ -207,9 +208,9 @@ R2, el resumen saneado de logs y la comprobación de permanencia e idempotencia.
 
 
 Flyway es el unico creador del esquema: `ddl-auto=validate`, sin `create` ni
-edicion de migraciones publicadas. La base limpia aplica 27 migraciones:
-V10, V11, V20–V24, V30–V34, V40–V46, V50–V53, V60 y V90–V92. La ultima version es V92,
-las etiquetas conocidas; comprobar la secuencia completa, incluidas V24, V46 y V53.
+edicion de migraciones publicadas. La base limpia aplica 31 migraciones:
+V10, V11, V20–V24, V30–V35, V40–V48, V50–V53, V60 y V90–V93. La ultima version es V93,
+las relaciones entre etiquetas; comprobar la secuencia completa, incluidas V24, V48 y V53.
 `out-of-order=true` permite actualizar instalaciones que ya tenian V90.
 
 V51 exige que el rol de Flyway pueda instalar `btree_gist`: superusuario o `CREATE` sobre
@@ -351,10 +352,16 @@ preparo esta guia:
    (<https://github.com/settings/installations>). Se comprueba en el panel o en la
    configuracion del servicio (`checkSuites: true`); hasta entonces Railway
    despliega cada push a `main` sin esperar al CI.
-2. **Regla de `develop` en GitHub.** Su conjunto de reglas (**Protect develop**)
-   solo impide borrar la rama. Conviene exigir lo mismo que en `main` (PR con una
-   aprobacion y los checks). Lo configura un administrador del repositorio en
+2. **PR y checks en `develop`.** Conviene exigir lo mismo que en `main` (PR con
+   una aprobacion y los checks); hoy **Protect develop** no lo exige. Lo
+   configura un administrador del repositorio en
    **Settings → Rules → Rulesets**.
+
+**Regla de `develop` en GitHub (ya aplicada).** El conjunto de reglas
+**Protect develop** impide borrar la rama y el force-push, sin actores que
+puedan saltarlo. No exige PR ni checks (accion pendiente 2). `gh api
+repos/ceiba-ni/moica/rules/branches/develop` devuelve `deletion` y
+`non_fast_forward`.
 
 **Regla de `main` en GitHub (ya aplicada).** El conjunto de reglas **Protec main**
 impide borrar la rama y el force-push, exige PR con una aprobacion (descarta las
@@ -363,6 +370,11 @@ aprobaciones obsoletas al subir cambios) y exige, con la rama al dia respecto de
 (Node 22)`, `E2E (MVP, seguridad, PWA y accesibilidad)`, `Produccion (Docker y
 smoke)` y `Entorno local (docker compose)`) y `Título y commits convencionales` de
 `convenciones.yml`.
+
+**Borrado automatico de ramas (ya activo).** GitHub borra la rama de origen al
+fusionar un PR. Al promover `develop` → `main`, `develop` se conserva porque
+**Protect develop** impide borrarla: no quitar esa restriccion mientras el
+borrado automatico siga activo.
 
 ## Redeploy, rollback y limites
 

@@ -89,9 +89,36 @@ export function cuentaEsperada(idUsuario: number | undefined): Record<string, st
 }
 
 /** Lee un recurso JSON. */
-export async function obtenerJson<T>(ruta: string, propias?: Record<string, string>): Promise<T> {
-  const respuesta = await enviar('GET', ruta, undefined, propias);
+export async function obtenerJson<T>(
+  ruta: string,
+  propias?: Record<string, string>,
+  senal?: AbortSignal
+): Promise<T> {
+  const respuesta = await enviar('GET', ruta, undefined, propias, senal);
   return (await comoJson(respuesta)) as T;
+}
+
+/** Un archivo que arma el servidor, con el nombre que le puso. */
+export interface ArchivoRecibido {
+  nombre: string;
+  contenido: Blob;
+}
+
+/**
+ * Pide un archivo que se genera al momento. No se usa un enlace para poder decir qué pasó cuando no
+ * se puede entregar.
+ */
+export async function pedirArchivo(
+  metodo: string,
+  ruta: string,
+  nombreDeRespaldo: string
+): Promise<ArchivoRecibido> {
+  const respuesta = await enviar(metodo, ruta);
+  if (!respuesta.ok) {
+    throw await comoErrorDeApi(respuesta);
+  }
+  const nombre = /filename="([^"]+)"/.exec(respuesta.headers.get('Content-Disposition') ?? '');
+  return { nombre: nombre?.[1] ?? nombreDeRespaldo, contenido: await respuesta.blob() };
 }
 
 /** Envía un cuerpo JSON y devuelve la respuesta JSON. */

@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, type InitialEntry } from 'react-router';
 
 import { crearClienteDeConsultas } from '../capacidades/auth';
 
@@ -17,7 +17,7 @@ import { crearClienteDeConsultas } from '../capacidades/auth';
  * del segundo factor no sobreviva a la pantalla que lo mostró, o que al terminar una sesión no
  * quede en memoria nada de la cuenta anterior.
  */
-export function renderizarConProveedores(ui: ReactElement, rutaInicial = '/') {
+export function renderizarConProveedores(ui: ReactElement, rutaInicial: InitialEntry = '/') {
   const cliente = crearClienteDeConsultas();
   cliente.setDefaultOptions({
     queries: { retry: false, refetchOnWindowFocus: false },

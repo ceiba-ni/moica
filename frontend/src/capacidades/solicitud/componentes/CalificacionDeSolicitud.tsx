@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 
-import { ConSesionConfirmada, useSesionActual } from '../../auth';
+import { useSesionActual } from '../../auth';
 import { ErrorDeApi } from '../../../comun/api';
 import { IconoEstrella } from '../../../comun/componentes/ui';
 import { RUTA_CENTRO_DE_AYUDA } from '../../../comun/rutas';
@@ -44,6 +44,8 @@ const PUNTUACIONES = [1, 2, 3, 4, 5] as const;
  *
  * Calificar es opcional y no hacerlo no penaliza; el texto lo dice sin rodeos para que nadie
  * suponga que dejarlo en blanco tiene consecuencias.
+ *
+ * Lo escrito se tapa mientras se comprueba la sesión porque el detalle entero lo hace.
  */
 export default function CalificacionDeSolicitud({
   solicitud,
@@ -65,39 +67,37 @@ export default function CalificacionDeSolicitud({
         Calificación
       </h2>
 
-      <ConSesionConfirmada>
-        {estado.isPending ? (
-          <p className={secciones.estado} role="status">
-            Cargando la calificación…
-          </p>
-        ) : null}
+      {estado.isPending ? (
+        <p className={secciones.estado} role="status">
+          Cargando la calificación…
+        </p>
+      ) : null}
 
-        {estado.isError ? (
-          <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
-            {estado.error instanceof ErrorDeApi
-              ? estado.error.message
-              : 'No pudimos cargar la calificación.'}{' '}
-            <button
-              className={estilos.enlaceDeTexto}
-              type="button"
-              onClick={() => void estado.refetch()}
-            >
-              Reintentar
-            </button>
-          </p>
-        ) : null}
+      {estado.isError ? (
+        <p className={`${estilos.aviso} ${estilos.avisoDeError}`} role="alert">
+          {estado.error instanceof ErrorDeApi
+            ? estado.error.message
+            : 'No pudimos cargar la calificación.'}{' '}
+          <button
+            className={estilos.enlaceDeTexto}
+            type="button"
+            onClick={() => void estado.refetch()}
+          >
+            Reintentar
+          </button>
+        </p>
+      ) : null}
 
-        {estado.data !== undefined && !estado.isError ? (
-          <Contenido
-            idSolicitud={solicitud.idSolicitudServicio}
-            nombreCalificado={estado.data.nombreCalificado}
-            rolCalificado={estado.data.rolCalificado}
-            puedeCalificar={estado.data.puedeCalificar}
-            cuentaActiva={cuentaActiva}
-            emitida={estado.data.calificacionEmitida}
-          />
-        ) : null}
-      </ConSesionConfirmada>
+      {estado.data !== undefined && !estado.isError ? (
+        <Contenido
+          idSolicitud={solicitud.idSolicitudServicio}
+          nombreCalificado={estado.data.nombreCalificado}
+          rolCalificado={estado.data.rolCalificado}
+          puedeCalificar={estado.data.puedeCalificar}
+          cuentaActiva={cuentaActiva}
+          emitida={estado.data.calificacionEmitida}
+        />
+      ) : null}
     </section>
   );
 }

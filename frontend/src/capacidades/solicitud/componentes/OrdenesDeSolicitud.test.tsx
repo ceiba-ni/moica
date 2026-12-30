@@ -107,7 +107,7 @@ describe('Órdenes sobre una solicitud', () => {
       const persona = userEvent.setup();
       api.responder(`POST /api/solicitudes/21/${ruta}`, FALLO);
       abrirComo(idUsuario, solicitud);
-      await screen.findByRole('heading', { name: 'Historial' });
+      await screen.findByRole('heading', { name: 'Historial de la solicitud' });
       if (abre !== null) {
         await persona.click(boton(abre));
       }

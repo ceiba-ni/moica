@@ -58,8 +58,8 @@ try {
   await waitForBackend();
   check(sql('SELECT count(*) FROM usuario') === '0', 'La base debe nacer sin usuarios');
   const history = sql('SELECT string_agg(version, \',\' ORDER BY installed_rank) FROM flyway_schema_history WHERE success');
-  check(history === '10,11,20,21,22,23,24,30,31,32,33,34,40,41,42,43,44,45,46,50,51,52,53,60,90,91,92', `Migraciones inesperadas: ${history}`);
-  console.log(`PASS PostgreSQL limpio: 27 migraciones (${history})`);
+  check(history === '10,11,20,21,22,23,24,30,31,32,33,34,35,40,41,42,43,44,45,46,47,48,50,51,52,53,60,90,91,92,93', `Migraciones inesperadas: ${history}`);
+  console.log(`PASS PostgreSQL limpio: 31 migraciones (${history})`);
   docker('exec', '-T', 'frontend', 'nginx', '-t');
   // Ningun X-Forwarded-* del navegador debe sobrevivir: Nginx los reescribe uno
   // a uno y vacia Forwarded. Se lee la configuracion efectiva del contenedor
@@ -95,6 +95,8 @@ try {
   check(health.headers.has('strict-transport-security'), 'Spring no reconoce HTTPS o confia en headers externos');
   const search = await request('/api/servicios');
   check(search.status === 200 && search.headers.get('content-type')?.includes('json'), 'API no llega al backend');
+  const pagina = await request('/api/servicios/busqueda?texto=mecanico');
+  check(pagina.status === 200 && Array.isArray((await pagina.json()).completos), 'La busqueda por paginas no responde');
   check(!search.headers.has('access-control-allow-origin'), 'No debe abrir CORS');
   check(search.headers.get('cache-control') === 'no-store', 'API no debe cachearse');
   // Las de la API las pone Spring; Nginx no debe duplicarlas.

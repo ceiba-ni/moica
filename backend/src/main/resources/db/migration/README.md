@@ -9,9 +9,10 @@ verificación documental con `V30`. P5 abre servicios y catálogos de oficio con
 `V31`, que `V32` amplía con la modalidad del precio, y carga la taxonomía de demostración con `V90`. P6 abre el ciclo de
 solicitudes con `V40`, P7 suma sus mensajes con `V41` y P8 añade las calificaciones
 en `V42`. La cancelación por revocación básica se identifica desde `V43`. La
-negociación llega con `V24`, `V44`, `V45` y `V46`. P9 abre el de moderación con
+negociación llega con `V24`, `V44`, `V45` y `V46`, y los cambios posteriores a contratar
+con `V47` y `V48`. P9 abre el de moderación con
 `V50` y `V51`, P10B añade `V52` y la privacidad de los comentarios llega con `V53` (#120). Los guardados por cuenta abren su rango con
-`V60`. El catálogo aprobado y la categoría secundaria llegan con `V33` y `V91` (#114), y las etiquetas con `V34` y `V92` (#115).
+`V60`. El catálogo aprobado y la categoría secundaria llegan con `V33` y `V91` (#114), y las etiquetas con `V34` y `V92` (#115). La búsqueda por relevancia usa `V35` y `V93` (#118).
 
 ## Reglas
 
@@ -72,6 +73,7 @@ adelantado un rango que todavía no hace falta.
 | `V32__distinguir_modalidad_unidad_y_moneda_del_precio.sql` | #116 | Agrega a `servicio_publicado` `moneda` (`NIO`), `modalidad_precio` (`FIJO`/`DESDE`), `unidad_precio`, `unidad_personalizada` y `precio_negociable`, con sus `CHECK` y la coherencia entre ellos. No reescribe filas: sin modalidad, un importe nulo sigue siendo «A convenir» y uno presente sigue siendo una referencia. Ver «Volver atrás de `V32`» |
 | `V33__agregar_categoria_secundaria_del_servicio.sql` | #114 | `servicio_publicado.id_categoria_secundaria` opcional, con FK `RESTRICT` e índice. No reescribe filas |
 | `V34__crear_etiquetas_de_servicio.sql` | #115 | Tablas `etiqueta_servicio_publicado` —hasta cinco por servicio, con posición y clave únicas y FK `CASCADE`—, `etiqueta_conocida` y `equivalencia_etiqueta`, con sus índices de búsqueda, y la extensión `pg_trgm` para el de trigramas, que es opcional. Ver «Índice de trigramas de `V34`». No toca ninguna fila existente |
+| `V35__preparar_la_busqueda_por_relevancia.sql` | #118 | `servicio_publicado.fecha_publicacion`, que `tr_servicio_publicado_fecha_de_publicacion` fija la primera vez que queda `ACTIVO`; las filas anteriores toman `fecha_creacion`, porque no se registró cuándo se publicaron. Función `palabras_de_busqueda` y las columnas calculadas que la usan: `palabras_nombre`, `palabras_descripcion` y `etiqueta_servicio_publicado.palabras`. Tabla `relacion_etiqueta`. Agregar las columnas calculadas reescribe las dos tablas y las bloquea mientras dura |
 | `V40__crear_solicitudes_e_historial_de_estados.sql` | P6 | Tablas `solicitud_servicio` y `cambio_estado_solicitud`, dominio `PENDIENTE`/`ACEPTADA`/`RECHAZADA`/`CANCELADA`/`COMPLETADA`, transición inicial con `estado_anterior` nulo e índices de bandeja, propiedad, estado e historial |
 | `V41__crear_mensajes_de_solicitud.sql` | P7 | Tabla `mensaje_solicitud`, con FK `RESTRICT` hacia `solicitud_servicio` y `usuario`, la restricción `ck_mensaje_solicitud_contenido` que rechaza un mensaje en blanco y el índice `ix_mensaje_solicitud_id_solicitud` para leer el hilo en orden estable. Sin tabla `conversacion` |
 | `V42__crear_calificaciones_de_usuario.sql` | P8 | Tabla `calificacion_usuario`, con FK `RESTRICT` hacia `solicitud_servicio` y dos veces hacia `usuario`, las restricciones `uq_calificacion_usuario_solicitud_calificador` y `uq_calificacion_usuario_solicitud_calificado` —una calificación emitida y una recibida por participante y solicitud—, `ck_calificacion_usuario_participantes`, `ck_calificacion_usuario_puntuacion` (1 a 5), el dominio `CLIENTE`/`PRESTADOR` y el índice `ix_calificacion_usuario_calificado_rol` que resuelve la reputación por persona y rol. Sin tabla `reputacion` |
@@ -79,6 +81,8 @@ adelantado un rango que todavía no hace falta.
 | `V44__conservar_el_precio_visto_en_cada_solicitud.sql` | #144 | Agrega a `solicitud_servicio` el precio que vio el cliente (`precio_visto`, `moneda_vista`, `modalidad_vista`, `unidad_vista`, `unidad_personalizada_vista`, `negociable_visto`), con la misma coherencia que `V32`. Las solicitudes anteriores quedan con `moneda_vista` nula: precio no registrado |
 | `V45__crear_ofertas_peticiones_de_contacto_y_acuerdos.sql` | #144 | Tablas `oferta_solicitud` (una por solicitud, con revisión), `peticion_contacto` (índice único parcial `uq_peticion_contacto_abierta`) y `acuerdo_servicio` (único por solicitud y número, autor y aceptante distintos, inmutable por `tr_acuerdo_servicio_inmutable`). No crea filas para solicitudes anteriores |
 | `V46__recordar_la_ultima_oferta_de_cada_parte.sql` | #144 | Agrega a `oferta_solicitud` `revision_de_la_otra_parte`: la última revisión de quien no es el autor vigente. Tras rechazar una conversación, solo una oferta posterior de quien rechazó permite volver a pedirla, y un cambio propio no debe taparla. Las ofertas que ya existan quedan en 0, sin inventar permisos |
+| `V47__guardar_motivo_nombres_y_constancias_de_los_acuerdos.sql` | #145, #164 | Agrega a `acuerdo_servicio` `motivo`, `nombre_cliente` y `nombre_prestador`. Los acuerdos que ya existan quedan sin nombres: no se sabe cómo se llamaban al aceptar. Crea `constancia_emitida`, inmutable, con el código único y aleatorio de cada constancia entregada, su fecha y el estado impreso. No crea filas |
+| `V48__crear_ajustes_de_acuerdo.sql` | #145 | Tabla `ajuste_acuerdo`, una fila por solicitud con la última propuesta de cambio, su motivo y las condiciones completas que quedarían. Referencia al acuerdo que cambiaría. No crea filas |
 | `V50__crear_casos_medidas_e_historial_scd2.sql` | P9 | Tablas `medida_administrativa`, `caso_moderacion` e `historial_caso`, todas con FK `RESTRICT`. El catálogo de medidas se crea vacío porque las otras dos lo referencian; gestionarlo y aplicarlo es P10B. Incluye `uq_caso_moderacion_solicitud_reportante` —un caso por participante y solicitud, y la que arbitra dos reportes simultáneos—, `ck_caso_moderacion_participantes`, `ck_caso_moderacion_cierre` —resultado, resolución y fecha van juntos—, `ck_caso_moderacion_fecha_fin_medida`, los dominios `EstadoCasoModeracion`, `ResultadoCasoModeracion`, `TipoActorHistorial`, `TipoEventoHistorial` y `EstadoCuenta` como `CHECK`, `uq_historial_caso_version`, `ck_historial_caso_numero_version`, `ck_historial_caso_vigencia`, `ck_historial_caso_actor`, `ck_historial_caso_detalle_cambio` y el índice único parcial `uq_historial_caso_version_actual` |
 | `V51__proteger_vigencias_scd2_con_exclusion_temporal.sql` | P9 | Extensión `btree_gist` idempotente y la restricción `ex_historial_caso_vigencia`, un `EXCLUDE USING GIST` sobre `id_caso_moderacion` y el intervalo semiabierto `[fecha_inicio_vigencia, fecha_fin_vigencia)`: dos versiones del mismo caso no pueden superponerse, y dos consecutivas sí pueden compartir el instante de transición |
 | `V52__exigir_una_sola_medida_vigente_por_cuenta.sql` | P10B | Índice único parcial `uq_caso_moderacion_medida_vigente_por_cuenta` sobre `caso_moderacion (id_reportado)` donde `id_medida_administrativa_actual` no es nulo: una sola medida vigente por cuenta (D-MOD-03). Sin tablas ni columnas nuevas |
@@ -87,6 +91,7 @@ adelantado un rango que todavía no hace falta.
 | `V90__cargar_taxonomia_de_demostracion.sql` | P5 | Tres categorías de demostración —hogar, belleza y tecnología— con tres subcategorías cada una. No es una taxonomía exhaustiva |
 | `V91__ampliar_catalogo_de_servicios.sql` | #114 | Renombra y mueve lo que cargó `V90`, identificado por categoría original y nombre, sin cambiar identificadores; si el destino está ocupado, deja la fila como estaba. Completa 11 categorías con 61 subcategorías |
 | `V92__cargar_etiquetas_conocidas.sql` | #115 | 72 etiquetas iniciales, seis nombres conocidos que solo se sugieren por uso y sus equivalencias. No etiqueta ningún servicio |
+| `V93__cargar_relaciones_de_etiquetas.sql` | #118 | 48 relaciones en un solo sentido entre etiquetas de `V92`, elegidas a mano. No cambia ningún servicio |
 
 ## Índice de trigramas de `V34`
 
@@ -159,6 +164,36 @@ DELETE FROM flyway_schema_history WHERE version = '53';
 COMMIT;
 ```
 
+## Cambiar las relaciones entre etiquetas
+
+`V93` es la lista completa y se lee como una tabla: «clave» es la etiqueta que se busca y
+«clave_relacionada», la que se ofrece después. Para que valga en los dos sentidos hacen falta
+dos filas. Una pareja entra si quien contrata lo primero suele necesitar lo segundo para la
+misma ocasión, equipo, vehículo, materia o mascota. Los cambios van en una migración nueva,
+revisada como cualquier otra. Una etiqueta que no esté en `etiqueta_conocida` se rechaza.
+
+## Volver atrás de `V35` y `V93`
+
+No cambian lo que escribió nadie, pero el código anterior no arranca mientras figuren en el
+historial. Retirarlas pierde la fecha de la primera publicación de lo publicado desde entonces;
+las palabras se vuelven a calcular. En producción se corrige con una migración nueva. En un
+entorno de prueba, con los mismos pasos previos que `V32` y **antes** de retirar `V34`:
+
+```sql
+BEGIN;
+DROP TABLE relacion_etiqueta;
+DROP TRIGGER tr_servicio_publicado_fecha_de_publicacion ON servicio_publicado;
+DROP FUNCTION fijar_fecha_de_publicacion();
+ALTER TABLE servicio_publicado
+    DROP COLUMN fecha_publicacion,
+    DROP COLUMN palabras_nombre,
+    DROP COLUMN palabras_descripcion;
+ALTER TABLE etiqueta_servicio_publicado DROP COLUMN palabras;
+DROP FUNCTION palabras_de_busqueda(TEXT);
+DELETE FROM flyway_schema_history WHERE version IN ('35', '93');
+COMMIT;
+```
+
 ## Volver atrás de `V34` y `V92`
 
 Solo agregan tablas y su contenido. Como con `V32`, el código anterior no arranca mientras
@@ -227,6 +262,28 @@ PostgreSQL retira las restricciones junto con las columnas. Para volver a esta v
 con todo, se restaura el respaldo en una base nueva con `pg_restore`; arrancar sin
 restaurar aplica `V32` de nuevo y deja los importes como referencia. En producción no se
 ejecuta: se corrige con una migración nueva.
+
+## Volver atrás de `V47` y `V48`
+
+Solo agregan. Como con `V32`, el código previo no arranca mientras figuren en el historial.
+
+Retirarlas borra los cambios sin responder, los motivos, los nombres guardados y el registro
+de emisiones: **las constancias ya entregadas dejarían de reconocerse**. Además, los acuerdos 2
+en adelante quedarían en la tabla, pero el código previo solo lee el 1 y mostraría un
+importe que ya no rige. En producción se corrige con una migración nueva. En un entorno de
+prueba sin ajustes aceptados, con los mismos pasos previos que `V32` y antes de retirar `V45`:
+
+```sql
+BEGIN;
+DROP TABLE ajuste_acuerdo, constancia_emitida;
+DROP FUNCTION impedir_cambios_en_constancia_emitida();
+ALTER TABLE acuerdo_servicio
+    DROP COLUMN motivo,
+    DROP COLUMN nombre_cliente,
+    DROP COLUMN nombre_prestador;
+DELETE FROM flyway_schema_history WHERE version IN ('47', '48');
+COMMIT;
+```
 
 ## Volver atrás de `V24`, `V44`, `V45` y `V46`
 

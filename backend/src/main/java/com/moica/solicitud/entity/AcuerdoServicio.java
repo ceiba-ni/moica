@@ -13,9 +13,10 @@ import org.hibernate.annotations.Immutable;
 /**
  * Condiciones que las dos partes aceptaron.
  *
- * <p>Corresponde con {@code acuerdo_servicio} ({@code V45}). El número 1 nace en la misma
- * transacción que contrata. Es una copia completa: ni editar el anuncio ni reemplazar la oferta lo
- * alteran. PostgreSQL rechaza modificarlo o borrarlo; un cambio posterior será otro número (#145).
+ * <p>Corresponde con {@code acuerdo_servicio} ({@code V45} y {@code V47}). El número 1 nace en la
+ * misma transacción que contrata. Es una copia completa: ni editar el anuncio ni reemplazar la
+ * oferta ni cambiar de nombre lo alteran. PostgreSQL rechaza modificarlo o borrarlo; un cambio
+ * posterior es otro número.
  */
 @Entity
 @Immutable
@@ -36,11 +37,7 @@ public class AcuerdoServicio {
   @Column(name = "numero", nullable = false)
   private int numero;
 
-  @Column(name = "id_cliente", nullable = false)
-  private Long idCliente;
-
-  @Column(name = "id_prestador", nullable = false)
-  private Long idPrestador;
+  @Embedded private PartesDelAcuerdo partes;
 
   @Column(name = "id_autor", nullable = false)
   private Long idAutor;
@@ -56,6 +53,10 @@ public class AcuerdoServicio {
 
   @Embedded private CondicionesDeServicio condiciones;
 
+  /** Por qué cambió el acuerdo anterior. Nulo solo en el primero. */
+  @Column(name = "motivo", length = 500)
+  private String motivo;
+
   @Column(name = "fecha_propuesta", nullable = false)
   private OffsetDateTime fechaPropuesta;
 
@@ -68,22 +69,42 @@ public class AcuerdoServicio {
   /** El primer acuerdo, copiado de la revisión que acepta la contraparte de su autor. */
   public static AcuerdoServicio primero(
       OfertaSolicitud oferta,
-      Long idCliente,
-      Long idPrestador,
+      PartesDelAcuerdo partes,
       Long idAceptante,
       String nombreServicio,
       OffsetDateTime instante) {
     AcuerdoServicio acuerdo = new AcuerdoServicio();
     acuerdo.idSolicitudServicio = oferta.getIdSolicitudServicio();
     acuerdo.numero = PRIMERO;
-    acuerdo.idCliente = idCliente;
-    acuerdo.idPrestador = idPrestador;
+    acuerdo.partes = partes;
     acuerdo.idAutor = oferta.getIdAutor();
     acuerdo.idAceptante = idAceptante;
     acuerdo.revisionAceptada = oferta.getRevision();
     acuerdo.nombreServicio = nombreServicio;
     acuerdo.condiciones = oferta.getCondiciones();
     acuerdo.fechaPropuesta = oferta.getFechaPropuesta();
+    acuerdo.fechaAceptacion = instante;
+    return acuerdo;
+  }
+
+  /**
+   * El acuerdo que sigue a este cuando la contraparte acepta un cambio.
+   *
+   * <p>El servicio es el que se contrató, aunque el anuncio haya cambiado de nombre.
+   */
+  public AcuerdoServicio siguiente(
+      AjusteDeAcuerdo ajuste, PartesDelAcuerdo partes, Long idAceptante, OffsetDateTime instante) {
+    AcuerdoServicio acuerdo = new AcuerdoServicio();
+    acuerdo.idSolicitudServicio = idSolicitudServicio;
+    acuerdo.numero = numero + 1;
+    acuerdo.partes = partes;
+    acuerdo.idAutor = ajuste.getIdAutor();
+    acuerdo.idAceptante = idAceptante;
+    acuerdo.revisionAceptada = ajuste.getRevision();
+    acuerdo.nombreServicio = nombreServicio;
+    acuerdo.condiciones = ajuste.getCondiciones();
+    acuerdo.motivo = ajuste.getMotivo();
+    acuerdo.fechaPropuesta = ajuste.getFechaPropuesta();
     acuerdo.fechaAceptacion = instante;
     return acuerdo;
   }
@@ -100,12 +121,8 @@ public class AcuerdoServicio {
     return numero;
   }
 
-  public Long getIdCliente() {
-    return idCliente;
-  }
-
-  public Long getIdPrestador() {
-    return idPrestador;
+  public PartesDelAcuerdo getPartes() {
+    return partes;
   }
 
   public Long getIdAutor() {
@@ -126,6 +143,10 @@ public class AcuerdoServicio {
 
   public CondicionesDeServicio getCondiciones() {
     return condiciones;
+  }
+
+  public String getMotivo() {
+    return motivo;
   }
 
   public OffsetDateTime getFechaPropuesta() {

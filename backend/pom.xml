@@ -34,6 +34,8 @@
     <jjwt.version>0.13.0</jjwt.version>
     <java-otp.version>0.4.0</java-otp.version>
     <awssdk.version>2.46.7</awssdk.version>
+    <openpdf.version>3.0.6</openpdf.version>
+    <qrcodegen.version>1.8.0</qrcodegen.version>
   </properties>
 
   <dependencyManagement>
@@ -143,6 +145,22 @@
       <groupId>software.amazon.awssdk</groupId>
       <artifactId>apache5-client</artifactId>
       <version>${awssdk.version}</version>
+    </dependency>
+
+    <!--
+      Constancia de acuerdo en PDF. OpenPDF (LGPL/MPL) dibuja el documento sin
+      navegador ni proceso externo, y qrcodegen (MIT, sin dependencias) solo
+      calcula los modulos del QR: el dibujo sigue siendo vectorial.
+    -->
+    <dependency>
+      <groupId>com.github.librepdf</groupId>
+      <artifactId>openpdf</artifactId>
+      <version>${openpdf.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.nayuki</groupId>
+      <artifactId>qrcodegen</artifactId>
+      <version>${qrcodegen.version}</version>
     </dependency>
 
     <!-- Acceso a datos con JPA -->

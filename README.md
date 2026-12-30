@@ -143,7 +143,7 @@ flowchart LR
 * **Monorepo unificado:** Frontend (`frontend/`), backend (`backend/`) y especificaciones (`Docs/`) conviven en el mismo árbol, sincronizando contratos y tipos de forma atómica.
 * **Mismo origen en producción (*Same-Origin*):** Nginx sirve la PWA y enruta `/api/*` hacia el backend en el mismo host. Erradica CORS en producción y habilita cookies de sesión `HttpOnly`, `SameSite=Lax` y `Secure`.
 * **Cloudflare R2 para almacenamiento de objetos:** Sin binarios en PostgreSQL. Dos buckets estrictamente segregados mediante compatibilidad S3: **Público** (imágenes con entrega directa) y **Privado** (expedientes de identidad sin acceso anónimo, servidos exclusivamente mediante URLs temporales prefirmadas de 5 minutos generadas con `S3Presigner`).
-* **Flyway para migraciones versionadas:** 26 scripts SQL versionados (`V10` a `V92`) ejecutados al arranque con validación estricta de Hibernate (`ddl-auto=validate`).
+* **Flyway para migraciones versionadas:** 30 scripts SQL versionados (`V10` a `V93`) ejecutados al arranque con validación estricta de Hibernate (`ddl-auto=validate`).
 * **Docker para construcción y empaquetado:** *Multi-stage builds* reproducibles sobre imágenes base ligeras (Eclipse Temurin JRE 21 y Nginx Alpine).
 
 ---
@@ -156,6 +156,7 @@ flowchart LR
 | | Jakarta Validation · Spring Data JPA · Flyway 11 | Validación declarativa de DTOs, persistencia relacional ORM y migraciones versionadas. |
 | | Spring Security · JJWT 0.13.0 · BCrypt | Cadena de filtros de seguridad, tokens HMAC-SHA256 y hashing de contraseñas. |
 | | java-otp 0.4.0 · commons-codec | Implementación nativa de RFC 6238 (TOTP) sobre `javax.crypto` y codificación Base32. |
+| | OpenPDF 3.0.6 · qrcodegen 1.8.0 | Constancia de acuerdo en PDF, con su código QR vectorial. |
 | | AWS SDK for Java v2 2.46.7 (`s3`, `apache5-client`) | Integración con Cloudflare R2 y generación de URLs firmadas (`S3Presigner`). |
 | **Frontend** | React 19.2 · TypeScript 6.0 · Vite 8.2 | SPA reactiva con tipado estático riguroso y empaquetado de alto rendimiento. |
 | | vite-plugin-pwa 1.3 (Workbox) | Soporte de Progressive Web App instalable y precarga de activos estáticos. |
@@ -191,15 +192,16 @@ moica/
 │       │   ├── catalogo/          # Taxonomía de oficios y división territorial (Managua)
 │       │   ├── chat/              # Mensajería interna e historial por solicitud
 │       │   ├── comun/             # Almacenamiento R2, configuración transversal (perfil prod, reloj, tareas) y errores uniformes
+│       │   ├── constancia/        # Constancia de acuerdo en PDF y comprobación pública de su código
 │       │   ├── demo/              # Seeder explícito de datos ficticios (MOICA_SEED_DEMO_ENABLED)
 │       │   ├── moderacion/        # Casos de disputa, medidas disciplinarias e historial SCD2
 │       │   ├── portafolio/        # Galería de trabajos anteriores del prestador
 │       │   ├── prestador/         # Perfil profesional, cobertura y disponibilidad
 │       │   ├── servicio/          # Publicaciones de servicios y búsqueda pública
-│       │   ├── solicitud/         # Máquina de estados de contratación e historial
+│       │   ├── solicitud/         # Negociación, contratación, acuerdos con sus cambios e historial
 │       │   ├── usuario/           # Cuentas, roles y estados disciplinarios
 │       │   └── verificacion/      # Expedientes documentales y validación de insignias
-│       └── main/resources/db/     # 27 migraciones Flyway versionadas (V10 a V92)
+│       └── main/resources/db/     # 31 migraciones Flyway versionadas (V10 a V93)
 ├── frontend/                      # Cliente PWA con React 19 y TypeScript
 │   ├── Dockerfile                 # Multi-stage build con Nginx Alpine de producción
 │   ├── package.json               # Dependencias npm y scripts de compilación
@@ -242,6 +244,7 @@ La configuración sigue el estándar de *12-Factor App*. Copie la plantilla base
 | `MOICA_JWT_SECRETO` | Clave criptográfica para firma HMAC-SHA256 (mínimo 32 bytes) | Sí | `secreto_local_de_desarrollo_cambialo_en_produccion` |
 | `MOICA_SESION_DURACION`| Duración máxima con «Recordarme» en formato ISO-8601. Sin marcar, el límite también se acota a doce horas | No | `P7D` |
 | `MOICA_NEGOCIACION_ESPERA_ENTRE_OFERTAS`| Espera entre dos ofertas seguidas de la misma persona sin respuesta, en formato ISO-8601 | No | `PT30S` |
+| `MOICA_URL_PUBLICA` | Origen público de Moica que se imprime en cada constancia y en su QR; sin ella no se emiten constancias | No (Sí para emitir constancias) | `http://localhost:5173` |
 | `MOICA_COOKIE_SEGURA` | Atributo `Secure` en cookies (`false` local y por omisión; `true` en prod HTTPS, donde `false` impide arrancar) | No (Sí en prod) | `false` |
 | `MOICA_TOTP_CLAVE_CIFRADO`| Clave AES-GCM para cifrar secretos TOTP en reposo (Base64) | Sí | `Y2xhdmUtcHVibGljYS1kZS1kZXNhcnJvbGxvLW1vaWM=` |
 | `MOICA_R2_ID_CUENTA` | Account ID de Cloudflare para bucket público | Cond.* | `id_cuenta_ejemplo` |
@@ -269,7 +272,7 @@ Variables que solo aplican al despliegue de producción (se configuran en el pro
 
 | Variable | Servicio | Propósito | Valor |
 |---|---|---|---|
-| `SPRING_PROFILES_ACTIVE` | Backend | Activa el perfil `prod`, que exige `MOICA_COOKIE_SEGURA=true` y un `MOICA_SOPORTE_CANAL` atendido | `prod` |
+| `SPRING_PROFILES_ACTIVE` | Backend | Activa el perfil `prod`, que exige `MOICA_COOKIE_SEGURA=true`, un `MOICA_SOPORTE_CANAL` atendido y, si se define, una `MOICA_URL_PUBLICA` con `https://` | `prod` |
 | `MOICA_BACKEND_UPSTREAM` | Frontend (Nginx) | Destino privado `host:puerto` del backend (obligatoria) | `backend:8080` |
 | `MOICA_PUBLIC_SCHEME` | Frontend (Nginx) | Protocolo del origen externo | `https` (por omisión) |
 | `MOICA_PUBLIC_PORT` | Frontend (Nginx) | Puerto del origen externo | `443` (por omisión) |
@@ -412,62 +415,71 @@ Content-Type: application/json
 }
 ```
 
-#### 2. Búsqueda pública de servicios (`GET /api/servicios`)
+#### 2. Búsqueda pública de servicios (`GET /api/servicios/busqueda`)
 ```bash
-curl -X GET "http://localhost:8080/api/servicios?texto=laptops&idMunicipio=3"
+curl -X GET "http://localhost:8080/api/servicios/busqueda?texto=laptops&idMunicipio=3"
 ```
 
 ```json
-[
-  {
-    "idServicioPublicado": 7,
-    "nombre": "Diagnóstico y mantenimiento de laptops",
-    "descripcion": "Revisión de fallas, limpieza interna y mantenimiento preventivo desde C$800. Repuestos y recuperación de información requieren presupuesto previo. Servicio ficticio para demostración.",
-    "precioReferencia": 800.00,
-    "moneda": "NIO",
-    "modalidadPrecio": "DESDE",
-    "unidadPrecio": "TRABAJO",
-    "unidadPersonalizada": null,
-    "precioNegociable": false,
-    "idCategoriaServicio": 3,
-    "nombreCategoria": "Tecnología y servicios digitales",
-    "idSubcategoriaServicio": 7,
-    "nombreSubcategoria": "Reparación de computadoras",
-    "imagenPrincipal": {
-      "idImagenServicioPublicado": 1,
-      "urlImagen": "https://pub-ejemplo.r2.dev/servicios/1ae971b72b92480d9a84822b145786cb.jpg",
-      "textoAlternativo": "Aplicación de pasta térmica sobre un procesador de laptop durante su mantenimiento",
-      "ordenVisualizacion": 0,
-      "fechaCreacion": "2026-09-05T10:02:11.904-06:00"
-    },
-    "prestador": {
-      "idPrestador": 5,
-      "nombrePublico": "Punto Técnico Managua",
-      "urlImagenPerfil": null,
-      "descripcion": "Mantenimiento de computadoras y asistencia para pequeñas oficinas. Presentamos un diagnóstico antes de cotizar repuestos. Perfil ficticio de demostración.",
-      "tipoPrestador": "PYME",
-      "municipioPrincipal": { "idMunicipio": 3, "nombreMunicipio": "Managua", "nombreDepartamento": "Managua" },
-      "descripcionCobertura": "Managua urbana y Ticuantepe. Diagnóstico a domicilio o recepción de equipos con cita.",
-      "disponibilidad": "DISPONIBLE",
-      "nivelVerificacion": "PROFESIONAL_VERIFICADO",
-      "significadoVerificacion": "Además de la identidad, una persona administradora revisó documentación profesional, técnica o comercial que respalda la actividad declarada.",
-      "advertenciaDeInsignia": "Una insignia confirma que Moica revisó la documentación presentada en un momento determinado. No garantiza la calidad futura del trabajo ni sustituye el criterio de quien contrata."
-    },
-    "reputacionPrestador": {
-      "rol": "PRESTADOR",
-      "promedio": 4.8,
-      "cantidad": 26,
-      "desglose": [
-        { "estrellas": 5, "cantidad": 21 },
-        { "estrellas": 4, "cantidad": 5 },
-        { "estrellas": 3, "cantidad": 0 },
-        { "estrellas": 2, "cantidad": 0 },
-        { "estrellas": 1, "cantidad": 0 }
-      ]
+{
+  "completos": [
+    {
+      "idServicioPublicado": 7,
+      "nombre": "Diagnóstico y mantenimiento de laptops",
+      "descripcion": "Revisión de fallas, limpieza interna y mantenimiento preventivo desde C$800. Repuestos y recuperación de información requieren presupuesto previo. Servicio ficticio para demostración.",
+      "precioReferencia": 800.00,
+      "moneda": "NIO",
+      "modalidadPrecio": "DESDE",
+      "unidadPrecio": "TRABAJO",
+      "unidadPersonalizada": null,
+      "precioNegociable": false,
+      "idCategoriaServicio": 3,
+      "nombreCategoria": "Tecnología",
+      "idSubcategoriaServicio": 9,
+      "nombreSubcategoria": "Reparación de equipos",
+      "idCategoriaSecundaria": null,
+      "nombreCategoriaSecundaria": null,
+      "etiquetaCoincidente": null,
+      "imagenPrincipal": null,
+      "prestador": {
+        "idPrestador": 5,
+        "nombrePublico": "Punto Técnico Managua",
+        "urlImagenPerfil": null,
+        "descripcion": "Mantenimiento de computadoras y asistencia para pequeñas oficinas. Presentamos un diagnóstico antes de cotizar repuestos. Perfil ficticio de demostración.",
+        "tipoPrestador": "PYME",
+        "municipioPrincipal": { "idMunicipio": 3, "nombreMunicipio": "Managua", "nombreDepartamento": "Managua" },
+        "descripcionCobertura": "Managua urbana y Ticuantepe. Diagnóstico a domicilio o recepción de equipos con cita.",
+        "disponibilidad": "DISPONIBLE",
+        "nivelVerificacion": "PROFESIONAL_VERIFICADO",
+        "significadoVerificacion": "Además de la identidad, una persona administradora revisó documentación profesional, técnica o comercial que respalda la actividad declarada.",
+        "advertenciaDeInsignia": "Una insignia confirma que Moica revisó la documentación presentada en un momento determinado. No garantiza la calidad futura del trabajo ni sustituye el criterio de quien contrata."
+      },
+      "reputacionPrestador": {
+        "rol": "PRESTADOR",
+        "promedio": null,
+        "cantidad": 0,
+        "desglose": [
+          { "estrellas": 5, "cantidad": 0 },
+          { "estrellas": 4, "cantidad": 0 },
+          { "estrellas": 3, "cantidad": 0 },
+          { "estrellas": 2, "cantidad": 0 },
+          { "estrellas": 1, "cantidad": 0 }
+        ]
+      }
     }
-  }
-]
+  ],
+  "parciales": [],
+  "totalCompletos": 1,
+  "totalParciales": 0,
+  "sinTotalComparable": 0,
+  "orden": "RELEVANCIA",
+  "pagina": 1,
+  "tamano": 24,
+  "etiquetasRelacionadas": []
+}
 ```
+
+La respuesta es una página: `completos` son los servicios que cumplen todo lo escrito, `parciales` los que cumplen solo una parte, y los totales cuentan todas las páginas. Este ejemplo sale de los datos de demostración. Parámetros, límites y orden: [`Docs/Dev/ContratoDeApi.md`](Docs/Dev/ContratoDeApi.md).
 
 `promedio` es `null` mientras el prestador no tenga calificaciones; nunca se envía `0.0`.
 

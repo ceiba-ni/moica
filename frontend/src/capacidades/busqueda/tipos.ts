@@ -124,10 +124,37 @@ export interface FiltrosDeBusqueda {
   idCategoria: string;
   idSubcategoria: string;
   idMunicipio: string;
-  /** Tope del total. Se aplica en el navegador, solo a precios fijos por trabajo. */
+  /** Tope del total. Solo se compara con precios fijos por trabajo. */
   precioMaximo?: string;
   /** Una sola a la vez; incluye sus equivalentes. */
   etiqueta?: string;
+  /** Sin él, la API usa el habitual: relevancia si hay texto y lo más reciente si no. */
+  orden?: OrdenDeBusqueda;
+  /** Desde 1. */
+  pagina?: number;
+}
+
+export type OrdenDeBusqueda =
+  'RELEVANCIA' | 'CALIFICACION' | 'PRECIO_ASC' | 'PRECIO_DESC' | 'RECIENTES';
+
+/**
+ * Una página de resultados, ya filtrada y ordenada por la API.
+ *
+ * Los dos bloques son una sola secuencia: primero todos los completos y después los parciales.
+ */
+export interface PaginaDeBusqueda {
+  completos: ResumenPublicoDeServicio[];
+  /** Cumplen solo una parte de lo escrito. */
+  parciales: ResumenPublicoDeServicio[];
+  totalCompletos: number;
+  totalParciales: number;
+  /** Cuántos dejó fuera el tope por no tener un total que comparar. */
+  sinTotalComparable: number;
+  orden: OrdenDeBusqueda;
+  pagina: number;
+  tamano: number;
+  /** Las que hoy darían resultados en lugar de la etiqueta activa. */
+  etiquetasRelacionadas: string[];
 }
 
 export interface DepartamentoPublico {

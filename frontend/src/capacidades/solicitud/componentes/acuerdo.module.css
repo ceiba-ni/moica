@@ -1,0 +1,332 @@
+/* Acuerdo, cambio propuesto e historial. */
+
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-xs) var(--gap-sm);
+}
+
+.sello {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25;
+}
+
+.sello svg {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.selloVigente {
+  color: var(--color-secondary-700);
+  background-color: var(--color-secondary-50);
+}
+
+.selloCerrado {
+  color: var(--color-neutral-800);
+  background-color: var(--color-neutral-100);
+}
+
+.selloPorResponder {
+  color: var(--color-neutral-0);
+  background-color: var(--color-primary-500);
+}
+
+.selloEnEspera {
+  color: var(--color-primary-700);
+  background-color: var(--color-neutral-0);
+  box-shadow: inset 0 0 0 1px var(--color-primary-300);
+}
+
+.monto {
+  color: var(--color-neutral-900);
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.suave {
+  color: var(--color-neutral-600);
+  font-size: var(--font-size-sm);
+}
+
+/* Se anuncia, pero en pantalla ya se ve. */
+.soloLectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ─── Cambio propuesto ─── */
+
+.cambio {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+  padding: var(--gap-md);
+  border: var(--border-width-xs) solid var(--color-primary-200);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-primary-50);
+}
+
+.tituloDeCambio {
+  color: var(--color-neutral-900);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.motivo {
+  white-space: pre-wrap;
+}
+
+.comparacion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  margin: 0;
+}
+
+.fila {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-xs);
+}
+
+.fila dt {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.fila dd {
+  margin: 0;
+}
+
+/* Lo que vale hoy y lo que valdría. */
+.par {
+  display: grid;
+  gap: var(--gap-xs);
+}
+
+/* Dos importes van lado a lado si caben enteros; si no, uno debajo del otro. */
+.parDeMontos {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.parDeMontos .pieza {
+  flex: 1 1 min-content;
+}
+
+.pieza {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  padding: var(--gap-sm);
+  border-radius: var(--radius-md);
+  background-color: var(--color-neutral-0);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.propuesto {
+  box-shadow: inset 0 0 0 2px var(--color-primary-500);
+}
+
+.etiqueta {
+  color: var(--color-neutral-800);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.propuesto .etiqueta {
+  color: var(--color-primary-700);
+}
+
+/* Sobre el ámbar y las opciones marcadas, el gris habitual se queda en 4.4:1. */
+.cambio p,
+.cambio .suave,
+.opcion .suave {
+  color: var(--color-neutral-800);
+}
+
+.montoComparado {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  /* A diferencia de `anywhere`, reserva el ancho de la cifra: solo se parte si no entra ni sola. */
+  overflow-wrap: break-word;
+}
+
+.diferencia {
+  color: var(--color-primary-700);
+  font-weight: var(--font-weight-semibold);
+}
+
+.texto {
+  white-space: pre-wrap;
+}
+
+.distinta {
+  color: inherit;
+  background-color: var(--color-primary-100);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* ─── Formulario de cambio ─── */
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-lg);
+}
+
+.cierreDeFormulario {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  /* Al traerlo a la vista no queda pegado al borde de la pantalla. */
+  scroll-margin-block: var(--gap-md);
+}
+
+.formulario textarea,
+.formulario select {
+  width: 100%;
+  min-height: 2.75rem;
+}
+
+.formulario textarea {
+  resize: vertical;
+}
+
+.grupo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-xs);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.grupo legend {
+  margin-bottom: var(--gap-xs);
+  padding: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.opcion {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  min-height: 3rem;
+  padding: var(--gap-xs) var(--gap-sm);
+  border: var(--border-width-xs) solid var(--color-neutral-200);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.opcion:has(input:checked) {
+  border-color: var(--color-primary-500);
+  background-color: var(--color-primary-50);
+}
+
+.opcion:has(input:focus-visible) {
+  outline: var(--border-width-sm) solid var(--color-primary-500);
+  outline-offset: 2px;
+}
+
+.opcion input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--color-primary-500);
+}
+
+.opcion > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.campos {
+  display: grid;
+  gap: var(--gap-md);
+}
+
+.resultado {
+  padding: var(--gap-md);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-neutral-50);
+}
+
+/* ─── Plegables ─── */
+
+.plegable summary {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-xs);
+  min-height: 2.75rem;
+  color: var(--color-primary-700);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  list-style: none;
+}
+
+.plegable summary::-webkit-details-marker {
+  display: none;
+}
+
+.plegable summary svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+}
+
+.plegable[open] summary svg {
+  transform: rotate(90deg);
+}
+
+.cuerpoPlegable {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+  margin-top: var(--gap-xs);
+}
+
+.referencia {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-xs);
+  padding-top: var(--gap-sm);
+  border-top: var(--border-width-xs) solid var(--color-neutral-200);
+}
+
+@media (min-width: 48rem) {
+  .cambio {
+    padding: var(--gap-lg);
+  }
+
+  .campos,
+  .par {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

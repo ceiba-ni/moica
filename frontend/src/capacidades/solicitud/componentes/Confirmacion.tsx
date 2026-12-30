@@ -32,12 +32,10 @@ export default function Confirmacion({
   alDesaparecer?: (conElFoco: boolean) => void;
 }) {
   const grupo = useRef<HTMLDivElement>(null);
+  const conElFoco = useRef(false);
   useEffect(() => grupo.current?.focus(), []);
-  // Layout y no efecto: corre antes de que React quite el nodo, cuando aún se sabe quién tiene el foco.
-  useLayoutEffect(() => {
-    const nodo = grupo.current;
-    return () => alDesaparecer?.(nodo?.contains(document.activeElement) === true);
-  }, [alDesaparecer]);
+  // Layout y no efecto: corre antes de que React quite el nodo, que al irse perdería el foco.
+  useLayoutEffect(() => () => alDesaparecer?.(conElFoco.current), [alDesaparecer]);
 
   return (
     <div
@@ -46,6 +44,13 @@ export default function Confirmacion({
       aria-label={titulo}
       ref={grupo}
       tabIndex={-1}
+      onFocus={() => {
+        conElFoco.current = true;
+      }}
+      // Si la pantalla se tapa para comprobar la sesión, el foco se lo quitan: sigue siendo suyo.
+      onBlur={({ currentTarget }) => {
+        conElFoco.current = currentTarget.closest('[inert]') !== null;
+      }}
     >
       <p>
         <strong>{titulo}</strong>

@@ -39,18 +39,39 @@ export interface Oferta extends CondicionesDeServicio {
   fechaRespuesta: string | null;
 }
 
-/** Lo que se contrató. No cambia aunque cambien el anuncio o el perfil. */
+/** Lo que se aceptó. No cambia aunque cambien el anuncio, el perfil o un acuerdo posterior. */
 export interface Acuerdo extends CondicionesDeServicio {
   idAcuerdoServicio: number;
   numero: number;
   idCliente: number;
+  /** Los nombres de ese momento; nulos en lo contratado antes de que se guardaran. */
+  nombreCliente: string | null;
   idPrestador: number;
+  nombrePrestador: string | null;
   idAutor: number;
   idAceptante: number;
   revisionAceptada: number;
   nombreServicio: string;
+  /** Por qué reemplazó al anterior; nulo en el primero. */
+  motivo: string | null;
   fechaPropuesta: string;
   fechaAceptacion: string;
+}
+
+export type EstadoAjuste = 'VIGENTE' | 'ACEPTADO' | 'RECHAZADO' | 'RETIRADO' | 'DESCARTADO';
+
+/**
+ * El último cambio propuesto sobre un acuerdo, con las condiciones completas que quedarían.
+ *
+ * En pantalla se llama «cambio». Los anteriores no se conservan: solo cuenta lo aceptado.
+ */
+export interface Ajuste extends CondicionesDeServicio {
+  revision: number;
+  idAutor: number;
+  estado: EstadoAjuste;
+  motivo: string;
+  fechaPropuesta: string;
+  fechaRespuesta: string | null;
 }
 
 export interface PeticionContacto {
@@ -61,15 +82,41 @@ export interface PeticionContacto {
   fechaRespuesta: string | null;
 }
 
-/** `revisionVista` es la oferta que la persona tenía delante, 0 si no había ninguna. */
-export interface OfertaAProponer {
-  revisionVista: number;
+export interface PrecioAProponer {
   importe: number;
   unidadPrecio: UnidadPrecio;
   unidadPersonalizada: string | null;
   cantidad: number | null;
+}
+
+/** `revisionVista` es la oferta que la persona tenía delante, 0 si no había ninguna. */
+export interface OfertaAProponer extends PrecioAProponer {
+  revisionVista: number;
   alcance: string;
   fechaServicio: string;
+}
+
+/** Solo viaja lo que cambia: lo nulo queda como está acordado. */
+export interface CambioAProponer {
+  precio: PrecioAProponer | null;
+  fechaServicio: string | null;
+  alcance: string | null;
+  motivo: string;
+}
+
+/** Lo que la persona tenía delante al proponer. `revisionVista` es 0 si no había ningún cambio. */
+export interface AjusteAProponer extends CambioAProponer {
+  acuerdoVisto: number;
+  revisionVista: number;
+}
+
+/**
+ * Sobre qué acuerdo se cierra. `cambioADescartar` es la revisión pendiente que la persona aceptó
+ * perder: sin ella, el servidor no completa mientras haya un cambio por responder.
+ */
+export interface CierreDeSolicitud {
+  acuerdoVisto: number | null;
+  cambioADescartar: number | null;
 }
 
 export interface ResumenDeSolicitudServicio {
@@ -88,6 +135,10 @@ export interface ResumenDeSolicitudServicio {
   /** Si hay hilo que leer: lo decide el backend. */
   tieneChat: boolean;
   oferta: Oferta | null;
+  /** El que rige. Nulo sin contratar y en lo contratado antes de que existieran los acuerdos. */
+  acuerdo: Acuerdo | null;
+  /** Nulo si después de contratar nadie propuso un cambio. */
+  ajuste: Ajuste | null;
 }
 
 export interface DatosDeSolicitudServicio extends ResumenDeSolicitudServicio {
@@ -99,8 +150,8 @@ export interface DatosDeSolicitudServicio extends ResumenDeSolicitudServicio {
   precioVisto: PrecioPublicado | null;
   precioVigente: PrecioPublicado;
   precioCambio: boolean;
-  /** Nulo sin contratar y en lo contratado antes de que existieran los acuerdos. */
-  acuerdo: Acuerdo | null;
+  /** Los que rigieron antes, del primero al último. */
+  acuerdosAnteriores: Acuerdo[];
   peticionContacto: PeticionContacto | null;
   puedePedirContacto: boolean;
   admiteMensajes: boolean;

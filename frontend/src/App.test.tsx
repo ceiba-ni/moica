@@ -3,7 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from './App';
-import { cuerpoDeError, instalarApiFalsa, type ApiFalsa } from './pruebas/apiFalsa';
+import {
+  cuerpoDeError,
+  instalarApiFalsa,
+  type ApiFalsa,
+  paginaDeBusquedaDeEjemplo,
+} from './pruebas/apiFalsa';
 import { renderizarConProveedores } from './pruebas/utilidades';
 
 describe('navegación base', () => {
@@ -71,7 +76,10 @@ describe('navegación base', () => {
   it('abre la exploración pública de servicios sin exigir sesión', async () => {
     api.responder('GET /api/catalogos/categorias', { estado: 200, cuerpo: [] });
     api.responder('GET /api/catalogos/departamentos', { estado: 200, cuerpo: [] });
-    api.responder('GET /api/servicios', { estado: 200, cuerpo: [] });
+    api.responder('GET /api/servicios/busqueda', {
+      estado: 200,
+      cuerpo: paginaDeBusquedaDeEjemplo(),
+    });
 
     renderizarConProveedores(<App />, '/explorar');
 

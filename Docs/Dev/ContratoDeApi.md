@@ -67,7 +67,8 @@ Todos los endpoints de negocio viven bajo `/api`, que es lo que reenvia el proxy
 | `PUT /api/prestador/servicios/{id}/imagenes/orden` | Reordena las imagenes del servicio | Sesion plena con cuenta `ACTIVA` |
 | `PUT /api/prestador/servicios/{id}/imagenes/{idImagen}` | Cambia el texto alternativo de una imagen | Sesion plena con cuenta `ACTIVA` |
 | `DELETE /api/prestador/servicios/{id}/imagenes/{idImagen}` | Elimina una imagen y su objeto | Sesion plena con cuenta `ACTIVA` |
-| `GET /api/servicios` | Lista publica con filtros `texto`, `idCategoria`, `idSubcategoria` e `idMunicipio` | Cualquiera |
+| `GET /api/servicios/busqueda` | Exploracion publica por paginas, con filtros, bloques y orden | Cualquiera |
+| `GET /api/servicios` | Lista publica completa, sin paginas ni relevancia. La interfaz ya no la usa | Cualquiera |
 | `GET /api/servicios/{id}` | Detalle publico de un servicio visible | Cualquiera |
 | `GET /api/prestadores/{id}` | Perfil publico, portafolio, servicios activos y, si el prestador lo eligio, sus contactos | Cualquiera |
 | `GET /api/prestadores/{id}/comentarios` | Comentarios que sus autores publicaron, de diez en diez (`pagina`) | Cualquiera |
@@ -84,6 +85,12 @@ Todos los endpoints de negocio viven bajo `/api`, que es lo que reenvia el proxy
 | `POST /api/solicitudes/{id}/rechazo` | El prestador destinatario rechaza la solicitud completa | Sesion plena con cuenta `ACTIVA` |
 | `POST /api/solicitudes/{id}/cancelacion` | Cancela segun actor y estado; motivo si esta `ACEPTADA` | Sesion plena |
 | `POST /api/solicitudes/{id}/completado` | El prestador destinatario marca una aceptada como completada | Sesion plena con cuenta `ACTIVA` |
+| `POST /api/solicitudes/{id}/ajuste` | Propone un cambio sobre el acuerdo vigente, o responde a uno con otro | Sesion plena con cuenta `ACTIVA`; los dos participantes, mientras este `ACEPTADA` |
+| `POST /api/solicitudes/{id}/ajuste/aceptacion` y `.../rechazo` | Responde el ultimo cambio; aceptarlo agrega un acuerdo | Sesion plena con cuenta `ACTIVA`; solo quien no lo propuso |
+| `POST /api/solicitudes/{id}/ajuste/retiro` | Retira el cambio propio sin responder | Sesion plena con cuenta `ACTIVA`; solo quien lo propuso |
+| `POST /api/solicitudes/{id}/constancias` | Emite una constancia y devuelve su PDF | Sesion plena, tambien `RESTRINGIDA_TEMPORAL`; solo los dos participantes |
+| `GET /api/constancias/{codigo}` | Si Moica emitio una constancia con ese codigo y cuando | Cualquiera |
+| `GET /api/constancias/{codigo}/acuerdo` | Lo que dice la constancia de ese codigo, para compararla con la copia | Sesion plena; solo los dos participantes |
 | `GET /api/solicitudes/{id}/mensajes` | Hilo de mensajes de la solicitud, en orden cronologico | Sesion plena; solo los dos participantes, si se contrato o se autorizo el contacto |
 | `POST /api/solicitudes/{id}/mensajes` | Agrega un mensaje al hilo | Sesion plena con cuenta `ACTIVA`; solo los dos participantes, mientras siga abierta y con el hilo habilitado |
 | `GET /api/solicitudes/{id}/contactos` | Contactos externos del prestador revelados al contratar | Sesion plena; **solo el cliente** participante, y solo si llego a estar `ACEPTADA` |
@@ -498,11 +505,137 @@ leen hasta veinte) y el limite se aplica despues de unirlas.
 
 ### Descubrimiento publico
 
-Cada lectura publica —listado, detalle, perfil y guardados— ve un unico momento de la
+Cada lectura publica —busqueda, listado, detalle, perfil y guardados— ve un unico momento de la
 base. Si coincide con la retirada de un servicio, responde lo que ya era publico o 404,
 nunca algo escrito despues de ocultarlo.
 
-`GET /api/servicios` combina `texto`, `idCategoria`, `idSubcategoria`,
+#### Exploracion por paginas
+
+`GET /api/servicios/busqueda` filtra, puntua, ordena, cuenta y corta la pagina en la
+base, sobre todo el catalogo visible. Ningun parametro es obligatorio y uno vacio no
+filtra:
+
+| Parametro | Significado |
+|---|---|
+| `texto` | Hasta 150 caracteres y 12 conceptos |
+| `idCategoria` | Categoria principal o secundaria |
+| `idSubcategoria` | Subcategoria de la principal |
+| `idMunicipio` | Municipio principal del prestador |
+| `etiqueta` | Una sola, exacta, con sus equivalentes |
+| `precioMaximo` | De 0.01 a 9999999999.99, con dos decimales como maximo. Solo lo cumplen precios `FIJO` por `TRABAJO` |
+| `orden` | `RELEVANCIA`, `CALIFICACION`, `PRECIO_ASC`, `PRECIO_DESC` o `RECIENTES` |
+| `pagina` | Desde 1. Por omision, 1 |
+| `tamano` | De 1 a 50. Por omision, 24 |
+
+Sin `orden` se usa `RELEVANCIA` si hay texto y `RECIENTES` si no. `RELEVANCIA` sin
+texto equivale a `RECIENTES`. Un valor invalido responde 400.
+
+El texto no se recorta: si se pasa de alguno de los dos limites, o si trae el caracter nulo
+(`%00`), responde 400 `VALIDACION` con el motivo en `errores`, campo `texto`. Los conceptos
+se cuentan despues de quitar conectores, palabras genericas, repeticiones y equivalentes. El
+caracter nulo se rechaza igual en `GET /api/servicios`; en `etiqueta` se ignora, como los
+demas que no se ven.
+
+Se atienden seis busquedas a la vez, para que siempre queden conexiones con las que abrir un
+servicio o un perfil. Las demas esperan su turno, por orden de llegada, hasta 3 segundos. La
+que no lo consigue, o no termina en los 4 segundos siguientes, responde 503
+`BUSQUEDA_DEMORADA`. Al agotarse el plazo PostgreSQL la cancela y su conexion queda libre. Se
+puede reintentar.
+
+Respuesta a `?texto=laptops&idMunicipio=3` con los datos de demostracion. La tarjeta esta
+recortada; entera, en `README.md`:
+
+```json
+{
+  "completos": [
+    {
+      "idServicioPublicado": 7,
+      "nombre": "Diagnóstico y mantenimiento de laptops"
+    }
+  ],
+  "parciales": [],
+  "totalCompletos": 1,
+  "totalParciales": 0,
+  "sinTotalComparable": 0,
+  "orden": "RELEVANCIA",
+  "pagina": 1,
+  "tamano": 24,
+  "etiquetasRelacionadas": []
+}
+```
+
+`completos` y `parciales` llevan las mismas tarjetas que el listado y forman una sola
+secuencia: primero todos los completos y despues todos los parciales. Una pagina puede
+traer el final de un bloque y el comienzo del otro. Los totales son de toda la
+busqueda. Una pagina posterior a la ultima llega vacia, con los totales. Sin texto,
+todo es completo. `sinTotalComparable` cuenta lo que dejo fuera `precioMaximo` por no
+ser un total. `orden` es el que se aplico.
+
+**Conceptos.** «mecanico Toyota a domicilio» son tres. Se comparan palabras enteras,
+sin mayusculas ni tildes. Un nombre tecnico conocido es una sola palabra aunque se escriba en dos
+partes: «Java» no encuentra «JavaScript» ni «Java Script», «C» no encuentra «C#», «C ++» ni
+«C Sharp», y «JavaScript» no encuentra «Node JS». Valen el singular, el plural, el genero de las palabras de siete
+letras o mas («mecanico» y «Mecanica») y las equivalencias de etiquetas. «Ingles» es siempre
+el idioma y no el plural de «ingle», que sin tilde se escribe igual. No hay otros
+sinonimos ni correccion de errores de escritura. Los conectores no cuentan; «busco»,
+«necesito», «ocupo», «quiero» y «servicio» tampoco, salvo que sean lo unico escrito.
+Repetir una palabra o su equivalente no cambia los resultados ni su orden, tampoco en el
+nivel 1: «frenos frenos» busca lo mismo que «frenos». Si solo hay conectores no hay resultados.
+
+**Niveles.** Cada servicio aparece una vez, en el primero que cumpla:
+
+1. Lo escrito, sin las repeticiones, esta seguido y en el mismo orden en el nombre.
+2. Todos los conceptos estan en el nombre, la clasificacion o las etiquetas.
+3. Todos estan, y al menos uno solo en la descripcion. Pueden estar todos solo ahi: es
+   una coincidencia completa.
+4. Solo una parte, con al menos un concepto fuera de la descripcion. Son los
+   parciales. Una parte que solo esta en la descripcion no es un resultado.
+
+**Puntos.** Dentro de un nivel, `RELEVANCIA` compara cuantos conceptos cumple, despues
+sus puntos, despues el nombre y por ultimo el identificador mas nuevo. Cada concepto
+suma una vez, por su mejor lugar: nombre 5, subcategoria 4, etiqueta o categoria 2,
+descripcion 1. Con «mecanico Toyota a domicilio»:
+
+| Servicio | Nivel | Puntos |
+|---|---|---|
+| «Mecanico Toyota a domicilio» | 1 | 15 |
+| «Mecanico para Toyota», etiqueta «A domicilio» | 2 | 5 + 5 + 2 = 12 |
+| «Revision de motores» en Mecanica, etiquetas «Toyota» y «A domicilio» | 2 | 4 + 2 + 2 = 8 |
+| «Mecanico para Toyota», «voy a domicilio» en la descripcion | 3 | 5 + 5 + 1 = 11 |
+| «Mecanico general» | 4 | 5 |
+
+El nivel pesa mas que los puntos. No cuentan la antiguedad, los trabajos completados,
+las calificaciones, las repeticiones ni la cantidad de etiquetas.
+
+**Otros ordenes.** Se aplican dentro de cada bloque, sin mezclarlos. Todos empatan por
+publicacion mas reciente y despues por identificador, asi que ningun servicio se repite
+ni se pierde entre paginas mientras el catalogo no cambie.
+
+- `RECIENTES` usa la primera publicacion. Editar, desactivar o reactivar no la cambia.
+- `CALIFICACION` ordena por `P = (v * R + m * C) / (v + m)`: `R` y `v` son el promedio y
+  la cantidad del prestador; `C`, el promedio de todas las calificaciones a
+  prestadores, igual para cualquier filtro o pagina; `m`, 5 por omision
+  (`moica.busqueda.peso-de-la-media`, interno). La respuesta no incluye `P`: la tarjeta
+  lleva el promedio y la cantidad reales. Sin calificaciones va al final del bloque.
+- `PRECIO_ASC` y `PRECIO_DESC` separan, siempre en este orden, `FIJO` por `TRABAJO`;
+  `DESDE` por `TRABAJO`; las demas unidades, una por una y con lo fijo antes que lo
+  minimo; las `REFERENCIA`, y `A_CONVENIR`. Solo se comparan importes dentro de cada
+  grupo; entre referencias no se compara el importe. Dos unidades propias son la misma si
+  solo cambian las mayusculas, las tildes o los espacios; los signos cuentan, y «1/2 kg» y
+  «1-2 kg» son grupos distintos.
+
+**Etiquetas relacionadas.** Con `etiqueta`, hasta cinco para reemplazarla, en el orden
+elegido por Moica (`V93`). Solo salen del vocabulario de Moica y solo si hoy darian algun
+resultado con los demas filtros. No agregan servicios a la busqueda.
+
+En la pantalla, `/explorar` usa los mismos nombres de parametros. Cambiar el texto, un
+filtro o el orden vuelve a la primera pagina. Al volver del detalle se pregunta otra vez:
+mientras se espera, o si falla, no se muestra ningun resultado ni sugerencia anterior.
+Un 400 muestra su motivo y no ofrece reintentar; si es del texto, lleva a editarlo.
+
+#### Listado completo
+
+`GET /api/servicios` se conserva para consumidores anteriores. Combina `texto`, `idCategoria`, `idSubcategoria`,
 `idMunicipio` y `etiqueta`. Los parametros ausentes o vacios no filtran. `idCategoria`
 encuentra el servicio por su categoria principal o por la secundaria, una sola
 vez; `idSubcategoria` solo mira la principal. El orden es
@@ -514,22 +647,19 @@ equivalentes; se suma a los demas filtros. Si no queda nada que buscar, como en
 
 `texto` busca en nombre y descripcion. Si **completo** equivale a una etiqueta,
 encuentra ademas los servicios que la llevan; una frase que la contenga no se
-interpreta por partes. Las etiquetas no cambian el orden (relevancia: #118).
+interpreta por partes. Las etiquetas no cambian su orden.
 
 Cada resultado lleva `etiquetaCoincidente`: la etiqueta que lo explica, o `null`.
 Tiene valor al filtrar por etiqueta, o si el texto no esta en el nombre ni en la
 descripcion. En el perfil publico y en los guardados es siempre `null`.
 
-El precio no es un parametro de este endpoint. `/explorar?precioMaximo=500` lo
-aplica el navegador sobre el listado completo y compara solo totales: precios
-`FIJO` por `TRABAJO`. Excluye `DESDE`, otras unidades, `REFERENCIA` y
-`A_CONVENIR`, y avisa cuantos servicios dejo fuera. Como no hay paginas, no se
-pierde ninguna coincidencia. Si algun dia las hay, el tope tendra que pasar al
-servidor. Alternativas al filtro: #117. Orden: #118.
+El precio no es un parametro de este endpoint. Alternativas al tope de la busqueda: #117.
 
-`precioMaximo` es un decimal escrito de 0.01 a 9999999999.99, con dos decimales
-como maximo. Uno que no lo sea (`499.999`, `0.001`, `0x100`, `1e3`) no se
-redondea ni se aplica: sale de la direccion, los demas filtros quedan y la pagina
+#### Reglas comunes
+
+En la direccion de `/explorar`, `precioMaximo` es un decimal escrito de 0.01 a
+9999999999.99, con dos decimales como maximo. Uno que no lo sea (`499.999`, `0.001`, `0x100`, `1e3`) no se
+redondea ni se envia: sale de la direccion, los demas filtros quedan y la pagina
 lo avisa.
 
 Solo aparecen servicios `ACTIVO` de cuentas `ACTIVA`, prestadores `DISPONIBLE` y
@@ -690,7 +820,7 @@ No se impide enviar varias solicitudes historicas al mismo servicio.
 | `PENDIENTE` | Cancelar | Cliente solicitante | `CANCELADA` | No |
 | `PENDIENTE` | Revocar la básica del prestador | Moica, dentro de la revocación | `CANCELADA` | Pérdida de la verificación básica |
 | `ACEPTADA` | Cancelar | Cualquiera de los dos | `CANCELADA` | Obligatorio |
-| `ACEPTADA` | Completar | Prestador destinatario con cuenta `ACTIVA` | `COMPLETADA` | No |
+| `ACEPTADA` | Completar | Prestador destinatario con cuenta `ACTIVA`, sobre el acuerdo que vio | `COMPLETADA` | No |
 
 `RECHAZADA`, `CANCELADA` y `COMPLETADA` son definitivos. No se reabren.
 
@@ -704,6 +834,19 @@ Cancelar una `ACEPTADA` sin motivo o con motivo en blanco responde 400
 estado incorrectos responden 409 `TRANSICION_NO_PERMITIDA`. Una cuenta
 restringida que intenta enviar, negociar, contratar, rechazar o completar responde 403
 `CUENTA_RESTRINGIDA` y no escribe historial.
+
+`POST /completado` recibe lo que el prestador tenia delante:
+
+```json
+{ "acuerdoVisto": 1, "cambioADescartar": 2 }
+```
+
+`acuerdoVisto` es el numero del acuerdo que cierra; se omite solo si la solicitud no
+tiene ninguno. `cambioADescartar` es la revision del cambio pendiente que confirmo
+descartar. Si el acuerdo ya es otro responde 409 `ACUERDO_DESACTUALIZADO`, y si hay
+un cambio pendiente que no confirmo, 409 `CAMBIO_PENDIENTE`. En los dos casos la
+solicitud sigue abierta. Completar o cancelar deja `DESCARTADO` el cambio que
+siguiera pendiente, en la misma transaccion.
 
 Crear, contratar y revocar bloquean primero el perfil. Si la contratación gana,
 la solicitud sigue contratada. Si la creación gana, la revocación incluye la
@@ -774,6 +917,100 @@ la respuesta, basta con volver a enviar. Dos aceptaciones simultaneas dejan un
 solo acuerdo; entre una oferta nueva y una aceptacion simultaneas gana la
 primera en bloquear la solicitud y la otra responde 409.
 
+### Cambios sobre un acuerdo
+
+Se llaman `ajuste` en la API y «cambio» en pantalla. Solo existen mientras la
+solicitud esta `ACEPTADA`, no cambian `estadoActual` y no exigen verificacion
+basica. Todas las acciones responden 200 con el detalle actualizado.
+
+`POST /api/solicitudes/{id}/ajuste` con el cuerpo `AjusteAProponer`. Solo viaja lo
+que cambia; lo que falta o llega `null` queda como esta acordado:
+
+| Campo | Obligatorio | Limite |
+|---|---|---|
+| `acuerdoVisto` | Si | El `numero` del acuerdo que la persona tenia delante |
+| `revisionVista` | Si | La ultima propuesta que tenia delante; `0` si no habia |
+| `precio` | No | `importe`, `unidadPrecio`, `unidadPersonalizada` y `cantidad`, con los limites de una oferta |
+| `fechaServicio` | No | Instante futuro con desfase. Si no viaja, se conserva el horario aunque ya haya pasado |
+| `alcance` | No | 3000 caracteres |
+| `motivo` | Si | 500 caracteres |
+
+La respuesta, el detalle y las bandejas llevan `ajuste`: las condiciones completas
+que quedarian, `revision`, `idAutor`, `estado` (`VIGENTE`, `ACEPTADO`, `RECHAZADO`,
+`RETIRADO`, `DESCARTADO`), `motivo`, `total`, `fechaPropuesta` y `fechaRespuesta`.
+Solo existe la ultima revision.
+
+`/ajuste/aceptacion`, `/ajuste/rechazo` y `/ajuste/retiro` reciben
+`{ "revision": n }`, la que la persona vio. Aceptar inserta el acuerdo siguiente con
+las condiciones y el motivo de esa revision; los anteriores no se tocan. `acuerdo` es
+siempre el ultimo aceptado, y el detalle agrega `acuerdosAnteriores`, del primero al
+penultimo. Cada acuerdo lleva `motivo` (`null` en el 1), `nombreCliente` y
+`nombrePrestador`: como se llamaban al aceptarlo, o `null` en los anteriores a `V47`.
+
+| Situacion | HTTP | Codigo |
+|---|---|---|
+| Solicitud inexistente o ajena | 404 | `RECURSO_NO_ENCONTRADO` |
+| Solicitud que no esta `ACEPTADA` | 409 | `TRANSICION_NO_PERMITIDA` |
+| Contratada antes de que se guardaran los acuerdos | 409 | `SIN_ACUERDO_REGISTRADO` |
+| `acuerdoVisto` ya no es el vigente | 409 | `ACUERDO_DESACTUALIZADO` |
+| La revision enviada no es la ultima | 409 | `CAMBIO_DESACTUALIZADO` |
+| No cambia nada, repite lo que rechazaron o lo que ya propuso la otra parte | 409 | `CAMBIO_SIN_DIFERENCIAS` |
+| Volver a proponer antes de la espera configurada, tambien tras retirar | 429 | `CAMBIOS_MUY_SEGUIDOS` |
+| Responder sin que haya un cambio | 409 | `SIN_CAMBIO` |
+| Aceptar o rechazar el cambio propio | 409 | `CAMBIO_PROPIO` |
+| Retirar el cambio de la otra parte | 409 | `CAMBIO_AJENO` |
+| El cambio ya se respondio, o su horario nuevo ya paso | 409 | `CAMBIO_NO_VIGENTE` |
+| Aceptar cuando la otra cuenta no esta `ACTIVA` | 409 | `CONTRAPARTE_NO_DISPONIBLE` |
+| Cuenta propia restringida | 403 | `CUENTA_RESTRINGIDA` |
+
+**Reintentos.** Repetir la misma propuesta o la misma respuesta devuelve el detalle
+sin crear nada. Proponer, responder, cancelar y completar bloquean la solicitud: la
+segunda accion decide sobre lo que dejo la primera.
+
+### Constancia
+
+`POST /api/solicitudes/{id}/constancias`, sin cuerpo y con token CSRF, responde 201
+`application/pdf` con `Content-Disposition: attachment` y el nombre
+`constancia-moica-solicitud-{id}-acuerdo-{numero}.pdf`. Se arma con el ultimo acuerdo
+y el estado de ese momento. El archivo no se guarda, pero si queda registrado que se
+emitio: su codigo, su fecha y el estado impreso. Por eso no es un `GET`.
+
+Cada llamada es otra emision, con otro codigo. El codigo se registra cuando el
+documento ya esta hecho: si dibujarlo falla, no existe.
+
+No lleva la direccion, los contactos, el motivo de una cancelacion ni las
+propuestas sin aceptar.
+
+| Situacion | HTTP | Codigo |
+|---|---|---|
+| Solicitud inexistente o ajena | 404 | `RECURSO_NO_ENCONTRADO` |
+| Sin contratar, o contratada antes de `V45` | 409 | `SIN_ACUERDO_REGISTRADO` |
+| Entorno sin `MOICA_URL_PUBLICA` | 503 | `CONSTANCIA_NO_DISPONIBLE` |
+
+El QR abre `{MOICA_URL_PUBLICA}/verificar/{codigo}`. Esa direccion queda impresa:
+la ruta y el dominio no se pueden cambiar sin invalidar lo ya emitido.
+
+`GET /api/constancias/{codigo}` no pide sesion y responde lo mismo a cualquiera:
+
+```json
+{
+  "codigo": "MOI-7K4Q-9XPD-2M3T",
+  "fechaEmision": "2027-01-18T21:05:00Z",
+  "fechaAcuerdo": "2027-01-16T16:52:00Z",
+  "hayUnoPosterior": false
+}
+```
+
+Acepta el codigo sin guiones, sin `MOI` y en minusculas. Tiene doce caracteres
+aleatorios de un alfabeto de 30, asi que no se deduce de otro. Un codigo que Moica
+nunca entrego recibe 404 `CODIGO_DESCONOCIDO`, aunque el acuerdo exista. Reconocerlo
+no acredita que la copia este intacta, ni el pago, ni que el servicio se hiciera.
+
+`GET /api/constancias/{codigo}/acuerdo` devuelve `idSolicitudServicio`,
+`estadoAlEmitir` y `acuerdo`: el estado y el acuerdo que quedaron impresos, aunque
+despues hayan cambiado. Quien no participa recibe 404
+`CODIGO_DESCONOCIDO`, igual que con un codigo inexistente.
+
 ### Conversar antes de contratar
 
 `POST /api/solicitudes/{id}/contacto`, sin cuerpo, deja una peticion en
@@ -808,12 +1045,12 @@ rechazo simultaneos se ordenan, y solo cuenta la oferta confirmada despues.
 
 `GET /api/solicitudes/enviadas` y `GET /api/solicitudes/recibidas` ordenan de
 la mas reciente a la mas antigua. Cada fila lleva `oferta` (o `null`), para comparar
-prestadores sin abrir cada solicitud, y `tieneChat`, que decide si aparece en
-Mensajes.
+prestadores sin abrir cada solicitud; `acuerdo` y `ajuste` (o `null`), para marcar
+un cambio por responder; y `tieneChat`, que decide si aparece en Mensajes.
 
 El detalle agrega `precioVisto` (`null` si no se registro, en las anteriores a
 `V44`), `precioVigente` y `precioCambio`, que solo es verdadero si ambos se
-conocen y difieren; `oferta`, `acuerdo`, `peticionContacto`,
+conocen y difieren; `oferta`, `acuerdo`, `acuerdosAnteriores`, `ajuste`, `peticionContacto`,
 `puedePedirContacto`, `tieneChat` y `admiteMensajes`. También incluye el historial
 cronologico. En los cambios manuales `porRevocacionBasica` es `false` y se
 conservan `idActor` y `nombreActor`. En la cancelación automática ambas partes
@@ -842,17 +1079,16 @@ de la seccion siguiente.
 
 ### Puntos de integracion
 
-- **Ajustes posteriores (#145).** El acuerdo 1 se lee de `acuerdo_servicio` por
-  `(id_solicitud_servicio, numero)` y no se modifica. Un ajuste aceptado agrega el
-  numero siguiente. Una contratada anterior a `V45` no tiene acuerdo: `acuerdo` es
-  `null` y no se reconstruye.
-- **Cierre y discrepancias (#146).** Los instantes disponibles son `fechaServicio`,
+- **Cierre y discrepancias (#146).** El cierre se confirma sobre el `numero` del
+  acuerdo que la persona vio, igual que `acuerdoVisto` en `/completado`. La constancia
+  tiene reservado el lugar para sus declaraciones y hoy no imprime nada ahi. Los instantes disponibles son `fechaServicio`,
   `fechaPropuesta` y `fechaAceptacion` del acuerdo, y el historial de la solicitud.
   Un reporte de conducta admite un caso por persona y solicitud, tambien antes de
   contratar. Una discrepancia sobre el trabajo debe registrarse aparte de ese cupo:
   quien ya reporto no puede quedarse sin esa via.
 - **Avisos (#122).** Los hechos que podrian avisarse son oferta nueva, oferta
-  rechazada, contacto pedido, autorizado o rechazado, y contratacion. Hoy no se
+  rechazada, contacto pedido, autorizado o rechazado, contratacion, y cambio de un
+  acuerdo propuesto, aceptado, rechazado, retirado o descartado. Hoy no se
   emite ninguno: cada parte los ve al consultar la solicitud.
 
 ## Chat y contactos de una solicitud

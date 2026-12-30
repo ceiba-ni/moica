@@ -299,7 +299,7 @@ La modalidad y la unidad son independientes. Fijo y Desde exigen un importe y un
 
 Un importe publicado antes de que existieran las modalidades se muestra como «C$500 de referencia» hasta que el prestador diga qué significa. Moica no lo deduce. Ningún precio es una cotización final ni un pago dentro de Moica.
 
-En la búsqueda, el tope de precio compara solo totales: precios fijos por trabajo. Los mínimos, las tarifas por otra unidad, las referencias y los servicios a convenir quedan fuera de esa comparación, y la página lo avisa.
+En la búsqueda, el tope de precio compara solo totales: precios fijos por trabajo. Los mínimos, las tarifas por otra unidad, las referencias y los servicios a convenir quedan fuera de esa comparación, y la página lo avisa. Al ordenar por precio tampoco se mezclan: primero los totales fijos por trabajo, después los mínimos por trabajo, luego las demás unidades —cada una aparte— y las referencias, y al final los servicios a convenir.
 
 La clasificación utiliza categorías generales y subcategorías (#114). Cada servicio tiene una categoría principal con una subcategoría obligatoria de esa categoría, y puede sumar una categoría secundaria, distinta de la principal y sin subcategoría: como máximo dos categorías por publicación. No hay límite de servicios ni de categorías por prestador para trabajos distintos. El servicio aparece al explorar cualquiera de sus dos categorías, una sola vez por resultado; al filtrar por subcategoría solo cuenta la principal.
 
@@ -324,7 +324,8 @@ Se admiten trabajos personalizados, incluidas artesanías por encargo según el 
 Cada servicio admite hasta cinco **etiquetas** opcionales de hasta 40 caracteres (#115): una marca, herramienta, ocasión o especialidad, como «Lenovo» o «Bodas». Precisan la oferta y no sustituyen la clasificación ni certifican nada. El prestador las escribe libremente, las cambia o las retira cuando quiera, y ningún servicio las recibe de forma automática.
 
 - Se muestran con la escritura del prestador. Mayúsculas, tildes y espacios no crean etiquetas distintas, y una lista de equivalencias aprobada une términos intercambiables. La ñ y los signos sí distinguen: «C++» no es «C#».
-- Toda etiqueta válida se puede buscar desde su primer uso, al pulsarla en el detalle —sin perder los filtros con que se llegó— o al escribirla completa en el buscador general. No cambia el orden de los resultados.
+- Toda etiqueta válida se puede buscar desde su primer uso, al pulsarla en el detalle —sin perder los filtros con que se llegó— o al escribirla en el buscador general, sola o junto a otras palabras. Pulsarla filtra por esa etiqueta exacta; tener más etiquetas no mejora la posición de un servicio.
+- Al explorar una etiqueta, Moica puede ofrecer hasta cinco **relacionadas**, como «Maquillaje social» después de «Bodas» (#118). Son pocas y elegidas a mano entre las conocidas, en un solo sentido; no son equivalencias ni salen de estadísticas. Solo aparecen las que hoy darían algún resultado con los demás filtros, y pulsar una reemplaza la etiqueta sin quitarlos.
 - Al escribir se sugieren 72 términos iniciales, repartidos entre las once categorías, y los que usen al menos cinco prestadores distintos en servicios visibles. Un término que baja de cinco deja de sugerirse, salvo que sea inicial. No aparecer en las sugerencias no impide usarlo.
 - No admiten enlaces, correos ni teléfonos, ni letras decorativas que los disimulen; los nombres de tecnologías como «ASP.NET» o «Node.js» sí. No hay una lista de palabras prohibidas: las exclusiones de actividades de esta sección se revisan según el contexto, con los reportes y las medidas existentes.
 - Las corrige y las retira su propietario. La administración ve las vigentes en el expediente de un caso y no las edita. Un caso nace de una solicitud: por ahora no se puede reportar una publicación sin haberla solicitado (#163) ni desactivar solo ese servicio (#162). Volver a agregar una etiqueta retirada no tiene bloqueo ni aviso especial.
@@ -341,7 +342,17 @@ Todo servicio nacerá `INACTIVO`, aunque el perfil ya esté verificado: activarl
 | `ACTIVO` | Desactivar publicación | `INACTIVO` | Deja de aparecer como opción habilitada y no admite nuevas solicitudes. Desactivar no exige verificación ni disponibilidad. |
 | `INACTIVO` | Activar publicación | `ACTIVO` | Solo se permite con cuenta activa, prestador disponible y verificación básica vigente; en otro caso, la activación se rechaza. Una vez activo, puede mostrarse y recibir solicitudes. |
 
-La exploración se hará por servicios y podrá combinar texto, categoría o subcategoría y municipio. El texto se buscará en el nombre y la descripción del servicio y, si completo equivale a una etiqueta, también en los servicios que la llevan; también se puede filtrar por una etiqueta. El municipio se comparará con el municipio principal del prestador. El perfil público de un prestador se abrirá desde cada servicio; un prestador sin servicios visibles no aparecerá en los resultados de búsqueda. El texto libre de cobertura se mostrará junto al perfil para complementar el filtro territorial cuando un prestador no atienda todo el municipio, pero no interviene en la búsqueda. El descubrimiento público solo incluirá perfiles con verificación básica vigente y cuenta activa, y cada resultado mostrará la insignia correspondiente al nivel del prestador. El perfil de un prestador verificado que esté no disponible seguirá visible con su portafolio, pero sin servicios listados ni opción de contratación. El perfil público muestra además cuántos trabajos completó esa persona como prestador, tengan o no calificación; es una cifra aparte de las calificaciones y del portafolio, y no incluye lo que contrató como cliente.
+La exploración se hará por servicios y podrá combinar texto, categoría o subcategoría y municipio. El texto se separa en conceptos —«mecánico Toyota a domicilio» son tres— que se buscan en el nombre, la subcategoría, las categorías, las etiquetas y la descripción; también se puede filtrar por una etiqueta. El municipio se comparará con el municipio principal del prestador. El perfil público de un prestador se abrirá desde cada servicio; un prestador sin servicios visibles no aparecerá en los resultados de búsqueda. El texto libre de cobertura se mostrará junto al perfil para complementar el filtro territorial cuando un prestador no atienda todo el municipio, pero no interviene en la búsqueda. El descubrimiento público solo incluirá perfiles con verificación básica vigente y cuenta activa, y cada resultado mostrará la insignia correspondiente al nivel del prestador. El perfil de un prestador verificado que esté no disponible seguirá visible con su portafolio, pero sin servicios listados ni opción de contratación. El perfil público muestra además cuántos trabajos completó esa persona como prestador, tengan o no calificación; es una cifra aparte de las calificaciones y del portafolio, y no incluye lo que contrató como cliente.
+
+Los resultados se ordenan sobre todo el catálogo visible que cumple los filtros, y después se muestran por páginas (#118):
+
+- Primero van los servicios que cumplen **todo** lo escrito. Los que cumplen solo una parte quedan aparte, en «Otros resultados relacionados»; si nadie cumple todo, la página lo dice.
+- Con texto, el orden inicial es **Relevancia**: antes quien lleva lo escrito tal cual en el nombre, después quien lo cumple con su nombre, clasificación o etiquetas, y al final quien necesita la descripción. No cuentan la antigüedad, los trabajos completados, las calificaciones, repetir palabras ni tener más etiquetas.
+- Sin texto, el orden inicial es **Más recientes**, por la fecha en que el servicio se publicó por primera vez. Editarlo, desactivarlo o reactivarlo no lo hace pasar por nuevo.
+- **Mejor calificación** tiene en cuenta cuántas calificaciones respaldan el promedio: con pocas, la posición se acerca a la media general de Moica, y con muchas, a la nota propia. La tarjeta muestra siempre el promedio y la cantidad reales, y quien no tiene calificaciones va al final solo en este orden.
+- **Menor precio** y **Mayor precio** respetan los grupos descritos arriba.
+
+Elegir otro orden no mezcla los completos con los parciales. La dirección conserva la búsqueda, los filtros, el orden y la página.
 
 Una persona con sesión podrá guardar servicios y prestadores, en dos listas independientes y privadas que se consultan en «Guardados». Guardar un servicio no guarda a quien lo ofrece, ni al revés; no implica seguir, recibir avisos ni crear colecciones. Lo guardado que deje de ser visible se indica como no disponible, sin mostrar sus datos, y se puede quitar.
 
@@ -388,6 +399,38 @@ Contratar exige que las dos cuentas estén en estado `ACTIVA`, que el prestador 
 
 Moica no cobra ni procesa el pago de lo acordado.
 
+### 7.4 Cambios sobre un acuerdo
+
+Mientras el servicio sigue contratado, cualquiera de los dos puede proponer un cambio de precio, de horario o de lo que incluye, con un motivo obligatorio. Lo que no se cambia queda igual. Por ejemplo, de C$750 a C$900 porque hubo que cambiar un cable.
+
+- Rige siempre el último acuerdo aceptado. Una propuesta no cambia nada hasta que la otra persona la acepta.
+- Solo hay una propuesta pendiente a la vez. La otra persona la acepta, la rechaza o responde con otra; quien la hizo puede corregirla o retirarla. Los borradores no se conservan.
+- Aceptarla agrega el acuerdo siguiente y conserva los anteriores tal como se aceptaron.
+- Un horario nuevo tiene que ser futuro. Si el horario no cambia, el resto se puede ajustar aunque ya haya pasado.
+- Aceptar exige las dos cuentas en estado `ACTIVA`. No exige verificación básica: perderla no afecta lo ya contratado.
+- Completar con una propuesta sin responder pide confirmación, con el importe que se descarta y el que sigue vigente. Cancelar también lo avisa.
+- Cada acuerdo guarda cómo se llamaban el cliente y el prestador al aceptarlo. Editar el perfil después no lo cambia.
+- Las contrataciones anteriores a los acuerdos no tienen condiciones que cambiar.
+
+El detalle muestra el acuerdo vigente, la propuesta pendiente y el historial de lo aceptado. Mis solicitudes marca los cambios por responder, y el panel del prestador los suma a sus tareas.
+
+### 7.5 Constancia de acuerdo de servicio
+
+Las dos personas pueden descargar un PDF con lo acordado: total vigente, horario, qué incluye, nombres, municipio, estado del servicio y cada acuerdo aceptado con su motivo. No incluye la dirección, los contactos, el motivo de una cancelación ni las propuestas que nadie aceptó.
+
+No es factura, recibo ni comprobante de pago, y Moica no verifica el pago ni que el servicio se haya hecho.
+
+La primera página lleva el resumen y la tabla de cambios. Si lo que incluye es largo, remite al detalle del acuerdo, donde está completo. Con más acuerdos de los que caben, la tabla empieza en la primera página y sigue en la otra.
+
+Cada descarga es una emisión distinta, con su propio código impreso y en un QR. Así, una descargada antes de completar el servicio y otra descargada después no se confunden, y las dos se siguen reconociendo. Moica registra el código, la fecha y el estado impreso de cada una; no guarda el archivo ni quién lo pidió. Un código que nunca se entregó no se reconoce, y ninguno se deduce de otro. Quien la recibe puede comprobarlo sin cuenta:
+
+| Quién comprueba el código | Qué ve |
+|---|---|
+| Cualquier persona, con cuenta o sin ella | Si Moica emitió una constancia con ese código, cuándo la emitió, cuándo se registró el acuerdo y si después se aceptó otro |
+| El cliente o el prestador del acuerdo, con su sesión | Además, lo acordado y el estado que quedó impreso, para compararlos con la copia |
+
+Reconocer un código no prueba que la copia esté intacta: alguien pudo cambiar un número y dejar el mismo código. La página lo advierte. Tampoco dice si el servicio se hizo o se pagó.
+
 ## 8. Estados e historial de una solicitud
 
 ```mermaid
@@ -408,7 +451,7 @@ stateDiagram-v2
 | Estado | Significado |
 |---|---|
 | `PENDIENTE` | La solicitud está abierta y sin contratar: se puede ofertar, contraofertar o cerrar. |
-| `ACEPTADA` | Servicio contratado con el acuerdo 1; quedan abiertos el chat y los contactos. |
+| `ACEPTADA` | Servicio contratado. Rige el último acuerdo aceptado; quedan abiertos el chat y los contactos. |
 | `RECHAZADA` | El prestador cerró el caso completo. Es distinto de rechazar una oferta. |
 | `CANCELADA` | Una de las partes terminó el proceso antes de completarlo. |
 | `COMPLETADA` | El prestador indicó que el servicio fue realizado; se habilitan las calificaciones. |
@@ -422,14 +465,14 @@ stateDiagram-v2
 | `PENDIENTE` | Rechazar la solicitud | Prestador destinatario | `RECHAZADA` | No exige motivo. Es un estado definitivo. |
 | `PENDIENTE` | Cancelar | Cliente solicitante | `CANCELADA` | No exige motivo. Es un estado definitivo. |
 | `PENDIENTE` | Revocar la básica del destinatario | Moica, por revocación administrativa | `CANCELADA` | Automática, con motivo y sin reapertura. |
-| `ACEPTADA` | Cancelar | Cliente o prestador participante | `CANCELADA` | Exige motivo y deja el chat en modo de solo lectura. |
-| `ACEPTADA` | Marcar como completada | Prestador participante | `COMPLETADA` | Habilita las calificaciones y deja el chat en modo de solo lectura. |
+| `ACEPTADA` | Cancelar | Cliente o prestador participante | `CANCELADA` | Exige motivo, descarta el cambio pendiente si lo hay y deja el chat en modo de solo lectura. |
+| `ACEPTADA` | Marcar como completada | Prestador participante | `COMPLETADA` | Exige confirmar si hay un cambio pendiente, que se descarta. Habilita las calificaciones y deja el chat en modo de solo lectura. |
 
 `RECHAZADA`, `CANCELADA` y `COMPLETADA` serán estados definitivos. Si las partes desean iniciar otro intento de contratación, deberán crear una nueva solicitud.
 
-Enviar, ofertar, responder una oferta, pedir o autorizar contacto, rechazar y completar exigirán que la cuenta de quien actúa esté en estado `ACTIVA`. Cancelar seguirá permitido a una cuenta con restricción temporal, para que pueda cerrar los compromisos existentes.
+Enviar, ofertar, responder una oferta, proponer o responder un cambio, pedir o autorizar contacto, rechazar y completar exigirán que la cuenta de quien actúa esté en estado `ACTIVA`. Cancelar seguirá permitido a una cuenta con restricción temporal, para que pueda cerrar los compromisos existentes.
 
-Ofertar, rechazar una oferta, pedir contacto, conversar o reportar no cambian el estado de la solicitud.
+Ofertar, rechazar una oferta, pedir contacto, conversar, cambiar un acuerdo, descargar la constancia o reportar no cambian el estado de la solicitud.
 
 Las pendientes no caducan por el paso del tiempo.
 
@@ -642,10 +685,10 @@ El siguiente inventario resume, por área funcional, las entidades del modelo l�
 | Perfil | `MedioContactoPrestador`, `TrabajoPortafolio`, `ImagenTrabajoPortafolio` | Contactos libres y trabajos vinculados directamente al perfil. |
 | Verificación | `SolicitudVerificacionPrestador`, `DocumentoVerificacionPrestador` | Cada intento de verificación conserva su expediente documental privado; el nivel vigente se proyecta en `PerfilPrestador`. |
 | Clasificación | `CategoriaServicio`, `SubcategoriaServicio` | Un servicio elige una subcategoría principal y, opcionalmente, una categoría secundaria. |
-| Etiquetas | `EtiquetaServicioPublicado`, `EtiquetaConocida`, `EquivalenciaEtiqueta` | Hasta cinco textos libres por servicio; el vocabulario conocido solo sugiere y agrupa. |
+| Etiquetas | `EtiquetaServicioPublicado`, `EtiquetaConocida`, `EquivalenciaEtiqueta`, `RelacionEtiqueta` | Hasta cinco textos libres por servicio; el vocabulario conocido solo sugiere, agrupa y relaciona. |
 | Oferta | `ServicioPublicado`, `ImagenServicioPublicado` | Imágenes opcionales y múltiples; publicación activa o inactiva. |
 | Contratación | `SolicitudServicio`, `CambioEstadoSolicitud` | Se conserva el estado actual y cada transición. |
-| Negociación | `OfertaSolicitud`, `PeticionContacto`, `AcuerdoServicio` | Solo existe la última oferta; cada petición de contacto se conserva y un acuerdo no se modifica. |
+| Negociación | `OfertaSolicitud`, `PeticionContacto`, `AcuerdoServicio`, `AjusteAcuerdo`, `ConstanciaEmitida` | Solo existen la última oferta y el último cambio propuesto; cada petición de contacto se conserva, y un acuerdo o una constancia emitida no se modifican. |
 | Comunicación | `MensajeSolicitud` | Cada mensaje pertenece directamente a una solicitud contratada o con contacto autorizado. |
 | Reputación | `CalificacionUsuario` | Las reputaciones se calculan por rol; no se almacenan como entidad separada. La privacidad del comentario vive en la calificación. |
 | Moderación | `CasoModeracion`, `MedidaAdministrativa`, `HistorialCaso` | El caso concentra lo vigente, las medidas forman un catálogo y el historial conserva cada versión. |
@@ -661,8 +704,9 @@ No se crearán tablas independientes `Cliente`, `Portafolio`, `Conversacion` ni 
 | Portafolio | Gestión de trabajos e imágenes como sección del perfil. |
 | Verificación de prestadores | Solicitudes por nivel, expediente documental privado, revisión manual y nivel vigente del perfil. |
 | Servicios y categorías | Publicación, edición, consulta y clasificación jerárquica. |
-| Descubrimiento | Exploración pública y búsqueda por texto, categoría y municipio. |
-| Solicitudes | Envío, ofertas, contratación con su acuerdo, rechazo, cancelación, finalización e historial. |
+| Descubrimiento | Exploración pública por texto, categoría, municipio, etiqueta y precio, con orden y páginas. |
+| Solicitudes | Envío, ofertas, contratación con su acuerdo, cambios posteriores, rechazo, cancelación, finalización e historial. |
+| Constancia | PDF de lo acordado para sus dos participantes y comprobación pública de su código. |
 | Chat | Mensajes de texto persistentes, al contratar o antes con autorización de la contraparte. |
 | Calificaciones | Evaluación bilateral y opcional después de completar el servicio. |
 | Moderación | Apertura de casos, seguimiento de estados, resoluciones y medidas. |
@@ -680,7 +724,7 @@ El MVP deberá permitir demostrar el siguiente ciclo:
 6. Después de iniciar sesión, envía una solicitud.
 7. El prestador responde con una oferta y las partes contraofertan o piden conversar si lo necesitan.
 8. Al aceptar la última oferta se contrata, se registra el acuerdo y se habilitan el chat y los contactos externos.
-9. Las partes coordinan el trabajo y el prestador lo marca como completado.
+9. Las partes coordinan el trabajo, cambian el acuerdo si hace falta, descargan su constancia y el prestador lo marca como completado.
 10. Ambas partes pueden calificarse de forma opcional.
 11. En cualquier momento desde que existe la solicitud, cualquiera de los participantes puede abrir un caso de moderación.
 12. Un administrador revisa el caso, registra su resultado y su resolución y, si corresponde, aplica una medida administrativa.
@@ -766,8 +810,11 @@ Estas funciones podrán evaluarse para versiones futuras sin comprometer el alca
 46. Una sesión puede revocarse antes de expirar al cerrar sesión, al cambiar las credenciales o al aplicarse a la cuenta una medida de suspensión temporal o permanente.
 47. El segundo factor TOTP es obligatorio para las cuentas con rol administrativo y opcional para el resto; `/admin` solo admite sesiones que lo hayan verificado.
 48. La solicitud conserva el precio publicado que vio el cliente. Si cambia antes de enviarla, hay que revisar el nuevo; si cambia después, se muestran ambos.
-49. Quien comenta sobre un prestador elige si el comentario es público con su nombre, público y anónimo o privado; sin elección expresa es privado. Las estrellas cuentan igual en los tres casos y los comentarios anteriores a esta regla siguen privados.
-50. Retirar un comentario publicado exige un caso cerrado como procedente, no cambia el promedio y no se deshace publicándolo otra vez.
+49. Después de contratar rige el último acuerdo aceptado. Cualquiera de los dos participantes puede proponer un cambio con su motivo y solo la otra persona lo acepta; aceptarlo agrega un acuerdo y no modifica los anteriores.
+50. Un servicio con un cambio sin responder solo se completa si el prestador confirma que se descarta y que rige el acuerdo vigente.
+51. Solo los dos participantes descargan la constancia. Cualquier persona puede comprobar su código, sin ver nombres, montos ni condiciones.
+52. Quien comenta sobre un prestador elige si el comentario es público con su nombre, público y anónimo o privado; sin elección expresa es privado. Las estrellas cuentan igual en los tres casos y los comentarios anteriores a esta regla siguen privados.
+53. Retirar un comentario publicado exige un caso cerrado como procedente, no cambia el promedio y no se deshace publicándolo otra vez.
 
 ## 17. Dirección técnica preliminar
 
