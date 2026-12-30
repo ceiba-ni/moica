@@ -10,7 +10,7 @@ Si la oferta cambia mientras se la rechaza, el foco pasa al aviso que lo explica
 - **Requisito:** issue #160: foco en el aviso al rechazar una oferta que cambió; issue #161: el éxito de una sesión anterior no mueve el foco
 - **Issue:** #160, #161
 - **PR:** pendiente
-- **Rama inicial:** robertofabiot/foco-sesion-161
+- **Rama inicial:** robertofabiot/160-y-161
 - **Decisión:** no aplica: corrección de accesibilidad que no cambia reglas, permisos ni contrato
 - **Base verificada:** bb79002fd7424987a3f6ef47adfd7cde3d62158d
 - **Sustituye:** ninguna
@@ -130,10 +130,10 @@ Con servidor real se vieron C2, C6, C7, C8 y C9: las cuentas, las cookies, el 40
 - **Tipo:** playwright
 - **Localizador:** `frontend/e2e/foco-tras-reingreso.spec.ts` › `El éxito de una sesión anterior no mueve el foco (#161)` › `con dos pestañas, si la primera recién lee la sesión tras el reingreso, el foco sigue en el chat`
 - **Origen:** ejecutada
-- **Revisión probada:** 2555de31bdc161cfd691fe396990804986f9fc51
+- **Revisión probada:** 92d691786db0f718e1ca5f326ee29c111e575cfc
 - **Entorno:** Compose aislado con backend y PostgreSQL 18 reales sobre Podman, Chromium
-- **Resultado observado:** Pasa. Con el producto de `b54ef4d` falla porque el chat pierde el foco.
-- **Evidencia:** Mismo recorrido por la interfaz, demorando la consulta de sesión de la primera pestaña hasta que la segunda volvió a entrar. No pasa por iniciar sesión, lee la entrada nueva y ahí sí aparecía el defecto.
+- **Resultado observado:** Pasa. El archivo completo da 25 de 25 con cada prueba repetida 5 veces, en serie y también con 5 trabajadores a la vez. Con el producto de `b54ef4d` falla porque el chat pierde el foco.
+- **Evidencia:** Mismo recorrido por la interfaz, reteniendo lo que el servidor contesta a la primera pestaña sobre su sesión. La consulta que sale con el cierre trae un 401; al volver a entrar, el segundo aviso del canal la cancela y lanza otra, que trae la entrada nueva. La prueba espera a tener esta última antes de soltar. No pasa por iniciar sesión, y ahí sí aparecía el defecto. La versión anterior de la prueba no esperaba: si se demora 600 ms el aviso del canal, falla 2 de 2 porque entrega el 401, y la actual pasa 2 de 2. Esa demora se hizo en una copia desechable.
 
 ### C10 · Suite completa del frontend
 
