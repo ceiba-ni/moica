@@ -76,7 +76,11 @@ describe('aviso de versión nueva', () => {
   async function montar() {
     const vista = render(
       <>
-        <input aria-label="Correo" />
+        <main>
+          <h1>Título de la página</h1>
+          <input aria-label="Correo" />
+        </main>
+        <footer>Pie de página</footer>
         <AvisoDeVersionNueva />
       </>
     );
@@ -172,6 +176,92 @@ describe('aviso de versión nueva', () => {
     expect(screen.getByRole('textbox')).toHaveFocus();
     expect(version.postMessage).not.toHaveBeenCalled();
     expect(recargar).not.toHaveBeenCalled();
+  });
+
+  describe('al posponer sin un control al que volver', () => {
+    const titulo = () => screen.getByRole('heading', { level: 1 });
+    const principal = () => screen.getByRole('main');
+    const tituloEn = (top: number, bottom: number) =>
+      vi.spyOn(titulo(), 'getBoundingClientRect').mockReturnValue({ top, bottom } as DOMRect);
+
+    it.each<[string, () => void]>([
+      ['nadie tenía el foco', () => undefined],
+      [
+        'el control ya no está en la página',
+        () => {
+          const campo = screen.getByRole('textbox');
+          campo.focus();
+          screen.getByRole('button', { name: 'Ahora no' }).focus();
+          campo.remove();
+        },
+      ],
+      [
+        'el control quedó deshabilitado',
+        () => {
+          const campo = screen.getByRole<HTMLInputElement>('textbox');
+          campo.focus();
+          screen.getByRole('button', { name: 'Ahora no' }).focus();
+          campo.disabled = true;
+        },
+      ],
+    ])('lleva el foco al título si %s', async (_caso, preparar) => {
+      await montar();
+      tituloEn(100, 140);
+      llegaUnaVersion();
+      preparar();
+
+      await posponer();
+
+      expect(titulo()).toHaveFocus();
+    });
+
+    it('si el título no se ve entero, va a la zona principal en vez de desplazar la página', async () => {
+      await montar();
+      tituloEn(-35, 5);
+      llegaUnaVersion();
+
+      await posponer();
+
+      expect(principal()).toHaveFocus();
+    });
+
+    it('si lo que se está leyendo es el pie de página, va ahí', async () => {
+      await montar();
+      tituloEn(-900, -860);
+      const pie = screen.getByRole('contentinfo');
+      vi.spyOn(pie, 'getBoundingClientRect').mockReturnValue({ top: 50, bottom: 900 } as DOMRect);
+      llegaUnaVersion();
+
+      await posponer();
+
+      expect(pie).toHaveFocus();
+    });
+
+    it('si el título no admite el foco, como al comprobar la sesión, va a la zona principal', async () => {
+      await montar();
+      tituloEn(100, 140);
+      // jsdom enfoca también lo oculto; el navegador no hace nada.
+      vi.spyOn(titulo(), 'focus').mockReturnValue(undefined);
+      llegaUnaVersion();
+
+      await posponer();
+
+      expect(principal()).toHaveFocus();
+    });
+
+    it('el destino deja de ser enfocable cuando el foco sigue su camino, no al cambiar de ventana', async () => {
+      await montar();
+      llegaUnaVersion();
+      await posponer();
+
+      fireEvent.blur(principal());
+      expect(principal()).toHaveFocus();
+      expect(principal()).toHaveAttribute('tabindex', '-1');
+
+      await userEvent.tab();
+      expect(screen.getByRole('textbox')).toHaveFocus();
+      expect(principal()).not.toHaveAttribute('tabindex');
+    });
   });
 
   it('posponer una versión no silencia las siguientes, por muchas que lleguen', async () => {

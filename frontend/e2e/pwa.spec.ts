@@ -155,6 +155,53 @@ test('con dos ventanas a la vista basta el foco para enterarse, y cada una acept
   }
 });
 
+test('posponer tras volver con Atrás deja el foco en la página que se ve', async ({
+  page,
+  baseURL,
+}) => {
+  const moica = await servirConVersiones(baseURL!);
+  const posponer = page.getByRole('button', { name: 'Ahora no' });
+  const avisar = async () => {
+    moica.publicarOtraVersion();
+    await volverAPrimerPlano(page);
+    await expect(posponer).toBeVisible();
+  };
+  try {
+    await page.goto(moica.origen);
+    await expect
+      .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+      .toBe(true);
+    await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+    await page.getByLabel('Correo electrónico').focus();
+    await avisar();
+    await posponer.focus();
+
+    await page.goBack();
+    const titulo = page.getByRole('heading', { level: 1 });
+    await expect(titulo).toHaveText(/Encuentra servicios/);
+    await expect(posponer).toBeFocused();
+    await posponer.press('Enter');
+    await expect(posponer).toBeHidden();
+    await expect(titulo).toBeFocused();
+    await expect(titulo).toBeInViewport();
+
+    // Así queda el contenido mientras se comprueba la sesión: no se ve y no admite el foco.
+    await terminarBusqueda(page);
+    await avisar();
+    await page.locator('main > *').evaluateAll((contenido) => {
+      for (const parte of contenido as HTMLElement[]) {
+        parte.style.visibility = 'hidden';
+        parte.inert = true;
+      }
+    });
+    await posponer.press('Enter');
+    await expect(page.getByRole('main')).toBeFocused();
+    await expect(titulo).toBeHidden();
+  } finally {
+    await moica.cerrar();
+  }
+});
+
 test('el aviso no tapa el control que tiene el foco', async ({ page, baseURL }) => {
   const moica = await servirConVersiones(baseURL!);
   try {

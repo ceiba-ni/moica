@@ -2,6 +2,7 @@ import { useRef, type FocusEvent } from 'react';
 
 import { Boton } from '../componentes/ui';
 import estilos from './AvisoDeVersionNueva.module.css';
+import { devolverElFoco } from './devolverElFoco';
 import { useSinTaparElFoco } from './useSinTaparElFoco';
 import { useVersionNueva } from './useVersionNueva';
 
@@ -10,7 +11,7 @@ import { useVersionNueva } from './useVersionNueva';
  *
  * La región existe siempre, aunque esté vacía: un lector de pantalla solo anuncia lo que aparece
  * dentro de una región que ya conocía. No toma el foco, porque nadie pidió este aviso, y al
- * posponerlo lo devuelve a donde estaba.
+ * posponerlo lo devuelve a donde estaba o, si ya no se puede, a la página que se ve.
  */
 export default function AvisoDeVersionNueva() {
   const { hayVersionNueva, actualizar, posponer } = useVersionNueva();
@@ -36,7 +37,7 @@ export default function AvisoDeVersionNueva() {
             <Boton
               variante="fantasma"
               onClick={() => {
-                focoAnterior.current?.focus({ preventScroll: true });
+                devolverElFoco(focoAnterior.current);
                 posponer();
               }}
             >
