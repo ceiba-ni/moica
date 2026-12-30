@@ -202,6 +202,34 @@ test.describe('El éxito de una sesión anterior no mueve el foco (#161)', () =>
     };
   }
 
+  /**
+   * Retiene todo lo que el servidor conteste sobre la sesión de esta pestaña.
+   *
+   * `retener` avisa solo de la primera consulta; acá importa qué trae cada una: `sinNadie`, que ya
+   * hay un 401 retenido, y `conOtraEntrada`, que ya hay una sesión distinta de `anterior`.
+   */
+  async function retenerLaSesion(pagina: Page, anterior: number) {
+    let soltar = () => {};
+    const permiso = new Promise<void>((listo) => (soltar = listo));
+    let avisarSinNadie = () => {};
+    const sinNadie = new Promise<void>((listo) => (avisarSinNadie = listo));
+    let avisarOtraEntrada = () => {};
+    const conOtraEntrada = new Promise<void>((listo) => (avisarOtraEntrada = listo));
+    await pagina.route('**/api/auth/sesion', async (ruta) => {
+      if (ruta.request().method() !== 'GET') return ruta.fallback();
+      const respuesta = await ruta.fetch();
+      if (respuesta.status() === 401) {
+        avisarSinNadie();
+      } else {
+        const { sesion } = (await respuesta.json()) as SesionLeida;
+        if (Date.parse(sesion.fechaInicio) !== anterior) avisarOtraEntrada();
+      }
+      await permiso;
+      await ruta.fulfill({ response: respuesta });
+    });
+    return { sinNadie, conOtraEntrada, soltar };
+  }
+
   test('con dos pestañas, salir en una lleva la otra a iniciar sesión y el éxito tardío no trae nada', async ({
     page,
     context,
@@ -238,12 +266,14 @@ test.describe('El éxito de una sesión anterior no mueve el foco (#161)', () =>
     await mensaje.click();
     await page.keyboard.type('Llevo la llave');
 
-    // Red lenta: lo que esta pestaña pregunta al enterarse de la salida se contesta al final.
-    const sesion = await retener(page, '**/api/auth/sesion', 'GET');
+    // Red lenta. Al salir en la otra, esta pregunta y el servidor le contesta 401, que no llega a
+    // recibir: al volver a entrar, el segundo aviso cancela esa consulta y lanza otra. Hay que
+    // esperar a que esa otra traiga la entrada nueva; si se soltara antes, se entregaría el 401.
+    const sesion = await retenerLaSesion(page, inicio);
     await otra.salir();
-    await sesion.llego;
+    await sesion.sinNadie;
     await otra.entrar();
-    expect(await inicioDeSesion(page)).not.toBe(inicio);
+    await sesion.conOtraEntrada;
     await expect(page.getByText('Comprobando tu sesión…')).toBeVisible();
     sesion.soltar();
     await expect(page.getByText('Comprobando tu sesión…')).toHaveCount(0);
