@@ -150,13 +150,15 @@ describe('aviso de versión nueva', () => {
     expect(recargar).toHaveBeenCalledOnce();
   });
 
-  it('«Ahora no» quita el aviso sin recargar', async () => {
+  it('«Ahora no» quita el aviso sin recargar y devuelve el foco a donde estaba', async () => {
     await montar();
     const version = llegaUnaVersion();
+    await userEvent.click(screen.getByRole('textbox'));
 
     await posponer();
 
     expect(actualizar()).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toHaveFocus();
     expect(version.postMessage).not.toHaveBeenCalled();
     expect(recargar).not.toHaveBeenCalled();
   });

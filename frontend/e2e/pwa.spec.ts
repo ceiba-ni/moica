@@ -104,6 +104,7 @@ test('posponer una versión no silencia la siguiente', async ({ page, baseURL })
     await volverAPrimerPlano(page);
     await page.getByRole('button', { name: 'Ahora no' }).click();
     await expect(actualizar).toBeHidden();
+    await expect(correo).toBeFocused();
 
     // Volver sin que haya nada nuevo no insiste con la que ya se pospuso.
     const antes = moica.busquedas();
