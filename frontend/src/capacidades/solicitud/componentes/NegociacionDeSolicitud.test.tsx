@@ -714,6 +714,71 @@ describe('Negociar y contratar una solicitud', () => {
     expect(screen.queryByText(/La oferta cambió mientras/)).not.toBeInTheDocument();
   });
 
+  // La oferta nueva y la sesión llegan casi juntas: el aviso aparece con el detalle todavía tapado.
+  it.each(['aceptar', 'rechazar'] as const)(
+    'si la oferta cambió al %s y el detalle sigue tapado, el aviso toma el foco al destaparse',
+    async (accion) => {
+      const persona = userEvent.setup();
+      abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+      const responder = rechazarPorRevisionVieja(accion);
+      await confirmarConTeclado(persona, accion);
+      const destapar = await leerLaSesionSinDestapar(sesionDesde({ idUsuario: ID_CLIENTE }));
+      await act(async () => responder());
+      const aviso = await avisoDeCambio();
+      expect(aviso.closest('[inert]')).not.toBeNull();
+      expect(document.body).toHaveFocus();
+
+      await destapar();
+      expect(aviso).toBeVisible();
+      expect(aviso).toHaveFocus();
+
+      // Una sola vez: otra comprobación de la sesión no se lo vuelve a llevar.
+      const enlace = screen.getByRole('link', { name: 'Volver a mis solicitudes' });
+      enlace.focus();
+      await volverALaPestana(sesionDesde({ idUsuario: ID_CLIENTE }));
+      expect(enlace).toHaveFocus();
+    }
+  );
+
+  it.each(['aceptar', 'rechazar'] as const)(
+    'si la oferta cambió al %s y la sesión es otra, el aviso no toma el foco al destaparse',
+    async (accion) => {
+      const persona = userEvent.setup();
+      abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+      const responder = rechazarPorRevisionVieja(accion);
+      await confirmarConTeclado(persona, accion);
+      const destapar = await leerLaSesionSinDestapar(otraEntrada());
+      await act(async () => responder());
+      const aviso = await avisoDeCambio();
+      expect(aviso.closest('[inert]')).not.toBeNull();
+
+      await destapar();
+      expect(aviso).toBeVisible();
+      expect(document.body).toHaveFocus();
+    }
+  );
+
+  it.each(['aceptar', 'rechazar'] as const)(
+    'si la oferta cambió al %s y otro control tomó el foco antes del destape, el aviso se lo deja',
+    async (accion) => {
+      const persona = userEvent.setup();
+      abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+      const responder = rechazarPorRevisionVieja(accion);
+      await confirmarConTeclado(persona, accion);
+      const destapar = await leerLaSesionSinDestapar(sesionDesde({ idUsuario: ID_CLIENTE }));
+      await act(async () => responder());
+      const aviso = await avisoDeCambio();
+      expect(aviso.closest('[inert]')).not.toBeNull();
+      const deLaBarra = screen.getAllByRole('link')[0]!;
+      expect(deLaBarra.closest('[inert]')).toBeNull();
+      deLaBarra.focus();
+
+      await destapar();
+      expect(aviso).toBeVisible();
+      expect(deLaBarra).toHaveFocus();
+    }
+  );
+
   // --- Foco cuando el 2xx es de una sesión anterior (#161) ------------------
 
   const conChat = {

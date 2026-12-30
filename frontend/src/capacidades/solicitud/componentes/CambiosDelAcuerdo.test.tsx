@@ -1,3 +1,4 @@
+import { defaultScheduler, notifyManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -46,6 +47,7 @@ describe('Cambios sobre un acuerdo', () => {
   });
 
   afterEach(() => {
+    notifyManager.setScheduler(defaultScheduler);
     vi.unstubAllGlobals();
   });
 
@@ -199,6 +201,43 @@ describe('Cambios sobre un acuerdo', () => {
     expect(screen.getByText('C$1,200')).toBeVisible();
     await persona.click(boton('Aceptar el cambio'));
     expect(screen.getByRole('group', { name: '¿Aceptar el cambio a C$1,200?' })).toHaveFocus();
+  });
+
+  /**
+   * Al volver a la ventana la sesión ya se leyó, pero la pantalla que tapa el detalle todavía no se
+   * enteró. Es un instante real: React Query avisa después de guardar. Devuelve cómo destaparla.
+   */
+  async function leerLaSesionSinDestapar() {
+    const cuerpo = cliente.getQueryData(['auth', 'sesion']);
+    const soltar = api.demorar('GET /api/auth/sesion', { estado: 200, cuerpo });
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+      // Que salga antes el aviso de que se empezó a preguntar.
+      await new Promise((seguir) => setTimeout(seguir));
+    });
+    const avisos: (() => void)[] = [];
+    notifyManager.setScheduler((avisar) => void avisos.push(avisar));
+    soltar();
+    await waitFor(() =>
+      expect(cliente.isFetching({ queryKey: ['auth', 'sesion'], exact: true })).toBe(0)
+    );
+    notifyManager.setScheduler(defaultScheduler);
+    return () => act(async () => avisos.forEach((avisar) => avisar()));
+  }
+
+  it('si otra propuesta llega con la sesión ya leída y el detalle aún tapado, el aviso toma el foco al destaparse', async () => {
+    const persona = userEvent.setup();
+    await abrirComo(ID_CLIENTE, { ajuste: ajusteDeEjemplo() });
+    await persona.click(boton('Aceptar el cambio'));
+    const destapar = await leerLaSesionSinDestapar();
+    await llega({ ajuste: ajusteDeEjemplo({ revision: 2, importe: 1200, total: '1200.00' }) });
+    const aviso = await screen.findByText(/Algo cambió mientras decidías/);
+    expect(aviso.closest('[inert]')).not.toBeNull();
+    expect(document.body).toHaveFocus();
+
+    await destapar();
+    expect(aviso).toBeVisible();
+    expect(aviso).toHaveFocus();
   });
 
   it('si el servidor dice que ya no vale, muestra lo que hay ahora', async () => {

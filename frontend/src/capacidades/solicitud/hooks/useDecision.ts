@@ -29,6 +29,7 @@ export function useDecision<Tipo extends string>({
   const aviso = useRef<HTMLParagraphElement>(null);
   const focoPorRecoger = useRef(false);
   const inicioDeLaDecision = useRef(inicioDeSesion);
+  const [destapes, contarDestape] = useReducer(sumarUno, 0);
 
   const cambioAlDecidir =
     paso !== null && paso.tipo !== deEscribir && paso.version !== version && abierta;
@@ -37,10 +38,12 @@ export function useDecision<Tipo extends string>({
   // si la persona ya estaba en otro control, o decidió antes de volver a entrar, no se le mueve.
   useEffect(() => {
     if (!cambioAlDecidir || tapado || !focoPorRecoger.current) return;
+    const dejarDeEsperar = esperarDestape(aviso, contarDestape);
+    if (dejarDeEsperar) return dejarDeEsperar;
     focoPorRecoger.current = false;
     const nadieLoTiene = document.activeElement === document.body;
     if (nadieLoTiene && inicioDeLaDecision.current === inicioDeSesion) aviso.current?.focus();
-  }, [cambioAlDecidir, inicioDeSesion, tapado]);
+  }, [cambioAlDecidir, destapes, inicioDeSesion, tapado]);
 
   return {
     paso: !abierta || cambioAlDecidir || paso === null ? null : paso.tipo,

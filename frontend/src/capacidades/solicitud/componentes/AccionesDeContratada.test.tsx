@@ -1,3 +1,4 @@
+import { defaultScheduler, notifyManager } from '@tanstack/react-query';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -45,6 +46,7 @@ describe('Completar o cancelar lo contratado', () => {
   });
 
   afterEach(() => {
+    notifyManager.setScheduler(defaultScheduler);
     vi.unstubAllGlobals();
   });
 
@@ -233,6 +235,44 @@ describe('Completar o cancelar lo contratado', () => {
       expect(await confirmar()).not.toHaveFocus();
       expect(deLaBarra).toHaveFocus();
     });
+  });
+
+  /**
+   * Al volver a la ventana la sesión ya se leyó, pero la pantalla que tapa el detalle todavía no se
+   * enteró. Es un instante real: React Query avisa después de guardar. Devuelve cómo destaparla.
+   */
+  async function leerLaSesionSinDestapar() {
+    const cuerpo = cliente.getQueryData(['auth', 'sesion']);
+    const soltar = api.demorar('GET /api/auth/sesion', { estado: 200, cuerpo });
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+      // Que salga antes el aviso de que se empezó a preguntar.
+      await new Promise((seguir) => setTimeout(seguir));
+    });
+    const avisos: (() => void)[] = [];
+    notifyManager.setScheduler((avisar) => void avisos.push(avisar));
+    soltar();
+    await waitFor(() =>
+      expect(cliente.isFetching({ queryKey: ['auth', 'sesion'], exact: true })).toBe(0)
+    );
+    notifyManager.setScheduler(defaultScheduler);
+    return () => act(async () => avisos.forEach((avisar) => avisar()));
+  }
+
+  it('si el cambio llega con la sesión ya leída y el detalle aún tapado, el aviso toma el foco al destaparse', async () => {
+    const persona = userEvent.setup();
+    await abrirComo(ID_PRESTADOR);
+    await persona.click(boton('Marcar como completada'));
+    const destapar = await leerLaSesionSinDestapar();
+    api.responder(DETALLE, detalle({ ajuste: ajusteDeEjemplo({ idAutor: ID_CLIENTE }) }));
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+    const aviso = await screen.findByText(/Algo cambió mientras confirmabas/);
+    expect(aviso.closest('[inert]')).not.toBeNull();
+    expect(document.body).toHaveFocus();
+
+    await destapar();
+    expect(aviso).toBeVisible();
+    expect(aviso).toHaveFocus();
   });
 
   it('al cancelar avisa que el cambio también se pierde, y si llega otro conserva el motivo', async () => {
