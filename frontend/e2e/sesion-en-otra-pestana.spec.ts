@@ -236,7 +236,7 @@ test.describe('si el servidor contesta que la cuenta abierta es otra, el reporte
     perfil = `/explorar/prestadores/${servicio.idUsuario}`;
   });
 
-  /** Quién está cuando sale la pregunta, después de que el servidor rechazó lo que pidió Ana. */
+  /** Quién está cuando sale la pregunta, con el rechazo de lo que pidió Ana todavía en camino. */
   const alPreguntar = {
     'está la otra cuenta': () => Promise.resolve(),
     'ya no hay nadie': (pagina: Page) =>
@@ -258,26 +258,24 @@ test.describe('si el servidor contesta que la cuenta abierta es otra, el reporte
         // Sin pasar por la interfaz: ningún aviso ni retorno llega a esta pestaña.
         await iniciarSesion(page.context().request, bruno);
         const rechazos: number[] = [];
-        page.on('response', (respuesta) => {
-          if (/reporte$|guardados.prestadores/.test(respuesta.url())) {
-            rechazos.push(respuesta.status());
-          }
+        // Quién está cambia antes de que llegue el rechazo: la pregunta ya sale con la cookie nueva.
+        await page.route(/\/reporte$|\/guardados\/prestadores\//, async (ruta) => {
+          const respuesta = await ruta.fetch();
+          rechazos.push(respuesta.status());
+          await cambiar(page);
+          await ruta.fulfill({ response: respuesta });
         });
         let llegar = () => {};
         const llego = new Promise<void>((listo) => (llegar = listo));
         let soltar = () => {};
         const permiso = new Promise<void>((listo) => (soltar = listo));
-        await page.route(
-          '**/api/auth/sesion',
-          async (ruta) => {
-            await cambiar(page);
-            const respuesta = await ruta.fetch();
-            llegar();
-            await permiso;
-            await ruta.fulfill({ response: respuesta });
-          },
-          { times: 1 }
-        );
+        // Se retienen todas: guardar vuelve a leer Guardados y eso puede preguntar otra vez.
+        await page.route('**/api/auth/sesion', async (ruta) => {
+          const respuesta = await ruta.fetch();
+          llegar();
+          await permiso;
+          await ruta.fulfill({ response: respuesta });
+        });
         await vigilarDesde(page, 'cuenta cambiada', ['Hechos de Ana.']);
         // El foco sigue en lo que se escribía, como cuando la respuesta tarda.
         await page
@@ -286,8 +284,9 @@ test.describe('si el servidor contesta que la cuenta abierta es otra, el reporte
 
         await llego;
         await page.waitForTimeout(INTERVALO);
-        for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+        // Primero Intro, con el foco donde lo dejó la pantalla: después de tabular estaría en el menú.
         await page.keyboard.press('Enter');
+        for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
         const durante = await conteo(page);
         expect(durante.muestras).toBeGreaterThan(5);
         expect(durante.conDatos).toBe(0);
@@ -303,6 +302,10 @@ test.describe('si el servidor contesta que la cuenta abierta es otra, el reporte
           expect((await conteo(page)).conDatos).toBe(0);
         }
         expect(rechazos).toEqual([409]);
+        // El borrador no falta por haber ido a otra pantalla; sin nadie, toca volver a entrar.
+        await expect(page).toHaveURL(
+          caso === 'ya no hay nadie' ? /\/iniciar-sesion/ : new RegExp(`${perfil}$`)
+        );
       });
     }
   }
