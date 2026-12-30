@@ -185,6 +185,14 @@ describe('aviso de versión nueva', () => {
     expect(registro.update).toHaveBeenCalledOnce();
   });
 
+  it('entre dos ventanas a la vista, busca al recuperar el foco', async () => {
+    await montar();
+
+    fireEvent.focus(window);
+
+    expect(registro.update).toHaveBeenCalledOnce();
+  });
+
   it('busca versiones cada hora y deja de hacerlo al desmontarse', async () => {
     vi.useFakeTimers();
     // Sin conexión la búsqueda falla y no debe romper nada.

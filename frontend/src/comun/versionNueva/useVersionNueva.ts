@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { useAlVolver } from '../useAlVolver';
+
 /** Cada cuánto se busca una versión nueva mientras Moica sigue a la vista. */
 export const INTERVALO_DE_BUSQUEDA_MS = 60 * 60 * 1000;
 
@@ -74,13 +76,10 @@ export function useVersionNueva() {
       registro?.update().catch(() => undefined);
     }
   }, [registro]);
+  useAlVolver(buscar);
   useEffect(() => {
-    document.addEventListener('visibilitychange', buscar);
     const temporizador = setInterval(buscar, INTERVALO_DE_BUSQUEDA_MS);
-    return () => {
-      document.removeEventListener('visibilitychange', buscar);
-      clearInterval(temporizador);
-    };
+    return () => clearInterval(temporizador);
   }, [buscar]);
 
   const actualizar = () => {

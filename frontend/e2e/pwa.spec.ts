@@ -125,6 +125,35 @@ test('posponer una versión no silencia la siguiente', async ({ page, baseURL })
   }
 });
 
+test('con dos ventanas a la vista basta el foco para enterarse, y cada una acepta por su cuenta', async ({
+  page: primera,
+  baseURL,
+}) => {
+  const moica = await servirConVersiones(baseURL!);
+  try {
+    const segunda = await primera.context().newPage();
+    for (const ventana of [primera, segunda]) {
+      await abrirAcceso(ventana, moica.origen);
+      await ventana.getByLabel('Correo electrónico').fill('borrador@example.org');
+    }
+    const actualizar = (ventana: Page) => ventana.getByRole('button', { name: 'Actualizar' });
+
+    // Entre dos ventanas visibles cambia el foco, no la visibilidad.
+    moica.publicarOtraVersion();
+    await primera.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(actualizar(primera)).toBeVisible();
+    await expect(actualizar(segunda)).toBeVisible();
+
+    await Promise.all([primera.waitForEvent('load'), actualizar(primera).click()]);
+    await expect(actualizar(primera)).toBeHidden();
+    await expect(segunda.getByLabel('Correo electrónico')).toHaveValue('borrador@example.org');
+    await Promise.all([segunda.waitForEvent('load'), actualizar(segunda).click()]);
+    await expect(actualizar(segunda)).toBeHidden();
+  } finally {
+    await moica.cerrar();
+  }
+});
+
 /** Abre el acceso y espera a que el service worker controle la página. */
 async function abrirAcceso(page: Page, origen: string) {
   await page.goto(`${origen}/iniciar-sesion`);
