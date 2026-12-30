@@ -90,6 +90,23 @@ describe('Negociar y contratar una solicitud', () => {
     ({ cliente } = renderizarConProveedores(<App />, '/solicitudes/21'));
   }
 
+  /** Abre la aplicación y devuelve cómo cambiar de pantalla sin recargarla. */
+  function abrirConNavegador(ruta: string): (destino: string) => void {
+    let ir: NavigateFunction = () => {};
+    function Navegador() {
+      ir = useNavigate();
+      return null;
+    }
+    ({ cliente } = renderizarConProveedores(
+      <>
+        <App />
+        <Navegador />
+      </>,
+      ruta
+    ));
+    return (destino) => void ir(destino);
+  }
+
   // --- Precio --------------------------------------------------------------
 
   it('conserva el precio que vio el cliente junto al publicado ahora', async () => {
@@ -511,18 +528,7 @@ describe('Negociar y contratar una solicitud', () => {
       estado: 200,
       cuerpo: { ...cambiada(), idSolicitudServicio: 22 },
     });
-    let ir: NavigateFunction = () => {};
-    function Navegador() {
-      ir = useNavigate();
-      return null;
-    }
-    renderizarConProveedores(
-      <>
-        <App />
-        <Navegador />
-      </>,
-      '/solicitudes/22'
-    );
+    const ir = abrirConNavegador('/solicitudes/22');
     // La otra queda en caché: al volver a ella la pantalla no pasa por «Cargando».
     expect(await screen.findByText('C$900 por trabajo')).toBeVisible();
     await act(async () => ir('/solicitudes/21'));
