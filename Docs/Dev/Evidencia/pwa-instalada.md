@@ -12,7 +12,7 @@ Moica se instala en un teléfono Android y en un escritorio Linux con su icono y
 - **PR:** #176
 - **Rama inicial:** feature/pwa-instalada
 - **Decisión:** no aplica: corrige cuándo se carga una versión nueva, sin cambiar reglas, permisos ni contrato
-- **Base verificada:** 0e05a9aeecd400f2b98cc03c1a350d78a76ac8ec
+- **Base verificada:** 6baf9f63c97b3c4e676bead97845c33063f5af7d
 - **Sustituye:** ninguna
 
 ## Entorno común
@@ -23,13 +23,19 @@ La «versión dos» es el mismo código construido con otro `VITE_MOICA_CORREO_D
 
 ## Qué cambia
 
-El service worker nuevo ya no se activa solo: queda en espera hasta que se acepta el aviso o se cierra Moica del todo. Se busca una versión al volver a primer plano y cada hora. «Actualizar» recarga solo la pestaña donde se pulsó, y el aviso advierte que se pierde lo no enviado. «Ahora no» lo quita, y la versión entra en la siguiente apertura.
+El service worker nuevo ya no se activa solo: queda en espera hasta que se acepta el aviso o se cierra Moica del todo. Se busca una versión al volver a Moica, por visibilidad o por foco, y cada hora. «Actualizar» recarga solo la pestaña donde se pulsó, y el aviso advierte que se pierde lo no enviado. «Ahora no» lo quita, devuelve el foco a donde estaba y calla solo esa versión: si llega otra, se vuelve a ofrecer. La pospuesta entra en la siguiente apertura.
+
+El aviso reserva su altura al desplazar la página, así que no tapa el control que tiene el foco.
 
 Quien ya tenga instalada una versión anterior a este cambio todavía necesita abrirla dos veces para recibirlo, porque su código no conoce el aviso.
 
 ## Hallazgos
 
 - **Actualización tardía, corregida aquí.** Nada comprobaba versiones con la app abierta ni avisaba al llegar una (C4). Hasta aceptar el aviso se sigue usando el frontend anterior contra la API nueva.
+- **Versión siguiente sin aviso, corregida aquí.** Tras posponer una, la que llegaba después quedaba en espera en silencio (C6). Workbox deja de escuchar tras la primera que encuentra con la app abierta, y «Ahora no» no recordaba cuál se había pospuesto. El registro ya no pasa por el módulo del plugin.
+- **Dos ventanas a la vista, corregida aquí.** Volver a una con el foco no buscaba versiones, porque la visibilidad no cambia (C8). Se reproduce igual en `9bdf492`, sin `develop`: no viene de la privacidad de las reseñas (#174).
+- **Foco tapado, corregido aquí.** A 320×568 y 375×667 el aviso cubría el control enfocado con Tab (C9).
+- **Vitest en Windows.** `virtual:pwa-register/react` se evalúa como `file:///@vite-plugin-pwa/…`, que Node rechaza en Windows por no llevar unidad. Ya no se importa. Falta repetir la suite en Windows.
 - **Inicio sin conexión, pendiente.** «Categorías populares» desaparece sin aviso; Explorar sí lo explica.
 - **Buscador del inicio en el teléfono, pendiente.** A 1080 px físicos (densidad 420) se cortan los textos: «¿Qué ser» y «Todo e».
 
@@ -90,22 +96,22 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 ### C5 · Reglas del aviso
 
 - **Tipo:** vitest
-- **Localizador:** `frontend/src/comun/versionNueva/AvisoDeVersionNueva.test.tsx` › `al actualizar, recarga una vez activada la versión nueva y no antes`
+- **Localizador:** `frontend/src/comun/versionNueva/AvisoDeVersionNueva.test.tsx` › `posponer una versión no silencia las siguientes, por muchas que lleguen`
 - **Origen:** ejecutada
-- **Revisión probada:** fede9b92d334b0b0ca72f6466cc6df4df746e7d4
-- **Entorno:** Linux, Node 22, registro del service worker simulado
-- **Resultado observado:** 7 de 7 en el archivo y 850 de 850 en la suite completa del frontend.
-- **Evidencia:** También cubre que el aviso no toma el foco, que otra pestaña no fuerza la recarga, «Ahora no», la búsqueda al volver a primer plano y cada hora, y que fallar sin conexión no rompe nada.
+- **Revisión probada:** 815cdfae994476b72d8d6fadaf2153b1ad157289
+- **Entorno:** Linux, Node 22, service worker simulado
+- **Resultado observado:** 15 de 15 en el archivo y 1065 de 1065 en la suite completa del frontend.
+- **Evidencia:** También cubre que se recarga solo tras activarse la versión, que otra pestaña no fuerza la recarga, que la primera instalación no avisa, la búsqueda al volver y cada hora, y que fallar sin conexión no rompe nada.
 
-### C6 · Recorrido con un service worker real
+### C6 · Posponer una versión y recibir otra, con un service worker real
 
 - **Tipo:** playwright
-- **Localizador:** `frontend/e2e/pwa.spec.ts` › `una versión nueva se ofrece al volver a Moica y solo se carga al aceptarla`
+- **Localizador:** `frontend/e2e/pwa.spec.ts` › `posponer una versión no silencia la siguiente`
 - **Origen:** ejecutada
-- **Revisión probada:** fede9b92d334b0b0ca72f6466cc6df4df746e7d4
-- **Entorno:** El entorno común, Chromium 156 sin interfaz. Un servidor intermedio cambia los bytes de `sw.js`.
-- **Resultado observado:** 2 de 2 en el archivo. No se ejecutó el resto de los recorridos E2E.
-- **Evidencia:** El correo escrito se conserva al aparecer el aviso y solo se pierde al aceptar. Después no queda ninguna versión en espera.
+- **Revisión probada:** 815cdfae994476b72d8d6fadaf2153b1ad157289
+- **Entorno:** Imagen de Nginx con la compilación de producción, backend y PostgreSQL 18; Chromium 156 sin interfaz. Un servidor intermedio cambia los bytes de `sw.js`.
+- **Resultado observado:** 5 de 5 en el archivo y 113 de 114 en todos los recorridos E2E, sin reintentos. El que falló, `lo que una cuenta deja a medias no lo ve ni lo envía otra del mismo navegador`, es intermitente: también falla con `develop` en `6baf9f6` sin este cambio (4 de 5 veces) y en esta rama pasó al repetirlo.
+- **Evidencia:** Contra el código anterior, el mismo recorrido falla al esperar el segundo aviso, 3 de 3 veces; con el arreglo pasa 12 de 12.
 
 ### C7 · Aviso en la app instalada y en tres tamaños
 
@@ -118,5 +124,25 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Origen:** ejecutada
 - **Revisión probada:** fede9b92d334b0b0ca72f6466cc6df4df746e7d4
 - **Entorno:** Los de C1 y C2, y Chromium 156 sin interfaz para los tamaños
-- **Resultado observado:** En Android el aviso aparece al volver, «Actualizar» carga la versión nueva en la misma pantalla y, tras «Ahora no», la primera reapertura ya la trae. En Linux «Actualizar» también la carga. Sin desborde ni hallazgos de axe en el aviso, que no tapa el final de la página.
+- **Resultado observado:** En Android el aviso aparece al volver, «Actualizar» carga la versión nueva en la misma pantalla y, tras «Ahora no», la primera reapertura ya la trae. En Linux «Actualizar» también la carga. Sin desborde ni hallazgos de axe en el aviso, que no tapa el final de la página. No se repitió en el teléfono tras los arreglos de C6, C8 y C9.
 - **Evidencia:** Capturas del aviso en el teléfono y en los tres tamaños preparadas para adjuntar al PR, todavía sin publicar.
+
+### C8 · Dos ventanas a la vista
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/pwa.spec.ts` › `con dos ventanas a la vista basta el foco para enterarse, y cada una acepta por su cuenta`
+- **Origen:** ejecutada
+- **Revisión probada:** 815cdfae994476b72d8d6fadaf2153b1ad157289
+- **Entorno:** El de C6. El cambio de foco se simula.
+- **Resultado observado:** Las dos ventanas ofrecen la versión. Aceptarla en una no recarga la otra, que conserva lo escrito.
+- **Evidencia:** Antes, en `9bdf492` y también con `develop` incorporado, el foco no producía ninguna petición de `sw.js` en 6 segundos.
+
+### C9 · El foco no queda detrás del aviso
+
+- **Tipo:** playwright
+- **Localizador:** `frontend/e2e/pwa.spec.ts` › `el aviso no tapa el control que tiene el foco`
+- **Origen:** ejecutada
+- **Revisión probada:** 815cdfae994476b72d8d6fadaf2153b1ad157289
+- **Entorno:** El de C6, a 320×568, 375×667, 320×300 y 768×1024
+- **Resultado observado:** Con los errores del formulario a la vista, ningún control enfocado con Tab o Shift+Tab queda detrás del aviso.
+- **Evidencia:** A 320×568, «Iniciar sesión» terminaba en 483 px con el aviso desde 412; ahora termina en 230. A 375×667, «Regístrate» terminaba en 642 con el aviso desde 535; ahora en 476. No se probó con el teclado de un teléfono.
