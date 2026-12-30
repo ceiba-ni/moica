@@ -9,7 +9,7 @@ Si la oferta cambia mientras se la rechaza, el foco pasa al aviso que lo explica
 - **Capacidad:** Negociación y contratación de una solicitud
 - **Requisito:** issue #160: foco en el aviso al rechazar una oferta que cambió; issue #161: el éxito de una sesión anterior no mueve el foco
 - **Issue:** #160, #161
-- **PR:** pendiente
+- **PR:** #180
 - **Rama inicial:** robertofabiot/160-y-161
 - **Decisión:** no aplica: corrección de accesibilidad que no cambia reglas, permisos ni contrato
 - **Base verificada:** bb79002fd7424987a3f6ef47adfd7cde3d62158d
