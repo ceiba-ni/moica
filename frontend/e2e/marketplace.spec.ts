@@ -9,6 +9,7 @@ import {
   type ServicioE2E,
   identificadorUnico,
   iniciarSesionEnPagina,
+  revisarEnCadaAncho,
 } from './support';
 
 async function proponer(pagina: Page, boton: string, importe: string) {
@@ -339,6 +340,61 @@ test.describe('Recorrido principal del marketplace', () => {
     await clientePage.keyboard.press('Tab');
     await clientePage.keyboard.press('Enter');
     await expect(clientePage.getByRole('heading', { name: 'Acuerdo' })).toBeFocused();
+    await prestadorPage.context().close();
+    await clientePage.context().close();
+  });
+
+  test('si la oferta cambia mientras se rechaza, el foco queda en el aviso y la nueva sigue vigente', async ({
+    browser,
+  }, testInfo) => {
+    const {
+      clientePage,
+      prestadorPage,
+      idSolicitud,
+      botonConfirmar: rechazar,
+      resultado: rechazo,
+      aviso,
+    } = await cambiarOfertaMientrasConfirma(browser, servicio, {
+      boton: 'Rechazar oferta',
+      confirmar: 'Sí, rechazar la oferta',
+      sufijo: '/oferta/rechazo',
+    });
+    expect(rechazo.status()).toBe(409);
+    expect(((await rechazo.json()) as { codigo: string }).codigo).toBe('OFERTA_DESACTUALIZADA');
+
+    await expect(aviso).toBeVisible();
+    await expect(clientePage.getByText('C$900 por trabajo')).toBeVisible();
+    await expect(rechazar).toHaveCount(0);
+    await expect(clientePage.getByRole('heading', { name: 'Acuerdo' })).toHaveCount(0);
+
+    const detalleActual = (await (
+      await clientePage.request.get(`/api/solicitudes/${idSolicitud}`)
+    ).json()) as { estadoActual: string; oferta: { estado: string; revision: number } | null };
+    expect(detalleActual.estadoActual).toBe('PENDIENTE');
+    expect(detalleActual.oferta?.estado).toBe('VIGENTE');
+    expect(detalleActual.oferta?.revision).toBe(2);
+
+    for (const [width, height] of [
+      [375, 812],
+      [768, 1024],
+      [1280, 900],
+    ] as const) {
+      await clientePage.setViewportSize({ width, height });
+      await expect(aviso, `aviso visible a ${width}px`).toBeVisible();
+      await expect(aviso, `aviso enfocado a ${width}px`).toBeFocused();
+    }
+    await expect(aviso).toBeInViewport();
+    const seccion = clientePage.locator('section[aria-labelledby="titulo-oferta"]');
+    const accesibilidad = await new AxeBuilder({ page: clientePage })
+      .include('section[aria-labelledby="titulo-oferta"]')
+      .analyze();
+    expect(accesibilidad.violations).toEqual([]);
+
+    await clientePage.keyboard.press('Tab');
+    await expect(clientePage.getByRole('button', { name: 'Aceptar oferta' })).toBeFocused();
+
+    // Comprobar desborde horizontal y accesibilidad de la sección en cada ancho.
+    await revisarEnCadaAncho(seccion, 'aviso-cambio-al-rechazar', testInfo);
     await prestadorPage.context().close();
     await clientePage.context().close();
   });

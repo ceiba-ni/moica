@@ -175,8 +175,12 @@ function SinContratar({
           textoDeAccion="Sí, rechazar la oferta"
           enCurso={negociacion.isPending}
           ocupada={negociacion.ocupada}
-          alConfirmar={() => ejecutar(() => rechazarOferta(id, revision))}
+          alConfirmar={() => {
+            decision.confirmar();
+            ejecutar(() => rechazarOferta(id, revision));
+          }}
           alCancelar={cerrar}
+          alDesaparecer={decision.alDesaparecer}
         />
       ) : null}
       {paso === 'ofertar' ? (

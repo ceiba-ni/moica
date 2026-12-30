@@ -383,11 +383,22 @@ describe('Negociar y contratar una solicitud', () => {
     await screen.findByRole('button', { name: 'Guardando…' });
   }
 
-  it('tras el 409 por oferta cambiada, el foco pasa al aviso y Tab sigue en la oferta nueva', async () => {
+  it.each([
+    {
+      accion: 'aceptar',
+      titulo:
+        'tras el 409 por oferta cambiada, el foco pasa al aviso y Tab sigue en la oferta nueva',
+    },
+    {
+      accion: 'rechazar',
+      titulo:
+        'tras el 409 por oferta cambiada al rechazar, el foco pasa al aviso y Tab sigue en la oferta nueva',
+    },
+  ] as const)('$titulo', async ({ accion }) => {
     const persona = userEvent.setup();
     abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
-    const responder = rechazarPorRevisionVieja();
-    await confirmarConTeclado(persona);
+    const responder = rechazarPorRevisionVieja(accion);
+    await confirmarConTeclado(persona, accion);
     await act(async () => responder());
 
     const aviso = await avisoDeCambio();
@@ -395,8 +406,13 @@ describe('Negociar y contratar una solicitud', () => {
     expect(aviso).toHaveAttribute('tabindex', '-1');
     expect(screen.getByText('C$900 por trabajo')).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Acuerdo' })).not.toBeInTheDocument();
-    expect(api.peticiones.filter(({ ruta }) => ruta.endsWith('/aceptacion'))).toHaveLength(1);
-    expect(api.ultima(ACEPTACION)?.cuerpo).toEqual({ revision: 1 });
+    expect(
+      screen.queryByRole('button', { name: ACCIONES[accion].confirmar })
+    ).not.toBeInTheDocument();
+    expect(
+      api.peticiones.filter(({ ruta }) => ruta.endsWith(ACCIONES[accion].sufijo))
+    ).toHaveLength(1);
+    expect(api.ultima(ACCIONES[accion].endpoint)?.cuerpo).toEqual({ revision: 1 });
     await persona.tab();
     expect(screen.getByRole('button', { name: 'Aceptar oferta' })).toHaveFocus();
 
@@ -405,23 +421,42 @@ describe('Negociar y contratar una solicitud', () => {
     expect(screen.getByRole('button', { name: 'Aceptar oferta' })).toHaveFocus();
   });
 
-  it('si la oferta nueva llega antes de confirmar, el foco también pasa al aviso', async () => {
+  it.each([
+    {
+      accion: 'aceptar',
+      titulo: 'si la oferta nueva llega antes de confirmar, el foco también pasa al aviso',
+    },
+    {
+      accion: 'rechazar',
+      titulo:
+        'si la oferta nueva llega antes de confirmar al rechazar, el foco también pasa al aviso',
+    },
+  ] as const)('$titulo', async ({ accion }) => {
     const persona = userEvent.setup();
     abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
-    await persona.click(await screen.findByRole('button', { name: 'Aceptar oferta' }));
+    await persona.click(await screen.findByRole('button', { name: ACCIONES[accion].boton }));
 
     api.responder(DETALLE, { estado: 200, cuerpo: cambiada() });
     await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
 
     expect(await avisoDeCambio()).toHaveFocus();
-    expect(api.ultima(ACEPTACION)).toBeUndefined();
+    expect(api.ultima(ACCIONES[accion].endpoint)).toBeUndefined();
   });
 
-  it('si ya se pasó a otro control, el rechazo tardío no le quita el foco', async () => {
+  it.each([
+    {
+      accion: 'aceptar',
+      titulo: 'si ya se pasó a otro control, el rechazo tardío no le quita el foco',
+    },
+    {
+      accion: 'rechazar',
+      titulo: 'si ya se pasó a otro control al rechazar, el rechazo tardío no le quita el foco',
+    },
+  ] as const)('$titulo', async ({ accion }) => {
     const persona = userEvent.setup();
     abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
-    const responder = rechazarPorRevisionVieja();
-    await confirmarConTeclado(persona);
+    const responder = rechazarPorRevisionVieja(accion);
+    await confirmarConTeclado(persona, accion);
     const volver = screen.getByRole('link', { name: 'Volver a mis solicitudes' });
     volver.focus();
     await act(async () => responder());
@@ -453,7 +488,16 @@ describe('Negociar y contratar una solicitud', () => {
     expect(enlace).toHaveFocus();
   });
 
-  it('al pasar a otra solicitud no arrastra la confirmación ni su aviso', async () => {
+  it.each([
+    {
+      accion: 'aceptar',
+      titulo: 'al pasar a otra solicitud no arrastra la confirmación ni su aviso',
+    },
+    {
+      accion: 'rechazar',
+      titulo: 'al pasar a otra solicitud no arrastra la confirmación de rechazo ni su aviso',
+    },
+  ] as const)('$titulo', async ({ accion }) => {
     const persona = userEvent.setup();
     api.responder('GET /api/auth/sesion', {
       estado: 200,
@@ -482,12 +526,14 @@ describe('Negociar y contratar una solicitud', () => {
     // La otra queda en caché: al volver a ella la pantalla no pasa por «Cargando».
     expect(await screen.findByText('C$900 por trabajo')).toBeVisible();
     await act(async () => ir('/solicitudes/21'));
-    await persona.click(await screen.findByRole('button', { name: 'Aceptar oferta' }));
+    await persona.click(await screen.findByRole('button', { name: ACCIONES[accion].boton }));
     await act(async () => ir('/solicitudes/22'));
 
     expect(screen.getByText('C$900 por trabajo')).toBeVisible();
     expect(screen.queryByText(/La oferta cambió mientras/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Sí, contratar' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: ACCIONES[accion].confirmar })
+    ).not.toBeInTheDocument();
   });
 
   // --- Foco y sesión que abrió la pregunta (#157) ---------------------------
@@ -503,11 +549,22 @@ describe('Negociar y contratar una solicitud', () => {
 
   const otraEntrada = () => sesionDesde({ idUsuario: ID_CLIENTE }, '2026-08-24T11:05:00-06:00');
 
-  it('si ya se entró de nuevo con la misma cuenta, el 409 anterior no mueve el foco al aviso', async () => {
+  it.each([
+    {
+      accion: 'aceptar',
+      titulo:
+        'si ya se entró de nuevo con la misma cuenta, el 409 anterior no mueve el foco al aviso',
+    },
+    {
+      accion: 'rechazar',
+      titulo:
+        'si ya se entró de nuevo con la misma cuenta al rechazar, el 409 anterior no mueve el foco al aviso',
+    },
+  ] as const)('$titulo', async ({ accion }) => {
     const persona = userEvent.setup();
     abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
-    const responder = rechazarPorRevisionVieja();
-    await confirmarConTeclado(persona);
+    const responder = rechazarPorRevisionVieja(accion);
+    await confirmarConTeclado(persona, accion);
     await volverALaPestana(otraEntrada());
     expect(screen.getByRole('button', { name: 'Guardando…' })).toHaveFocus();
     await act(async () => responder());
@@ -569,26 +626,53 @@ describe('Negociar y contratar una solicitud', () => {
     expect(await avisoDeCambio()).toHaveFocus();
   });
 
-  it('confirmar ya con la entrada nueva vuelve a recoger el foco', async () => {
+  it.each([
+    {
+      accion: 'aceptar',
+      titulo: 'confirmar ya con la entrada nueva vuelve a recoger el foco',
+    },
+    {
+      accion: 'rechazar',
+      titulo: 'confirmar ya con la entrada nueva al rechazar vuelve a recoger el foco',
+    },
+  ] as const)('$titulo', async ({ accion }) => {
     const persona = userEvent.setup();
     abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
-    await persona.click(await screen.findByRole('button', { name: 'Aceptar oferta' }));
+    await persona.click(await screen.findByRole('button', { name: ACCIONES[accion].boton }));
     await volverALaPestana(otraEntrada());
-    const responder = rechazarPorRevisionVieja();
-    await persona.click(screen.getByRole('button', { name: 'Sí, contratar' }));
+    const responder = rechazarPorRevisionVieja(accion);
+    await persona.click(screen.getByRole('button', { name: ACCIONES[accion].confirmar }));
     await act(async () => responder());
 
     expect(await avisoDeCambio()).toHaveFocus();
   });
 
   it.each([
-    ['otra cuenta', sesionDesde({ idUsuario: 3 })],
-    ['la sesión cerrada', { estado: 401, cuerpo: cuerpoDeError(401, 'NO_AUTENTICADO', 'Entrá.') }],
-  ])('con %s, la respuesta tardía no trae el aviso', async (_, respuesta) => {
+    {
+      titulo: 'con otra cuenta, la respuesta tardía no trae el aviso',
+      accion: 'aceptar',
+      respuesta: sesionDesde({ idUsuario: 3 }),
+    },
+    {
+      titulo: 'con la sesión cerrada, la respuesta tardía no trae el aviso',
+      accion: 'aceptar',
+      respuesta: { estado: 401, cuerpo: cuerpoDeError(401, 'NO_AUTENTICADO', 'Entrá.') },
+    },
+    {
+      titulo: 'con otra cuenta al rechazar, la respuesta tardía no trae el aviso',
+      accion: 'rechazar',
+      respuesta: sesionDesde({ idUsuario: 3 }),
+    },
+    {
+      titulo: 'con la sesión cerrada al rechazar, la respuesta tardía no trae el aviso',
+      accion: 'rechazar',
+      respuesta: { estado: 401, cuerpo: cuerpoDeError(401, 'NO_AUTENTICADO', 'Entrá.') },
+    },
+  ] as const)('$titulo', async ({ accion, respuesta }) => {
     const persona = userEvent.setup();
     abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
-    const responder = rechazarPorRevisionVieja();
-    await confirmarConTeclado(persona);
+    const responder = rechazarPorRevisionVieja(accion);
+    await confirmarConTeclado(persona, accion);
     api.responder('GET /api/auth/sesion', respuesta);
     await act(async () => {
       window.dispatchEvent(new Event('focus'));
@@ -601,7 +685,7 @@ describe('Negociar y contratar una solicitud', () => {
     expect(screen.queryByText(/La oferta cambió mientras/)).not.toBeInTheDocument();
   });
 
-  it('rechazar la oferta no cierra el caso', async () => {
+  it('rechazar la oferta no cierra el caso y deja el foco en la sección «Oferta»', async () => {
     const persona = userEvent.setup();
     abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
     const rechazada = solicitudDeServicioDeEjemplo({
@@ -614,8 +698,53 @@ describe('Negociar y contratar una solicitud', () => {
     await persona.click(screen.getByRole('button', { name: 'Sí, rechazar la oferta' }));
 
     expect(await screen.findByText(/Rechazaste la oferta de Taller La Esperanza/)).toBeVisible();
+    const oferta = screen.getByRole('region', { name: 'Oferta' });
+    expect(oferta).toHaveFocus();
+    expect(oferta).toHaveAttribute('tabindex', '-1');
     expect(screen.getByRole('button', { name: 'Proponer otras condiciones' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Aceptar oferta' })).not.toBeInTheDocument();
+  });
+
+  it('si rechazar falla, el foco sigue en «Sí, rechazar la oferta» y se puede reintentar', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    await persona.click(await screen.findByRole('button', { name: 'Rechazar oferta' }));
+    api.responder(RECHAZO, {
+      estado: 500,
+      cuerpo: cuerpoDeError(500, 'ERROR_INTERNO', 'Algo falló en Moica.'),
+    });
+    const rechazar = screen.getByRole('button', { name: 'Sí, rechazar la oferta' });
+    await persona.click(rechazar);
+
+    expect(await screen.findByText('Algo falló en Moica.')).toBeVisible();
+    expect(rechazar).toHaveFocus();
+    expect(screen.queryByText(/Rechazaste la oferta/)).not.toBeInTheDocument();
+
+    const rechazada = solicitudDeServicioDeEjemplo({
+      oferta: ofertaDeEjemplo({ estado: 'RECHAZADA' }),
+    });
+    api.responder(RECHAZO, { estado: 200, cuerpo: rechazada });
+    api.responder(DETALLE, { estado: 200, cuerpo: rechazada });
+    await persona.keyboard('{Enter}');
+
+    expect(await screen.findByText(/Rechazaste la oferta de Taller La Esperanza/)).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Oferta' })).toHaveFocus();
+  });
+
+  it('mientras rechaza no se deshabilita y repetir Enter envía un solo rechazo', async () => {
+    const persona = userEvent.setup();
+    abrirComo(ID_CLIENTE, { oferta: ofertaDeEjemplo() });
+    api.colgar(RECHAZO);
+    await confirmarConTeclado(persona, 'rechazar');
+
+    const guardando = await screen.findByRole('button', { name: 'Guardando…' });
+    expect(guardando).toHaveAttribute('aria-disabled', 'true');
+    expect(guardando).toBeEnabled();
+    expect(guardando).toHaveFocus();
+    await persona.keyboard('{Enter}');
+    await persona.keyboard('{Enter}');
+    const envios = api.peticiones.filter(({ metodo, ruta }) => `${metodo} ${ruta}` === RECHAZO);
+    expect(envios).toHaveLength(1);
   });
 
   it('una contratación anterior a los acuerdos no inventa condiciones', async () => {
