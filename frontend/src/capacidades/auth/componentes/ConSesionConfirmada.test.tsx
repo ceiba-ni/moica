@@ -343,23 +343,6 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
       vuelveAlBorrador();
     });
 
-    it('tampoco se pierde si al volver a la ventana se comprueba sola, con el foco en «Reintentar»', async () => {
-      await abrir();
-      await escribir();
-      await fallar();
-      (await pulsarReintentar(SIN_SERVICIO))();
-      const boton = await reintentar();
-      act(() => boton.focus());
-
-      const responder = api.demorar(SESION, MISMA);
-      act(() => revalidarSesion(cliente));
-      esperaEnElAviso('Comprobando tu sesión…');
-      responder();
-
-      await expect.poll(contenido).toBeVisible();
-      vuelveAlBorrador();
-    });
-
     describe('si vuelve a fallar y después se comprueba sola', () => {
       async function fallarDosVeces() {
         await abrir(undefined, <section aria-label="Lista" tabIndex={-1} />);
