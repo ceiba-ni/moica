@@ -334,9 +334,9 @@ for (const cuenta of ['la misma', 'otra'] as const) {
   });
 }
 
-for (const [nombre, respuesta, categorias, textoEsperado] of [
+for (const [tituloDePrueba, respuesta, categorias, textoEsperado] of [
   [
-    'con resultados',
+    'control: posponer no lleva el foco a un título que tapa la barra de arriba (con resultados)',
     {
       completos: Array.from({ length: 6 }, (_, indice) =>
         servicioDeCatalogo(indice + 1, `Servicio de prueba ${indice + 1}`)
@@ -354,7 +354,7 @@ for (const [nombre, respuesta, categorias, textoEsperado] of [
     '6 servicios',
   ],
   [
-    'con el catálogo vacío',
+    'posponer no lleva el foco a un título que tapa la barra de arriba (con el catálogo vacío)',
     {
       completos: [],
       parciales: [],
@@ -370,10 +370,7 @@ for (const [nombre, respuesta, categorias, textoEsperado] of [
     'Todavía no hay servicios publicados.',
   ],
 ] as const) {
-  test(`posponer no lleva el foco a un título que tapa la barra de arriba (${nombre})`, async ({
-    page,
-    baseURL,
-  }) => {
+  test(tituloDePrueba, async ({ page, baseURL }) => {
     const moica = await servirConVersiones(baseURL!);
     const posponer = page.getByRole('button', { name: 'Ahora no' });
     try {
