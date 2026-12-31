@@ -9,6 +9,7 @@ import {
   expect,
   request,
   type APIRequestContext,
+  type BrowserContext,
   type Locator,
   type Page,
   type TestInfo,
@@ -440,6 +441,205 @@ export async function retener(pagina: Page, url: string, metodo: string) {
     await ruta.fulfill({ response: respuesta });
   });
   return { llego, soltar };
+}
+
+/** Pasado este plazo el cliente abandona la petición y el 2xx retenido ya no le sirve. */
+const PLAZO_DEL_CLIENTE_MS = 10_000;
+
+export const ACCIONES = {
+  aceptar: {
+    boton: 'Aceptar oferta',
+    confirmar: 'Sí, contratar',
+    sufijo: 'aceptacion',
+    seccion: 'titulo-acuerdo',
+    resultado: /Acuerdo 1, vigente/,
+    estado: { estadoActual: 'ACEPTADA', oferta: 'ACEPTADA' },
+  },
+  rechazar: {
+    boton: 'Rechazar oferta',
+    confirmar: 'Sí, rechazar la oferta',
+    sufijo: 'oferta/rechazo',
+    seccion: 'titulo-oferta',
+    resultado: /Rechazaste la oferta de/,
+    estado: { estadoActual: 'PENDIENTE', oferta: 'RECHAZADA' },
+  },
+} as const;
+
+export type Accion = keyof typeof ACCIONES;
+
+export type SesionLeida = { sesion: { fechaInicio: string } };
+
+const inicioDeSesion = async (pagina: Page) => {
+  const respuesta = await pagina.context().request.get('/api/auth/sesion');
+  return Date.parse(((await respuesta.json()) as SesionLeida).sesion.fechaInicio);
+};
+
+export async function volverAEntrar(pagina: Page, cliente: CuentaE2E) {
+  const api = pagina.context().request;
+  await mutar(api, 'DELETE', '/api/auth/sesion', {});
+  await iniciarSesion(api, cliente);
+}
+
+/** Vuelve a la pestaña y espera a que lea quién está y se destape. */
+export async function leerLaSesion(pagina: Page): Promise<number> {
+  const leida = pagina.waitForResponse(
+    (r) => r.url().endsWith('/api/auth/sesion') && r.request().method() === 'GET'
+  );
+  await recuperarFoco(pagina);
+  const { sesion } = (await (await leida).json()) as SesionLeida;
+  await expect(pagina.getByText('Comprobando tu sesión…')).toHaveCount(0);
+  return Date.parse(sesion.fechaInicio);
+}
+
+/** Congela el detalle actual y retiene el POST hasta que la prueba lo suelte. */
+async function retenerYConfirmar(pagina: Page, idSolicitud: number, sufijo: string) {
+  // `fechaInicio` va en segundos: la entrada siguiente tiene que caer en otro.
+  const inicio = await inicioDeSesion(pagina);
+  await expect.poll(() => Date.now()).toBeGreaterThan(inicio + 1_000);
+
+  // El resultado solo puede llegar con el 2xx retenido, no con la consulta periódica.
+  const detalle = `/api/solicitudes/${idSolicitud}`;
+  const anterior = await (await pagina.request.get(detalle)).text();
+  let suelta = false;
+  await pagina.route(`**${detalle}`, (ruta) =>
+    suelta ? ruta.continue() : ruta.fulfill({ contentType: 'application/json', body: anterior })
+  );
+  const respuesta = await retener(pagina, `**${detalle}/${sufijo}`, 'POST');
+  const enviada = Date.now();
+  await pagina.keyboard.press('Enter');
+  await respuesta.llego;
+  return {
+    inicio,
+    soltar: () => {
+      suelta = true;
+      respuesta.soltar();
+      expect(Date.now() - enviada, 'el 2xx se soltó tarde').toBeLessThan(PLAZO_DEL_CLIENTE_MS);
+    },
+  };
+}
+
+/** Una oferta por responder, con el chat ya autorizado: se puede escribir antes de contratar. */
+export async function ofertaConChat(contexto: BrowserContext, servicio: ServicioE2E) {
+  const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
+  const ruta = `/api/solicitudes/${idSolicitud}`;
+  const api = contexto.request;
+  await iniciarSesion(api, servicio);
+  const pedida = (await mutar(api, 'POST', `${ruta}/contacto`, {})) as {
+    peticionContacto: { idPeticionContacto: number };
+  };
+  await mutar(api, 'POST', `${ruta}/oferta`, {
+    revisionVista: 0,
+    importe: 800,
+    unidadPrecio: 'TRABAJO',
+    alcance: 'Cambiar el sifón y sellar la fuga.',
+    fechaServicio: '2099-01-20T09:00:00-06:00',
+  });
+  await iniciarSesion(api, cliente);
+  const { idPeticionContacto } = pedida.peticionContacto;
+  await mutar(api, 'POST', `${ruta}/contacto/${idPeticionContacto}/autorizacion`, {});
+  return { cliente, idSolicitud };
+}
+
+/** Confirma solo con teclado. El servidor ya hizo lo pedido, pero su 2xx queda retenido. */
+export async function confirmarYRetener(pagina: Page, idSolicitud: number, accion: Accion) {
+  const { boton, confirmar, sufijo } = ACCIONES[accion];
+  await pagina.goto(`/solicitudes/${idSolicitud}`);
+  await pagina.getByRole('button', { name: boton }).press('Enter');
+  await pagina.keyboard.press('Tab');
+  await expect(pagina.getByRole('button', { name: confirmar })).toBeFocused();
+  return retenerYConfirmar(pagina, idSolicitud, sufijo);
+}
+
+export const CAMBIOS = {
+  proponer: {
+    boton: 'Proponer un cambio',
+    confirmar: 'Enviar la propuesta',
+    sufijo: 'ajuste',
+    resultado: /Propusiste un cambio/,
+    estado: { acuerdo: { numero: 1, importe: 750 }, ajuste: { estado: 'VIGENTE', importe: 900 } },
+  },
+  aceptar: {
+    boton: 'Aceptar el cambio',
+    confirmar: 'Sí, aceptar el cambio',
+    sufijo: 'ajuste/aceptacion',
+    resultado: /Acuerdo 2, vigente/,
+    estado: { acuerdo: { numero: 2, importe: 950 }, ajuste: { estado: 'ACEPTADO', importe: 950 } },
+  },
+  rechazar: {
+    boton: 'Rechazar',
+    confirmar: 'Sí, rechazar el cambio',
+    sufijo: 'ajuste/rechazo',
+    resultado: /Rechazaste el cambio a C\$950\./,
+    estado: { acuerdo: { numero: 1, importe: 750 }, ajuste: { estado: 'RECHAZADO', importe: 950 } },
+  },
+  retirar: {
+    boton: 'Retirar la propuesta',
+    confirmar: 'Sí, retirar la propuesta',
+    sufijo: 'ajuste/retiro',
+    resultado: /Retiraste el cambio a C\$950\./,
+    estado: { acuerdo: { numero: 1, importe: 750 }, ajuste: { estado: 'RETIRADO', importe: 950 } },
+  },
+} as const;
+
+export type Cambio = keyof typeof CAMBIOS;
+
+async function tabHasta(pagina: Page, objetivo: ReturnType<Page['locator']>) {
+  await expect(objetivo).toBeVisible();
+  for (let i = 0; i < 60; i++) {
+    if (await objetivo.evaluate((nodo) => nodo === document.activeElement)) return;
+    await pagina.keyboard.press('Tab');
+  }
+  await expect(objetivo).toBeFocused();
+}
+
+/** Deja una solicitud contratada en C$750 y la propuesta que necesita cada operación. */
+export async function contratadaPara(
+  contexto: BrowserContext,
+  servicio: ServicioE2E,
+  cambio: Cambio
+) {
+  const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
+  await contratarApi(servicio, cliente, idSolicitud, 750);
+  const api = contexto.request;
+  if (cambio !== 'proponer') {
+    await iniciarSesion(api, cambio === 'retirar' ? cliente : servicio);
+    await mutar(api, 'POST', `/api/solicitudes/${idSolicitud}/ajuste`, {
+      acuerdoVisto: 1,
+      revisionVista: 0,
+      precio: {
+        importe: 950,
+        unidadPrecio: 'TRABAJO',
+        unidadPersonalizada: null,
+        cantidad: null,
+      },
+      fechaServicio: null,
+      alcance: null,
+      motivo: 'El tubo está roto.',
+    });
+  }
+  await iniciarSesion(api, cliente);
+  return { cliente, idSolicitud };
+}
+
+/** Recorre la operación solo con teclado hasta confirmar y retiene su 2xx. */
+export async function confirmarCambioYRetener(pagina: Page, idSolicitud: number, cambio: Cambio) {
+  const { boton, confirmar, sufijo } = CAMBIOS[cambio];
+  await pagina.goto(`/solicitudes/${idSolicitud}`);
+  await pagina.getByRole('button', { name: boton }).press('Enter');
+  if (cambio === 'proponer') {
+    await tabHasta(pagina, pagina.getByRole('checkbox', { name: /^Precio/ }));
+    await pagina.keyboard.press('Space');
+    await tabHasta(pagina, pagina.getByLabel('Importe en córdobas'));
+    await pagina.keyboard.press('ControlOrMeta+a');
+    await pagina.keyboard.type('900');
+    await tabHasta(pagina, pagina.getByLabel('Por qué lo proponés'));
+    await pagina.keyboard.type('El tubo está roto.');
+    await tabHasta(pagina, pagina.getByRole('button', { name: confirmar }));
+  } else {
+    await pagina.keyboard.press('Tab');
+    await expect(pagina.getByRole('button', { name: confirmar })).toBeFocused();
+  }
+  return retenerYConfirmar(pagina, idSolicitud, sufijo);
 }
 
 export function codigoTotp(secreto: string, instante = Date.now()): string {
