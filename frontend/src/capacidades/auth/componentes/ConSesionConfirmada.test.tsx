@@ -669,26 +669,34 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
       vuelveAlBorrador();
     });
 
-    it.each(['al taparse', 'antes de pasar al aviso de versión'] as const)(
-      'olvida el campo que había %s si después se pospone otra versión desde otro control',
-      async (cuando) => {
-        await abrir();
-        await escribir();
-        const ahoraNo = screen.getByRole('button', { name: 'Ahora no' });
-        if (cuando !== 'al taparse') act(() => ahoraNo.focus());
-        await fallar();
-        if (cuando !== 'al taparse') await pulsar(ahoraNo, 'teclado');
-        act(() => enlace().focus());
-        antesDelAviso = enlace();
-        await pulsar(ahoraNo, 'teclado');
-        expect(enlace()).toHaveFocus();
+    // Con Tab se llega al aviso de versión pasando por otros controles, y al posponerlo el foco vuelve
+    // al último. Haber pasado por él no es haber dejado el campo.
+    describe.each([
+      ['«Reintentar»', reintentar],
+      ['otro control', async () => enlace()],
+    ] as const)('si al posponer el aviso de versión el foco vuelve a %s', (_nombre, ultimo) => {
+      it.each(['al taparse', 'antes de otro aviso ya pospuesto'] as const)(
+        'reintentar devuelve al campo que lo tenía %s',
+        async (cuando) => {
+          await abrir();
+          await escribir();
+          const ahoraNo = screen.getByRole('button', { name: 'Ahora no' });
+          if (cuando !== 'al taparse') act(() => ahoraNo.focus());
+          await fallar();
+          if (cuando !== 'al taparse') await pulsar(ahoraNo, 'teclado');
+          antesDelAviso = await ultimo();
+          await pulsar(ahoraNo, 'teclado');
+          expect(antesDelAviso).toHaveFocus();
 
-        (await pulsarReintentar())();
+          (await pulsarReintentar())();
 
-        await expect.poll(contenido).toHaveFocus();
-        expect(contenido()).toBeVisible();
-      }
-    );
+          await expect.poll(contenido).toBeVisible();
+          vuelveAlBorrador();
+          await userEvent.keyboard('X');
+          expect(mensaje()).toHaveValue('un Xador');
+        }
+      );
+    });
 
     it.each(['al taparse', 'antes de pasar al aviso de versión'] as const)(
       'si es otra cuenta, no vuelve al campo ni al texto que había %s',

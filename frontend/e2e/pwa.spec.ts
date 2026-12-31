@@ -334,6 +334,69 @@ for (const cuenta of ['la misma', 'otra'] as const) {
   });
 }
 
+for (const [nombre, width, height] of [
+  ['en el teléfono', 375, 667],
+  ['en el escritorio', 1280, 720],
+] as const) {
+  test(`si la sesión falla mientras se escribe, llegar con Tab al aviso, posponerlo y reintentar devuelve al campo (${nombre})`, async ({
+    page,
+    baseURL,
+  }) => {
+    const servicio = await crearPrestadorApi(identificadorUnico('pwa'));
+    const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
+    await contratarApi(servicio, cliente, idSolicitud, 450);
+    await iniciarSesionEnPagina(page, cliente);
+    const moica = await servirConVersiones(baseURL!);
+    const posponer = page.getByRole('button', { name: 'Ahora no' });
+    const reintentar = page.getByRole('button', { name: 'Reintentar' });
+    const mensaje = page.getByRole('textbox', { name: 'Mensaje', exact: true });
+    const comprobando = page.getByText('Comprobando tu sesión…');
+    try {
+      await page.setViewportSize({ width, height });
+      await page.goto(`${moica.origen}/solicitudes/${idSolicitud}`);
+      await expect
+        .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+        .toBe(true);
+      await terminarBusqueda(page);
+      moica.publicarOtraVersion();
+      await volverAPrimerPlano(page);
+      await expect(posponer).toBeVisible();
+      await expect(comprobando).toBeHidden();
+
+      // Un borrador con una parte seleccionada, y el foco se queda en el campo.
+      await mensaje.fill('un borrador');
+      await mensaje.press('Home');
+      for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowRight');
+      for (let i = 0; i < 4; i += 1) await page.keyboard.press('Shift+ArrowRight');
+
+      // Vuelve a la ventana y la sesión no se puede comprobar.
+      await page.route(
+        '**/api/auth/sesion',
+        (ruta) => ruta.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
+        { times: 1 }
+      );
+      await recuperarFoco(page);
+      await expect(reintentar).toBeVisible();
+      await expect(mensaje).toBeHidden();
+
+      // Con Tab se pasa por «Reintentar» antes de llegar al aviso: al posponerlo, vuelve ahí.
+      await tabularHasta(page, posponer);
+      await page.keyboard.press('Enter');
+      await expect(posponer).toBeHidden();
+      await expect(reintentar).toBeFocused();
+      await page.keyboard.press('Enter');
+
+      await expect(mensaje).toBeFocused();
+      await expect(mensaje).toHaveValue('un borrador');
+      // Escribir reemplaza lo que seguía seleccionado.
+      await page.keyboard.type('X');
+      await expect(mensaje).toHaveValue('un Xador');
+    } finally {
+      await moica.cerrar();
+    }
+  });
+}
+
 for (const [tituloDePrueba, respuesta, categorias, textoEsperado] of [
   [
     'control: posponer no lleva el foco a un título que tapa la barra de arriba (con resultados)',

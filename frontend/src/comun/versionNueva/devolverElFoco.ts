@@ -4,7 +4,6 @@ import {
   enfocarTexto,
   esProvisional,
   marcarProvisional,
-  olvidarPendientes,
   seVeEntero,
 } from '../foco';
 
@@ -17,7 +16,6 @@ import {
  */
 export function devolverElFoco(anterior: HTMLElement | null): void {
   if (anterior && enfocar(anterior)) {
-    olvidarPendientes();
     return;
   }
   enfocarLoQueSeVe();
