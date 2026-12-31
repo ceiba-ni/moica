@@ -591,6 +591,25 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
       expect(marco).toHaveFocus();
     });
 
+    it('no se lo quita a donde esperaba antes, si ya se había ido de ahí y volvió por otra cosa', async () => {
+      await abrir();
+      await escribir();
+      const ahoraNo = screen.getByRole('button', { name: 'Ahora no' });
+      act(() => ahoraNo.focus());
+      await fallar();
+      await pulsar(ahoraNo, 'teclado');
+      const principal = screen.getByRole('main');
+      expect(principal).toHaveFocus();
+      const responder = await pulsarReintentar();
+      principal.tabIndex = -1;
+      act(() => principal.focus());
+
+      responder();
+
+      await expect.poll(contenido).toBeVisible();
+      expect(principal).toHaveFocus();
+    });
+
     it('no se lo quita al aviso de otro que todavía espera su lectura', async () => {
       const lectura = (nombre: string) => `GET /api/${nombre}`;
       const lista = { estado: 200, cuerpo: ['caso'] };

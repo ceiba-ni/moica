@@ -2,6 +2,7 @@ import {
   dejarPendiente,
   enfocar,
   enfocarTexto,
+  esProvisional,
   marcarProvisional,
   olvidarPendientes,
   seVeEntero,
@@ -38,13 +39,12 @@ function devolverloAlDestaparse(anterior: HTMLElement): void {
     return;
   }
   dejarPendiente(tapado, anterior);
-  const mientrasTanto = document.activeElement;
   const vigia = new MutationObserver(() => {
     if (tapado.hasAttribute('inert')) {
       return;
     }
     vigia.disconnect();
-    if (document.activeElement === mientrasTanto) {
+    if (esProvisional(document.activeElement)) {
       enfocar(anterior);
     }
   });
