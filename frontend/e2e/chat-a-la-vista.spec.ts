@@ -31,7 +31,7 @@ const BORRADOR = 'Llevo la llave';
 /**
  * Cada operación, hasta confirmarla con teclado y dejar retenido su 2xx.
  *
- * Con `traeContactos`, el acuerdo queda vigente y los contactos llegan después, por encima del chat.
+ * Con `traeContactos` hay un acuerdo vigente y los contactos llegan después, por encima del chat.
  */
 const OPERACIONES = {
   contratar: {
@@ -59,6 +59,20 @@ const OPERACIONES = {
     preparar: (contexto: BrowserContext, servicio: ServicioE2E) =>
       contratadaPara(contexto, servicio, 'aceptar'),
     retener: (pagina: Page, id: number) => confirmarCambioYRetener(pagina, id, 'aceptar'),
+  },
+  'rechazar un cambio': {
+    resultado: CAMBIOS.rechazar.resultado,
+    traeContactos: true,
+    preparar: (contexto: BrowserContext, servicio: ServicioE2E) =>
+      contratadaPara(contexto, servicio, 'rechazar'),
+    retener: (pagina: Page, id: number) => confirmarCambioYRetener(pagina, id, 'rechazar'),
+  },
+  'retirar un cambio': {
+    resultado: CAMBIOS.retirar.resultado,
+    traeContactos: true,
+    preparar: (contexto: BrowserContext, servicio: ServicioE2E) =>
+      contratadaPara(contexto, servicio, 'retirar'),
+    retener: (pagina: Page, id: number) => confirmarCambioYRetener(pagina, id, 'retirar'),
   },
 } as const;
 
@@ -238,7 +252,7 @@ test.describe('El campo donde se escribe no se va de la vista (#161)', () => {
 
   for (const tamano of TAMANOS) {
     for (const operacion of Object.keys(OPERACIONES) as (keyof typeof OPERACIONES)[]) {
-      // Rechazar sube el campo y nunca lo saca de la vista: pasa también sin el arreglo.
+      // Rechazar la oferta sube el campo y nunca lo saca de la vista: pasa también sin el arreglo.
       const control = operacion === 'rechazar la oferta' ? 'control: ' : '';
       test(`${control}${tamano.width}×${tamano.height}: al ${operacion}, el campo sigue a la vista`, async ({
         page,
