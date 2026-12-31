@@ -62,7 +62,7 @@ function enfocarLoQueSeVe(): void {
   const contenido = [principal, encabezado && !encabezadoFijo ? encabezado : null].filter(
     (zona) => zona !== null
   );
-  // Con empate gana main; la cabecera fija solo entra si no se ven ni el contenido ni el pie.
+  // Con empate gana main; la cabecera fija solo entra si no se ven el contenido ni el pie, y tampoco entra main debajo.
   const orden = [
     ...contenido
       .map((zona) => ({ zona, alto: altoALaVista(zona) }))
@@ -71,6 +71,7 @@ function enfocarLoQueSeVe(): void {
     ...(encabezado && encabezadoFijo ? [{ zona: encabezado, alto: altoALaVista(encabezado) }] : []),
   ];
   let destino = orden.find(({ alto }) => alto > 0)?.zona ?? principal ?? encabezado ?? pie;
+  // El aviso todavía está pintado al medir y puede tapar el tramo de main que se ve al irse.
   if (encabezado && destino === encabezado && encabezadoFijo && principal) {
     const { top, bottom } = principal.getBoundingClientRect();
     const bajoLaCabecera = Math.max(encabezado.getBoundingClientRect().bottom, 0);
