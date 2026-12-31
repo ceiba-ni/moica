@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import {
+  contratarApi,
   crearPrestadorApi,
   crearSolicitudPendienteApi,
   iniciarSesion,
@@ -290,5 +291,221 @@ test.describe('El éxito de una sesión anterior no mueve el foco (#161)', () =>
     await expect(mensaje).toBeFocused();
     await expect(mensaje).toHaveValue('Llevo la llave');
     expect(await estadoEnElServidor(page, idSolicitud)).toEqual(ACCIONES.aceptar.estado);
+  });
+});
+
+const CAMBIOS = {
+  proponer: {
+    boton: 'Proponer un cambio',
+    confirmar: 'Enviar la propuesta',
+    sufijo: 'ajuste',
+    resultado: /Propusiste un cambio/,
+    estado: { acuerdo: { numero: 1, importe: 750 }, ajuste: { estado: 'VIGENTE', importe: 900 } },
+  },
+  aceptar: {
+    boton: 'Aceptar el cambio',
+    confirmar: 'Sí, aceptar el cambio',
+    sufijo: 'ajuste/aceptacion',
+    resultado: /Acuerdo 2, vigente/,
+    estado: { acuerdo: { numero: 2, importe: 950 }, ajuste: { estado: 'ACEPTADO', importe: 950 } },
+  },
+  rechazar: {
+    boton: 'Rechazar',
+    confirmar: 'Sí, rechazar el cambio',
+    sufijo: 'ajuste/rechazo',
+    resultado: /Rechazaste el cambio a C\$950\./,
+    estado: { acuerdo: { numero: 1, importe: 750 }, ajuste: { estado: 'RECHAZADO', importe: 950 } },
+  },
+  retirar: {
+    boton: 'Retirar la propuesta',
+    confirmar: 'Sí, retirar la propuesta',
+    sufijo: 'ajuste/retiro',
+    resultado: /Retiraste el cambio a C\$950\./,
+    estado: { acuerdo: { numero: 1, importe: 750 }, ajuste: { estado: 'RETIRADO', importe: 950 } },
+  },
+} as const;
+
+type Cambio = keyof typeof CAMBIOS;
+
+test.describe('El éxito tardío de un cambio de acuerdo no mueve el foco (#181)', () => {
+  let servicio: ServicioE2E;
+
+  test.beforeAll(async () => {
+    servicio = await crearPrestadorApi('reingreso-acuerdo');
+  });
+
+  async function tabHasta(pagina: Page, objetivo: ReturnType<Page['locator']>) {
+    await expect(objetivo).toBeVisible();
+    for (let i = 0; i < 60; i++) {
+      if (await objetivo.evaluate((nodo) => nodo === document.activeElement)) return;
+      await pagina.keyboard.press('Tab');
+    }
+    await expect(objetivo).toBeFocused();
+  }
+
+  /** Deja una solicitud contratada en C$750 y la propuesta que necesita cada operación. */
+  async function contratadaPara(contexto: BrowserContext, cambio: Cambio) {
+    const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
+    await contratarApi(servicio, cliente, idSolicitud, 750);
+    const api = contexto.request;
+    if (cambio !== 'proponer') {
+      await iniciarSesion(api, cambio === 'retirar' ? cliente : servicio);
+      await mutar(api, 'POST', `/api/solicitudes/${idSolicitud}/ajuste`, {
+        acuerdoVisto: 1,
+        revisionVista: 0,
+        precio: {
+          importe: 950,
+          unidadPrecio: 'TRABAJO',
+          unidadPersonalizada: null,
+          cantidad: null,
+        },
+        fechaServicio: null,
+        alcance: null,
+        motivo: 'El tubo está roto.',
+      });
+    }
+    await iniciarSesion(api, cliente);
+    return { cliente, idSolicitud };
+  }
+
+  /** Recorre la operación solo con teclado hasta confirmar y retiene su 2xx. */
+  async function confirmarCambioYRetener(pagina: Page, idSolicitud: number, cambio: Cambio) {
+    const { boton, confirmar, sufijo } = CAMBIOS[cambio];
+    await pagina.goto(`/solicitudes/${idSolicitud}`);
+    await pagina.getByRole('button', { name: boton }).press('Enter');
+    if (cambio === 'proponer') {
+      await tabHasta(pagina, pagina.getByRole('checkbox', { name: /^Precio/ }));
+      await pagina.keyboard.press('Space');
+      await tabHasta(pagina, pagina.getByLabel('Importe en córdobas'));
+      await pagina.keyboard.press('ControlOrMeta+a');
+      await pagina.keyboard.type('900');
+      await tabHasta(pagina, pagina.getByLabel('Por qué lo proponés'));
+      await pagina.keyboard.type('El tubo está roto.');
+      await tabHasta(pagina, pagina.getByRole('button', { name: confirmar }));
+    } else {
+      await pagina.keyboard.press('Tab');
+      await expect(pagina.getByRole('button', { name: confirmar })).toBeFocused();
+    }
+    return retenerYConfirmar(pagina, idSolicitud, sufijo);
+  }
+
+  const estadoDelAcuerdo = async (pagina: Page, idSolicitud: number) => {
+    const respuesta = await pagina.request.get(`/api/solicitudes/${idSolicitud}`);
+    const { acuerdo, ajuste } = (await respuesta.json()) as {
+      acuerdo: { numero: number; importe: number };
+      ajuste: { estado: string; importe: number } | null;
+    };
+    return {
+      acuerdo: { numero: acuerdo.numero, importe: acuerdo.importe },
+      ajuste: ajuste === null ? null : { estado: ajuste.estado, importe: ajuste.importe },
+    };
+  };
+
+  for (const cambio of ['proponer', 'aceptar', 'rechazar', 'retirar'] as const) {
+    test(`al ${cambio} un cambio, si ya se volvió a entrar, el foco y lo escrito siguen en el chat`, async ({
+      page,
+      context,
+    }) => {
+      const { resultado, estado } = CAMBIOS[cambio];
+      const { cliente, idSolicitud } = await contratadaPara(context, cambio);
+      const { inicio, soltar } = await confirmarCambioYRetener(page, idSolicitud, cambio);
+      await volverAEntrar(page, cliente);
+      expect(await leerLaSesion(page)).not.toBe(inicio);
+
+      const mensaje = page.getByRole('textbox', { name: 'Mensaje', exact: true });
+      await mensaje.click();
+      await page.keyboard.type('Llevo la llave');
+      await expect(page.getByText(resultado)).toHaveCount(0);
+      soltar();
+
+      await expect(page.getByText(resultado)).toBeVisible();
+      await expect(page.getByText(/Tardamos demasiado/)).toHaveCount(0);
+      await expect(mensaje).toBeFocused();
+      await page.keyboard.type(' de la bodega');
+      await expect(mensaje).toHaveValue('Llevo la llave de la bodega');
+      expect(await estadoDelAcuerdo(page, idSolicitud)).toEqual(estado);
+      const accesibilidad = await new AxeBuilder({ page })
+        .include('section[aria-labelledby="titulo-acuerdo"]')
+        .analyze();
+      expect(accesibilidad.violations).toEqual([]);
+    });
+  }
+
+  test('al aceptar un cambio con el detalle tapado y la misma sesión, al destaparse enfoca «Cambios del acuerdo»', async ({
+    page,
+    context,
+  }) => {
+    const { idSolicitud } = await contratadaPara(context, 'aceptar');
+    const { soltar } = await confirmarCambioYRetener(page, idSolicitud, 'aceptar');
+    const sesion = await retener(page, '**/api/auth/sesion', 'GET');
+    await recuperarFoco(page);
+    await sesion.llego;
+    await expect(page.getByText('Comprobando tu sesión…')).toBeVisible();
+    soltar();
+
+    const cambios = page.locator('[role="group"][aria-label="Cambios del acuerdo"]');
+    await expect(cambios).toBeAttached();
+    await expect(cambios).toBeHidden();
+    await expect(cambios).toContainText('Aceptaste el cambio. El acuerdo es de C$950.');
+    await expect(page.locator('body')).toBeFocused();
+
+    sesion.soltar();
+    await expect(cambios).toBeFocused();
+    await expect(page.getByText(CAMBIOS.aceptar.resultado)).toBeVisible();
+    await expect(page.getByText(/Tardamos demasiado/)).toHaveCount(0);
+  });
+
+  // Control previo: ya pasaba antes del arreglo porque salir desmonta el detalle.
+  test('control: con dos pestañas y un cambio de acuerdo, salir en una desmonta el detalle y el éxito tardío no trae nada', async ({
+    page,
+    context,
+  }) => {
+    const { cliente, idSolicitud } = await contratadaPara(context, 'aceptar');
+    const otra = await otraPestana(context, cliente);
+    const { soltar } = await confirmarCambioYRetener(page, idSolicitud, 'aceptar');
+    await otra.salir();
+    await page.waitForURL('**/iniciar-sesion*');
+    await otra.entrar();
+
+    const tardia = page.waitForResponse((r) => r.url().endsWith('/ajuste/aceptacion'));
+    soltar();
+    expect((await tardia).status()).toBe(200);
+    await page.waitForTimeout(400);
+    await expect(page).toHaveURL(/\/iniciar-sesion/);
+    await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Acuerdo' })).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText('C$950');
+    await expect(page.locator('body')).not.toContainText('C$750');
+    await expect(page.locator('body')).toBeFocused();
+    expect(await estadoDelAcuerdo(page, idSolicitud)).toEqual(CAMBIOS.aceptar.estado);
+  });
+
+  test('con dos pestañas y un cambio de acuerdo, si la primera recién lee la sesión tras el reingreso, el foco sigue en el chat', async ({
+    page,
+    context,
+  }) => {
+    const { cliente, idSolicitud } = await contratadaPara(context, 'aceptar');
+    const otra = await otraPestana(context, cliente);
+    const { inicio, soltar } = await confirmarCambioYRetener(page, idSolicitud, 'aceptar');
+    const mensaje = page.getByRole('textbox', { name: 'Mensaje', exact: true });
+    await mensaje.click();
+    await page.keyboard.type('Llevo la llave');
+
+    const sesion = await retenerLaSesion(page, inicio);
+    await otra.salir();
+    await sesion.sinNadie;
+    await otra.entrar();
+    await sesion.conOtraEntrada;
+    await expect(page.getByText('Comprobando tu sesión…')).toBeVisible();
+    sesion.soltar();
+    await expect(page.getByText('Comprobando tu sesión…')).toHaveCount(0);
+    await expect(mensaje).toBeFocused();
+    soltar();
+
+    await expect(page.getByText(CAMBIOS.aceptar.resultado)).toBeVisible();
+    await expect(page.getByText(/Tardamos demasiado/)).toHaveCount(0);
+    await expect(mensaje).toBeFocused();
+    await expect(mensaje).toHaveValue('Llevo la llave');
+    expect(await estadoDelAcuerdo(page, idSolicitud)).toEqual(CAMBIOS.aceptar.estado);
   });
 });
