@@ -1,6 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useNavigate, type NavigateFunction } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from '../../../App';
@@ -18,7 +17,15 @@ import {
   solicitudDeServicioDeEjemplo,
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
-import { leerLaSesionSinDestapar, renderizarConProveedores } from '../../../pruebas/utilidades';
+import {
+  abrirConNavegador as montarConNavegador,
+  escribirEnElChat,
+  leerLaSesionSinDestapar,
+  renderizarConProveedores,
+  sesionDesde,
+  taparElDetalle as demorarComprobacionDeSesion,
+  volverALaPestana as volverYLeerSesion,
+} from '../../../pruebas/utilidades';
 
 const DETALLE = 'GET /api/solicitudes/21';
 const OFERTA = 'POST /api/solicitudes/21/oferta';
@@ -44,13 +51,6 @@ const ACCIONES = {
 type Accion = keyof typeof ACCIONES;
 const ID_PRESTADOR = 1;
 const ID_CLIENTE = 2;
-
-/** Cuándo se entró. `fechaInicio` identifica la sesión: salir y volver a entrar la cambia. */
-const INICIO = '2026-08-24T11:02:10-06:00';
-function sesionDesde(opciones: Parameters<typeof sesionDeEjemplo>[0], fechaInicio = INICIO) {
-  const base = sesionDeEjemplo(opciones);
-  return { estado: 200, cuerpo: { ...base, sesion: { ...base.sesion, fechaInicio } } };
-}
 
 const fijo = (precioReferencia: number) =>
   precioDeEjemplo({ modalidadPrecio: 'FIJO', precioReferencia, unidadPrecio: 'TRABAJO' });
@@ -92,19 +92,9 @@ describe('Negociar y contratar una solicitud', () => {
 
   /** Abre la aplicación y devuelve cómo cambiar de pantalla sin recargarla. */
   function abrirConNavegador(ruta: string): (destino: string) => void {
-    let ir: NavigateFunction = () => {};
-    function Navegador() {
-      ir = useNavigate();
-      return null;
-    }
-    ({ cliente } = renderizarConProveedores(
-      <>
-        <App />
-        <Navegador />
-      </>,
-      ruta
-    ));
-    return (destino) => void ir(destino);
+    let ir: (destino: string) => void;
+    ({ cliente, ir } = montarConNavegador(<App />, ruta));
+    return ir;
   }
 
   // --- Precio --------------------------------------------------------------
@@ -544,14 +534,8 @@ describe('Negociar y contratar una solicitud', () => {
 
   // --- Foco y sesión que abrió la pregunta (#157) ---------------------------
 
-  /** Al volver a la pestaña, la vigilancia real vuelve a preguntar quién está. */
-  async function volverALaPestana(respuesta: ReturnType<typeof sesionDesde>) {
-    api.responder('GET /api/auth/sesion', respuesta);
-    await act(async () => {
-      window.dispatchEvent(new Event('focus'));
-    });
-    await waitFor(() => expect(cliente.getQueryData(['auth', 'sesion'])).toEqual(respuesta.cuerpo));
-  }
+  const volverALaPestana = (respuesta: ReturnType<typeof sesionDesde>) =>
+    volverYLeerSesion(api, cliente, respuesta);
 
   const otraEntrada = () => sesionDesde({ idUsuario: ID_CLIENTE }, '2026-08-24T11:05:00-06:00');
 
@@ -835,27 +819,8 @@ describe('Negociar y contratar una solicitud', () => {
     };
   }
 
-  async function escribirEnElChat(persona: ReturnType<typeof userEvent.setup>) {
-    const mensaje = screen.getByLabelText('Mensaje');
-    await persona.click(mensaje);
-    await persona.type(mensaje, 'Llevo la llave');
-    return mensaje;
-  }
-
-  /** Se vuelve a la pestaña y el servidor todavía no contestó quién está: el detalle está tapado. */
-  async function taparElDetalle(respuesta: ReturnType<typeof sesionDesde>) {
-    const soltar = api.demorar('GET /api/auth/sesion', respuesta);
-    await act(async () => {
-      window.dispatchEvent(new Event('focus'));
-    });
-    expect(screen.getByText('Comprobando tu sesión…')).toBeVisible();
-    return async () => {
-      await act(async () => soltar());
-      await waitFor(() =>
-        expect(screen.queryByText('Comprobando tu sesión…')).not.toBeInTheDocument()
-      );
-    };
-  }
+  const taparElDetalle = (respuesta: ReturnType<typeof sesionDesde>) =>
+    demorarComprobacionDeSesion(api, respuesta);
 
   const mismaEntrada = () => sesionDesde({ idUsuario: ID_CLIENTE });
 
