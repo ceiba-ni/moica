@@ -497,7 +497,7 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
       ['Primero', 'Segundo'],
       ['Segundo', 'Primero'],
     ])(
-      'con dos a la vez, el campo en «%s» y reintentando en «%s», no queda en la página ni en lo tapado',
+      'con dos a la vez, el campo en «%s» y reintentando en «%s», va a lo destapado en este último',
       async (conCampo, conBoton) => {
         const { cliente } = renderizarConProveedores(
           <main>
@@ -523,20 +523,15 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
         const boton = await zona.findByRole('button', { name: 'Reintentar' });
         await pulsar(ahoraNo, 'teclado');
 
-        const sinPerderse = () => {
-          expect(document.body).not.toHaveFocus();
-          expect(document.activeElement).toBeVisible();
-          expect(document.activeElement?.closest('[inert]')).toBeNull();
-        };
         const responder = api.demorar(SESION, MISMA);
         await pulsar(boton, 'teclado');
-        expect(await zona.findByText('Comprobando tu sesión…')).toBeVisible();
-        sinPerderse();
+        expect((await zona.findByText('Comprobando tu sesión…')).parentElement).toHaveFocus();
 
         responder();
-        await expect.poll(() => antesDelAviso).toBeVisible();
-        expect(screen.queryByText('Comprobando tu sesión…')).toBeNull();
-        sinPerderse();
+        const destapado = zona.getByLabelText(`Mensaje ${conBoton}`).parentElement!;
+        await expect.poll(() => destapado).toHaveFocus();
+        expect(destapado).toBeVisible();
+        expect(antesDelAviso).toBeVisible();
       }
     );
 
