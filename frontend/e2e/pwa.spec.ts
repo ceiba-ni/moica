@@ -417,6 +417,56 @@ for (const [tituloDePrueba, respuesta, categorias, textoEsperado] of [
   });
 }
 
+for (const [ancho, alto] of [
+  [320, 300],
+  [667, 375],
+] as const) {
+  test(`posponer en Explorar a ${ancho}×${alto} con el teclado deja el foco en una zona visible`, async ({
+    page,
+    baseURL,
+  }) => {
+    const moica = await servirConVersiones(baseURL!);
+    const posponer = page.getByRole('button', { name: 'Ahora no' });
+    try {
+      await page.setViewportSize({ width: ancho, height: alto });
+      await page.goto(`${moica.origen}/explorar`);
+      await expect
+        .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+        .toBe(true);
+      await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+      moica.publicarOtraVersion();
+      await volverAPrimerPlano(page);
+      await expect(posponer).toBeVisible();
+      await page.evaluate(() => scrollTo(0, 0));
+      await posponer.focus();
+      await posponer.press('Enter');
+      await expect(posponer).toBeHidden();
+
+      const foco = await page.evaluate(() => {
+        const activo = document.activeElement;
+        if (!(activo instanceof HTMLElement)) {
+          return { etiqueta: null, visible: 0 };
+        }
+        const { left, top, bottom } = activo.getBoundingClientRect();
+        const desde = Math.max(top, 0);
+        const hasta = Math.min(bottom, window.innerHeight);
+        let visible = 0;
+        for (let y = desde; y < hasta; y += 1) {
+          const tramo = Math.min(1, hasta - y);
+          if (activo.contains(document.elementFromPoint(left + 1, y + tramo / 2))) {
+            visible += tramo;
+          }
+        }
+        return { etiqueta: activo.tagName, visible };
+      });
+      await expect(page.getByRole('banner')).toBeFocused();
+      expect(foco.visible, `el foco quedó en ${foco.etiqueta}`).toBeGreaterThan(0);
+    } finally {
+      await moica.cerrar();
+    }
+  });
+}
+
 function servicioDeCatalogo(id: number, nombre: string) {
   return {
     idServicioPublicado: id,

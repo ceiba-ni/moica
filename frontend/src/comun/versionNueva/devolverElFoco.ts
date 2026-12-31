@@ -60,19 +60,19 @@ function enfocarLoQueSeVe(): void {
   const encabezado = document.querySelector<HTMLElement>('header');
   const posicion = encabezado ? getComputedStyle(encabezado).position : '';
   const encabezadoFijo = posicion === 'fixed' || posicion === 'sticky';
+  const pie = document.querySelector<HTMLElement>('footer');
   const contenido = [principal, encabezado && !encabezadoFijo ? encabezado : null].filter(
     (zona) => zona !== null
   );
-  // Con empate gana la primera: si nada se ve, la zona principal.
-  const [mejor] = contenido
-    .map((zona) => ({ zona, alto: altoALaVista(zona) }))
-    .sort((una, otra) => otra.alto - una.alto);
-  if (mejor && mejor.alto > 0) {
-    enfocarTexto(mejor.zona);
-    return;
-  }
-  const pie = document.querySelector<HTMLElement>('footer');
-  const destino = pie && altoALaVista(pie) > 0 ? pie : (mejor?.zona ?? pie);
+  // Con empate gana main; la cabecera fija solo entra si no se ven ni el contenido ni el pie.
+  const orden = [
+    ...contenido
+      .map((zona) => ({ zona, alto: altoALaVista(zona) }))
+      .sort((una, otra) => otra.alto - una.alto),
+    ...(pie ? [{ zona: pie, alto: altoALaVista(pie) }] : []),
+    ...(encabezado && encabezadoFijo ? [{ zona: encabezado, alto: altoALaVista(encabezado) }] : []),
+  ];
+  const destino = orden.find(({ alto }) => alto > 0)?.zona ?? principal ?? encabezado ?? pie;
   if (destino) {
     enfocarTexto(destino);
   }

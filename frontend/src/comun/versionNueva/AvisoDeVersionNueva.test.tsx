@@ -344,6 +344,43 @@ describe('aviso de versión nueva', () => {
       expect(encabezado).toHaveFocus();
     });
 
+    it('si ni la zona principal ni el pie se ven, va a la cabecera fija que sí se ve', async () => {
+      await montarConEncabezado('sticky');
+      const barra = screen.getByRole('banner');
+      const pie = screen.getByRole('contentinfo');
+      pintar(
+        [
+          { nodo: titulo(), top: 700, bottom: 740 },
+          { nodo: barra, top: 0, bottom: 89 },
+          { nodo: principal(), top: 700, bottom: 900 },
+          { nodo: pie, top: 900, bottom: 1100 },
+        ],
+        89
+      );
+      llegaUnaVersion();
+
+      await posponer();
+
+      expect(barra).toHaveFocus();
+    });
+
+    it('control: si no se ve ninguna zona, va a la zona principal', async () => {
+      await montarConEncabezado('sticky');
+      const barra = screen.getByRole('banner');
+      const pie = screen.getByRole('contentinfo');
+      pintar([
+        { nodo: titulo(), top: 700, bottom: 740 },
+        { nodo: barra, top: -120, bottom: -30 },
+        { nodo: principal(), top: 700, bottom: 900 },
+        { nodo: pie, top: 900, bottom: 1100 },
+      ]);
+      llegaUnaVersion();
+
+      await posponer();
+
+      expect(principal()).toHaveFocus();
+    });
+
     it('si el título no admite el foco, como al comprobar la sesión, va a la zona principal', async () => {
       await montar();
       tituloEn(100, 140);
