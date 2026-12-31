@@ -18,10 +18,18 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       VitePWA({
-        registerType: 'autoUpdate',
+        // La versión nueva espera a que la persona la acepte en `AvisoDeVersionNueva`.
+        registerType: 'prompt',
+        // Lo registra `useVersionNueva`, que además sigue cada versión que llegue.
+        injectRegister: false,
         includeAssets: ['icono-192.png', 'icono-512.png'],
         // Solo recursos estáticos. Ninguna API ni documento autenticado se cachea.
-        workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/actuator\//] },
+        workbox: {
+          navigateFallbackDenylist: [/^\/api\//, /^\/actuator\//],
+          // Sin esto, la primera visita queda fuera del service worker y no se
+          // enteraría de una versión nueva hasta volver a cargarse.
+          clientsClaim: true,
+        },
         manifest: {
           name: 'Moica',
           short_name: 'Moica',

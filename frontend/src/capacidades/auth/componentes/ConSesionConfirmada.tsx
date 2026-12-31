@@ -1,10 +1,32 @@
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { flushSync } from 'react-dom';
 
 import { ErrorDeApi } from '../../../comun/api';
 import estilos from '../../../comun/estilos/formulario.module.css';
-import { alCambiarEnOtraPestania, alPreguntarPorLaSesion, revalidarSesion } from '../cacheDeSesion';
+import {
+  enfocar,
+  dejarPendiente,
+  enfocarTexto,
+  esProvisional,
+  recogerPendiente,
+  seVeEntero,
+} from '../../../comun/foco';
+import {
+  alCambiarEnOtraPestania,
+  alPreguntarPorLaSesion,
+  CLAVE_DE_SESION,
+  revalidarSesion,
+  seguirLaSesion,
+} from '../cacheDeSesion';
 import { useSesionActual } from '../hooks/useSesionActual';
 import propios from './sesionConfirmada.module.css';
 
@@ -23,6 +45,10 @@ import propios from './sesionConfirmada.module.css';
  * salió de esa consulta tampoco se enseña hasta que el servidor la vuelva a contestar bien. Si la
  * deniega se desmonta; si solo falla se conserva tapado, para no perder lo escrito.
  *
+ * Si el botón de reintentar desaparece con el foco puesto, porque se pulsó o porque la sesión se
+ * comprobó sola, el foco espera en el aviso y, al destaparse, vuelve al control en el que se estaba.
+ * Si no hay ninguno, va a lo que se acaba de destapar.
+ *
  * No sustituye al servidor, que comprueba la cuenta en cada petición.
  */
 export default function ConSesionConfirmada({
@@ -37,7 +63,24 @@ export default function ConSesionConfirmada({
   const cliente = useQueryClient();
   const sesion = useSesionActual();
   const contenido = useRef<HTMLDivElement>(null);
+  const aviso = useRef<HTMLDivElement>(null);
   const foco = useRef<HTMLElement | null>(null);
+  /** Mientras el foco espera tras «Reintentar», dice si la sesión sigue siendo la de ese momento. */
+  const reintento = useRef<(() => boolean) | null>(null);
+  // React lo llama antes de quitar el botón, al empezar cada comprobación: después, el foco ya se
+  // perdió.
+  const alQuitarReintentar = useCallback(
+    (boton: HTMLButtonElement) => () => {
+      const activo = document.activeElement;
+      if (activo === boton || activo === aviso.current) {
+        reintento.current = seguirLaSesion(cliente);
+      } else if (reintento.current && !esProvisional(activo)) {
+        // Esperaba en el aviso y la persona se fue. El control sigue pendiente por si vuelve.
+        reintento.current = null;
+      }
+    },
+    [cliente]
+  );
   const [porPreguntar, setPorPreguntar] = useState(false);
   const preguntando = porPreguntar || sesion.isFetching;
   const comprobando = preguntando || lectura?.isFetching === true;
@@ -65,21 +108,54 @@ export default function ConSesionConfirmada({
     if (!confirmada) {
       if (activo instanceof HTMLElement && contenido.current?.contains(activo)) {
         foco.current = activo;
+        dejarPendiente(contenido.current, activo);
         activo.blur();
       }
       return;
     }
-    // Solo si nadie lo tiene ya, o lo tenía el botón de reintentar que acaba de desaparecer.
-    if (foco.current?.isConnected && (activo === null || activo === document.body)) {
-      foco.current.focus({ preventScroll: true });
-    }
+    const pendiente = contenido.current && recogerPendiente(contenido.current);
+    // Sin pasar por «Reintentar», solo el que tenía el foco al taparse.
+    const anterior = reintento.current ? pendiente : foco.current;
     foco.current = null;
+    // Solo si nadie lo tiene ya: también lo pierde el aviso, que acaba de desaparecer. Si venía de
+    // «Reintentar», tampoco es de nadie donde lo dejó el aviso de versión nueva al posponerlo.
+    const libre = nadieTieneElFoco() || (reintento.current && esProvisional(activo));
+    if (anterior?.isConnected && libre && !enfocar(anterior)) {
+      enfocarTexto(anterior);
+    }
   }, [confirmada]);
+
+  useLayoutEffect(() => {
+    if (comprobando && reintento.current && aviso.current && nadieTieneElFoco()) {
+      enfocarTexto(aviso.current);
+    }
+  }, [comprobando]);
+
+  // Después de los efectos de adentro: si algo de lo destapado tenía que anunciarse, va primero.
+  useEffect(() => {
+    if (!confirmada || !reintento.current) {
+      return;
+    }
+    reintento.current = null;
+    if (contenido.current && nadieTieneElFoco()) {
+      enfocarElPrincipio(contenido.current);
+    }
+  }, [confirmada]);
+
+  // Otra cuenta suele estrenar la pantalla entera, y este componente se va con la anterior.
+  useLayoutEffect(
+    () => () => {
+      if (reintento.current?.() === false && cliente.getQueryData(CLAVE_DE_SESION)) {
+        queueMicrotask(enfocarLaPantallaNueva);
+      }
+    },
+    [cliente]
+  );
 
   return (
     <div className={propios.marco}>
       {confirmada ? null : (
-        <div className={propios.aviso}>
+        <div ref={aviso} className={propios.aviso}>
           {comprobando ? (
             <p className={estilos.explicacion} role="status">
               {preguntando ? 'Comprobando tu sesión…' : cargando}
@@ -90,9 +166,12 @@ export default function ConSesionConfirmada({
                 ? `No pudimos comprobar tu sesión. ${sesion.error.message}`
                 : falloDeLectura?.message}{' '}
               <button
+                ref={alQuitarReintentar}
                 className={estilos.enlaceDeTexto}
                 type="button"
-                onClick={() => {
+                onClick={({ currentTarget }) => {
+                  // En algunos navegadores, pulsarlo con el ratón no lo enfoca.
+                  enfocar(currentTarget);
                   if (sesion.isError) void sesion.refetch();
                   if (falloDeLectura !== null) void lectura?.refetch();
                 }}
@@ -115,4 +194,23 @@ export default function ConSesionConfirmada({
       </div>
     </div>
   );
+}
+
+function nadieTieneElFoco(): boolean {
+  return document.activeElement === null || document.activeElement === document.body;
+}
+
+/** El primer encabezado, si se ve entero; si no, todo el contenido. */
+function enfocarElPrincipio(contenido: HTMLElement): void {
+  const titulo = contenido.querySelector<HTMLElement>('h1, h2, h3, h4, h5, h6');
+  if (!titulo || !seVeEntero(titulo) || !enfocarTexto(titulo)) {
+    enfocarTexto(contenido);
+  }
+}
+
+function enfocarLaPantallaNueva(): void {
+  const principal = document.querySelector('main');
+  if (principal && nadieTieneElFoco()) {
+    enfocarElPrincipio(principal);
+  }
 }
