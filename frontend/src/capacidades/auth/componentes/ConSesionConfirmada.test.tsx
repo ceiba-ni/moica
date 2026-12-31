@@ -1,6 +1,7 @@
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useQuery, type QueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { devolverElFoco } from '../../../comun/versionNueva/devolverElFoco';
@@ -14,6 +15,7 @@ import {
 import { renderizarConProveedores } from '../../../pruebas/utilidades';
 import { confirmarSesion, fijarSesion, revalidarSesion } from '../cacheDeSesion';
 import { useSesionActual } from '../hooks/useSesionActual';
+import { useVigilanciaDeSesion } from '../hooks/useVigilanciaDeSesion';
 import ConSesionConfirmada from './ConSesionConfirmada';
 import RutaProtegida from './RutaProtegida';
 
@@ -160,9 +162,10 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
       );
     }
 
-    async function abrir(conCampo = () => true) {
+    async function abrir(conCampo = () => true, ademas: ReactNode = null) {
       ({ cliente } = renderizarConProveedores(
         <main>
+          {ademas}
           <ConSesionConfirmada>
             <Pantalla conCampo={conCampo} />
           </ConSesionConfirmada>
@@ -342,6 +345,136 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
       await expect.poll(contenido).toBeVisible();
       vuelveAlBorrador();
     });
+
+    it('vuelve al campo aunque pulsar con el ratón no enfoque el botón', async () => {
+      await abrir();
+      await escribir();
+      await fallar();
+      const responder = api.demorar(SESION, MISMA);
+
+      fireEvent.click(await reintentar());
+      await screen.findByText('Comprobando tu sesión…');
+      esperaEnElAviso('Comprobando tu sesión…');
+
+      responder();
+      await expect.poll(contenido).toBeVisible();
+      vuelveAlBorrador();
+    });
+
+    describe.each<[string, () => void]>([
+      ['al volver a la ventana', () => fireEvent.focus(window)],
+      ['por el aviso de otra pestaña', () => otraPestania.postMessage(null)],
+    ])('si se comprueba sola %s con el foco en «Reintentar», sin pulsarlo', (_caso, avisar) => {
+      /** En la aplicación lo hace `App`: vuelve a preguntar quién está al recuperar la ventana. */
+      function Vigilancia() {
+        useVigilanciaDeSesion();
+        return null;
+      }
+
+      /** Llega a «Reintentar» con Tab y no lo pulsa. */
+      async function llegarAReintentar(preparar: () => Promise<void> | void) {
+        await abrir(undefined, <Vigilancia />);
+        await preparar();
+        await fallar();
+        await userEvent.tab();
+        expect(await reintentar()).toHaveFocus();
+      }
+
+      async function comprobarSola(respuesta: RespuestaPreparada) {
+        const responder = api.demorar(SESION, respuesta);
+        act(avisar);
+        await screen.findByText('Comprobando tu sesión…');
+        esperaEnElAviso('Comprobando tu sesión…');
+        return responder;
+      }
+
+      it('vuelve al campo', async () => {
+        await llegarAReintentar(escribir);
+
+        (await comprobarSola(MISMA))();
+
+        await expect.poll(contenido).toBeVisible();
+        vuelveAlBorrador();
+      });
+
+      it('va a lo destapado si no se estaba en ningún campo', async () => {
+        await llegarAReintentar(() => undefined);
+
+        (await comprobarSola(MISMA))();
+
+        await expect.poll(contenido).toHaveFocus();
+        expect(contenido()).toBeVisible();
+      });
+
+      it('si es otra cuenta, no vuelve al campo', async () => {
+        await llegarAReintentar(escribir);
+        const anterior = mensaje();
+
+        (await comprobarSola(OTRA))();
+
+        await expect.poll(contenido).toHaveFocus();
+        expect(anterior).not.toBeInTheDocument();
+        expect(mensaje()).toHaveValue('');
+      });
+
+      it('no se lo quita a quien pasó a otro control mientras esperaba', async () => {
+        await llegarAReintentar(escribir);
+        const responder = await comprobarSola(MISMA);
+        act(() => enlace().focus());
+
+        responder();
+
+        await expect.poll(contenido).toBeVisible();
+        expect(enlace()).toHaveFocus();
+      });
+    });
+
+    it.each([
+      ['Primero', 'Segundo'],
+      ['Segundo', 'Primero'],
+    ])(
+      'con dos a la vez, el campo en «%s» y reintentando en «%s», no queda en la página ni en lo tapado',
+      async (conCampo, conBoton) => {
+        const { cliente } = renderizarConProveedores(
+          <main>
+            {['Primero', 'Segundo'].map((nombre) => (
+              <section key={nombre} aria-label={nombre}>
+                <ConSesionConfirmada>
+                  <h2>{nombre}</h2>
+                  <textarea aria-label={`Mensaje ${nombre}`} />
+                </ConSesionConfirmada>
+              </section>
+            ))}
+            <button type="button" onClick={() => devolverElFoco(antesDelAviso)}>
+              Ahora no
+            </button>
+          </main>
+        );
+        antesDelAviso = await screen.findByLabelText(`Mensaje ${conCampo}`);
+        const ahoraNo = screen.getByRole('button', { name: 'Ahora no' });
+        act(() => ahoraNo.focus());
+        api.responder(SESION, SIN_SERVICIO);
+        act(() => revalidarSesion(cliente));
+        const zona = within(screen.getByRole('region', { name: conBoton }));
+        const boton = await zona.findByRole('button', { name: 'Reintentar' });
+        await pulsar(ahoraNo, 'teclado');
+
+        const sinPerderse = () => {
+          expect(document.body).not.toHaveFocus();
+          expect(document.activeElement).toBeVisible();
+          expect(document.activeElement?.closest('[inert]')).toBeNull();
+        };
+        const responder = api.demorar(SESION, MISMA);
+        await pulsar(boton, 'teclado');
+        expect(await zona.findByText('Comprobando tu sesión…')).toBeVisible();
+        sinPerderse();
+
+        responder();
+        await expect.poll(() => antesDelAviso).toBeVisible();
+        expect(screen.queryByText('Comprobando tu sesión…')).toBeNull();
+        sinPerderse();
+      }
+    );
 
     it('no se lo quita a quien pasó a otro control mientras esperaba', async () => {
       await abrir();

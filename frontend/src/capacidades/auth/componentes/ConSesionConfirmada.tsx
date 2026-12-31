@@ -1,5 +1,13 @@
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { flushSync } from 'react-dom';
 
 import { ErrorDeApi } from '../../../comun/api';
@@ -30,8 +38,9 @@ import propios from './sesionConfirmada.module.css';
  * salió de esa consulta tampoco se enseña hasta que el servidor la vuelva a contestar bien. Si la
  * deniega se desmonta; si solo falla se conserva tapado, para no perder lo escrito.
  *
- * Al reintentar desaparece el botón que tenía el foco: espera en el aviso y, al destaparse, vuelve al
- * control en el que se estaba. Si no hay ninguno, va a lo que se acaba de destapar.
+ * Si el botón de reintentar desaparece con el foco puesto, porque se pulsó o porque la sesión se
+ * comprobó sola, el foco espera en el aviso y, al destaparse, vuelve al control en el que se estaba.
+ * Si no hay ninguno, va a lo que se acaba de destapar.
  *
  * No sustituye al servidor, que comprueba la cuenta en cada petición.
  */
@@ -49,8 +58,18 @@ export default function ConSesionConfirmada({
   const contenido = useRef<HTMLDivElement>(null);
   const aviso = useRef<HTMLDivElement>(null);
   const foco = useRef<HTMLElement | null>(null);
-  /** Tras reintentar y hasta destaparse, dice si la sesión sigue siendo la de ese momento. */
+  /**
+   * Desde que «Reintentar» desapareció con el foco puesto y hasta destaparse, dice si la sesión sigue
+   * siendo la de ese momento.
+   */
   const reintento = useRef<(() => boolean) | null>(null);
+  // React lo llama antes de quitar el botón: después, el foco ya se perdió.
+  const alQuitarReintentar = useCallback(
+    (boton: HTMLButtonElement) => () => {
+      if (document.activeElement === boton) reintento.current = seguirLaSesion(cliente);
+    },
+    [cliente]
+  );
   const [porPreguntar, setPorPreguntar] = useState(false);
   const preguntando = porPreguntar || sesion.isFetching;
   const comprobando = preguntando || lectura?.isFetching === true;
@@ -85,8 +104,8 @@ export default function ConSesionConfirmada({
     const pendiente = contenido.current && recogerPendiente(contenido.current);
     const anterior = foco.current ?? (reintento.current ? pendiente : null);
     foco.current = null;
-    // Solo si nadie lo tiene ya: también lo pierde el aviso, que acaba de desaparecer. Tras
-    // reintentar, un texto que lo recibió por código solo lo estaba guardando.
+    // Solo si nadie lo tiene ya: también lo pierde el aviso, que acaba de desaparecer. Si venía de
+    // «Reintentar», un texto que lo recibió por código solo lo estaba guardando.
     const libre =
       nadieTieneElFoco() ||
       (reintento.current && activo instanceof HTMLElement && activo.tabIndex < 0);
@@ -136,10 +155,12 @@ export default function ConSesionConfirmada({
                 ? `No pudimos comprobar tu sesión. ${sesion.error.message}`
                 : falloDeLectura?.message}{' '}
               <button
+                ref={alQuitarReintentar}
                 className={estilos.enlaceDeTexto}
                 type="button"
-                onClick={() => {
-                  reintento.current = seguirLaSesion(cliente);
+                onClick={({ currentTarget }) => {
+                  // En algunos navegadores, pulsarlo con el ratón no lo enfoca.
+                  enfocar(currentTarget);
                   if (sesion.isError) void sesion.refetch();
                   if (falloDeLectura !== null) void lectura?.refetch();
                 }}
