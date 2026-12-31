@@ -4,7 +4,14 @@ import { flushSync } from 'react-dom';
 
 import { ErrorDeApi } from '../../../comun/api';
 import estilos from '../../../comun/estilos/formulario.module.css';
-import { alCambiarEnOtraPestania, alPreguntarPorLaSesion, revalidarSesion } from '../cacheDeSesion';
+import { enfocar, enfocarTexto, seVeEntero } from '../../../comun/foco';
+import {
+  alCambiarEnOtraPestania,
+  alPreguntarPorLaSesion,
+  CLAVE_DE_SESION,
+  revalidarSesion,
+  seguirLaSesion,
+} from '../cacheDeSesion';
 import { useSesionActual } from '../hooks/useSesionActual';
 import propios from './sesionConfirmada.module.css';
 
@@ -23,6 +30,9 @@ import propios from './sesionConfirmada.module.css';
  * salió de esa consulta tampoco se enseña hasta que el servidor la vuelva a contestar bien. Si la
  * deniega se desmonta; si solo falla se conserva tapado, para no perder lo escrito.
  *
+ * Al reintentar desaparece el botón que tenía el foco: espera en el aviso y, al destaparse, vuelve al
+ * control en el que se estaba. Si no hay ninguno, va a lo que se acaba de destapar.
+ *
  * No sustituye al servidor, que comprueba la cuenta en cada petición.
  */
 export default function ConSesionConfirmada({
@@ -37,7 +47,10 @@ export default function ConSesionConfirmada({
   const cliente = useQueryClient();
   const sesion = useSesionActual();
   const contenido = useRef<HTMLDivElement>(null);
+  const aviso = useRef<HTMLDivElement>(null);
   const foco = useRef<HTMLElement | null>(null);
+  /** Tras reintentar y hasta destaparse, dice si la sesión sigue siendo la de ese momento. */
+  const reintento = useRef<(() => boolean) | null>(null);
   const [porPreguntar, setPorPreguntar] = useState(false);
   const preguntando = porPreguntar || sesion.isFetching;
   const comprobando = preguntando || lectura?.isFetching === true;
@@ -69,17 +82,49 @@ export default function ConSesionConfirmada({
       }
       return;
     }
-    // Solo si nadie lo tiene ya, o lo tenía el botón de reintentar que acaba de desaparecer.
-    if (foco.current?.isConnected && (activo === null || activo === document.body)) {
-      foco.current.focus({ preventScroll: true });
-    }
+    const anterior = foco.current;
     foco.current = null;
+    // Solo si nadie lo tiene ya: también lo pierde el aviso, que acaba de desaparecer. Tras
+    // reintentar, un texto que lo recibió por código solo lo estaba guardando.
+    const libre =
+      nadieTieneElFoco() ||
+      (reintento.current && activo instanceof HTMLElement && activo.tabIndex < 0);
+    if (anterior?.isConnected && libre && !enfocar(anterior)) {
+      enfocarTexto(anterior);
+    }
   }, [confirmada]);
+
+  useLayoutEffect(() => {
+    if (comprobando && reintento.current && aviso.current && nadieTieneElFoco()) {
+      enfocarTexto(aviso.current);
+    }
+  }, [comprobando]);
+
+  // Después de los efectos de adentro: si algo de lo destapado tenía que anunciarse, va primero.
+  useEffect(() => {
+    if (!confirmada || !reintento.current) {
+      return;
+    }
+    reintento.current = null;
+    if (contenido.current && nadieTieneElFoco()) {
+      enfocarElPrincipio(contenido.current);
+    }
+  }, [confirmada]);
+
+  // Otra cuenta suele estrenar la pantalla entera, y este componente se va con la anterior.
+  useLayoutEffect(
+    () => () => {
+      if (reintento.current?.() === false && cliente.getQueryData(CLAVE_DE_SESION)) {
+        queueMicrotask(enfocarLaPantallaNueva);
+      }
+    },
+    [cliente]
+  );
 
   return (
     <div className={propios.marco}>
       {confirmada ? null : (
-        <div className={propios.aviso}>
+        <div ref={aviso} className={propios.aviso}>
           {comprobando ? (
             <p className={estilos.explicacion} role="status">
               {preguntando ? 'Comprobando tu sesión…' : cargando}
@@ -93,6 +138,7 @@ export default function ConSesionConfirmada({
                 className={estilos.enlaceDeTexto}
                 type="button"
                 onClick={() => {
+                  reintento.current = seguirLaSesion(cliente);
                   if (sesion.isError) void sesion.refetch();
                   if (falloDeLectura !== null) void lectura?.refetch();
                 }}
@@ -115,4 +161,23 @@ export default function ConSesionConfirmada({
       </div>
     </div>
   );
+}
+
+function nadieTieneElFoco(): boolean {
+  return document.activeElement === null || document.activeElement === document.body;
+}
+
+/** El primer encabezado, si se ve entero; si no, todo el contenido. */
+function enfocarElPrincipio(contenido: HTMLElement): void {
+  const titulo = contenido.querySelector<HTMLElement>('h1, h2, h3, h4, h5, h6');
+  if (!titulo || !seVeEntero(titulo) || !enfocarTexto(titulo)) {
+    enfocarTexto(contenido);
+  }
+}
+
+function enfocarLaPantallaNueva(): void {
+  const principal = document.querySelector('main');
+  if (principal && nadieTieneElFoco()) {
+    enfocarElPrincipio(principal);
+  }
 }

@@ -31,7 +31,8 @@ export function enfocarTexto(elemento: HTMLElement): boolean {
 /** Se pregunta qué hay pintado en sus bordes: una barra fija puede taparlo dentro de la ventana. */
 export function seVeEntero(elemento: HTMLElement): boolean {
   const { left, top, bottom } = elemento.getBoundingClientRect();
-  return [top + 1, bottom - 1].every((y) =>
-    elemento.contains(document.elementFromPoint(left + 1, y))
+  return (
+    bottom > top &&
+    [top + 1, bottom - 1].every((y) => elemento.contains(document.elementFromPoint(left + 1, y)))
   );
 }
