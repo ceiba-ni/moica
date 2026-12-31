@@ -14,6 +14,7 @@ import { ErrorDeApi } from '../../../comun/api';
 import estilos from '../../../comun/estilos/formulario.module.css';
 import {
   enfocar,
+  dejarPendiente,
   enfocarTexto,
   esProvisional,
   recogerPendiente,
@@ -64,15 +65,20 @@ export default function ConSesionConfirmada({
   const contenido = useRef<HTMLDivElement>(null);
   const aviso = useRef<HTMLDivElement>(null);
   const foco = useRef<HTMLElement | null>(null);
-  /**
-   * Desde que «Reintentar» desapareció con el foco puesto y hasta destaparse, dice si la sesión sigue
-   * siendo la de ese momento.
-   */
+  /** Mientras el foco espera tras «Reintentar», dice si la sesión sigue siendo la de ese momento. */
   const reintento = useRef<(() => boolean) | null>(null);
-  // React lo llama antes de quitar el botón: después, el foco ya se perdió.
+  // React lo llama antes de quitar el botón, al empezar cada comprobación: después, el foco ya se
+  // perdió.
   const alQuitarReintentar = useCallback(
     (boton: HTMLButtonElement) => () => {
-      if (document.activeElement === boton) reintento.current = seguirLaSesion(cliente);
+      const activo = document.activeElement;
+      if (activo === boton || activo === aviso.current) {
+        reintento.current = seguirLaSesion(cliente);
+      } else if (reintento.current && !esProvisional(activo)) {
+        // Esperaba en el aviso y la persona se fue: ya no hay nada que devolverle.
+        reintento.current = null;
+        if (contenido.current) recogerPendiente(contenido.current);
+      }
     },
     [cliente]
   );
@@ -103,12 +109,14 @@ export default function ConSesionConfirmada({
     if (!confirmada) {
       if (activo instanceof HTMLElement && contenido.current?.contains(activo)) {
         foco.current = activo;
+        dejarPendiente(contenido.current, activo);
         activo.blur();
       }
       return;
     }
     const pendiente = contenido.current && recogerPendiente(contenido.current);
-    const anterior = foco.current ?? (reintento.current ? pendiente : null);
+    // Sin pasar por «Reintentar», solo si es el que tenía el foco al taparse.
+    const anterior = reintento.current || pendiente === foco.current ? pendiente : null;
     foco.current = null;
     // Solo si nadie lo tiene ya: también lo pierde el aviso, que acaba de desaparecer. Si venía de
     // «Reintentar», tampoco es de nadie donde lo dejó el aviso de versión nueva al posponerlo.

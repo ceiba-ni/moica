@@ -360,6 +360,73 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
       vuelveAlBorrador();
     });
 
+    describe('si vuelve a fallar y después se comprueba sola', () => {
+      async function fallarDosVeces() {
+        await abrir(undefined, <section aria-label="Lista" tabIndex={-1} />);
+        await escribir();
+        await fallar();
+        (await pulsarReintentar(SIN_SERVICIO))();
+        await reintentar();
+        esperaEnElAviso('No pudimos comprobar tu sesión.');
+      }
+
+      async function comprobarSola() {
+        const responder = api.demorar(SESION, MISMA);
+        act(() => revalidarSesion(cliente));
+        await screen.findByText('Comprobando tu sesión…');
+        return async () => {
+          responder();
+          await expect.poll(contenido).toBeVisible();
+        };
+      }
+
+      it('vuelve al campo si el foco seguía en el aviso', async () => {
+        await fallarDosVeces();
+
+        const responder = await comprobarSola();
+        esperaEnElAviso('Comprobando tu sesión…');
+
+        await responder();
+        vuelveAlBorrador();
+      });
+
+      it('vuelve al campo si el foco solo esperaba donde lo dejó el aviso de versión nueva', async () => {
+        await fallarDosVeces();
+        antesDelAviso = document.activeElement as HTMLElement;
+        await pulsar(screen.getByRole('button', { name: 'Ahora no' }), 'teclado');
+        expect(screen.getByRole('main')).toHaveFocus();
+
+        await (
+          await comprobarSola()
+        )();
+
+        vuelveAlBorrador();
+      });
+
+      it.each<[string, () => void, () => HTMLElement]>([
+        [
+          'dejó el aviso sin ir a otra parte',
+          () => (document.activeElement as HTMLElement).blur(),
+          () => document.body,
+        ],
+        [
+          'fue a algo que solo se enfoca por código',
+          () => screen.getByRole('region', { name: 'Lista' }).focus(),
+          () => screen.getByRole('region', { name: 'Lista' }),
+        ],
+        ['fue a otro control', () => enlace().focus(), enlace],
+      ])('no le mueve el foco a quien %s', async (_caso, salir, destino) => {
+        await fallarDosVeces();
+        act(salir);
+
+        const responder = await comprobarSola();
+        expect(destino()).toHaveFocus();
+
+        await responder();
+        expect(destino()).toHaveFocus();
+      });
+    });
+
     it('vuelve al campo aunque pulsar con el ratón no enfoque el botón', async () => {
       await abrir();
       await escribir();
