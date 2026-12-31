@@ -1,4 +1,11 @@
-import { dejarPendiente, enfocar, enfocarTexto, marcarProvisional, seVeEntero } from '../foco';
+import {
+  dejarPendiente,
+  enfocar,
+  enfocarTexto,
+  marcarProvisional,
+  olvidarPendientes,
+  seVeEntero,
+} from '../foco';
 
 /**
  * Devuelve el foco al control que lo tenía antes de un aviso que está por desaparecer.
@@ -9,6 +16,7 @@ import { dejarPendiente, enfocar, enfocarTexto, marcarProvisional, seVeEntero } 
  */
 export function devolverElFoco(anterior: HTMLElement | null): void {
   if (anterior && enfocar(anterior)) {
+    olvidarPendientes();
     return;
   }
   enfocarLoQueSeVe();

@@ -673,6 +673,27 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
     });
 
     it.each(['al taparse', 'antes de pasar al aviso de versión'] as const)(
+      'olvida el campo que había %s si después se pospone otra versión desde otro control',
+      async (cuando) => {
+        await abrir();
+        await escribir();
+        const ahoraNo = screen.getByRole('button', { name: 'Ahora no' });
+        if (cuando !== 'al taparse') act(() => ahoraNo.focus());
+        await fallar();
+        if (cuando !== 'al taparse') await pulsar(ahoraNo, 'teclado');
+        act(() => enlace().focus());
+        antesDelAviso = enlace();
+        await pulsar(ahoraNo, 'teclado');
+        expect(enlace()).toHaveFocus();
+
+        (await pulsarReintentar())();
+
+        await expect.poll(contenido).toHaveFocus();
+        expect(contenido()).toBeVisible();
+      }
+    );
+
+    it.each(['al taparse', 'antes de pasar al aviso de versión'] as const)(
       'si es otra cuenta, no vuelve al campo ni al texto que había %s',
       async (cuando) => {
         await abrir();
