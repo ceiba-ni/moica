@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { Boton } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
 import { useSesionActual } from '../../auth';
 import { aceptarOferta, enviarOferta, rechazarOferta } from '../api';
-import { useDecision } from '../hooks/useDecision';
+import { useDecision, useFocoDelResultado, type Envio } from '../hooks/useDecision';
 import { useNegociacion } from '../hooks/useSolicitudes';
 import propios from '../paginas/solicitudes.module.css';
 import {
@@ -35,15 +35,11 @@ export default function NegociacionDeSolicitud({
 }) {
   const contratada = seContrato(solicitud);
   const titulo = useRef<HTMLHeadingElement>(null);
-  const [contratadaAqui, setContratadaAqui] = useState<number | null>(null);
+  const [contratadaAqui, setContratadaAqui] = useState<{ id: number; envio: Envio } | null>(null);
   // El botón que contrató desaparece con la oferta: sin esto el foco vuelve al principio de la
   // página. Solo tras contratar desde aquí; abrir un acuerdo o que contrate la otra persona no.
-  const recienContratada = contratada && contratadaAqui === solicitud.idSolicitudServicio;
-  useEffect(() => {
-    if (recienContratada) {
-      titulo.current?.focus();
-    }
-  }, [recienContratada]);
+  const recienContratada = contratada && contratadaAqui?.id === solicitud.idSolicitudServicio;
+  useFocoDelResultado(titulo, recienContratada ? contratadaAqui.envio : null);
 
   if (!contratada && solicitud.estadoActual !== 'PENDIENTE' && solicitud.oferta === null) {
     return null;
@@ -55,7 +51,7 @@ export default function NegociacionDeSolicitud({
       // Lo que se estaba decidiendo en una solicitud no pasa a otra.
       key={solicitud.idSolicitudServicio}
       solicitud={solicitud}
-      alContratar={() => setContratadaAqui(solicitud.idSolicitudServicio)}
+      alContratar={(envio) => setContratadaAqui({ id: solicitud.idSolicitudServicio, envio })}
     />
   );
 }
@@ -65,7 +61,8 @@ function SinContratar({
   alContratar,
 }: {
   solicitud: DatosDeSolicitudServicio;
-  alContratar: () => void;
+  /** Con el envío que contrató: el acuerdo decide si le corresponde el foco. */
+  alContratar: (envio: Envio) => void;
 }) {
   const { oferta, idSolicitudServicio: id } = solicitud;
   const sesion = useSesionActual();
@@ -73,6 +70,8 @@ function SinContratar({
   const cuentaActiva = cuentaEstaActiva(sesion.data?.usuario.estadoCuenta);
   const negociacion = useNegociacion(id);
   const seccion = useRef<HTMLElement>(null);
+  const [logrado, setLogrado] = useState<Envio | null>(null);
+  useFocoDelResultado(seccion, logrado);
 
   const abierta = solicitud.estadoActual === 'PENDIENTE';
   const revision = oferta?.revision ?? 0;
@@ -94,11 +93,22 @@ function SinContratar({
   function cerrar() {
     negociacion.reset();
     decision.cerrar();
+  }
+
+  function volver() {
+    cerrar();
     seccion.current?.focus();
   }
 
-  function ejecutar(accion: () => Promise<DatosDeSolicitudServicio>) {
-    negociacion.mutate(accion, { onSuccess: cerrar });
+  function ejecutar(accion: (envio: Envio) => Promise<DatosDeSolicitudServicio>) {
+    decision.confirmar();
+    const envio = decision.envio();
+    negociacion.mutate(() => accion(envio), {
+      onSuccess: () => {
+        cerrar();
+        setLogrado(envio);
+      },
+    });
   }
 
   return (
@@ -156,15 +166,14 @@ function SinContratar({
           textoDeAccion="Sí, contratar"
           enCurso={negociacion.isPending}
           ocupada={negociacion.ocupada}
-          alConfirmar={() => {
-            decision.confirmar();
-            ejecutar(async () => {
+          alConfirmar={() =>
+            ejecutar(async (envio) => {
               const detalle = await aceptarOferta(id, revision);
-              alContratar();
+              alContratar(envio);
               return detalle;
-            });
-          }}
-          alCancelar={cerrar}
+            })
+          }
+          alCancelar={volver}
           alDesaparecer={decision.alDesaparecer}
         />
       ) : null}
@@ -176,7 +185,8 @@ function SinContratar({
           enCurso={negociacion.isPending}
           ocupada={negociacion.ocupada}
           alConfirmar={() => ejecutar(() => rechazarOferta(id, revision))}
-          alCancelar={cerrar}
+          alCancelar={volver}
+          alDesaparecer={decision.alDesaparecer}
         />
       ) : null}
       {paso === 'ofertar' ? (
@@ -186,7 +196,7 @@ function SinContratar({
           ocupada={negociacion.ocupada}
           fallo={negociacion.error}
           alEnviar={(propuesta) => ejecutar(() => enviarOferta(id, propuesta))}
-          alCancelar={cerrar}
+          alCancelar={volver}
         />
       ) : null}
 

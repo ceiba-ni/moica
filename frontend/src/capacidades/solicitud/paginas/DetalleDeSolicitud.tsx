@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { ConSesionConfirmada, useSesionActual } from '../../auth';
@@ -13,6 +14,7 @@ import ContactosDelPrestador from '../componentes/ContactosDelPrestador';
 import NegociacionDeSolicitud from '../componentes/NegociacionDeSolicitud';
 import PildoraDeEstado from '../componentes/PildoraDeEstado';
 import ReporteDeSolicitud from '../componentes/ReporteDeSolicitud';
+import { useCampoALaVista } from '../hooks/useCampoALaVista';
 import { useSolicitud } from '../hooks/useSolicitudes';
 import { diaVisible, fechaVisible, nombreDelEstado, seContrato } from '../presentacion';
 import type { EstadoSolicitud } from '../tipos';
@@ -25,14 +27,23 @@ import propios from './solicitudes.module.css';
  *
  * Lleva nombres, ubicación, contactos, mensajes y lo acordado: al volver a la ventana se tapa entero
  * hasta saber que sigue la misma cuenta.
+ *
+ * El acuerdo, los contactos y los mensajes llegan por encima de donde se escribe: el campo no se va
+ * de la vista por eso.
  */
 export default function DetalleDeSolicitud() {
+  const { idSolicitud } = useParams();
+  const detalle = useRef<HTMLDivElement>(null);
+  useCampoALaVista(detalle, idSolicitud);
+
   return (
-    <MarcoDeSolicitudes className={propios.contenidoDetalle}>
-      <ConSesionConfirmada>
-        <ContenidoDelDetalle />
-      </ConSesionConfirmada>
-    </MarcoDeSolicitudes>
+    <div ref={detalle}>
+      <MarcoDeSolicitudes className={propios.contenidoDetalle}>
+        <ConSesionConfirmada>
+          <ContenidoDelDetalle />
+        </ConSesionConfirmada>
+      </MarcoDeSolicitudes>
+    </div>
   );
 }
 

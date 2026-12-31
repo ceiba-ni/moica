@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import { Boton } from '../../../comun/componentes/ui';
 import estilos from '../../../comun/estilos/formulario.module.css';
@@ -13,7 +13,7 @@ import {
   versionDelAcuerdo,
 } from '../acuerdos';
 import { proponerAjuste, responderAjuste } from '../api';
-import { useDecision } from '../hooks/useDecision';
+import { useDecision, useFocoDelResultado, type Envio } from '../hooks/useDecision';
 import { useNegociacion } from '../hooks/useSolicitudes';
 import propios from '../paginas/solicitudes.module.css';
 import { cuentaEstaActiva, nombreDeContraparte } from '../presentacion';
@@ -50,6 +50,8 @@ export default function CambiosDelAcuerdo({
   const pendiente = cambioPendiente(solicitud);
   const orden = useNegociacion(id);
   const zona = useRef<HTMLDivElement>(null);
+  const [logrado, setLogrado] = useState<Envio | null>(null);
+  useFocoDelResultado(zona, logrado);
   const { paso, cambioAlDecidir, aviso, ...decision } = useDecision<Paso>({
     version: versionDelAcuerdo(solicitud),
     abierta,
@@ -65,12 +67,22 @@ export default function CambiosDelAcuerdo({
   function cerrar() {
     orden.reset();
     decision.cerrar();
+  }
+
+  function volver() {
+    cerrar();
     zona.current?.focus();
   }
 
   function ejecutar(accion: () => Promise<DatosDeSolicitudServicio>) {
     decision.confirmar();
-    orden.mutate(accion, { onSuccess: cerrar });
+    const envio = decision.envio();
+    orden.mutate(accion, {
+      onSuccess: () => {
+        cerrar();
+        setLogrado(envio);
+      },
+    });
   }
 
   const boton = (texto: string, tipo: Paso, variante: 'primario' | 'secundario' | 'contorno') => (
@@ -128,7 +140,7 @@ export default function CambiosDelAcuerdo({
               alConfirmar={() =>
                 ejecutar(() => responderAjuste(id, pendiente.revision, RESPUESTAS[paso]))
               }
-              alCancelar={cerrar}
+              alCancelar={volver}
               alDesaparecer={decision.alDesaparecer}
             />
           ) : cuentaActiva ? (
@@ -166,7 +178,7 @@ export default function CambiosDelAcuerdo({
           fallo={orden.error}
           alEnviar={(cambio) => ejecutar(() => proponerAjuste(id, cambio))}
           alRevisar={orden.reset}
-          alCancelar={cerrar}
+          alCancelar={volver}
         />
       ) : (
         <div className={propios.acciones}>

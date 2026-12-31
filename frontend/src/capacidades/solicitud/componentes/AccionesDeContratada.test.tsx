@@ -14,7 +14,7 @@ import {
   solicitudConHiloDeEjemplo,
   type ApiFalsa,
 } from '../../../pruebas/apiFalsa';
-import { renderizarConProveedores } from '../../../pruebas/utilidades';
+import { leerLaSesionSinDestapar, renderizarConProveedores } from '../../../pruebas/utilidades';
 
 const DETALLE = 'GET /api/solicitudes/21';
 const COMPLETADO = 'POST /api/solicitudes/21/completado';
@@ -193,7 +193,7 @@ describe('Completar o cancelar lo contratado', () => {
       api.responder(DETALLE, detalle({ ajuste: ajusteDeEjemplo({ idAutor: ID_CLIENTE }) }));
       await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
       return async () => {
-        soltar();
+        await act(async () => soltar());
         const aviso = await screen.findByText(/Algo cambió mientras confirmabas/);
         await waitFor(() => expect(aviso).toBeVisible());
         return aviso;
@@ -233,6 +233,22 @@ describe('Completar o cancelar lo contratado', () => {
       expect(await confirmar()).not.toHaveFocus();
       expect(deLaBarra).toHaveFocus();
     });
+  });
+
+  it('si el cambio llega con la sesión ya leída y el detalle aún tapado, el aviso toma el foco al destaparse', async () => {
+    const persona = userEvent.setup();
+    await abrirComo(ID_PRESTADOR);
+    await persona.click(boton('Marcar como completada'));
+    const destapar = await leerLaSesionSinDestapar(api, cliente);
+    api.responder(DETALLE, detalle({ ajuste: ajusteDeEjemplo({ idAutor: ID_CLIENTE }) }));
+    await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
+    const aviso = await screen.findByText(/Algo cambió mientras confirmabas/);
+    expect(aviso.closest('[inert]')).not.toBeNull();
+    expect(document.body).toHaveFocus();
+
+    await destapar();
+    expect(aviso).toBeVisible();
+    expect(aviso).toHaveFocus();
   });
 
   it('al cancelar avisa que el cambio también se pierde, y si llega otro conserva el motivo', async () => {
