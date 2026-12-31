@@ -23,7 +23,7 @@ La «versión dos» es el mismo código construido con otro `VITE_MOICA_CORREO_D
 
 ## Qué cambia
 
-El service worker nuevo ya no se activa solo: queda en espera hasta que se acepta el aviso o se cierra Moica del todo. Se busca una versión al volver a Moica, por visibilidad o por foco, y cada hora. «Actualizar» recarga solo la pestaña donde se pulsó, y el aviso advierte que se pierde lo no enviado. «Ahora no» lo quita, devuelve el foco a donde estaba (o, si ya no se puede, a la parte de la página que se ve; la zona principal va antes que el pie y las barras fijas no compiten) y calla solo esa versión: si llega otra, se vuelve a ofrecer. La pospuesta entra en la siguiente apertura.
+El service worker nuevo ya no se activa solo: queda en espera hasta que se acepta el aviso o se cierra Moica del todo. Se busca una versión al volver a Moica, por visibilidad o por foco, y cada hora. «Actualizar» recarga solo la pestaña donde se pulsó, y el aviso advierte que se pierde lo no enviado. «Ahora no» lo quita, devuelve el foco a donde estaba (o, si ya no se puede, a la parte de la página que se ve: el título, si se ve entero; si no, la zona principal o una cabecera que no sea fija, la que más se vea; si no se ve ninguna, el pie; y, si tampoco, la cabecera fija, salvo que al irse el aviso quede a la vista la zona principal) y calla solo esa versión: si llega otra, se vuelve a ofrecer. La pospuesta entra en la siguiente apertura.
 
 Si el control anterior solo estaba tapado mientras se comprueba la sesión, recupera el foco al destaparse. Tras «Reintentar» (o si la sesión se comprueba sola con «Reintentar» enfocado), el foco espera en el aviso y vuelve al campo, a lo destapado o a la pantalla nueva si cambió la cuenta, sin quitarle el foco a otro control ni a otro aviso.
 
@@ -40,11 +40,13 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Foco perdido al posponer, corregido aquí.** Si el control anterior ya no estaba, quedó deshabilitado u oculto, o nadie tenía el foco, «Ahora no» lo dejaba en `BODY` (C10).
 - **Escritura perdida al posponer mientras se comprueba la sesión, corregida aquí.** La introdujo el primer arreglo de C10: el foco pasaba a la zona principal, y el contenido, al destaparse, ya no lo reclamaba (C12).
 - **Foco perdido al reintentar la comprobación de la sesión, corregido aquí.** Si la comprobación fallaba y se reintentaba (o se comprobaba sola con «Reintentar» enfocado), el foco quedaba en `body` (C15 y C16). Tampoco le quita el foco a otro control ni a otro aviso (C17 y C18).
-- **Título tapado por la barra de arriba y pie sobre el contenido, corregidos aquí.** El foco podía ir a un título detrás de la barra o al pie cuando este se veía más alto que la zona principal (C13 y C19).
+- **Título tapado, pie sobre el contenido y pantallas bajas, corregidos aquí.** El foco podía ir a un título detrás de la barra, al pie cuando se veía más alto que la zona principal o a una zona no visible en pantallas bajas (C13 y C19).
 - **Campo alto casi tapado, corregido aquí.** A 320×300, de un campo que no cabe sobre el aviso quedaban a la vista 14 px (C14).
 - **Desplazamiento al recorrer el aviso, corregido aquí.** La altura reservada en C9 movía la página con cada Tab dentro del aviso (C11).
 - **Sesión cerrada (`401`) al reintentar, límite conocido.** Si al reintentar la sesión responde `401`, la app lleva a `/iniciar-sesion` y el foco queda en `body`, porque `InicioSesion.tsx` no enfoca nada al montar.
-- **Llegar a «Ahora no» con Tab, límite conocido.** Quien llega al aviso con Tab pasa por otros controles; al posponer, el foco vuelve al último control por el que pasó, no al campo anterior.
+- **Llegar a «Ahora no» con Tab, límite conocido.** Quien llega al aviso con Tab pasa por otros controles; al posponer, el foco vuelve al último control por el que pasó, no al campo anterior. Si después se pulsa «Reintentar», el foco sí vuelve al campo con su selección (C15).
+- **Expediente de moderación al reintentar, límite conocido.** Tras «Reintentar», el foco vuelve a «Resolución», pero el campo queda fuera de la ventana porque Tab hasta el botón desplazó la página. Ya pasa en `develop` sin el aviso.
+- **Inicio en pantallas bajas, cambio menor.** A 375×500 y 667×375, al posponer en el inicio, el destino pasó de la zona principal a la cabecera, las dos visibles.
 - **Vitest en Windows.** `virtual:pwa-register/react` se evalúa como `file:///@vite-plugin-pwa/…`, que Node rechaza en Windows por no llevar unidad. Ya no se importa. Falta repetir la suite en Windows.
 - **Inicio sin conexión, pendiente.** «Categorías populares» desaparece sin aviso; Explorar sí lo explica.
 - **Buscador del inicio en el teléfono, pendiente.** A 1080 px físicos (densidad 420) se cortan los textos: «¿Qué ser» y «Todo e».
@@ -187,16 +189,15 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Resultado observado:** Mientras está tapado, el mensaje no se ve ni recibe el foco, que espera en un lugar visible. Al confirmarse la sesión vuelve al mensaje y se sigue escribiendo donde se había quedado. Pasa igual con el ratón, con el teclado y si la sesión se confirma entre apretar y soltar el botón.
 - **Evidencia:** El código anterior falla porque el mensaje no recupera el foco. También se midió por CDP con la ventana minimizada, donde el navegador quita el foco sin avisar: vuelve en los cinco casos probados, y antes de `27a1006` fallaba en dos. No se midió en Chrome con interfaz ni en Android. El caso de «Reintentar» quedó resuelto en C15.
 
-### C13 · Título detrás de la barra de arriba y zona principal antes que el pie
+### C13 · Título detrás de la barra de arriba, zona principal y pantallas bajas
 
 - **Tipo:** playwright
-- **Localizador:** `frontend/e2e/pwa.spec.ts` › `posponer no lleva el foco a un título que tapa la barra de arriba (${nombre})`
-- **Resolución:** dinámica: el título sale de un bucle sobre «con resultados» y «con el catálogo vacío»
+- **Localizador:** `frontend/e2e/pwa.spec.ts` › `posponer no lleva el foco a un título que tapa la barra de arriba (con el catálogo vacío)`
 - **Origen:** ejecutada
-- **Revisión probada:** 551272542f9b9d7ccf3eca81aec7e0bd12000fb6
-- **Entorno:** Imagen de Nginx con la compilación de producción, backend y PostgreSQL 18; Chromium 153 sin interfaz. En Explorar a 1280×600, el servidor intermedio cambia los bytes de `sw.js` y la prueba fija las respuestas de `/api/servicios/busqueda*` (6 servicios o vacío) y, en la variante vacía, de `/api/catalogos/categorias` (`[]`) con `page.route`.
-- **Resultado observado:** Con el título detrás de la barra de arriba, el foco va a la zona principal en las dos variantes: «con resultados» (551 ms) y «con el catálogo vacío» (511 ms). En la misma corrida, 13 de 13 en `pwa.spec.ts` (15 de 15 junto con `privacidad-resenas.spec.ts`) y 26 de 26 en `sesion-en-otra-pestana.spec.ts`.
-- **Evidencia:** Antes de `5512725`, la variante vacía (con categorías también en `[]`) enfocaba `FOOTER` y fallaba esperando `MAIN`; la de resultados ya enfocaba `MAIN`. La regla unitaria está en C19. En `369eb9d` se recorrieron además 733 combinaciones de ruta, tamaño y posición: ningún título tapado recibió el foco y nunca quedó en `BODY`. No se repitió en Android, Linux físico, HTTPS ni con lector de pantalla.
+- **Revisión probada:** 14685ba27e008ae02b3c94f3b75b82e7120949b4
+- **Entorno:** Imagen de Nginx con la compilación de producción, backend y PostgreSQL 18 en Compose aislados sobre Podman; Chromium 153 sin interfaz. En Explorar a 1280×600, el servidor intermedio cambia los bytes de `sw.js` y la prueba fija las respuestas de `/api/servicios/busqueda*` (6 servicios o vacío) y, en la variante vacía, de `/api/catalogos/categorias` (`[]`) con `page.route`. Las pruebas a 320×300, 667×375 y 320×568 usan el servidor y catálogo reales.
+- **Resultado observado:** Con el título detrás de la barra de arriba a 1280×600, el foco va a la zona principal en dos pruebas: `control: posponer no lleva el foco a un título que tapa la barra de arriba (con resultados)` y `posponer no lleva el foco a un título que tapa la barra de arriba (con el catálogo vacío)`. En Explorar arriba de todo, enfocan la cabecera fija (67,4 px visibles): `posponer en Explorar a 320×300 con el teclado deja el foco en una zona visible` y `posponer en Explorar a 667×375 con el teclado deja el foco en una zona visible`. La prueba `posponer en Explorar a 320×568 con el teclado deja el foco en una zona visible` enfoca la zona principal (77 px a la vista con resultados, 100 px con el catálogo vacío). Corrida completa sobre esta revisión: 18 de 18 en `pwa.spec.ts` y 26 de 26 en `sesion-en-otra-pestana.spec.ts`. Total E2E: 127 de 127 (30 en 1,5 m y 97 en 3,9 m). La segunda parte se repitió entera tras un corte del Wi-Fi del equipo que canceló los pedidos del navegador e hizo fallar una prueba de `busqueda.spec.ts`; al repetirla pasó 97 de 97. `format:check`, `lint`, `typecheck` y `build`: sin errores.
+- **Evidencia:** Antes de `5512725`, la variante vacía (con categorías también en `[]`) enfocaba `FOOTER` y fallaba esperando `MAIN`; la de resultados ya enfocaba `MAIN` y por eso se renombró con `control:` en `a129710`. Entre `5512725` y `9056b97`, en Explorar arriba de todo a 320×300 y 667×375 el foco iba a `MAIN` con 0 px visibles; a 320×480 pasaba según el catálogo. Las dos pruebas a 320×300 y 667×375 fallaban sobre `f855d9f` (`el foco quedó en MAIN`, 0 px) y ahora enfocan la cabecera fija. Sobre `6f74b4a`, a 320×568 el foco iba a la cabecera porque el aviso tapaba ese tramo; en `14685ba` va a la zona principal. A 320×480, con catálogo y categorías vacíos también va a la zona principal (12 px); con resultados queda fuera y va a la cabecera. Las reglas unitarias están en C19. En `369eb9d` se recorrieron además 733 combinaciones de ruta, tamaño y posición: ningún título tapado recibió el foco y nunca quedó en `BODY`. No se repitió en Android, Linux físico, HTTPS ni con lector de pantalla.
 
 ### C14 · Campo alto en una pantalla baja
 
@@ -214,10 +215,10 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Localizador:** `frontend/e2e/pwa.spec.ts` › `si la sesión no se pudo comprobar, posponer y reintentar con el teclado no pierde el foco: es ${cuenta} cuenta`
 - **Resolución:** dinámica: el título sale de un bucle sobre «la misma» y «otra»
 - **Origen:** ejecutada
-- **Revisión probada:** 551272542f9b9d7ccf3eca81aec7e0bd12000fb6
-- **Entorno:** Imagen de Nginx con la compilación de producción, backend y PostgreSQL 18; Chromium 153 sin interfaz, en el chat de una solicitud contratada a 375×667. El servidor intermedio cambia los bytes de `sw.js`. El primer fallo `503` de `/api/auth/sesion` se simula con `page.route` y la respuesta del reintento se retiene con `retenerSesion` antes de llegar al servidor real.
-- **Resultado observado:** Tras posponer y pulsar «Reintentar» con Enter, el foco espera en «Comprobando tu sesión…», a la vista. Con la misma cuenta (1,6 s) vuelve al mensaje con su borrador y selección («un gran ador»). Con otra cuenta (1,8 s) va a la pantalla nueva, sin mostrar la solicitud anterior ni el campo. En la misma corrida, 15 de 15 en `pwa` y `privacidad-resenas` (53,3 s) y 26 de 26 en `sesion-en-otra-pestana` (48,4 s).
-- **Evidencia:** Contra el código anterior a `fe0a452`, ambos casos fallaban en `pwa.spec.ts:313` buscando `:focus` (`element(s) not found`) porque el foco quedaba en `body`. Límites: la prueba enfoca «Ahora no» con `focus()` (quien llega con Tab vuelve al último control por el que pasó); si la sesión responde `401`, lleva a `/iniciar-sesion` y el foco queda en `body`. No se probó en Android, Linux físico, HTTPS ni con lector de pantalla.
+- **Revisión probada:** 14685ba27e008ae02b3c94f3b75b82e7120949b4
+- **Entorno:** Imagen de Nginx con la compilación de producción, backend y PostgreSQL 18 en Compose aislados sobre Podman; Chromium 153 sin interfaz, en el chat de una solicitud contratada a 375×667 y, en el recorrido con Tab, también a 1280×720. El servidor intermedio cambia los bytes de `sw.js`. El primer fallo `503` de `/api/auth/sesion` se simula con `page.route` y la respuesta del reintento se retiene con `retenerSesion` antes de llegar al servidor real.
+- **Resultado observado:** Tras posponer y pulsar «Reintentar» con Enter, el foco espera en «Comprobando tu sesión…», a la vista. Con la misma cuenta vuelve al mensaje con su borrador y selección («un gran ador»). Con otra cuenta va a la pantalla nueva, sin mostrar la solicitud anterior ni el campo. El mismo archivo incluye `si la sesión falla mientras se escribe, llegar con Tab al aviso, posponerlo y reintentar devuelve al campo` a 375×667 (`en el teléfono`) y 1280×720 (`en el escritorio`). Al posponer vuelve a «Reintentar». Al pulsarlo devuelve el foco al mensaje con su selección («un Xador»). Pasa dentro de la corrida completa de C13.
+- **Evidencia:** Contra el código anterior a `fe0a452`, los dos casos iniciales fallaban buscando `:focus` (`element(s) not found`) porque el foco quedaba en `body`. El recorrido con Tab al aviso fallaba 5 de 5 en cada tamaño sobre `f855d9f` (10 de 10): el mensaje no recuperaba el foco. Límite: si la sesión responde `401`, lleva a `/iniciar-sesion` y el foco queda en `body`. No se probó en Android, Linux físico, HTTPS ni con lector de pantalla.
 
 ### C16 · Sesión que se comprueba sola con «Reintentar» enfocado
 
@@ -225,9 +226,9 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Localizador:** `frontend/src/capacidades/auth/componentes/ConSesionConfirmada.test.tsx` › `si se comprueba sola %s con el foco en «Reintentar», sin pulsarlo`
 - **Resolución:** dinámica: se genera con `describe.each` para «al volver a la ventana» y «por el aviso de otra pestaña», con cuatro casos cada uno
 - **Origen:** ejecutada
-- **Revisión probada:** 551272542f9b9d7ccf3eca81aec7e0bd12000fb6
-- **Entorno:** Linux, Node 26, Vitest con jsdom, API y foco simulados (sin navegador ni servidor real)
-- **Resultado observado:** 48 de 48 en el archivo (5701 ms); 562 de 562 en la parte 1 (38 archivos) y 571 de 571 en la parte 2 (37 archivos), 1133 de 1133 en total con `--maxWorkers=5`. Los 8 casos comprueban que espera en el aviso y vuelve al campo, va a lo destapado, no vuelve al campo con otra cuenta y no le quita el foco a quien pasó a otro control.
+- **Revisión probada:** 14685ba27e008ae02b3c94f3b75b82e7120949b4
+- **Entorno:** Linux, Vitest con jsdom, API y foco simulados (sin navegador ni servidor real)
+- **Resultado observado:** 53 de 53 en el archivo; 570 de 570 en la parte 1 (38 archivos) y 571 de 571 en la parte 2 (37 archivos), 1141 de 1141 en total, sin reintentos. Los 8 casos comprueban que espera en el aviso y vuelve al campo, va a lo destapado, no vuelve al campo con otra cuenta y no le quita el foco a quien pasó a otro control.
 - **Evidencia:** Contra `fe0a452`, los 8 casos fallaban con `expected <body> not to be <body>` mientras se comprobaba la sesión. No se probó en navegador, Android, Linux físico, HTTPS ni con lector de pantalla.
 
 ### C17 · No quitarle el foco a otro control que lo tomó mientras se esperaba
@@ -235,10 +236,10 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/capacidades/auth/componentes/ConSesionConfirmada.test.tsx` › `no se lo quita a la lista de comentarios, que lo tomó al reintentarla mientras se esperaba`
 - **Origen:** ejecutada
-- **Revisión probada:** 551272542f9b9d7ccf3eca81aec7e0bd12000fb6
+- **Revisión probada:** 14685ba27e008ae02b3c94f3b75b82e7120949b4
 - **Entorno:** El de C16 (simulado, sin navegador ni servidor real)
-- **Resultado observado:** Pasa dentro de los 48 de 48 del archivo y 1133 de 1133 de la suite completa. Al reintentar la lista de comentarios mientras se comprueba la sesión, el foco se queda en el marco de comentarios cuando la sesión se destapa.
-- **Evidencia:** Contra `f8f7788`, esta prueba fallaba: el foco quedaba en «Motivo». El mismo archivo cubre además que no se lo quita a quien pasó a otro control ni a donde esperaba antes, si la persona se fue y volvió por otra cosa. Tras un segundo fallo, tampoco mueve el foco si la persona dejó el aviso o fue a algo que solo se enfoca por código. Y no vuelve al campo si se pospuso otra versión desde otro control. Salvo la de pasar a otro control, esas pruebas también fallaban contra `f8f7788`.
+- **Resultado observado:** Pasa dentro de los 53 de 53 del archivo y 1141 de 1141 de la suite completa. Al reintentar la lista de comentarios mientras se comprueba la sesión, el foco se queda en el marco de comentarios cuando la sesión se destapa.
+- **Evidencia:** Contra `f8f7788`, esta prueba fallaba: el foco quedaba en «Motivo». El mismo archivo cubre además que no se lo quita a quien pasó a otro control ni a donde esperaba antes, si la persona se fue y volvió por otra cosa. Tras un segundo fallo, tampoco se lo quita a algo que solo se enfoca por código. Salvo la de pasar a otro control, esas pruebas también fallaban contra `f8f7788`. Si nadie tiene el foco al destaparse, porque la persona dejó el aviso sin ir a otra parte, vuelve al campo. Si se pospuso el aviso desde otro control, ese control conserva el foco; al pulsar «Reintentar» se vuelve al campo.
 
 ### C18 · Varios avisos de sesión a la vez
 
@@ -246,17 +247,17 @@ Quien ya tenga instalada una versión anterior a este cambio todavía necesita a
 - **Localizador:** `frontend/src/capacidades/auth/componentes/ConSesionConfirmada.test.tsx` › `con dos a la vez, el campo en «%s» y reintentando en «%s», va a lo destapado en este último`
 - **Resolución:** dinámica: se genera con `it.each` en los dos órdenes de «Primero» y «Segundo»
 - **Origen:** ejecutada
-- **Revisión probada:** 551272542f9b9d7ccf3eca81aec7e0bd12000fb6
+- **Revisión probada:** 14685ba27e008ae02b3c94f3b75b82e7120949b4
 - **Entorno:** El de C16 (simulado, sin navegador ni servidor real)
-- **Resultado observado:** Pasa dentro de los 48 de 48 del archivo y 1133 de 1133 de la suite completa. En ambos órdenes, el foco espera en el aviso donde se pulsó «Reintentar» y termina en lo destapado de esa misma zona.
+- **Resultado observado:** Pasa dentro de los 53 de 53 del archivo y 1141 de 1141 de la suite completa. En ambos órdenes, el foco espera en el aviso donde se pulsó «Reintentar» y termina en lo destapado de esa misma zona.
 - **Evidencia:** Estas dos pruebas fijan el comportamiento esperado (no fallaban contra `fe0a452`; fallan si se quita el destino alternativo) y se ajustaron en `b23281c` para comprobar la zona exacta. En el mismo archivo, `no se lo quita al aviso de otro que todavía espera su lectura` sí fallaba contra `f8f7788`, dejando el foco en «Campo A».
 
-### C19 · Prioridad de la zona principal sobre el pie y las barras fijas
+### C19 · Prioridad de la zona principal, del pie y de la cabecera fija
 
 - **Tipo:** vitest
 - **Localizador:** `frontend/src/comun/versionNueva/AvisoDeVersionNueva.test.tsx` › `va a la zona principal aunque se vea menos que el pie o que una barra fija`
 - **Origen:** ejecutada
-- **Revisión probada:** 551272542f9b9d7ccf3eca81aec7e0bd12000fb6
+- **Revisión probada:** 14685ba27e008ae02b3c94f3b75b82e7120949b4
 - **Entorno:** El de C16, con tamaños y `elementFromPoint` simulados (barra fija de 89 px, `main` de 60 px y pie de 172 px)
-- **Resultado observado:** 40 de 40 en el archivo (768 ms), dentro de los 1133 de 1133 de la suite completa. Con la zona principal más corta que el pie y que la barra fija, el foco va a la zona principal.
-- **Evidencia:** Contra el `devolverElFoco.ts` anterior a `5512725`, esta prueba enfocaba `footer` y la vecina `si de la zona principal solo queda lo que tapa la barra fija, va al pie` enfocaba `header`. El mismo archivo comprueba también que un encabezado no fijo más alto que la zona principal gana el foco. Es la versión unitaria de C13.
+- **Resultado observado:** 43 de 43 en el archivo, dentro de los 1141 de 1141 de la suite completa. Con la zona principal más corta que el pie y que la barra fija, el foco va a la zona principal.
+- **Evidencia:** Contra el `devolverElFoco.ts` anterior a `5512725`, esta prueba enfocaba `footer` y `si de la zona principal solo queda lo que tapa la barra fija, va al pie` enfocaba `header`. En `9056b97` se sumaron `si ni la zona principal ni el pie se ven, va a la cabecera fija que sí se ve` (que fallaba sobre `f855d9f`, enfocando `main`) y `control: si no se ve ninguna zona, va a la zona principal` (ya pasaba sobre `f855d9f` y fija el respaldo). En `14685ba` se sumó `si la zona principal entra bajo la cabecera fija aunque ahora la tape el aviso, va a la zona principal`, que fallaba sobre `6f74b4a`. El mismo archivo comprueba también que un encabezado no fijo más alto que la zona principal gana el foco. Es la versión unitaria de C13.
