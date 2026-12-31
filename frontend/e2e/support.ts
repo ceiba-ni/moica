@@ -231,13 +231,12 @@ export async function crearCasoModeracionApi(prefijo: string) {
   return { servicio, cliente, idSolicitud: solicitud.idSolicitudServicio };
 }
 
-export async function crearSolicitudPendienteApi(servicio: ServicioE2E) {
+/** @param quien quien la pide; por omisión, una cuenta nueva */
+export async function crearSolicitudPendienteApi(servicio: ServicioE2E, quien?: CuentaE2E) {
   const api = await request.newContext({ baseURL });
-  const cliente = await registrar(
-    api,
-    'Cliente responsive',
-    `${identificadorUnico('responsive')}@example.org`
-  );
+  const cliente =
+    quien ??
+    (await registrar(api, 'Cliente responsive', `${identificadorUnico('responsive')}@example.org`));
   await iniciarSesion(api, cliente);
   const departamentos = (await consultar(
     api,
@@ -519,8 +518,12 @@ async function retenerYConfirmar(pagina: Page, idSolicitud: number, sufijo: stri
 }
 
 /** Una oferta por responder, con el chat ya autorizado: se puede escribir antes de contratar. */
-export async function ofertaConChat(contexto: BrowserContext, servicio: ServicioE2E) {
-  const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
+export async function ofertaConChat(
+  contexto: BrowserContext,
+  servicio: ServicioE2E,
+  quien?: CuentaE2E
+) {
+  const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio, quien);
   const ruta = `/api/solicitudes/${idSolicitud}`;
   const api = contexto.request;
   await iniciarSesion(api, servicio);
