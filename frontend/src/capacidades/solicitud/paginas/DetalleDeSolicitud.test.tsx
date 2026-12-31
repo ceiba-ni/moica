@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from '../../../App';
 import {
+  contactoReveladoDeEjemplo,
   cuerpoDeError,
   estadoDeCalificacionDeEjemplo,
   estadoDeReporteDeEjemplo,
@@ -412,6 +413,109 @@ describe('Detalle de solicitud', () => {
       api.responder(SESION, CLIENTE);
       await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
       await waitFor(() => expect(mensaje).toBeVisible());
+      expect(mensaje).toHaveValue('Llego a las nueve');
+    });
+  });
+
+  describe('mientras se escribe en el chat, lo que llega por encima', () => {
+    const SESION = 'GET /api/auth/sesion';
+    const CLIENTE = { estado: 200, cuerpo: sesionDeEjemplo({ idUsuario: 2 }) };
+    const VENTANA = 700;
+    let desplazamiento: number;
+    let avisar: () => void;
+
+    /** Un cuadro del navegador: jsdom no mide ni avisa. */
+    const pintar = () => act(async () => avisar());
+    /** El acuerdo y los contactos empujan el campo, también con el detalle tapado. */
+    const arriba = () => {
+      const acuerdo = document.getElementById('titulo-acuerdo');
+      const contactos = document.querySelector('[aria-label^="Medios de contacto"]');
+      return 300 + (acuerdo ? 386 : 0) + (contactos ? 90 : 0) - desplazamiento;
+    };
+
+    beforeEach(() => {
+      desplazamiento = 0;
+      avisar = () => {};
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(alCambiar: () => void) {
+            avisar = alCambiar;
+          }
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+        }
+      );
+      vi.stubGlobal('innerHeight', VENTANA);
+      vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => desplazamiento);
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, arriba(), 300, 100)
+      );
+      Element.prototype.scrollIntoView = () => {
+        desplazamiento += arriba() + 100 - VENTANA;
+      };
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    async function escribirAntesDeContratar() {
+      api.responder(SESION, CLIENTE);
+      api.responder('GET /api/solicitudes/21', {
+        estado: 200,
+        cuerpo: solicitudDeServicioDeEjemplo({ tieneChat: true, admiteMensajes: true }),
+      });
+      const { cliente } = renderizarConProveedores(<App />, '/solicitudes/21');
+      const mensaje = await screen.findByLabelText('Mensaje');
+      await userEvent.type(mensaje, 'Llego a las nueve');
+      await pintar();
+      api.responder('GET /api/solicitudes/21', {
+        estado: 200,
+        cuerpo: solicitudConHiloDeEjemplo(),
+      });
+      const contactos = api.demorar('GET /api/solicitudes/21/contactos', {
+        estado: 200,
+        cuerpo: [contactoReveladoDeEjemplo()],
+      });
+      const contratar = () =>
+        act(() => cliente.refetchQueries({ queryKey: ['solicitud', 'detalle'] }));
+      return { mensaje, contratar, contactos };
+    }
+
+    it('no saca el campo de la vista: ni el acuerdo ni los contactos, que llegan después', async () => {
+      const { mensaje, contratar, contactos } = await escribirAntesDeContratar();
+      await contratar();
+      expect(await screen.findByRole('region', { name: 'Acuerdo' })).toBeVisible();
+      await pintar();
+      expect(arriba()).toBe(VENTANA - 100);
+
+      contactos();
+      await screen.findByRole('list', { name: /Medios de contacto/ });
+      expect(arriba()).toBe(VENTANA - 10);
+      await pintar();
+      expect(arriba()).toBe(VENTANA - 100);
+      expect(mensaje).toHaveFocus();
+      expect(mensaje).toHaveValue('Llego a las nueve');
+    });
+
+    it('tampoco si llega mientras se comprueba la sesión', async () => {
+      const { mensaje, contratar } = await escribirAntesDeContratar();
+      const soltar = api.demorar(SESION, CLIENTE);
+      act(() => window.dispatchEvent(new Event('focus')));
+      expect(await screen.findByText('Comprobando tu sesión…')).toBeVisible();
+      await contratar();
+      await waitFor(() => expect(arriba()).toBe(686));
+      await pintar();
+      expect(desplazamiento).toBe(0);
+
+      soltar();
+      await waitFor(() => expect(mensaje).toHaveFocus());
+      await pintar();
+      expect(arriba()).toBe(VENTANA - 100);
       expect(mensaje).toHaveValue('Llego a las nueve');
     });
   });
