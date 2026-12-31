@@ -14,6 +14,7 @@ import {
 } from '../../../pruebas/apiFalsa';
 import { renderizarConProveedores } from '../../../pruebas/utilidades';
 import { confirmarSesion, fijarSesion, revalidarSesion } from '../cacheDeSesion';
+import ComentariosPublicados from '../../busqueda/componentes/ComentariosPublicados';
 import { useSesionActual } from '../hooks/useSesionActual';
 import { useVigilanciaDeSesion } from '../hooks/useVigilanciaDeSesion';
 import ConSesionConfirmada from './ConSesionConfirmada';
@@ -160,6 +161,19 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
           {conCampo() ? <textarea aria-label="Mensaje" /> : null}
         </>
       );
+    }
+
+    /** Una lectura privada que decide si lo de adentro se puede ver, como la bandeja de casos. */
+    function useLectura(nombre: string) {
+      return useQuery({
+        queryKey: [nombre],
+        queryFn: async () => {
+          const respuesta = await fetch(`/api/${nombre}`, { method: 'GET' });
+          if (!respuesta.ok) throw new Error('Moica no responde ahora.');
+          return (await respuesta.json()) as string[];
+        },
+        retry: false,
+      });
     }
 
     async function abrir(conCampo = () => true, ademas: ReactNode = null) {
@@ -489,6 +503,92 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
       expect(enlace()).toHaveFocus();
     });
 
+    it('no se lo quita a la lista de comentarios, que lo tomó al reintentarla mientras se esperaba', async () => {
+      const COMENTARIOS = 'GET /api/prestadores/1/comentarios?pagina=0';
+      const comentario = {
+        referencia: '3f0c2f0e-8a52-4a52-9d6b-0d1f6d1c9a11',
+        puntuacion: 5,
+        comentario: 'Llegó puntual.',
+        nombreAutor: 'Ana Cliente',
+        mes: '2026-08',
+      };
+      const lista = { estado: 200, cuerpo: { comentarios: [comentario], hayMas: false } };
+      api.responder(COMENTARIOS, lista);
+      const { cliente } = renderizarConProveedores(<ComentariosPublicados idPrestador={1} />);
+      await userEvent.click(await screen.findByRole('button', { name: /^Reportar el comentario/ }));
+      const motivo = screen.getByRole('textbox', { name: 'Motivo' });
+      await userEvent.type(motivo, 'Un motivo');
+
+      api.responder(COMENTARIOS, SIN_SERVICIO);
+      api.responder(SESION, SIN_SERVICIO);
+      act(
+        () => void cliente.refetchQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'auth' })
+      );
+      act(() => revalidarSesion(cliente));
+      const deLaSesion = within(
+        (await screen.findByText(/No pudimos comprobar tu sesión/)).closest('p')!
+      ).getByRole('button', { name: 'Reintentar' });
+      const deLaLista = within(
+        (await screen.findByText(/No pudimos cargar los comentarios/)).closest('p')!
+      ).getByRole('button', { name: 'Reintentar' });
+
+      const responder = api.demorar(SESION, MISMA);
+      await pulsar(deLaSesion, 'teclado');
+      await screen.findByText('Comprobando tu sesión…');
+      api.colgar(COMENTARIOS);
+      await pulsar(deLaLista, 'teclado');
+      const marco = screen.getByRole('group', { name: 'Comentarios publicados' });
+      expect(marco).toHaveFocus();
+
+      responder();
+
+      await expect.poll(() => motivo).toBeVisible();
+      expect(marco).toHaveFocus();
+    });
+
+    it('no se lo quita al aviso de otro que todavía espera su lectura', async () => {
+      const lectura = (nombre: string) => `GET /api/${nombre}`;
+      const lista = { estado: 200, cuerpo: ['caso'] };
+      function Lista({ nombre }: { nombre: string }) {
+        const lista = useLectura(nombre);
+        return (
+          <ConSesionConfirmada lectura={lista} cargando={`Cargando ${nombre}…`}>
+            {lista.data === undefined ? null : <textarea aria-label={`Campo ${nombre}`} />}
+          </ConSesionConfirmada>
+        );
+      }
+      for (const nombre of ['A', 'B']) api.responder(lectura(nombre), lista);
+      const { cliente } = renderizarConProveedores(
+        <main>
+          <Lista nombre="A" />
+          <Lista nombre="B" />
+        </main>
+      );
+      const campo = await screen.findByLabelText('Campo A');
+      await expect.poll(() => campo).toBeVisible();
+      await userEvent.type(campo, 'un borrador');
+      for (const nombre of ['A', 'B']) {
+        api.responder(lectura(nombre), SIN_SERVICIO);
+        act(() => void cliente.refetchQueries({ queryKey: [nombre] }));
+      }
+      await expect
+        .poll(() => screen.queryAllByRole('button', { name: 'Reintentar' }))
+        .toHaveLength(2);
+
+      const responder = api.demorar(lectura('A'), lista);
+      api.colgar(lectura('B'));
+      await pulsar(screen.getAllByRole('button', { name: 'Reintentar' })[0]!, 'teclado');
+      await screen.findByText('Cargando A…');
+      await pulsar(screen.getByRole('button', { name: 'Reintentar' }), 'teclado');
+      const avisoDeB = (await screen.findByText('Cargando B…')).parentElement;
+      expect(avisoDeB).toHaveFocus();
+
+      responder();
+
+      await expect.poll(() => campo).toBeVisible();
+      expect(avisoDeB).toHaveFocus();
+    });
+
     it('vuelve al campo aunque el aviso de versión nueva se posponga mientras se espera', async () => {
       await abrir();
       await escribir();
@@ -601,15 +701,7 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
       const lista = { estado: 200, cuerpo: ['caso'] };
       api.responder(BANDEJA, lista);
       function Bandeja() {
-        const lectura = useQuery({
-          queryKey: ['bandeja'],
-          queryFn: async () => {
-            const respuesta = await fetch('/api/bandeja', { method: 'GET' });
-            if (!respuesta.ok) throw new Error('Moica no responde ahora.');
-            return (await respuesta.json()) as string[];
-          },
-          retry: false,
-        });
+        const lectura = useLectura('bandeja');
         return (
           <ConSesionConfirmada lectura={lectura} cargando="Cargando la bandeja…">
             {lectura.data === undefined ? null : (

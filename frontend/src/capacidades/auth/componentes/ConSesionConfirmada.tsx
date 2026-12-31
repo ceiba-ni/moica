@@ -12,7 +12,13 @@ import { flushSync } from 'react-dom';
 
 import { ErrorDeApi } from '../../../comun/api';
 import estilos from '../../../comun/estilos/formulario.module.css';
-import { enfocar, enfocarTexto, recogerPendiente, seVeEntero } from '../../../comun/foco';
+import {
+  enfocar,
+  enfocarTexto,
+  esProvisional,
+  recogerPendiente,
+  seVeEntero,
+} from '../../../comun/foco';
 import {
   alCambiarEnOtraPestania,
   alPreguntarPorLaSesion,
@@ -105,10 +111,8 @@ export default function ConSesionConfirmada({
     const anterior = foco.current ?? (reintento.current ? pendiente : null);
     foco.current = null;
     // Solo si nadie lo tiene ya: también lo pierde el aviso, que acaba de desaparecer. Si venía de
-    // «Reintentar», un texto que lo recibió por código solo lo estaba guardando.
-    const libre =
-      nadieTieneElFoco() ||
-      (reintento.current && activo instanceof HTMLElement && activo.tabIndex < 0);
+    // «Reintentar», tampoco es de nadie donde lo dejó el aviso de versión nueva al posponerlo.
+    const libre = nadieTieneElFoco() || (reintento.current && esProvisional(activo));
     if (anterior?.isConnected && libre && !enfocar(anterior)) {
       enfocarTexto(anterior);
     }

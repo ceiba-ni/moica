@@ -17,15 +17,34 @@ export function enfocarTexto(elemento: HTMLElement): boolean {
     elemento.removeAttribute('tabindex');
     return false;
   }
+  alPerderElFoco(elemento, () => elemento.removeAttribute('tabindex'));
+  return true;
+}
+
+function alPerderElFoco(elemento: Element, hacer: () => void): void {
   const alPerderlo = () => {
     // Al cambiar de ventana también llega este evento, pero el foco vuelve aquí.
     if (document.activeElement !== elemento) {
-      elemento.removeAttribute('tabindex');
       elemento.removeEventListener('blur', alPerderlo);
+      hacer();
     }
   };
   elemento.addEventListener('blur', alPerderlo);
-  return true;
+}
+
+/** Dónde espera el foco hasta que se destape el control que lo tenía. */
+let provisional: Element | null = null;
+
+/** El foco está en `elemento` solo de paso. Deja de estarlo en cuanto sigue su camino. */
+export function marcarProvisional(elemento: Element): void {
+  provisional = elemento;
+  alPerderElFoco(elemento, () => {
+    provisional = null;
+  });
+}
+
+export function esProvisional(elemento: Element | null): boolean {
+  return elemento !== null && elemento === provisional;
 }
 
 /** Se pregunta qué hay pintado en sus bordes: una barra fija puede taparlo dentro de la ventana. */
