@@ -75,9 +75,8 @@ export default function ConSesionConfirmada({
       if (activo === boton || activo === aviso.current) {
         reintento.current = seguirLaSesion(cliente);
       } else if (reintento.current && !esProvisional(activo)) {
-        // Esperaba en el aviso y la persona se fue: ya no hay nada que devolverle.
+        // Esperaba en el aviso y la persona se fue. El control sigue pendiente por si vuelve.
         reintento.current = null;
-        if (contenido.current) recogerPendiente(contenido.current);
       }
     },
     [cliente]
@@ -115,8 +114,8 @@ export default function ConSesionConfirmada({
       return;
     }
     const pendiente = contenido.current && recogerPendiente(contenido.current);
-    // Sin pasar por «Reintentar», solo si es el que tenía el foco al taparse.
-    const anterior = reintento.current || pendiente === foco.current ? pendiente : null;
+    // Sin pasar por «Reintentar», solo el que tenía el foco al taparse.
+    const anterior = reintento.current ? pendiente : foco.current;
     foco.current = null;
     // Solo si nadie lo tiene ya: también lo pierde el aviso, que acaba de desaparecer. Si venía de
     // «Reintentar», tampoco es de nadie donde lo dejó el aviso de versión nueva al posponerlo.

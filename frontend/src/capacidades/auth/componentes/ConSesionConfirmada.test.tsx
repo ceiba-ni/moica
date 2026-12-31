@@ -388,11 +388,6 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
 
       it.each<[string, () => void, () => HTMLElement]>([
         [
-          'dejó el aviso sin ir a otra parte',
-          () => (document.activeElement as HTMLElement).blur(),
-          () => document.body,
-        ],
-        [
           'fue a algo que solo se enfoca por código',
           () => screen.getByRole('region', { name: 'Lista' }).focus(),
           () => screen.getByRole('region', { name: 'Lista' }),
@@ -407,6 +402,45 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
 
         await responder();
         expect(destino()).toHaveFocus();
+      });
+
+      it('vuelve al campo si dejó el aviso sin ir a otra parte', async () => {
+        await fallarDosVeces();
+        act(() => (document.activeElement as HTMLElement).blur());
+
+        const responder = await comprobarSola();
+        expect(document.body).toHaveFocus();
+
+        await responder();
+        vuelveAlBorrador();
+      });
+
+      it('vuelve al campo si pasó a otro control y lo dejó sin ir a otra parte', async () => {
+        await fallarDosVeces();
+        act(() => enlace().focus());
+
+        const responder = await comprobarSola();
+        act(() => enlace().blur());
+
+        await responder();
+        vuelveAlBorrador();
+      });
+
+      it.each<[string, () => void]>([
+        ['dejó el aviso sin ir a otra parte', () => (document.activeElement as HTMLElement).blur()],
+        ['fue a otro control', () => enlace().focus()],
+      ])('si vuelve a fallar, reintentar devuelve al campo a quien %s', async (_caso, salir) => {
+        await fallarDosVeces();
+        act(salir);
+        const fallarSola = api.demorar(SESION, SIN_SERVICIO);
+        act(() => revalidarSesion(cliente));
+        await screen.findByText('Comprobando tu sesión…');
+        fallarSola();
+
+        (await pulsarReintentar())();
+
+        await expect.poll(contenido).toBeVisible();
+        vuelveAlBorrador();
       });
     });
 
