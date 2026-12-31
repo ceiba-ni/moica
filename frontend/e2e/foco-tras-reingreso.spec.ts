@@ -37,6 +37,104 @@ const ACCIONES = {
 type Accion = keyof typeof ACCIONES;
 type SesionLeida = { sesion: { fechaInicio: string } };
 
+const inicioDeSesion = async (pagina: Page) => {
+  const respuesta = await pagina.context().request.get('/api/auth/sesion');
+  return Date.parse(((await respuesta.json()) as SesionLeida).sesion.fechaInicio);
+};
+
+async function volverAEntrar(pagina: Page, cliente: CuentaE2E) {
+  const api = pagina.context().request;
+  await mutar(api, 'DELETE', '/api/auth/sesion', {});
+  await iniciarSesion(api, cliente);
+}
+
+/** Vuelve a la pestaña y espera a que lea quién está y se destape. */
+async function leerLaSesion(pagina: Page): Promise<number> {
+  const leida = pagina.waitForResponse(
+    (r) => r.url().endsWith('/api/auth/sesion') && r.request().method() === 'GET'
+  );
+  await recuperarFoco(pagina);
+  const { sesion } = (await (await leida).json()) as SesionLeida;
+  await expect(pagina.getByText('Comprobando tu sesión…')).toHaveCount(0);
+  return Date.parse(sesion.fechaInicio);
+}
+
+/** Congela el detalle actual y retiene el POST hasta que la prueba lo suelte. */
+async function retenerYConfirmar(pagina: Page, idSolicitud: number, sufijo: string) {
+  // `fechaInicio` va en segundos: la entrada siguiente tiene que caer en otro.
+  const inicio = await inicioDeSesion(pagina);
+  await expect.poll(() => Date.now()).toBeGreaterThan(inicio + 1_000);
+
+  // El resultado solo puede llegar con el 2xx retenido, no con la consulta periódica.
+  const detalle = `/api/solicitudes/${idSolicitud}`;
+  const anterior = await (await pagina.request.get(detalle)).text();
+  let suelta = false;
+  await pagina.route(`**${detalle}`, (ruta) =>
+    suelta ? ruta.continue() : ruta.fulfill({ contentType: 'application/json', body: anterior })
+  );
+  const respuesta = await retener(pagina, `**${detalle}/${sufijo}`, 'POST');
+  const enviada = Date.now();
+  await pagina.keyboard.press('Enter');
+  await respuesta.llego;
+  return {
+    inicio,
+    soltar: () => {
+      suelta = true;
+      respuesta.soltar();
+      expect(Date.now() - enviada, 'el 2xx se soltó tarde').toBeLessThan(PLAZO_DEL_CLIENTE_MS);
+    },
+  };
+}
+
+/** Otra pestaña del mismo navegador, lista para cerrar sesión y volver a entrar por su interfaz. */
+async function otraPestana(contexto: BrowserContext, cliente: CuentaE2E) {
+  const otra = await contexto.newPage();
+  await otra.goto('/para-empresas');
+  const cuenta = otra.getByRole('button', { name: /^Hola,/ });
+  await expect(cuenta).toBeVisible();
+  return {
+    async salir() {
+      await cuenta.click();
+      await otra.getByRole('button', { name: 'Cerrar sesión' }).click();
+      await otra.waitForURL('**/iniciar-sesion*');
+    },
+    async entrar() {
+      await otra.getByLabel('Correo electrónico').fill(cliente.correo);
+      await otra.getByLabel('Contraseña', { exact: true }).fill(cliente.clave);
+      await otra.getByRole('button', { name: 'Iniciar sesión' }).click();
+      await otra.waitForURL((url) => url.pathname !== '/iniciar-sesion');
+    },
+  };
+}
+
+/**
+ * Retiene todo lo que el servidor conteste sobre la sesión de esta pestaña.
+ *
+ * `retener` avisa solo de la primera consulta; acá importa qué trae cada una: `sinNadie`, que ya
+ * hay un 401 retenido, y `conOtraEntrada`, que ya hay una sesión distinta de `anterior`.
+ */
+async function retenerLaSesion(pagina: Page, anterior: number) {
+  let soltar = () => {};
+  const permiso = new Promise<void>((listo) => (soltar = listo));
+  let avisarSinNadie = () => {};
+  const sinNadie = new Promise<void>((listo) => (avisarSinNadie = listo));
+  let avisarOtraEntrada = () => {};
+  const conOtraEntrada = new Promise<void>((listo) => (avisarOtraEntrada = listo));
+  await pagina.route('**/api/auth/sesion', async (ruta) => {
+    if (ruta.request().method() !== 'GET') return ruta.fallback();
+    const respuesta = await ruta.fetch();
+    if (respuesta.status() === 401) {
+      avisarSinNadie();
+    } else {
+      const { sesion } = (await respuesta.json()) as SesionLeida;
+      if (Date.parse(sesion.fechaInicio) !== anterior) avisarOtraEntrada();
+    }
+    await permiso;
+    await ruta.fulfill({ response: respuesta });
+  });
+  return { sinNadie, conOtraEntrada, soltar };
+}
+
 test.describe('El éxito de una sesión anterior no mueve el foco (#161)', () => {
   let servicio: ServicioE2E;
 
@@ -66,11 +164,6 @@ test.describe('El éxito de una sesión anterior no mueve el foco (#161)', () =>
     return { cliente, idSolicitud };
   }
 
-  const inicioDeSesion = async (pagina: Page) => {
-    const respuesta = await pagina.context().request.get('/api/auth/sesion');
-    return Date.parse(((await respuesta.json()) as SesionLeida).sesion.fechaInicio);
-  };
-
   /** Confirma solo con teclado. El servidor ya hizo lo pedido, pero su 2xx queda retenido. */
   async function confirmarYRetener(pagina: Page, idSolicitud: number, accion: Accion) {
     const { boton, confirmar, sufijo } = ACCIONES[accion];
@@ -78,46 +171,7 @@ test.describe('El éxito de una sesión anterior no mueve el foco (#161)', () =>
     await pagina.getByRole('button', { name: boton }).press('Enter');
     await pagina.keyboard.press('Tab');
     await expect(pagina.getByRole('button', { name: confirmar })).toBeFocused();
-    // `fechaInicio` va en segundos: la entrada siguiente tiene que caer en otro.
-    const inicio = await inicioDeSesion(pagina);
-    await expect.poll(() => Date.now()).toBeGreaterThan(inicio + 1_000);
-
-    // El resultado solo puede llegar con el 2xx retenido, no con la consulta periódica.
-    const detalle = `/api/solicitudes/${idSolicitud}`;
-    const anterior = await (await pagina.request.get(detalle)).text();
-    let suelta = false;
-    await pagina.route(`**${detalle}`, (ruta) =>
-      suelta ? ruta.continue() : ruta.fulfill({ contentType: 'application/json', body: anterior })
-    );
-    const respuesta = await retener(pagina, `**${detalle}/${sufijo}`, 'POST');
-    const enviada = Date.now();
-    await pagina.keyboard.press('Enter');
-    await respuesta.llego;
-    return {
-      inicio,
-      soltar: () => {
-        suelta = true;
-        respuesta.soltar();
-        expect(Date.now() - enviada, 'el 2xx se soltó tarde').toBeLessThan(PLAZO_DEL_CLIENTE_MS);
-      },
-    };
-  }
-
-  async function volverAEntrar(pagina: Page, cliente: CuentaE2E) {
-    const api = pagina.context().request;
-    await mutar(api, 'DELETE', '/api/auth/sesion', {});
-    await iniciarSesion(api, cliente);
-  }
-
-  /** Vuelve a la pestaña y espera a que lea quién está y se destape. */
-  async function leerLaSesion(pagina: Page): Promise<number> {
-    const leida = pagina.waitForResponse(
-      (r) => r.url().endsWith('/api/auth/sesion') && r.request().method() === 'GET'
-    );
-    await recuperarFoco(pagina);
-    const { sesion } = (await (await leida).json()) as SesionLeida;
-    await expect(pagina.getByText('Comprobando tu sesión…')).toHaveCount(0);
-    return Date.parse(sesion.fechaInicio);
+    return retenerYConfirmar(pagina, idSolicitud, sufijo);
   }
 
   const estadoEnElServidor = async (pagina: Page, idSolicitud: number) => {
@@ -180,55 +234,6 @@ test.describe('El éxito de una sesión anterior no mueve el foco (#161)', () =>
     await expect(acuerdo).toBeFocused();
     await expect(page.getByText(/Tardamos demasiado/)).toHaveCount(0);
   });
-
-  /** Otra pestaña del mismo navegador, lista para cerrar sesión y volver a entrar por su interfaz. */
-  async function otraPestana(contexto: BrowserContext, cliente: CuentaE2E) {
-    const otra = await contexto.newPage();
-    await otra.goto('/para-empresas');
-    const cuenta = otra.getByRole('button', { name: /^Hola,/ });
-    await expect(cuenta).toBeVisible();
-    return {
-      async salir() {
-        await cuenta.click();
-        await otra.getByRole('button', { name: 'Cerrar sesión' }).click();
-        await otra.waitForURL('**/iniciar-sesion*');
-      },
-      async entrar() {
-        await otra.getByLabel('Correo electrónico').fill(cliente.correo);
-        await otra.getByLabel('Contraseña', { exact: true }).fill(cliente.clave);
-        await otra.getByRole('button', { name: 'Iniciar sesión' }).click();
-        await otra.waitForURL((url) => url.pathname !== '/iniciar-sesion');
-      },
-    };
-  }
-
-  /**
-   * Retiene todo lo que el servidor conteste sobre la sesión de esta pestaña.
-   *
-   * `retener` avisa solo de la primera consulta; acá importa qué trae cada una: `sinNadie`, que ya
-   * hay un 401 retenido, y `conOtraEntrada`, que ya hay una sesión distinta de `anterior`.
-   */
-  async function retenerLaSesion(pagina: Page, anterior: number) {
-    let soltar = () => {};
-    const permiso = new Promise<void>((listo) => (soltar = listo));
-    let avisarSinNadie = () => {};
-    const sinNadie = new Promise<void>((listo) => (avisarSinNadie = listo));
-    let avisarOtraEntrada = () => {};
-    const conOtraEntrada = new Promise<void>((listo) => (avisarOtraEntrada = listo));
-    await pagina.route('**/api/auth/sesion', async (ruta) => {
-      if (ruta.request().method() !== 'GET') return ruta.fallback();
-      const respuesta = await ruta.fetch();
-      if (respuesta.status() === 401) {
-        avisarSinNadie();
-      } else {
-        const { sesion } = (await respuesta.json()) as SesionLeida;
-        if (Date.parse(sesion.fechaInicio) !== anterior) avisarOtraEntrada();
-      }
-      await permiso;
-      await ruta.fulfill({ response: respuesta });
-    });
-    return { sinNadie, conOtraEntrada, soltar };
-  }
 
   test('con dos pestañas, salir en una lleva la otra a iniciar sesión y el éxito tardío no trae nada', async ({
     page,
