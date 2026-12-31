@@ -36,3 +36,23 @@ export function seVeEntero(elemento: HTMLElement): boolean {
     [top + 1, bottom - 1].every((y) => elemento.contains(document.elementFromPoint(left + 1, y)))
   );
 }
+
+/** Por contenido tapado, el control de adentro que se quiso enfocar y todavía no se podía. */
+const pendientes = new WeakMap<Element, HTMLElement>();
+
+/**
+ * Deja dicho qué control tapado espera el foco, para quien lo destape.
+ *
+ * Quien lo destapa puede haber llevado el foco a otra parte entretanto, como al volver a intentar
+ * algo, y no tiene cómo saber que antes de eso se estaba en ese control.
+ */
+export function dejarPendiente(tapado: Element, control: HTMLElement): void {
+  pendientes.set(tapado, control);
+}
+
+/** El control que esperaba en ese contenido, o `null`. Se entrega una sola vez. */
+export function recogerPendiente(tapado: Element): HTMLElement | null {
+  const control = pendientes.get(tapado) ?? null;
+  pendientes.delete(tapado);
+  return control;
+}

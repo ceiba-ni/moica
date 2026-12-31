@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   contratarApi,
@@ -9,6 +9,7 @@ import {
   crearPrestadorApi,
   crearSolicitudPendienteApi,
   identificadorUnico,
+  iniciarSesion,
   iniciarSesionEnPagina,
   recuperarFoco,
   retenerSesion,
@@ -256,6 +257,83 @@ test('posponer mientras se comprueba la sesión no hace perder lo que se estaba 
   }
 });
 
+for (const cuenta of ['la misma', 'otra'] as const) {
+  test(`si la sesión no se pudo comprobar, posponer y reintentar con el teclado no pierde el foco: es ${cuenta} cuenta`, async ({
+    page,
+    baseURL,
+  }) => {
+    const servicio = await crearPrestadorApi(identificadorUnico('pwa'));
+    const { cliente, idSolicitud } = await crearSolicitudPendienteApi(servicio);
+    await contratarApi(servicio, cliente, idSolicitud, 450);
+    const ajena = cuenta === 'otra' ? await crearCuentaApi('pwa-ajena') : null;
+    await iniciarSesionEnPagina(page, cliente);
+    const moica = await servirConVersiones(baseURL!);
+    const posponer = page.getByRole('button', { name: 'Ahora no' });
+    const reintentar = page.getByRole('button', { name: 'Reintentar' });
+    const mensaje = page.getByRole('textbox', { name: 'Mensaje', exact: true });
+    const comprobando = page.getByText('Comprobando tu sesión…');
+    try {
+      await page.setViewportSize({ width: 375, height: 667 });
+      await page.goto(`${moica.origen}/solicitudes/${idSolicitud}`);
+      await expect
+        .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+        .toBe(true);
+      await terminarBusqueda(page);
+      moica.publicarOtraVersion();
+      await volverAPrimerPlano(page);
+      await expect(posponer).toBeVisible();
+      await expect(comprobando).toBeHidden();
+
+      // Un borrador con una parte seleccionada, y de ahí al aviso.
+      await mensaje.fill('un borrador');
+      await mensaje.press('Home');
+      for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowRight');
+      for (let i = 0; i < 4; i += 1) await page.keyboard.press('Shift+ArrowRight');
+      await posponer.focus();
+
+      // Vuelve a la ventana y la sesión no se puede comprobar.
+      await page.route(
+        '**/api/auth/sesion',
+        (ruta) => ruta.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
+        { times: 1 }
+      );
+      await recuperarFoco(page);
+      await expect(reintentar).toBeVisible();
+      await expect(mensaje).toBeHidden();
+      await page.keyboard.press('Enter');
+      await expect(posponer).toBeHidden();
+      await expect(page.locator('main:focus, h1:focus')).toBeInViewport();
+
+      if (ajena) await iniciarSesion(page.context().request, ajena);
+      await tabularHasta(page, reintentar);
+      const consulta = await retenerSesion(page, 'responder');
+      await page.keyboard.press('Enter');
+      await consulta.enVuelo;
+      await expect(comprobando).toBeVisible();
+      await expect(page.locator(':focus')).toHaveText('Comprobando tu sesión…');
+      await expect(page.locator(':focus')).toBeInViewport();
+      await expect(mensaje).toBeHidden();
+      await consulta.soltar();
+
+      await expect(comprobando).toBeHidden();
+      if (ajena) {
+        await expect(page.getByText('Esa solicitud no existe.')).toBeVisible();
+        await expect(page.locator('main:focus, main :focus')).toBeInViewport();
+        await expect(page.getByRole('main')).not.toContainText(servicio.nombreServicio);
+        await expect(mensaje).toHaveCount(0);
+      } else {
+        await expect(mensaje).toBeFocused();
+        await expect(mensaje).toHaveValue('un borrador');
+        // Escribir reemplaza lo que seguía seleccionado.
+        await page.keyboard.type('gran ');
+        await expect(mensaje).toHaveValue('un gran ador');
+      }
+    } finally {
+      await moica.cerrar();
+    }
+  });
+}
+
 test('posponer no lleva el foco a un título que tapa la barra de arriba', async ({
   page,
   baseURL,
@@ -395,6 +473,14 @@ async function abrirAcceso(page: Page, origen: string) {
   await expect
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
     .toBe(true);
+}
+
+/** Llega a un control como quien usa el teclado, sin contar cuántos hay en el camino. */
+async function tabularHasta(page: Page, control: Locator) {
+  await expect(async () => {
+    await page.keyboard.press('Tab');
+    await expect(control).toBeFocused({ timeout: 100 });
+  }).toPass({ intervals: [0], timeout: 15_000 });
 }
 
 const volverAPrimerPlano = (page: Page) =>

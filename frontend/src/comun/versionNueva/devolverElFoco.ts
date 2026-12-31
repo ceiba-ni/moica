@@ -1,4 +1,4 @@
-import { enfocar, enfocarTexto, seVeEntero } from '../foco';
+import { dejarPendiente, enfocar, enfocarTexto, seVeEntero } from '../foco';
 
 /**
  * Devuelve el foco al control que lo tenía antes de un aviso que está por desaparecer.
@@ -17,12 +17,16 @@ export function devolverElFoco(anterior: HTMLElement | null): void {
   }
 }
 
-/** Si el control solo está tapado, lo recupera al destaparse, salvo que el foco ya siguiera su camino. */
+/**
+ * Si el control solo está tapado, lo recupera al destaparse, salvo que el foco ya siguiera su camino.
+ * Si lo siguió hasta el botón de reintentar, se lo devuelve quien destapa el contenido.
+ */
 function devolverloAlDestaparse(anterior: HTMLElement): void {
   const tapado = anterior.closest('[inert]');
   if (!tapado) {
     return;
   }
+  dejarPendiente(tapado, anterior);
   const mientrasTanto = document.activeElement;
   const vigia = new MutationObserver(() => {
     if (tapado.hasAttribute('inert')) {

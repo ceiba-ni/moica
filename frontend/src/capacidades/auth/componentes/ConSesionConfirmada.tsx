@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 
 import { ErrorDeApi } from '../../../comun/api';
 import estilos from '../../../comun/estilos/formulario.module.css';
-import { enfocar, enfocarTexto, seVeEntero } from '../../../comun/foco';
+import { enfocar, enfocarTexto, recogerPendiente, seVeEntero } from '../../../comun/foco';
 import {
   alCambiarEnOtraPestania,
   alPreguntarPorLaSesion,
@@ -82,7 +82,8 @@ export default function ConSesionConfirmada({
       }
       return;
     }
-    const anterior = foco.current;
+    const pendiente = contenido.current && recogerPendiente(contenido.current);
+    const anterior = foco.current ?? (reintento.current ? pendiente : null);
     foco.current = null;
     // Solo si nadie lo tiene ya: también lo pierde el aviso, que acaba de desaparecer. Tras
     // reintentar, un texto que lo recibió por código solo lo estaba guardando.

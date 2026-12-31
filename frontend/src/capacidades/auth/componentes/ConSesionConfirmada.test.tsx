@@ -227,6 +227,23 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
     }
 
     describe.each(['teclado', 'ratón'] as const)('con %s', (como) => {
+      it('vuelve al campo tras posponer el aviso de versión nueva', async () => {
+        await abrir();
+        await escribir();
+        const ahoraNo = screen.getByRole('button', { name: 'Ahora no' });
+        act(() => ahoraNo.focus());
+        await fallar();
+        await pulsar(ahoraNo, como);
+        expect(screen.getByRole('main')).toHaveFocus();
+
+        const responder = await pulsarReintentar(MISMA, como);
+        esperaEnElAviso('Comprobando tu sesión…');
+
+        responder();
+        await expect.poll(contenido).toBeVisible();
+        vuelveAlBorrador();
+      });
+
       it('vuelve al campo que estaba activo al taparse', async () => {
         await abrir();
         await escribir();
@@ -355,21 +372,27 @@ describe('contenido que solo se muestra con la sesión confirmada', () => {
       vuelveAlBorrador();
     });
 
-    it('si es otra cuenta, no vuelve al campo ni al texto que había', async () => {
-      await abrir();
-      await escribir();
-      const anterior = mensaje();
-      await fallar();
+    it.each(['al taparse', 'antes de pasar al aviso de versión'] as const)(
+      'si es otra cuenta, no vuelve al campo ni al texto que había %s',
+      async (cuando) => {
+        await abrir();
+        await escribir();
+        const anterior = mensaje();
+        const ahoraNo = screen.getByRole('button', { name: 'Ahora no' });
+        if (cuando !== 'al taparse') act(() => ahoraNo.focus());
+        await fallar();
+        if (cuando !== 'al taparse') await pulsar(ahoraNo, 'teclado');
 
-      const responder = await pulsarReintentar(OTRA);
-      esperaEnElAviso('Comprobando tu sesión…');
-      responder();
+        const responder = await pulsarReintentar(OTRA);
+        esperaEnElAviso('Comprobando tu sesión…');
+        responder();
 
-      await expect.poll(contenido).toHaveFocus();
-      expect(contenido()).toBeVisible();
-      expect(anterior).not.toBeInTheDocument();
-      expect(mensaje()).toHaveValue('');
-    });
+        await expect.poll(contenido).toHaveFocus();
+        expect(contenido()).toBeVisible();
+        expect(anterior).not.toBeInTheDocument();
+        expect(mensaje()).toHaveValue('');
+      }
+    );
 
     it('si otra cuenta estrena la pantalla entera, va a la pantalla nueva', async () => {
       const { cliente } = renderizarConProveedores(
