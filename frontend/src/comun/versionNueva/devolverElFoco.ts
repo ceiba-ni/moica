@@ -70,7 +70,14 @@ function enfocarLoQueSeVe(): void {
     ...(pie ? [{ zona: pie, alto: altoALaVista(pie) }] : []),
     ...(encabezado && encabezadoFijo ? [{ zona: encabezado, alto: altoALaVista(encabezado) }] : []),
   ];
-  const destino = orden.find(({ alto }) => alto > 0)?.zona ?? principal ?? encabezado ?? pie;
+  let destino = orden.find(({ alto }) => alto > 0)?.zona ?? principal ?? encabezado ?? pie;
+  if (encabezado && destino === encabezado && encabezadoFijo && principal) {
+    const { top, bottom } = principal.getBoundingClientRect();
+    const bajoLaCabecera = Math.max(encabezado.getBoundingClientRect().bottom, 0);
+    if (top < window.innerHeight && bottom > bajoLaCabecera) {
+      destino = principal;
+    }
+  }
   if (destino) {
     enfocarTexto(destino);
   }

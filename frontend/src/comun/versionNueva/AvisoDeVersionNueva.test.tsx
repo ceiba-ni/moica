@@ -364,6 +364,29 @@ describe('aviso de versión nueva', () => {
       expect(barra).toHaveFocus();
     });
 
+    it('si la zona principal entra bajo la cabecera fija aunque ahora la tape el aviso, va a la zona principal', async () => {
+      await montarConEncabezado('sticky');
+      const barra = screen.getByRole('banner');
+      const pie = screen.getByRole('contentinfo');
+      pintar(
+        [
+          { nodo: titulo(), top: 490, bottom: 526 },
+          { nodo: barra, top: 0, bottom: 67 },
+          { nodo: principal(), top: 490, bottom: 625 },
+          { nodo: pie, top: 673, bottom: 1700 },
+        ],
+        67
+      );
+      llegaUnaVersion();
+      const pintarSinAviso = document.elementFromPoint;
+      const aviso = screen.getByRole('button', { name: 'Ahora no' });
+      document.elementFromPoint = (x, y) => (y >= 460 && y < 600 ? aviso : pintarSinAviso(x, y));
+
+      await posponer();
+
+      expect(principal()).toHaveFocus();
+    });
+
     it('control: si no se ve ninguna zona, va a la zona principal', async () => {
       await montarConEncabezado('sticky');
       const barra = screen.getByRole('banner');

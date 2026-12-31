@@ -480,9 +480,10 @@ for (const [tituloDePrueba, respuesta, categorias, textoEsperado] of [
   });
 }
 
-for (const [ancho, alto] of [
-  [320, 300],
-  [667, 375],
+for (const [ancho, alto, destino] of [
+  [320, 300, 'banner'],
+  [667, 375, 'banner'],
+  [320, 568, 'main'],
 ] as const) {
   test(`posponer en Explorar a ${ancho}×${alto} con el teclado deja el foco en una zona visible`, async ({
     page,
@@ -522,7 +523,7 @@ for (const [ancho, alto] of [
         }
         return { etiqueta: activo.tagName, visible };
       });
-      await expect(page.getByRole('banner')).toBeFocused();
+      await expect(page.getByRole(destino)).toBeFocused();
       expect(foco.visible, `el foco quedó en ${foco.etiqueta}`).toBeGreaterThan(0);
     } finally {
       await moica.cerrar();
