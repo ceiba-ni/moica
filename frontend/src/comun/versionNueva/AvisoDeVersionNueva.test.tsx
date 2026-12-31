@@ -240,16 +240,108 @@ describe('aviso de versión nueva', () => {
       expect(principal()).toHaveFocus();
     });
 
+    /** Simula qué hay pintado en una ventana de 600 px; si hay barra fija, tapa `[0, barra)`. */
+    const pintar = (
+      franjas: Array<{ nodo: HTMLElement; top: number; bottom: number }>,
+      barra = 0
+    ) => {
+      vi.stubGlobal('innerHeight', 600);
+      for (const { nodo, top, bottom } of franjas) {
+        vi.spyOn(nodo, 'getBoundingClientRect').mockReturnValue({ top, bottom } as DOMRect);
+      }
+      const tapa = document.querySelector<HTMLElement>('header') ?? document.createElement('div');
+      document.elementFromPoint = (_x, y) => {
+        if (y < 0 || y >= 600) return null;
+        if (y < barra) return tapa;
+        return franjas.find(({ top, bottom }) => y >= top && y < bottom)?.nodo ?? document.body;
+      };
+    };
+
+    async function montarConEncabezado(posicion: 'static' | 'sticky') {
+      render(
+        <>
+          <header style={{ position: posicion }}>Barra superior</header>
+          <main>
+            <h1>Título de la página</h1>
+            <input aria-label="Correo" />
+          </main>
+          <footer>Pie de página</footer>
+          <AvisoDeVersionNueva />
+        </>
+      );
+      await act(async () => {});
+    }
+
     it('si lo que se está leyendo es el pie de página, va ahí', async () => {
       await montar();
-      tituloEn(-900, -860);
       const pie = screen.getByRole('contentinfo');
-      vi.spyOn(pie, 'getBoundingClientRect').mockReturnValue({ top: 50, bottom: 900 } as DOMRect);
+      pintar([
+        { nodo: titulo(), top: -900, bottom: -860 },
+        { nodo: principal(), top: -900, bottom: -100 },
+        { nodo: pie, top: 50, bottom: 900 },
+      ]);
       llegaUnaVersion();
 
       await posponer();
 
       expect(pie).toHaveFocus();
+    });
+
+    it('va a la zona principal aunque se vea menos que el pie o que una barra fija', async () => {
+      await montarConEncabezado('sticky');
+      const barra = screen.getByRole('banner');
+      const pie = screen.getByRole('contentinfo');
+      pintar(
+        [
+          { nodo: titulo(), top: 5, bottom: 45 },
+          { nodo: barra, top: 0, bottom: 89 },
+          { nodo: principal(), top: 89, bottom: 149 },
+          { nodo: pie, top: 149, bottom: 321 },
+        ],
+        89
+      );
+      llegaUnaVersion();
+
+      await posponer();
+
+      expect(principal()).toHaveFocus();
+    });
+
+    it('si de la zona principal solo queda lo que tapa la barra fija, va al pie', async () => {
+      await montarConEncabezado('sticky');
+      const barra = screen.getByRole('banner');
+      const pie = screen.getByRole('contentinfo');
+      pintar(
+        [
+          { nodo: titulo(), top: -180, bottom: -140 },
+          { nodo: barra, top: 0, bottom: 89 },
+          { nodo: principal(), top: -200, bottom: 80 },
+          { nodo: pie, top: 80, bottom: 140 },
+        ],
+        89
+      );
+      llegaUnaVersion();
+
+      await posponer();
+
+      expect(pie).toHaveFocus();
+    });
+
+    it('si un encabezado no fijo se ve más que la zona principal, va al encabezado', async () => {
+      await montarConEncabezado('static');
+      const encabezado = screen.getByRole('banner');
+      const pie = screen.getByRole('contentinfo');
+      pintar([
+        { nodo: titulo(), top: 590, bottom: 630 },
+        { nodo: encabezado, top: 0, bottom: 260 },
+        { nodo: principal(), top: 260, bottom: 400 },
+        { nodo: pie, top: 400, bottom: 580 },
+      ]);
+      llegaUnaVersion();
+
+      await posponer();
+
+      expect(encabezado).toHaveFocus();
     });
 
     it('si el título no admite el foco, como al comprobar la sesión, va a la zona principal', async () => {

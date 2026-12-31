@@ -334,34 +334,142 @@ for (const cuenta of ['la misma', 'otra'] as const) {
   });
 }
 
-test('posponer no lleva el foco a un título que tapa la barra de arriba', async ({
-  page,
-  baseURL,
-}) => {
-  const moica = await servirConVersiones(baseURL!);
-  const posponer = page.getByRole('button', { name: 'Ahora no' });
-  try {
-    await page.setViewportSize({ width: 1280, height: 600 });
-    await page.goto(`${moica.origen}/explorar`);
-    await expect
-      .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
-      .toBe(true);
-    const titulo = page.getByRole('heading', { level: 1 });
-    await expect(titulo).toBeVisible();
-    moica.publicarOtraVersion();
-    await volverAPrimerPlano(page);
-    await expect(posponer).toBeVisible();
+for (const [nombre, respuesta, categorias, textoEsperado] of [
+  [
+    'con resultados',
+    {
+      completos: Array.from({ length: 6 }, (_, indice) =>
+        servicioDeCatalogo(indice + 1, `Servicio de prueba ${indice + 1}`)
+      ),
+      parciales: [],
+      totalCompletos: 6,
+      totalParciales: 0,
+      sinTotalComparable: 0,
+      orden: 'RECIENTES',
+      pagina: 1,
+      tamano: 24,
+      etiquetasRelacionadas: [],
+    },
+    null,
+    '6 servicios',
+  ],
+  [
+    'con el catálogo vacío',
+    {
+      completos: [],
+      parciales: [],
+      totalCompletos: 0,
+      totalParciales: 0,
+      sinTotalComparable: 0,
+      orden: 'RECIENTES',
+      pagina: 1,
+      tamano: 24,
+      etiquetasRelacionadas: [],
+    },
+    [],
+    'Todavía no hay servicios publicados.',
+  ],
+] as const) {
+  test(`posponer no lleva el foco a un título que tapa la barra de arriba (${nombre})`, async ({
+    page,
+    baseURL,
+  }) => {
+    const moica = await servirConVersiones(baseURL!);
+    const posponer = page.getByRole('button', { name: 'Ahora no' });
+    try {
+      await page.route('**/api/servicios/busqueda*', (ruta) =>
+        ruta.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(respuesta),
+        })
+      );
+      if (categorias !== null) {
+        await page.route('**/api/catalogos/categorias', (ruta) =>
+          ruta.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(categorias),
+          })
+        );
+      }
+      await page.setViewportSize({ width: 1280, height: 600 });
+      await page.goto(`${moica.origen}/explorar`);
+      await expect
+        .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+        .toBe(true);
+      const titulo = page.getByRole('heading', { level: 1 });
+      await expect(titulo).toBeVisible();
+      await expect(page.getByText(textoEsperado)).toBeVisible();
+      if (categorias !== null) {
+        await expect(page.getByText('Todavía no hay categorías.')).toBeVisible();
+      }
+      moica.publicarOtraVersion();
+      await volverAPrimerPlano(page);
+      await expect(posponer).toBeVisible();
 
-    // El título sigue dentro de la ventana, pero detrás de la barra.
-    await titulo.evaluate((h1) => scrollBy(0, h1.getBoundingClientRect().top - 5));
-    expect(await titulo.evaluate((h1) => h1.getBoundingClientRect().top)).toBeCloseTo(5, 0);
-    await posponer.click();
+      // El título sigue dentro de la ventana, pero detrás de la barra.
+      await titulo.evaluate((h1) => scrollBy(0, h1.getBoundingClientRect().top - 5));
+      expect(await titulo.evaluate((h1) => h1.getBoundingClientRect().top)).toBeCloseTo(5, 0);
+      await posponer.click();
 
-    await expect(page.getByRole('main')).toBeFocused();
-  } finally {
-    await moica.cerrar();
-  }
-});
+      await expect(page.getByRole('main')).toBeFocused();
+    } finally {
+      await moica.cerrar();
+    }
+  });
+}
+
+function servicioDeCatalogo(id: number, nombre: string) {
+  return {
+    idServicioPublicado: id,
+    nombre,
+    descripcion: 'Servicio fijado para la prueba de foco.',
+    precioReferencia: null,
+    moneda: 'NIO',
+    modalidadPrecio: 'A_CONVENIR',
+    unidadPrecio: null,
+    unidadPersonalizada: null,
+    precioNegociable: true,
+    idCategoriaServicio: 1,
+    nombreCategoria: 'Hogar y mantenimiento',
+    idSubcategoriaServicio: 1,
+    nombreSubcategoria: 'Plomería',
+    idCategoriaSecundaria: null,
+    nombreCategoriaSecundaria: null,
+    etiquetaCoincidente: null,
+    imagenPrincipal: null,
+    prestador: {
+      idPrestador: 1,
+      nombrePublico: 'Taller La Esperanza',
+      urlImagenPerfil: null,
+      descripcion: 'Prestador de ejemplo.',
+      tipoPrestador: 'INDEPENDIENTE',
+      municipioPrincipal: {
+        idMunicipio: 3,
+        nombreMunicipio: 'Managua',
+        nombreDepartamento: 'Managua',
+      },
+      descripcionCobertura: 'Managua.',
+      disponibilidad: 'DISPONIBLE',
+      nivelVerificacion: 'VERIFICADO_BASICO',
+      significadoVerificacion: 'Identidad revisada.',
+      advertenciaDeInsignia: 'Referencia documental.',
+    },
+    reputacionPrestador: {
+      rol: 'PRESTADOR',
+      promedio: 4.5,
+      cantidad: 2,
+      desglose: [
+        { estrellas: 5, cantidad: 1 },
+        { estrellas: 4, cantidad: 1 },
+        { estrellas: 3, cantidad: 0 },
+        { estrellas: 2, cantidad: 0 },
+        { estrellas: 1, cantidad: 0 },
+      ],
+    },
+  };
+}
 
 test('el aviso no tapa el control que tiene el foco', async ({ page, baseURL }) => {
   const moica = await servirConVersiones(baseURL!);

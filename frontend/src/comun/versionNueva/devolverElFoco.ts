@@ -57,19 +57,37 @@ function enfocarLoQueSeVe(): void {
   if (titulo && seVeEntero(titulo) && enfocarTexto(titulo)) {
     return;
   }
-  const zonas = [
-    principal,
-    document.querySelector<HTMLElement>('header'),
-    document.querySelector<HTMLElement>('footer'),
-  ].filter((zona) => zona !== null);
+  const encabezado = document.querySelector<HTMLElement>('header');
+  const posicion = encabezado ? getComputedStyle(encabezado).position : '';
+  const encabezadoFijo = posicion === 'fixed' || posicion === 'sticky';
+  const contenido = [principal, encabezado && !encabezadoFijo ? encabezado : null].filter(
+    (zona) => zona !== null
+  );
   // Con empate gana la primera: si nada se ve, la zona principal.
-  const [zona] = zonas.sort((una, otra) => altoALaVista(otra) - altoALaVista(una));
-  if (zona) {
-    enfocarTexto(zona);
+  const [mejor] = contenido
+    .map((zona) => ({ zona, alto: altoALaVista(zona) }))
+    .sort((una, otra) => otra.alto - una.alto);
+  if (mejor && mejor.alto > 0) {
+    enfocarTexto(mejor.zona);
+    return;
+  }
+  const pie = document.querySelector<HTMLElement>('footer');
+  const destino = pie && altoALaVista(pie) > 0 ? pie : (mejor?.zona ?? pie);
+  if (destino) {
+    enfocarTexto(destino);
   }
 }
 
 function altoALaVista(elemento: HTMLElement): number {
-  const { top, bottom } = elemento.getBoundingClientRect();
-  return Math.max(0, Math.min(bottom, window.innerHeight) - Math.max(top, 0));
+  const { left, top, bottom } = elemento.getBoundingClientRect();
+  const desde = Math.max(top, 0);
+  const hasta = Math.min(bottom, window.innerHeight);
+  let visible = 0;
+  for (let y = desde; y < hasta; y += 1) {
+    const tramo = Math.min(1, hasta - y);
+    if (elemento.contains(document.elementFromPoint(left + 1, y + tramo / 2))) {
+      visible += tramo;
+    }
+  }
+  return visible;
 }
