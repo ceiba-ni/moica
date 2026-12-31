@@ -193,7 +193,7 @@ describe('Completar o cancelar lo contratado', () => {
       api.responder(DETALLE, detalle({ ajuste: ajusteDeEjemplo({ idAutor: ID_CLIENTE }) }));
       await act(() => cliente.refetchQueries({ queryKey: ['solicitud'] }));
       return async () => {
-        soltar();
+        await act(async () => soltar());
         const aviso = await screen.findByText(/Algo cambió mientras confirmabas/);
         await waitFor(() => expect(aviso).toBeVisible());
         return aviso;
