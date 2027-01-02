@@ -141,6 +141,30 @@ function parsear(texto, ruta) {
   return f;
 }
 
+// Todas las fichas de una revisión con un solo proceso. Con -Z (Git 2.42+) pedidos y respuestas van
+// separados por NUL y cada talla cuenta bytes. Si Git no lo admite, el lote supera el tope o la salida
+// no cuadra entera, devuelve null: se descarta todo y se lee ficha por ficha.
+function leerLote(sha, rutas) {
+  if (!rutas.length) return [];
+  try {
+    const datos = execFileSync('git', ['cat-file', '--batch', '-Z'], {
+      cwd: RAIZ, input: rutas.map((r) => `${sha}:${r}\0`).join(''), stdio: ['pipe', 'pipe', 'ignore'], maxBuffer: 1 << 26,
+    });
+    let inicio = 0;
+    const textos = rutas.map(() => {
+      const fin = datos.indexOf(0, inicio);
+      const talla = /^[0-9a-f]+ blob (\d+)$/.exec(datos.toString('latin1', inicio, fin))?.[1];
+      const hasta = fin + 1 + Number(talla);
+      if (fin < 0 || talla === undefined || datos[hasta] !== 0) throw new Error('Lote de Git incompleto.');
+      inicio = hasta + 1;
+      return datos.toString('utf8', fin + 1, hasta);
+    });
+    return inicio === datos.length ? textos : null;
+  } catch {
+    return null;
+  }
+}
+
 function fichasDe(ref) {
   const salida = { ref, sha: null, existeDir: false, fichas: [] };
   if (!ref) {
@@ -158,9 +182,9 @@ function fichasDe(ref) {
     if (!salida.sha) throw new Uso(`Referencia Git desconocida: «${limpio(ref)}».${superficial() ? ' El clon es superficial: falta historial.' : ' Prueba con git fetch.'}`);
     const lista = (git(['ls-tree', '-r', '-z', '--name-only', salida.sha, '--', DIR]) ?? '').split('\0');
     salida.existeDir = lista.some(Boolean);
-    for (const ruta of lista.sort()) {
-      if (new RegExp(`^${DIR}/[^/]+\\.md$`).test(ruta) && ruta !== `${DIR}/README.md`) salida.fichas.push({ ruta, texto: blob(salida.sha, ruta) ?? '' });
-    }
+    const rutas = lista.sort().filter((ruta) => new RegExp(`^${DIR}/[^/]+\\.md$`).test(ruta) && ruta !== `${DIR}/README.md`);
+    const textos = leerLote(salida.sha, rutas);
+    salida.fichas = rutas.map((ruta, i) => ({ ruta, texto: textos ? textos[i] : blob(salida.sha, ruta) ?? '' }));
   }
   for (const x of salida.fichas) if (x.texto !== null) Object.assign(x, parsear(x.texto, x.ruta), { texto: x.texto });
   return salida;
