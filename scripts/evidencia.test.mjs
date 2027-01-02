@@ -495,6 +495,117 @@ describe('buscar', () => {
   });
 });
 
+describe('buscar --ref por lotes', () => {
+  // La sonda solo existe en el proceso de prueba: anota cada subproceso Git y estropea el lote real.
+  const SONDA = `
+const cp = require('node:child_process');
+const real = cp.execFileSync;
+cp.execFileSync = function (bin, args, opts) {
+  require('node:fs').appendFileSync(process.env.SONDA_REGISTRO, args[0] + '\\n');
+  const fallo = process.env.SONDA_FALLO;
+  if (args[0] !== 'cat-file' || args[1] !== '--batch' || !fallo) return real.call(this, bin, args, opts);
+  if (fallo === 'git-sin-Z') return real.call(this, bin, ['cat-file', '--batch', '--opcion-inexistente'], opts);
+  const out = real.call(this, bin, args, opts);
+  const fin = out.indexOf(0);
+  const [oid, tipo, talla] = out.toString('latin1', 0, fin).split(' ');
+  const conCabecera = (c) => Buffer.concat([Buffer.from(c), out.subarray(fin)]);
+  return {
+    vacio: () => Buffer.alloc(0),
+    'sin-final': () => out.subarray(0, out.length - 3),
+    'solo-la-primera': () => out.subarray(0, fin + 1 + Number(talla) + 1),
+    sobra: () => Buffer.concat([out, Buffer.from('x\\0')]),
+    'otro-tipo': () => conCabecera(oid + ' tree ' + talla),
+    'falta-objeto': () => conCabecera('HEAD:x missing'),
+    'talla-mayor': () => conCabecera(oid + ' ' + tipo + ' ' + (Number(talla) + 1)),
+    'talla-menor': () => conCabecera(oid + ' ' + tipo + ' ' + (Number(talla) - 1)),
+  }[fallo]();
+};
+require('node:module').syncBuiltinESMExports();
+`;
+  function sondear(d, fallo, ...args) {
+    const tmp = mkdtempSync(path.join(tmpdir(), 'evidencia-sonda-'));
+    temporales.push(tmp);
+    escribir(tmp, 'sonda.cjs', SONDA);
+    const registro = path.join(tmp, 'registro.txt');
+    const r = spawnSync(process.execPath, ['--require', path.join(tmp, 'sonda.cjs'), HERRAMIENTA, ...args], {
+      cwd: d, encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, SONDA_REGISTRO: registro, SONDA_FALLO: fallo },
+    });
+    const ordenes = readFileSync(registro, 'utf8').split('\n');
+    const veces = (o) => ordenes.filter((x) => x === o).length;
+    return { code: r.status, out: r.stdout, err: r.stderr, lotes: veces('cat-file'), sueltas: veces('show') };
+  }
+  const salida = ({ code, out, err }) => ({ code, out, err });
+
+  // Nombres y contenidos que rompen un lector que cuente caracteres, corte por líneas o busque el siguiente encabezado.
+  const NOMBRES = ['--help', '$(x);&{y}', 'con espacios  dobles', 'ñandú-🌳'];
+  function montarRaro() {
+    const d = repo();
+    guardar(d, 'primera', ficha(d, { clave: 'primera' }) + '\nÁrbol 🌳 e\u0301\0dato\n\0' + 'deadbeef blob 3\0abc\n  sangrado  \n');
+    guardar(d, 'segunda', ficha(d, { clave: 'segunda', eol: '\r\n' }).trimEnd() + '\r\núnicamente aquí, sin salto final');
+    guardar(d, 'vacia', '');
+    guardar(d, 'bom', '\uFEFF' + ficha(d, { clave: 'bom' }));
+    escribir(d, 'Docs/Dev/Evidencia/no-utf8.md', Buffer.from([0x23, 0x20, 0xff, 0xfe, 0xc3, 0x0a, 0x72, 0x6f, 0x74, 0x6f]));
+    for (const n of NOMBRES) guardar(d, n, ficha(d, { clave: n }) + '\n`$(git branch inyectada)` y $(git branch inyectada)\n');
+    git(d, 'add', '-A'); git(d, 'commit', '-qm', 'fichas raras');
+    return d;
+  }
+
+  it('lee todas las fichas con un solo proceso y deja una lectura aparte para la matriz', () => {
+    const d = montarRaro();
+    const [, mayor, menor] = /(\d+)\.(\d+)/.exec(git(d, '--version'));
+    const admiteZ = mayor > 2 || (mayor === '2' && Number(menor) >= 42);
+    const r = sondear(d, '', 'buscar', 'primera', '--ref', 'HEAD');
+    assert.equal(r.code, 0, r.out + r.err);
+    assert.deepEqual([r.lotes, r.sueltas], [1, admiteZ ? 1 : 10]); // sin -Z: nueve fichas y la matriz
+  });
+
+  it('respeta las tallas en bytes y da lo mismo que la lectura individual', () => {
+    const d = montarRaro();
+    const antes = huella(d);
+    const ramas = git(d, 'branch', '--list');
+    for (const q of ['unicamente aqui', 'arbol 🌳', 'deadbeef', 'sangrado', 'roto', 'inyectada', 'ñandu', '#80', 'D-SEC-01', 'Recordarme', 'no-esta-en-ninguna']) {
+      const lote = sondear(d, '', 'buscar', q, '--ref', 'HEAD');
+      const sueltas = sondear(d, 'git-sin-Z', 'buscar', q, '--ref', 'HEAD');
+      assert.deepEqual(salida(lote), salida(sueltas), q);
+      assert.equal(sueltas.sueltas, 10, q); // nueve fichas y la matriz: se usó la vía individual
+    }
+    const una = sondear(d, '', 'buscar', 'unicamente aqui', '--ref', 'HEAD');
+    assert.match(una.out, /segunda\.md[\s\S]*1 ficha\(s\) de 9/);
+    assert.doesNotMatch(una.out, /primera\.md/);
+    assert.equal(huella(d), antes);
+    assert.equal(git(d, 'branch', '--list'), ramas);
+  });
+
+  it('descarta el lote entero si Git no admite -Z o la salida no cuadra, sin resultados parciales', () => {
+    const d = montarRaro();
+    const bueno = salida(sondear(d, '', 'buscar', 'recordarme', '--ref', 'HEAD'));
+    for (const fallo of ['git-sin-Z', 'vacio', 'sin-final', 'solo-la-primera', 'sobra', 'otro-tipo', 'falta-objeto', 'talla-mayor', 'talla-menor']) {
+      const r = sondear(d, fallo, 'buscar', 'recordarme', '--ref', 'HEAD');
+      assert.deepEqual(salida(r), bueno, fallo);
+      assert.deepEqual([r.lotes, r.sueltas], [1, 10], fallo);
+    }
+  });
+
+  it('un lote que supera 64 MiB se lee ficha por ficha', () => {
+    const d = repo();
+    const relleno = `${'x'.repeat(4095)}\n`.repeat(33 * 256); // 33 MiB por ficha
+    guardar(d, 'enorme-a', relleno);
+    guardar(d, 'enorme-b', `${relleno}aguja final`);
+    git(d, 'add', '-A'); git(d, 'commit', '-qm', 'lote excesivo');
+    const r = sondear(d, '', 'buscar', 'aguja final', '--ref', 'HEAD');
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /enorme-b\.md[\s\S]*1 ficha\(s\) de 2/);
+    assert.deepEqual([r.lotes, r.sueltas], [1, 3]);
+  });
+
+  it('sin fichas en la referencia no abre lectura alguna de fichas', () => {
+    const d = repo();
+    const r = sondear(d, '', 'buscar', 'x', '--ref', 'HEAD');
+    assert.equal(r.code, 1, r.err);
+    assert.deepEqual([r.lotes, r.sueltas], [0, 1]);
+  });
+});
+
 describe('correcciones de la segunda pasada', () => {
   const ctlManual = (origen, fuente, rev) => `### C1 · x\n\n- **Tipo:** manual\n- **Pasos:**\n  1. Mirar\n- **Origen:** ${origen}\n- **Revisión probada:** ${rev}\n- **Entorno:** local\n- **Resultado observado:** visto\n${fuente === null ? '' : `- **Fuente:** ${fuente}\n`}- **Evidencia:** resumen`;
 
